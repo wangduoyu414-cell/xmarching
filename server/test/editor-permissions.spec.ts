@@ -180,6 +180,8 @@ describe('P03 domain write boundary', () => {
     const tx = {
       $queryRaw: lock,
       article: { findUnique: async () => old, update },
+      articleVersion: { createMany: jest.fn() },
+      editorialReview: { count: async () => 0, deleteMany: jest.fn() },
       locale: { findMany: async () => [{ code: 'en', enabled: true, isDefault: true }] },
     };
     const service = Object.assign(Object.create(Articles.prototype), {

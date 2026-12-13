@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'pages' });
   return {
     title: t('shop'),
-    ...shareCard(t('shop'), t('shopSub')),
+    ...(await shareCard(locale, t('shop'), t('shopSub'))),
     description: t('shopSub'),
     alternates: { languages: alternateLanguages('/shop') },
   };
@@ -77,9 +77,9 @@ async function PageContent({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={tp('shop')} en="Shop" subtitle={tp('shopSub')} />
+      <PageHeader title={tp('shop')} captionSlot="shop.shop" en="Shop" subtitle={tp('shopSub')} />
       <div className="container-content grid gap-10 py-10 md:py-14 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav aria-label={t('categories')} className="relative lg:pl-4">
+        <nav aria-label={t('categories')} className="shop-categories relative lg:pl-4">
           <span
             aria-hidden="true"
             className="absolute bottom-0 left-0 top-0 hidden w-1 rounded-full bg-navy/80 lg:block"
@@ -156,7 +156,12 @@ async function PageContent({ params, searchParams }: Props) {
           {list.items.length === 0 ? (
             <EmptyState text={q ? t('noResults') : t('empty')} />
           ) : (
-            <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4 xl:gap-6">
+            <ul
+              className={clsx(
+                'grid grid-cols-2 gap-4 md:grid-cols-3 xl:gap-6',
+                list.items.length > 3 && 'xl:grid-cols-4',
+              )}
+            >
               {list.items.map((product) => (
                 <li key={product.id}>
                   <ProductTile product={product} />

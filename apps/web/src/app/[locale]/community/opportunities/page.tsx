@@ -41,7 +41,12 @@ export default async function OpportunitiesPage({ params, searchParams }: Props)
 
   return (
     <>
-      <PageHeader title={t('title')} en="Opportunities" subtitle={t('sub')} />
+      <PageHeader
+        title={t('title')}
+        captionSlot="community_opportunities.opportunities"
+        en="Opportunities"
+        subtitle={t('sub')}
+      />
       <div className="container-content py-10 md:py-14">
         {list.items.length ? (
           <ul className="grid gap-4 md:grid-cols-2">

@@ -96,11 +96,20 @@
   font-variant-numeric: tabular-nums;
 }
 .xm-crop__ratios,
+.xm-crop__history,
 .xm-crop__scale {
   display: flex;
   align-items: center;
   gap: 12px;
   margin-top: 14px;
+}
+.xm-crop__history {
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.xm-crop__history .xm-crop__text {
+  margin-inline-start: auto;
 }
 .xm-crop__ratios strong,
 .xm-crop__scale label {

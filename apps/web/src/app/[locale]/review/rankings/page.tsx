@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'review' });
   return {
     title: t('rankingsTitle'),
-    ...shareCard(t('rankingsTitle'), t('rankingsSub')),
+    ...(await shareCard(locale, t('rankingsTitle'), t('rankingsSub'))),
     alternates: { languages: alternateLanguages('/review/rankings') },
   };
 }
@@ -45,7 +45,12 @@ export default async function RankingsPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={t('rankingsTitle')} en="Rankings" subtitle={t('rankingsSub')} />
+      <PageHeader
+        title={t('rankingsTitle')}
+        captionSlot="review_rankings.rankings"
+        en="Rankings"
+        subtitle={t('rankingsSub')}
+      />
       <div className="container-content py-10 md:py-14">
         <Link
           href="/review"

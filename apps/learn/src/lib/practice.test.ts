@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { practiceClock, practiceReport, practiceTarget } from './practice';
+import { practiceClock, practiceReport, practiceTarget, practiceTempo } from './practice';
 
 describe('跟练镜', () => {
+  it('保留练速的小数 BPM，原速下不变', () => {
+    expect(practiceTempo(96, 60)).toBe(57.6);
+    expect(practiceTempo(96, 80)).toBe(76.8);
+    expect(practiceTempo(96, 100)).toBe(96);
+  });
   it('按实际示范长度、声明长度、60秒依次取值', () => {
     expect(practiceTarget({ playing: true, durationSec: 12.5 }, 600)).toBe(12.5);
     expect(practiceTarget({ playing: false, durationSec: Infinity }, 32)).toBe(32);

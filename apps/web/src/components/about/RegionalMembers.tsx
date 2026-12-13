@@ -1,8 +1,10 @@
 'use client';
 
 import { clsx } from 'clsx';
+import { ArrowRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link } from '@/i18n/navigation';
 import type { LeaderItem } from '@/lib/types';
 
 /**
@@ -47,18 +49,24 @@ const TILES = [
 ] as const;
 
 type Code = (typeof TILES)[number]['code'];
+type Member = Omit<LeaderItem, 'bio'> & { bio: ReactNode; expertId?: string };
 
 function tileCode(regionCode: string | null): Code | null {
   const code = regionCode?.toUpperCase().replace(/^CN-/, '');
   return TILES.some((tile) => tile.code === code) ? (code as Code) : null;
 }
 
-function Avatar({ member }: { member: LeaderItem }) {
+function Avatar({ member }: { member: Member }) {
   return (
     <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full bg-surface ring-2 ring-navy ring-offset-2 ring-offset-white">
       {member.avatar ? (
         // eslint-disable-next-line @next/next/no-img-element -- 照片来自 CDN
-        <img src={member.avatar.url} alt="" loading="lazy" className="size-full object-cover" />
+        <img
+          src={member.avatar.url}
+          alt=""
+          loading="lazy"
+          className="size-full object-cover object-top"
+        />
       ) : (
         <span aria-hidden="true" className="font-serif text-2xl font-bold text-navy">
           {[...member.name][0]}
@@ -72,8 +80,9 @@ function Avatar({ member }: { member: LeaderItem }) {
  * Xmarching 中国区优秀行进人（11 月调整“关于我们”）：照片、姓名、地区（中国 · 浙江）、联盟职务。
  * 左边是省份方块地图，有人的省份标出人数，点一下只看这个省份。
  */
-export function RegionalMembers({ members }: { members: LeaderItem[] }) {
+export function RegionalMembers({ members }: { members: Member[] }) {
   const t = useTranslations('about');
+  const profiles = useTranslations('experts');
   const locale = useLocale();
   const [selected, setSelected] = useState<Code | null>(null);
   const counts = useMemo(() => {
@@ -91,8 +100,13 @@ export function RegionalMembers({ members }: { members: LeaderItem[] }) {
     locale === 'zh-TW' ? tile.tw : locale.startsWith('zh') ? tile.zh : tile.code;
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-12">
-      <div>
+    <div
+      className={clsx(
+        'grid gap-10 lg:gap-12',
+        counts.size > 0 && 'lg:grid-cols-[22rem_minmax(0,1fr)]',
+      )}
+    >
+      <div hidden={counts.size === 0}>
         <div
           role="group"
           aria-label={t('regionalMap')}
@@ -155,21 +169,44 @@ export function RegionalMembers({ members }: { members: LeaderItem[] }) {
           )}
         </p>
       </div>
-      <ul className="grid content-start gap-x-6 gap-y-6 sm:grid-cols-2">
+      <ul className="grid min-w-0 content-start gap-6 sm:grid-cols-2">
         {shown.map((member) => (
-          <li key={member.id} className="flex items-center gap-4">
+          <li
+            key={member.id}
+            className={clsx(
+              'grid min-w-0 grid-cols-[auto_minmax(0,1fr)] content-start items-center gap-x-4 [overflow-wrap:anywhere]',
+              (member.position === 'PRESIDENT' || !!member.bio) && 'sm:col-span-2',
+            )}
+          >
             <Avatar member={member} />
-            <span className="min-w-0">
-              <span className="block font-serif text-lg font-bold text-navy">{member.name}</span>
+            <div className="min-w-0">
+              <h3 className="font-serif text-lg font-bold text-navy">{member.name}</h3>
               <span className="block text-sm text-muted">
                 {[member.country.name, member.region].filter(Boolean).join(' · ')}
               </span>
               {member.positionLabel && (
-                <span className="mt-1 inline-block rounded-btn px-1.5 py-0.5 text-xs font-semibold text-navy ring-1 ring-navy/40">
+                <span className="mt-1 inline-block max-w-full rounded-btn px-1.5 py-0.5 text-xs font-semibold text-navy ring-1 ring-navy/40">
                   {member.positionLabel}
                 </span>
               )}
-            </span>
+            </div>
+            {(member.bio || member.expertId) && (
+              <div className="col-span-full mt-3 min-w-0 sm:col-start-2">
+                {member.bio}
+                {member.expertId && (
+                  <Link
+                    href={`/experts/${member.expertId}`}
+                    className="link-yard min-h-11 max-w-full text-sm"
+                  >
+                    <span>
+                      <span className="sr-only">{member.name} · </span>
+                      {t('hallTitle')} · {profiles('viewProfile')}
+                    </span>
+                    <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+                  </Link>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>

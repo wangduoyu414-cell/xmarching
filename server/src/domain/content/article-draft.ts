@@ -10,6 +10,8 @@ export interface ArticleDraft {
   baseVersion: number;
   draftVersion: number;
   fields: ArticleDraftFieldsDto | null;
+  // Retained internally when the first publication includes one language only.
+  location?: LText;
 }
 export function readArticleDraft(row: Article): ArticleDraft {
   return row.editorialDraft
@@ -31,11 +33,16 @@ export function articleDraftFields(row: Article): ArticleDraftFieldsDto {
     seo: row.seo as unknown as ArticleDraftFieldsDto['seo'],
   };
 }
-export async function assertDraftArticle(tx: Prisma.TransactionClient, row: Article | null) {
+export async function assertDraftArticle(
+  tx: Prisma.TransactionClient,
+  row: Article | null,
+  allowLearning = false,
+) {
   if (!row || row.deletedAt) throw new BizException('NOT_FOUND');
   if (row.status !== 'PUBLISHED') throw new BizException('INVALID_STATE_TRANSITION');
   const category = await tx.articleCategory.findUnique({ where: { code: row.categoryCode } });
-  if (category?.channel !== 'NEWS') throw new BizException('FORBIDDEN');
+  if (category?.channel !== 'NEWS' && !(allowLearning && category?.channel === 'LEARNING'))
+    throw new BizException('FORBIDDEN');
   return row;
 }
 export function assertDraftVersions(row: Article, input: ArticleDraftVersionDto, discard = false) {
@@ -62,8 +69,8 @@ export function normalizeDraftFields(
     throw new BizException('FORBIDDEN');
   for (const key of ['title', 'summary', 'content'] as const)
     validateLText(fields[key], locales, key !== 'summary', key);
-  validateLText(fields.seo.title, locales);
-  validateLText(fields.seo.description, locales);
+  validateLText(fields.seo.title, locales, false, 'seo.title');
+  validateLText(fields.seo.description, locales, false, 'seo.description');
   const content = rich.localized(fields.content);
   validateLText(content, locales, true, 'content');
   return {
@@ -93,11 +100,25 @@ export async function validateDraftFiles(
     if (!p.permissions.includes('file:write') && file.ownerId !== p.id && !keep)
       throw new BizException('FORBIDDEN');
   };
-  if (fields.coverFileId)
-    await validate(fields.coverFileId, retainedIds.includes(fields.coverFileId));
-  for (const objectKey of rich.imageKeys(fields.content)) {
-    const file = await tx.file.findUnique({ where: { objectKey } });
-    if (!file) throw new BizException('FILE_NOT_READY');
-    await validate(file.id, retainedKeys.has(objectKey));
+  let field = 'coverFileId';
+  try {
+    if (fields.coverFileId)
+      await validate(fields.coverFileId, retainedIds.includes(fields.coverFileId));
+    const imageLocale = new Map<string, string>();
+    for (const [code, html] of Object.entries(fields.content)) {
+      for (const key of rich.imageKeys({ [code]: html })) imageLocale.set(key, code);
+    }
+    for (const objectKey of [...imageLocale.keys()].sort()) {
+      field = 'content.' + imageLocale.get(objectKey);
+      const file = await tx.file.findUnique({ where: { objectKey } });
+      if (!file) throw new BizException('FILE_NOT_READY');
+      await validate(file.id, retainedKeys.has(objectKey));
+    }
+  } catch (error) {
+    if (error instanceof BizException && ['FILE_NOT_READY', 'FORBIDDEN'].includes(error.code))
+      throw new BizException(error.code, undefined, [
+        { field, message: 'Choose an available public content image' },
+      ]);
+    throw error;
   }
 }

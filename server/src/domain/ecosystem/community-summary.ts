@@ -6,6 +6,34 @@ import { GraphTx } from './graph-access';
 import { policyMinor } from './policies';
 import { verificationStatus } from './verification-state';
 
+const clinicDateLabel: Record<string, string> = {
+  'zh-CN': '活动日期',
+  'zh-TW': '活動日期',
+  en: 'Event date',
+  ja: '開催日',
+  ko: '행사일',
+  es: 'Fecha del evento',
+  fr: 'Date de l’événement',
+  de: 'Veranstaltungsdatum',
+  ru: 'Дата мероприятия',
+  pt: 'Data do evento',
+  it: 'Data dell’evento',
+  nl: 'Evenementdatum',
+  th: 'วันที่จัดกิจกรรม',
+  id: 'Tanggal acara',
+};
+
+/** Clinics share the public calendar's time zone. Only live sessions have a start time. */
+export function clinicExcerpt(clinic: { date: Date; mode: string }, lang: string) {
+  const label = clinicDateLabel[lang] ?? clinicDateLabel[lang.split('-')[0]] ?? clinicDateLabel.en;
+  const date = new Intl.DateTimeFormat(lang, {
+    timeZone: 'Asia/Shanghai',
+    dateStyle: 'medium',
+    ...(clinic.mode === 'LIVE' ? { timeStyle: 'short' } : {}),
+  }).format(clinic.date);
+  return `${label} · ${date}${clinic.mode === 'LIVE' ? ' (UTC+8)' : ''}`;
+}
+
 export const contentExcerpt = (value: string, limit = 180) =>
   value
     .replace(/<[^>]*>/g, '')

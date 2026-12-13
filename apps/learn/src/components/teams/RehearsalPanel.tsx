@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type Dispatch, type SetStateAction } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Section, ErrorState } from '@/components/States';
 import { api, call, idempotencyKey, disabledFeature } from '@/lib/client';
@@ -12,6 +12,7 @@ import {
   timeText,
   beijingInput,
   counts,
+  rehearsalSummary,
   rehearsalRoster,
   type RehearsalFilter,
   type Rehearsal,
@@ -353,9 +354,21 @@ function PlanForm({
     </form>
   );
 }
-function Roster({ session, started, ...base }: Base & { session: Rehearsal; started: boolean }) {
-  const [filter, setFilter] = useState<RehearsalFilter>('all');
-  const [section, setSection] = useState('');
+type RosterView = { filter: RehearsalFilter; section: string; open?: boolean };
+const defaultView: RosterView = { filter: 'all', section: '' };
+function Roster({
+  session,
+  started,
+  view,
+  setView,
+  ...base
+}: Base & {
+  session: Rehearsal;
+  started: boolean;
+  view: RosterView;
+  setView: Dispatch<SetStateAction<RosterView>>;
+}) {
+  const { filter, section } = view;
   const sections = [
     ...new Set(session.seats.flatMap((s) => (s.sectionCode ? [s.sectionCode] : []))),
   ];
@@ -377,56 +390,76 @@ function Roster({ session, started, ...base }: Base & { session: Rehearsal; star
       : []),
   ] as [RehearsalFilter, string, number][];
   const shown = rehearsalRoster(session.seats, filter, currentSection);
+  const expanded = view.open ?? session.seats.length <= 8;
   return (
     <div className="mt-3 text-sm">
-      <label className="block font-semibold">
-        按声部看本场名单
-        <select
-          className={field}
-          value={currentSection}
-          onChange={(event) => setSection(event.target.value)}
-        >
-          <option value="">全部声部 · {session.seats.length} 人</option>
-          {sections.map((code) => (
-            <option key={code} value={code}>
-              {sectionLabel(code)} · {rehearsalRoster(session.seats, 'all', code).length} 人
-            </option>
-          ))}
-        </select>
-      </label>
-      <p>
-        预计到场 {c.yes} 人 ·{' '}
-        {started ? '实际到场 ' + c.arrived + ' 人，缺席 ' + c.absent + ' 人' : '点名将在开始后开放'}
-      </p>
-      <div className="my-2 flex flex-wrap gap-2">
-        {options.map(([key, title, num]) => (
-          <button
-            key={key}
-            aria-pressed={filter === key}
-            className={filter === key ? action : alt}
-            onClick={() => setFilter(key)}
-          >
-            {title} {num}
-          </button>
-        ))}
-      </div>
-      <ul className="max-h-96 overflow-auto">
-        {shown.map((s) => (
-          <li key={s.memberId} className="border-t border-line py-3">
-            <p>
-              <b>{s.name}</b> · {s.sectionCode ? sectionLabel(s.sectionCode) : '未分组'} ·{' '}
-              {s.memberId.slice(-4)}
+      <button
+        type="button"
+        className={alt + ' w-full'}
+        aria-expanded={expanded}
+        onClick={() => setView({ ...view, open: !expanded })}
+      >
+        {expanded ? '收起' : '展开'}名单 · {session.seats.length} 人
+        {started && ' · 未点名 ' + counts(session.seats).unmarked}
+      </button>
+      {expanded && (
+        <div className="mt-2">
+          <label className="block font-semibold">
+            按声部看本场名单
+            <select
+              className={field}
+              value={currentSection}
+              onChange={(event) => setView({ ...view, section: event.target.value })}
+            >
+              <option value="">全部声部 · {session.seats.length} 人</option>
+              {sections.map((code) => (
+                <option key={code} value={code}>
+                  {sectionLabel(code)} · {rehearsalRoster(session.seats, 'all', code).length} 人
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            预计到场 {c.yes} 人 ·{' '}
+            {started
+              ? '实际到场 ' + c.arrived + ' 人，缺席 ' + c.absent + ' 人'
+              : '点名将在开始后开放'}
+          </p>
+          <div className="my-2 flex flex-wrap gap-2">
+            {options.map(([key, title, num]) => (
+              <button
+                key={key}
+                aria-pressed={filter === key}
+                className={filter === key ? action : alt}
+                onClick={() => setView({ ...view, filter: key })}
+              >
+                {title} {num}
+              </button>
+            ))}
+          </div>
+          <ul className="max-h-96 overflow-auto">
+            {shown.map((s) => (
+              <li key={s.memberId} className="border-t border-line py-3">
+                <p>
+                  <b>{s.name}</b> · {s.sectionCode ? sectionLabel(s.sectionCode) : '未分组'} ·{' '}
+                  {s.memberId.slice(-4)}
+                </p>
+                <p className="my-1 break-words">{s.position}</p>
+                <p className="text-muted">
+                  {intents[s.intent as keyof typeof intents] ?? '未回复'} ·{' '}
+                  {positions[s.confirmation as keyof typeof positions] ?? '位置待确认'}
+                </p>
+                {started && <RollCall {...base} seat={s} session={session} />}
+              </li>
+            ))}
+          </ul>
+          {!shown.length && (
+            <p role="status" className="text-muted">
+              {filter === 'unmarked' ? '当前名单已全部点名' : '此项没有队员'}
             </p>
-            <p className="my-1 break-words">{s.position}</p>
-            <p className="text-muted">
-              {intents[s.intent as keyof typeof intents] ?? '未回复'} ·{' '}
-              {positions[s.confirmation as keyof typeof positions] ?? '位置待确认'}
-            </p>
-            {started && <RollCall {...base} seat={s} session={session} />}
-          </li>
-        ))}
-      </ul>
-      {!shown.length && <p className="text-muted">此项没有队员</p>}
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -439,9 +472,27 @@ export function RehearsalPanel({
   manage?: boolean;
   focus?: string;
 }) {
+  const board = useRehearsalBoard({ teamId, manage, focus });
+  return <RehearsalView board={board} />;
+}
+
+export function useRehearsalBoard({
+  teamId,
+  manage,
+  focus,
+  enabled = true,
+  actorId,
+}: {
+  teamId: string;
+  manage: boolean;
+  focus?: string;
+  enabled?: boolean;
+  actorId?: string;
+}) {
   const cache = useQueryClient();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
+    if (!enabled) return;
     const update = () => setNow(Date.now());
     const timer = window.setInterval(update, 15000);
     window.addEventListener('focus', update);
@@ -449,11 +500,13 @@ export function RehearsalPanel({
       window.clearInterval(timer);
       window.removeEventListener('focus', update);
     };
-  }, []);
+  }, [enabled]);
   const [editing, setEditing] = useState<string | null>(null);
   const [chosen, choose] = useState(focus);
+  const [view, setView] = useState(defaultView);
   const query = useQuery({
-    queryKey: ['rehearsals', teamId, manage, focus],
+    queryKey: ['rehearsals', teamId, manage, focus, actorId],
+    enabled,
     retry: false,
     queryFn: ({ signal }) =>
       manage
@@ -474,6 +527,44 @@ export function RehearsalPanel({
     setNow(Date.now());
     return cache.invalidateQueries({ queryKey: ['rehearsals', teamId] });
   };
+  const summary =
+    manage && query.isSuccess ? rehearsalSummary(query.data.sessions, now) : undefined;
+  const select = (id: string, unmarked = false) => {
+    choose(id);
+    setView(unmarked ? { filter: 'unmarked', section: '', open: true } : defaultView);
+  };
+  return {
+    teamId,
+    manage,
+    focus,
+    now,
+    editing,
+    setEditing,
+    chosen,
+    select,
+    query,
+    refresh,
+    summary,
+    view,
+    setView,
+  };
+}
+
+export function RehearsalView({ board }: { board: ReturnType<typeof useRehearsalBoard> }) {
+  const {
+    teamId,
+    manage,
+    focus,
+    now,
+    editing,
+    setEditing,
+    chosen,
+    select,
+    query,
+    refresh,
+    view,
+    setView,
+  } = board;
   if (disabledFeature(query.error)) return null;
   if (query.isError)
     return (
@@ -525,12 +616,16 @@ export function RehearsalPanel({
                 aria-label="选择排练场次"
                 className={field + ' mb-2'}
                 value={current.id}
-                onChange={(e) => choose(e.target.value)}
+                onChange={(e) => select(e.target.value)}
               >
                 {sessions.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.cancelled ? '已取消 · ' : ''}
                     {timeText(s.startsAt)} · {s.title}
+                    {manage &&
+                      !s.cancelled &&
+                      Date.parse(s.startsAt) <= now &&
+                      ' · 未点名 ' + counts(s.seats).unmarked}
                   </option>
                 ))}
               </select>
@@ -546,7 +641,14 @@ export function RehearsalPanel({
                 <p className="mt-2 font-semibold text-zhu">本次排练已取消</p>
               ) : manage ? (
                 <>
-                  <Roster key={current.id} {...base} session={current} started={started} />
+                  <Roster
+                    key={current.id}
+                    {...base}
+                    session={current}
+                    started={started}
+                    view={view}
+                    setView={setView}
+                  />
                   {!started && current.seats.length > 0 && (
                     <button className={alt + ' mt-2 w-full'} onClick={() => setEditing(current.id)}>
                       调整排练、位置或取消场次

@@ -1,3 +1,4 @@
+import { clinicExcerpt } from '../src/domain/ecosystem/community-summary';
 import {
   answerScore,
   communityAnchor,
@@ -19,6 +20,14 @@ const config = {
   endorseWeight: 150,
 };
 describe('community rules', () => {
+  test('clinic listings label the local event day and reserve start times for live sessions', () => {
+    const date = new Date('2026-12-15T17:08:22.179Z');
+    expect(clinicExcerpt({ date, mode: 'ASYNC' }, 'zh-CN')).toBe('活动日期 · 2026年12月16日');
+    expect(clinicExcerpt({ date, mode: 'ASYNC' }, 'en')).toBe('Event date · Dec 16, 2026');
+    expect(clinicExcerpt({ date, mode: 'LIVE' }, 'zh-CN')).toBe(
+      '活动日期 · 2026年12月16日 01:08 (UTC+8)',
+    );
+  });
   test('restricted markup and time intervals reject unsafe or invalid values', () => {
     expect(communityText('  **练习**  ')).toBe('**练习**');
     expect(communityText('  本机联调：低音号行进时气息不够，怎么练？（练习）  ')).toBe(

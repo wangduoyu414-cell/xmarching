@@ -132,6 +132,8 @@ describe('P1 marketing, about, experts and customer services', () => {
     if (db) {
       await restoreAbout?.();
       const where = { id: { in: ids } };
+      await db.client.lesson.deleteMany({ where });
+      await db.client.course.deleteMany({ where });
       await db.client.banner.deleteMany({ where });
       await db.client.partner.deleteMany({ where });
       await db.client.aboutStat.deleteMany({ where });
@@ -143,6 +145,33 @@ describe('P1 marketing, about, experts and customer services', () => {
       await db.client.file.deleteMany({ where: { id: { in: Object.values(files) } } });
     }
     await app?.close();
+  });
+  test('lesson covers require content images and can be cleared independently', async () => {
+    const title = { 'zh-CN': '滑步练习', en: 'Glide step' };
+    const course = await create('courses', {
+      slug: 'glide-' + run,
+      track: 'MARCHING',
+      level: 'BEGINNER',
+      title,
+    });
+    const lesson = await create('lessons', {
+      courseId: course.id,
+      title,
+      coverFileId: files.CONTENT_IMAGE,
+    });
+    expect(lesson.coverFileId.id).toBe(files.CONTENT_IMAGE);
+    await patch('lessons', lesson.id, {
+      version: lesson.version,
+      coverFileId: files.BANNER_IMAGE,
+    }).expect(422);
+    const cleared = await patch('lessons', lesson.id, {
+      version: lesson.version,
+      coverFileId: null,
+    }).expect(200);
+    expect(cleared.body.data.coverFileId).toBeNull();
+    expect(
+      await db.client.file.count({ where: { id: files.CONTENT_IMAGE, status: 'READY' } }),
+    ).toBe(1);
   });
   test('banner time window, locale-specific image fallback, link mapping and admin query contracts', async () => {
     const body = {

@@ -15,7 +15,7 @@
     "test": "pnpm -r test",
     "lint": "eslint apps packages && prettier --check apps packages",
     "format": "prettier --write apps packages",
-    "check:docs": "node scripts/check-docs.mjs",
+    "check:docs": "node scripts/check-docs.mjs && node scripts/website-copy.mjs",
     "check:boundaries": "node --test scripts/module-boundaries.test.mjs && node scripts/module-boundaries.mjs",
     "gate": "node scripts/gate.mjs"
   },

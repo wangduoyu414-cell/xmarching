@@ -2,8 +2,13 @@ export type PracticeDemo = {
   playing: boolean;
   durationSec?: number;
   bpm?: number;
+  practiceBpm?: number;
 };
 export type DemoListener = (demo: PracticeDemo) => void;
+
+export function practiceTempo(bpm: number, speedPercent: number) {
+  return Number(((bpm * speedPercent) / 100).toFixed(3));
+}
 
 export function practiceTarget(demo: PracticeDemo, lessonSec?: number): number {
   for (const duration of [demo.durationSec, lessonSec]) {

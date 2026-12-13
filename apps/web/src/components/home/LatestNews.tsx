@@ -1,3 +1,4 @@
+import { ArticleCover } from '@/components/learning/ArticleCover';
 import { ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
@@ -22,9 +23,10 @@ export function LatestNews({ articles }: { articles: ArticleCard[] }) {
       <Reveal className="container-content">
         <SectionTitle
           title={t('newsTitle')}
+          captionSlot="home.latest_news"
           en="Latest News"
           action={
-            <Link href="/learning" className="link-yard">
+            <Link href="/learning?channel=NEWS#activities" className="link-yard">
               {t('newsAll')}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
@@ -33,17 +35,7 @@ export function LatestNews({ articles }: { articles: ArticleCard[] }) {
         <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
           {lead && (
             <Link href={`/learning/${lead.slug}`} className="group block">
-              <div className="relative aspect-[16/10] overflow-hidden bg-navy/10">
-                {lead.cover && (
-                  // eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN
-                  <img
-                    src={lead.cover.url}
-                    alt={lead.cover.alt}
-                    className="absolute inset-0 size-full object-cover transition-transform duration-700 ease-march group-hover:scale-105"
-                    loading="lazy"
-                  />
-                )}
-              </div>
+              <ArticleCover cover={lead.cover} placement="lead" />
               <p className="mt-4 flex items-center gap-3">
                 <FlagTag tone={categoryTone(lead.category.code)}>{lead.category.name}</FlagTag>
                 <time dateTime={lead.publishedAt} className="font-num text-sm text-brass-dark">

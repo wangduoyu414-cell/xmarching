@@ -1,3 +1,4 @@
+import { WebsiteImage } from '@/components/ui/WebsiteImage';
 import { clsx } from 'clsx';
 import { ArrowRight, CalendarClock } from 'lucide-react';
 import { notFound } from 'next/navigation';
@@ -35,7 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'review' });
   return {
     title: t('title'),
-    ...shareCard(t('title'), t('subtitle')),
+    ...(await shareCard(locale, t('title'), t('subtitle'))),
     description: t('subtitle'),
     alternates: { languages: alternateLanguages('/review') },
   };
@@ -71,34 +72,39 @@ export default async function ReviewPage({ params, searchParams }: Props) {
   ]);
   const pages = Math.max(1, Math.ceil(works.total / PAGE_SIZE));
   const pager =
-    'inline-flex items-center gap-1 rounded-btn border border-line bg-card px-3 py-2 text-navy hover:border-navy';
+    'inline-flex min-h-11 items-center gap-1 rounded-btn border border-line bg-card px-3 py-2 text-navy hover:border-navy';
 
   return (
     <>
       <PageHeader
         kicker={year ? `SEASON ${year}` : undefined}
         title={t('title')}
+        captionSlot="review.season_review"
         en="Season Review"
+        tone="field"
         subtitle={t('subtitle')}
       />
 
       {years.length > 0 && (
-        <nav aria-label={t('seasons')} className="container-content py-8">
+        <nav
+          aria-label={t('seasons')}
+          className="edition-seasons container-content py-8 [overflow-wrap:anywhere]"
+        >
           <h2 className="mb-4 font-serif text-xl font-bold text-navy">{t('seasons')}</h2>
-          <ul className="flex flex-wrap gap-3">
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
             {years.map((y) => (
               <li key={y}>
                 <Link
                   href={{ pathname: '/review', query: { year: y } }}
                   aria-current={year === y ? 'page' : undefined}
                   className={clsx(
-                    'block w-44 overflow-hidden rounded-card bg-card transition-shadow',
+                    'block overflow-hidden rounded-card bg-card transition-shadow',
                     year === y ? 'ring-2 ring-navy' : 'ring-1 ring-line hover:ring-navy',
                   )}
                 >
                   {y === 2026 ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- 赛季插画
-                    <img
+                    <WebsiteImage
+                      slotKey="review.poster"
                       src="/brand/season-wide.webp"
                       alt=""
                       className="h-20 w-full object-cover"
@@ -123,7 +129,7 @@ export default async function ReviewPage({ params, searchParams }: Props) {
                 .flatMap((q) => q.events)
                 .map((e) => (
                   <li key={e.id}>
-                    <Link className="link-yard" href={`/events/${e.slug}`}>
+                    <Link className="link-yard min-h-11" href={`/events/${e.slug}`}>
                       {e.name}
                     </Link>
                   </li>
@@ -135,20 +141,25 @@ export default async function ReviewPage({ params, searchParams }: Props) {
 
       {winners && winners.events.length > 0 && (
         <section className="container-content pb-4 pt-6">
-          <SectionTitle title={t('winnersTitle')} en="Winners" />
+          <SectionTitle title={t('winnersTitle')} captionSlot="review.winners" en="Winners" />
           <WinnersBoard winners={winners} />
         </section>
       )}
 
       {vote && (
         <section className="container-content pt-10">
-          <div className="card grid overflow-hidden md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div
+            className={clsx(
+              'card grid overflow-hidden [overflow-wrap:anywhere]',
+              vote.cover && 'md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]',
+            )}
+          >
             {vote.cover && (
               // eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN
               <img
                 src={vote.cover.url}
                 alt=""
-                className="h-48 w-full object-cover md:h-full"
+                className="h-48 w-full bg-surface object-contain md:h-full md:max-h-80"
                 loading="lazy"
               />
             )}
@@ -177,14 +188,14 @@ export default async function ReviewPage({ params, searchParams }: Props) {
       )}
 
       <section className="container-content py-12 md:py-16">
-        <SectionTitle title={t('worksTitle')} en="Shows" />
+        <SectionTitle title={t('worksTitle')} captionSlot="review.shows" en="Shows" />
         {works.items.length === 0 ? (
           <EmptyState text={t('worksEmpty')} />
         ) : (
           <Reveal as="ul" className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {works.items.map((work) => (
-              <li key={work.id}>
-                <WorkTile work={work} />
+              <li key={work.id} className="min-w-0">
+                <WorkTile work={work} linkTo="show" />
               </li>
             ))}
           </Reveal>
@@ -192,7 +203,7 @@ export default async function ReviewPage({ params, searchParams }: Props) {
         {pages > 1 && (
           <nav
             aria-label={t('pagination')}
-            className="mt-10 flex items-center justify-center gap-4 text-sm"
+            className="mt-10 flex flex-wrap items-center justify-center gap-4 text-sm"
           >
             {page > 1 && (
               <Link
@@ -221,6 +232,7 @@ export default async function ReviewPage({ params, searchParams }: Props) {
         <section className="container-content pb-16">
           <SectionTitle
             title={t('rankingsTitle')}
+            captionSlot="review.rankings"
             en="Rankings"
             action={
               <Link href="/review/rankings" className="link-yard">

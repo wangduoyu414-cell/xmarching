@@ -4,12 +4,47 @@ import { clsx } from 'clsx';
 import useEmblaCarousel from 'embla-carousel-react';
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { localPath } from '@/i18n/href';
 import { isLearnPath, safeRedirect } from '@/lib/account-rules';
 import { pagePath } from '@/lib/legal';
 import type { BannerItem } from '@/lib/types';
+import { FlagTag } from '../brand/FlagTag';
+import { EventName } from '../season/EventName';
+import type { eventStatus } from '../season/EventTicket';
+
+const StandBusy = createContext(false);
+
+/** 看台上的键盘阅读、悬停和触摸变阵期间暂缓自动切图，不改变用户的暂停设置。 */
+export function HomeOpening({ stand, children }: { stand: ReactNode; children: ReactNode }) {
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [interaction, setInteraction] = useState(0);
+
+  useEffect(() => {
+    if (!interaction) return;
+    const timer = window.setTimeout(() => setInteraction(0), 1800);
+    return () => window.clearTimeout(timer);
+  }, [interaction]);
+
+  return (
+    <>
+      <div
+        onPointerEnter={(event) => setHover(event.pointerType === 'mouse')}
+        onPointerLeave={() => setHover(false)}
+        onFocus={(event) => setFocus(event.target.matches(':focus-visible'))}
+        onBlur={() => setFocus(false)}
+        onClickCapture={() => setInteraction((n) => n + 1)}
+      >
+        {stand}
+      </div>
+      <StandBusy.Provider value={hover || focus || !!interaction}>{children}</StandBusy.Provider>
+    </>
+  );
+}
+
+type Slide = BannerItem & { status?: ReturnType<typeof eventStatus> };
 
 /** 轮播图点击后跳到的地址（03 文档 BannerItem.link） */
 export function bannerHref(link: BannerItem['link']): { href: string; external: boolean } | null {
@@ -71,8 +106,10 @@ function Cta({ link, label }: { link: BannerItem['link']; label: string }) {
  * 焦点轮播（后台“轮播图”：赛事、新闻、公告、商品、培训宣传等）。PC 和手机各一套图；
  * 按 8 拍（4 秒）自动切换，指示器是一排点阵。
  */
-export function FocusCarousel({ banners }: { banners: BannerItem[] }) {
+export function FocusCarousel({ banners }: { banners: Slide[] }) {
   const t = useTranslations('home');
+  const labels = useTranslations();
+  const standBusy = useContext(StandBusy);
   const [emblaRef, emblaApi] = useEmblaCarousel({
     loop: banners.length > 1,
     breakpoints: { '(prefers-reduced-motion: reduce)': { duration: 0 } },
@@ -88,10 +125,13 @@ export function FocusCarousel({ banners }: { banners: BannerItem[] }) {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     let visible = false;
     const update = () => setInView(visible && !document.hidden && !media.matches);
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = Boolean(entry?.isIntersecting);
-      update();
-    });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visible = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.5);
+        update();
+      },
+      { threshold: 0.5 },
+    );
     observer.observe(emblaApi.rootNode());
     document.addEventListener('visibilitychange', update);
     media.addEventListener('change', update);
@@ -104,10 +144,11 @@ export function FocusCarousel({ banners }: { banners: BannerItem[] }) {
 
   // 看台以外、后台标签页和键盘阅读时不轮转，也不提前加载远处的轮播图。
   useEffect(() => {
-    if (!emblaApi || !inView || paused || hovered || focused || banners.length < 2) return;
+    if (!emblaApi || !inView || standBusy || paused || hovered || focused || banners.length < 2)
+      return;
     const timer = window.setTimeout(() => emblaApi.scrollNext(), 4000);
     return () => window.clearTimeout(timer);
-  }, [emblaApi, inView, paused, hovered, focused, selected, banners.length]);
+  }, [emblaApi, inView, standBusy, paused, hovered, focused, selected, banners.length]);
 
   useEffect(() => {
     if (!emblaApi) return;
@@ -122,7 +163,7 @@ export function FocusCarousel({ banners }: { banners: BannerItem[] }) {
 
   return (
     <section
-      className="container-content py-6"
+      className="edition-focus container-content py-6"
       aria-label={t('focusTitle')}
       onPointerEnter={(event) => setHovered(event.pointerType === 'mouse')}
       onPointerLeave={() => setHovered(false)}
@@ -135,7 +176,7 @@ export function FocusCarousel({ banners }: { banners: BannerItem[] }) {
             {banners.map((banner, index) => (
               <div
                 key={banner.id}
-                className="relative min-w-0 flex-[0_0_100%]"
+                className="focus-slide relative min-w-0 flex-[0_0_100%]"
                 role="group"
                 inert={index !== selected}
                 aria-label={`${index + 1} / ${banners.length}`}
@@ -156,20 +197,38 @@ export function FocusCarousel({ banners }: { banners: BannerItem[] }) {
                     />
                   </picture>
                 )}
-                <div className="absolute inset-0 bg-gradient-to-r from-navy-deep/90 via-navy-deep/55 to-navy-deep/10" />
-                <div className="relative flex min-h-[18rem] flex-col justify-center px-6 pb-16 pt-12 text-white [overflow-wrap:anywhere] md:min-h-[22rem] md:px-12">
-                  <p className="font-num text-xs tracking-[0.35em] text-brass-light">
-                    {String(index + 1).padStart(2, '0')} / {String(banners.length).padStart(2, '0')}
+                <div className="focus-copy relative flex min-h-[18rem] flex-col justify-center px-6 pb-16 pt-12 text-white [overflow-wrap:anywhere] md:min-h-[22rem] md:px-12">
+                  <p className="flex flex-wrap items-center gap-3">
+                    <span className="font-num text-xs tracking-[0.35em] tabular-nums text-brass-light">
+                      {String(index + 1).padStart(2, '0')} /{' '}
+                      {String(banners.length).padStart(2, '0')}
+                    </span>
+                    {banner.status && (
+                      <FlagTag tone={banner.status.tone}>{labels(banner.status.key)}</FlagTag>
+                    )}
                   </p>
-                  <p className="mt-3 max-w-2xl font-serif text-2xl font-bold leading-tight md:text-4xl">
-                    {banner.title}
+                  <p className="mt-3 max-w-2xl text-balance font-serif text-2xl font-bold leading-tight md:text-4xl">
+                    {banner.link.type === 'EVENT' ? (
+                      <EventName name={banner.title} />
+                    ) : (
+                      banner.title
+                    )}
                   </p>
                   {banner.subtitle && (
                     <p className="mt-3 max-w-xl text-sm tracking-wider text-white/80 md:text-base">
                       {banner.subtitle}
                     </p>
                   )}
-                  <Cta link={banner.link} label={t('learnMore')} />
+                  <Cta
+                    link={banner.link}
+                    label={t(
+                      !banner.status
+                        ? 'learnMore'
+                        : banner.status.key === 'status.ENDED'
+                          ? 'eventReview'
+                          : 'details',
+                    )}
+                  />
                 </div>
               </div>
             ))}
@@ -177,7 +236,7 @@ export function FocusCarousel({ banners }: { banners: BannerItem[] }) {
         </div>
         {banners.length > 1 && (
           <>
-            <div className="absolute bottom-2 right-3 flex gap-1.5 md:bottom-4 md:right-6">
+            <div className="focus-controls absolute bottom-2 right-3 flex gap-1.5 md:bottom-4 md:right-6">
               {inView && (
                 <button
                   type="button"

@@ -1,5 +1,12 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useSyncExternalStore } from 'react';
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useSyncExternalStore,
+} from 'react';
 import { api, call, isUnauthenticated, type Me } from './client';
 import { TEACH_TAB_KEYS } from './teach';
 
@@ -8,24 +15,49 @@ import { TEACH_TAB_KEYS } from './teach';
  * 官网用本地标记 xm_signed_in 记住“登录过”，这里顺手同步，官网页头据此决定要不要请求 /me。
  */
 const HINT_KEY = 'xm_signed_in';
+const REVISION_KEY = 'xm_session_revision';
+const ME_KEY = ['me'] as const;
+export const SessionPaused = createContext(false);
+export type SessionHold = 'checking' | 'failed' | null;
 
-function setSignedInHint(on: boolean) {
+/** 会话被锁定时释放正在使用的采集设备，不卸载已完成的本地草稿。 */
+export function useSessionPause(release: () => void) {
+  const paused = useContext(SessionPaused);
+  const onPause = useEffectEvent(release);
+  useEffect(() => {
+    if (paused) onPause();
+  }, [paused]);
+}
+
+function sessionHint() {
+  try {
+    return localStorage.getItem(HINT_KEY) === '1' ? localStorage.getItem(REVISION_KEY) || '1' : '';
+  } catch {
+    return '';
+  }
+}
+
+function setSignedInHint(on: boolean, logout = false) {
   try {
     if (on) localStorage.setItem(HINT_KEY, '1');
     else localStorage.removeItem(HINT_KEY);
+    if (logout) localStorage.removeItem(REVISION_KEY);
   } catch {
     // 存不了也不影响登录本身
   }
 }
 
-async function fetchMe(): Promise<Me | null> {
+async function fetchMe({ signal }: { signal: AbortSignal }): Promise<Me | null> {
+  const before = sessionHint();
   try {
-    const me = await call(() => api.GET('/api/v1/me'));
+    const me = await call(() => api.GET('/api/v1/me', { signal, cache: 'no-store' }));
+    signal.throwIfAborted();
+    if (before !== sessionHint()) throw new Error('登录状态已变化，请重新核对。');
     setSignedInHint(true);
     // 学堂遵循服务端的未满 18 周岁业务规则，官网保留注册声明年龄口径。
     return { ...me, isMinor: me.policyMinor ?? me.isMinor };
   } catch (error) {
-    if (isUnauthenticated(error)) {
+    if (!signal.aborted && before === sessionHint() && isUnauthenticated(error)) {
       setSignedInHint(false);
       return null;
     }
@@ -33,9 +65,89 @@ async function fetchMe(): Promise<Me | null> {
   }
 }
 
+// 网络断开时也要立即得到失败结果，不能让前台核验无限停在 paused。
+const meQuery = {
+  queryKey: ME_KEY,
+  queryFn: fetchMe,
+  networkMode: 'always',
+  retry: false,
+} as const;
+
 export function useMe() {
-  const query = useQuery({ queryKey: ['me'], queryFn: fetchMe, staleTime: 60_000, retry: false });
-  return { me: query.data ?? null, loading: query.isPending, error: query.error };
+  const query = useQuery({ ...meQuery, staleTime: 60_000 });
+  // 后台重查失败时保留上一次确认的身份。Providers 统一遮蔽并锁定页面，编辑器不能卸载。
+  return {
+    me: query.data ?? null,
+    loading: query.isPending,
+    error: query.data ? null : query.error,
+  };
+}
+
+export function verifySession(client: QueryClient) {
+  return client.fetchQuery({ ...meQuery, staleTime: 0 }).catch(() => {
+    // 由 watchSession 接收查询结果。首次加载失败仍由 useMe 呈现。
+  });
+}
+
+/** 切号先锁定，确认更换身份后才清缓存。不同端口回前台时只读本人，不重领播放凭证。 */
+export function watchSession(
+  client: QueryClient,
+  onChange: () => void,
+  hold: (state: SessionHold) => void,
+) {
+  let hint = sessionHint();
+  let previous = client.getQueryData<Me | null>(ME_KEY);
+  const unsubscribe = client.getQueryCache().subscribe((event) => {
+    if (
+      event.type !== 'updated' ||
+      event.query.queryKey[0] !== 'me' ||
+      event.query.queryKey.length !== 1
+    )
+      return;
+    if (event.action.type === 'error' && previous) hold('failed');
+    if (event.action.type !== 'success') return;
+    const current = client.getQueryData<Me | null>(ME_KEY);
+    hint = sessionHint();
+    hold(null);
+    const changed = previous !== undefined && previous?.id !== current?.id;
+    previous = current;
+    if (!changed) return;
+    client.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
+    client.getMutationCache().clear();
+    onChange();
+  });
+  const sync = (foreground: boolean) => {
+    const next = sessionHint();
+    if (next !== hint) {
+      hint = next;
+      void client.cancelQueries({ queryKey: ME_KEY, exact: true });
+      if (!next) {
+        client.setQueryData(ME_KEY, null);
+        return;
+      }
+      if (previous) hold('checking');
+    } else if (!foreground) return;
+    if (document.visibilityState === 'hidden') return;
+    void verifySession(client);
+  };
+  const storage = (e: StorageEvent) => {
+    if (e.key === null || e.key === HINT_KEY || e.key === REVISION_KEY) sync(false);
+  };
+  const foreground = () => sync(true);
+  const restore = (e: PageTransitionEvent) => {
+    if (e.persisted) foreground();
+  };
+  window.addEventListener('storage', storage);
+  window.addEventListener('focus', foreground);
+  window.addEventListener('pageshow', restore);
+  document.addEventListener('visibilitychange', foreground);
+  return () => {
+    unsubscribe();
+    window.removeEventListener('storage', storage);
+    window.removeEventListener('focus', foreground);
+    window.removeEventListener('pageshow', restore);
+    document.removeEventListener('visibilitychange', foreground);
+  };
 }
 
 /** 统一退出：同时清除官网与学堂共用的登录会话，并回到官网首页 */
@@ -47,7 +159,7 @@ export function useLogout() {
     } catch {
       // 会话可能已失效，照样清理本地状态
     } finally {
-      setSignedInHint(false);
+      setSignedInHint(false, true);
       queryClient.clear();
       if (typeof window !== 'undefined') window.location.href = siteHref('/');
     }

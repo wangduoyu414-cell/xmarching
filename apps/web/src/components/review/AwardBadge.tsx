@@ -1,15 +1,15 @@
 import { clsx } from 'clsx';
 import { useTranslations } from 'next-intl';
 
-const TONE: Record<string, string> = {
-  GOLD: 'from-[#e3c27a] to-[#a8792f] text-navy-deep',
-  SILVER: 'from-[#dcdcdc] to-[#8f8f8f] text-navy-deep',
-  BRONZE: 'from-[#d39a68] to-[#8a5a33] text-white',
-  EXCELLENCE: 'from-navy to-navy-deep text-white',
-  SPECIAL: 'from-flag-red to-accent text-white',
-};
+const TONE = {
+  GOLD: 'border-teng bg-teng-soft text-teng-text',
+  SILVER: 'border-line-strong bg-surface text-navy',
+  BRONZE: 'border-brass bg-cream text-brass-dark',
+  EXCELLENCE: 'border-qing bg-qing-soft text-navy',
+  SPECIAL: 'border-zhu bg-zhu-soft text-navy-deep',
+} as const;
 
-/** 奖项分档：金/银/铜像奖牌一样上色，单项奖用旗红；没填写名称时按分档显示默认名称 */
+/** 仅使用已公布的奖项名或分档；名次另列。 */
 export function AwardBadge({
   award,
   label,
@@ -20,13 +20,14 @@ export function AwardBadge({
   className?: string;
 }) {
   const t = useTranslations('review.award');
-  if (!award && !label) return null;
-  const text = label || (award ? t(award as 'GOLD') : '');
+  const tier = award && Object.hasOwn(TONE, award) ? (award as keyof typeof TONE) : null;
+  const text = label?.trim() || (tier && t(tier));
+  if (!text) return null;
   return (
     <span
       className={clsx(
-        'inline-flex items-center whitespace-nowrap bg-gradient-to-b px-2 py-0.5 text-xs font-semibold tracking-wide',
-        TONE[award ?? ''] ?? 'from-brass-light to-brass text-navy-deep',
+        'inline-block max-w-full border-l-2 px-2 py-1 text-xs font-semibold [overflow-wrap:anywhere]',
+        tier ? TONE[tier] : 'border-brass bg-cream text-navy',
         className,
       )}
     >

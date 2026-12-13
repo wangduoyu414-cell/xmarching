@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!gear) return {};
   return {
     title: gear.name,
-    ...shareCard(gear.name, undefined, gear.images[0]?.url),
+    ...(await shareCard(locale, gear.name, undefined, gear.images[0]?.url)),
     alternates: { languages: alternateLanguages(`/gear/${slug}`) },
   };
 }
@@ -94,7 +94,11 @@ export default async function GearDetailPage({ params }: Props) {
         <div className="min-w-0 space-y-12">
           {gear.specs.length > 0 && (
             <section>
-              <SectionTitle title={t('specs')} en="Specifications" />
+              <SectionTitle
+                title={t('specs')}
+                captionSlot="gear_slug.specifications"
+                en="Specifications"
+              />
               <dl className="divide-y divide-line border-y border-line text-sm">
                 {gear.specs.map((spec) => (
                   <div key={spec.key} className="flex justify-between gap-4 py-2.5">
@@ -109,7 +113,7 @@ export default async function GearDetailPage({ params }: Props) {
           )}
 
           <section>
-            <SectionTitle title={t('teams')} en="Bands" />
+            <SectionTitle title={t('teams')} captionSlot="gear_slug.bands" en="Bands" />
             {inUse.length ? (
               <ul className="flex flex-wrap gap-2">
                 {inUse.map((team) => (
@@ -146,7 +150,11 @@ export default async function GearDetailPage({ params }: Props) {
 
           {gear.organizations.length > 0 && (
             <section>
-              <SectionTitle title={t('orgs')} en="Sales & repair" />
+              <SectionTitle
+                title={t('orgs')}
+                captionSlot="gear_slug.sales_repair"
+                en="Sales & repair"
+              />
               <ul className="space-y-2">
                 {gear.organizations.map((org) => (
                   <li key={`${org.role}-${org.slug}`} className="flex items-center gap-3">

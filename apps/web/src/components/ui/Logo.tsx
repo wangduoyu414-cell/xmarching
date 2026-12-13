@@ -1,3 +1,4 @@
+import { WebsiteImage } from '@/components/ui/WebsiteImage';
 import { clsx } from 'clsx';
 
 /**
@@ -5,15 +6,17 @@ import { clsx } from 'clsx';
  * 深色底上反白。字标不重画，拿到矢量原件后再替换。
  */
 export function Logo({
+  position = 'nav',
   tone = 'navy',
   className,
 }: {
+  position?: 'nav' | 'footer' | 'account' | 'accountMobile' | 'membership';
   tone?: 'navy' | 'light';
   className?: string;
 }) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- 静态字标，尺寸固定
-    <img
+    <WebsiteImage
+      slotKey={position + '.logo'}
       src="/brand/logo.png"
       alt=""
       width={720}

@@ -9,14 +9,17 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleCheck,
+  CircleX,
   Dumbbell,
   Lock,
+  Play,
   Wrench,
   X,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { StampDrop } from '@/components/checkin/StampDrop';
 import { LESSON_KIND } from '@/components/courses/CourseDetailView';
@@ -33,15 +36,15 @@ import {
 } from '@/lib/client';
 import { useFeatureAvailable } from '@/lib/features';
 import { isPastDue, recordingAllowed } from '@/lib/homework';
-import { targetText } from '@/lib/review-timing';
+import { targetText, type PracticeTarget } from '@/lib/review-timing';
 import { minutes } from '@/lib/learn';
-import { lessonOpen, neighborLessons } from '@/lib/lesson-nav';
+import { lessonCounts, lessonOpen, neighborLessons } from '@/lib/lesson-nav';
 import type { PracticeDemo, DemoListener } from '@/lib/practice';
-import { useMe } from '@/lib/session';
+import { SessionPaused, useMe } from '@/lib/session';
+import { useCourseDirectory } from '@/lib/use-course-directory';
 import { AssessmentPanel } from './AssessmentPanel';
-import { VideoPlayer } from './VideoPlayer';
-import { LessonCueSheet } from './LessonCueSheet';
-import { lessonCueContext } from '@/lib/lesson-cues';
+import { VideoPlayer, type VideoIntro } from './VideoPlayer';
+import { lessonCueContext, lessonTargetBeat, playbackDenial } from '@/lib/lesson-cues';
 
 const Timeline3DPlayer = dynamic(
   () => import('./Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
@@ -88,16 +91,9 @@ export function LessonView({
     enabled: !loading,
   });
   // 从课程页进来时带着课程标识；直接打开课时页时，课时详情返回 course.slug 后再拉课程目录供侧栏切换
-  const resolvedSlug = courseSlug ?? lesson.data?.course.slug;
-  const course = useQuery({
-    queryKey: ['course', resolvedSlug, me?.id],
-    queryFn: ({ signal }) =>
-      call(() =>
-        api.GET('/api/v1/courses/{slug}', { params: { path: { slug: resolvedSlug! } }, signal }),
-      ),
-    enabled: Boolean(resolvedSlug),
-  });
-  const item = course.data?.lessons.find((l) => l.id === id);
+  const resolvedSlug = lesson.data?.course.slug ?? courseSlug;
+  const { course, lessons: tocLessons } = useCourseDirectory(resolvedSlug, me?.id);
+  const item = tocLessons.find((l) => l.id === id);
   const fallback: Lesson | null =
     disabledFeature(lesson.error) && course.data && item
       ? {
@@ -124,6 +120,8 @@ export function LessonView({
       if (!me) return <LoginCard body="这节课需要登录后学习。学堂和官网用同一个账号。" />;
       return <ErrorState error={lesson.error} retry={() => void lesson.refetch()} />;
     }
+    if (item && !item.ready)
+      return <Empty art="paused" title="这节课还在准备中" body="可以先学目录中已开放的课时。" />;
     if (!data.accessAllowed)
       return (
         <div className="card mx-4 mt-6 px-5 py-6 lg:mx-0 lg:mt-0">
@@ -134,7 +132,7 @@ export function LessonView({
           </p>
           {/* 登录、开通会员、购买、阶段解锁的说明都在课程页顶部 */}
           <Link
-            href={`/courses/${encodeURIComponent(courseSlug ?? data.course.slug)}`}
+            href={`/courses/${encodeURIComponent(data.course.slug)}`}
             className="btn btn-navy btn-sm mt-4"
           >
             去课程页看看怎么解锁
@@ -144,13 +142,14 @@ export function LessonView({
     if (data.kind === 'QUIZ' && !data.timelineId)
       return <Empty title="小测即将上线" body="课程工坊里的小测上线后，在这里作答。" />;
     return (
-      <div className="relative scroll-mt-20 lg:flex lg:items-start lg:gap-2">
-        <div className="min-w-0 flex-1">
-          <Playback key={`${me?.id ?? 'anonymous'}:${data.id}`} lesson={data} onDemo={setDemo} />
-        </div>
-        <div
-          ref={setContainer}
-          className="pointer-events-none absolute inset-0 lg:static lg:empty:hidden"
+      <div className="min-w-0">
+        <Playback
+          key={`${me?.id ?? 'anonymous'}:${data.id}:${data.timelineId ?? ''}`}
+          lesson={data}
+          courseCover={course.data?.id === data.courseId ? course.data.cover?.url : undefined}
+          onDemo={setDemo}
+          target={task?.practiceTarget}
+          mirrorHost={setContainer}
         />
       </div>
     );
@@ -158,18 +157,42 @@ export function LessonView({
 
   const shown = lesson.data ?? fallback;
   const kind = shown ? LESSON_KIND[shown.kind] : null;
-  const slug = courseSlug ?? shown?.course.slug;
+  const slug = resolvedSlug;
   const back = slug ? `/courses/${encodeURIComponent(slug)}` : '/courses';
-  const tocLessons = course.data?.lessons ?? [];
   const hasSidebar = tocLessons.length > 0 && Boolean(slug);
   const nav = neighborLessons(tocLessons, id);
+  const videoNav =
+    shown?.kind === 'VIDEO' &&
+    shown.accessAllowed &&
+    course.data?.id === shown.courseId &&
+    item &&
+    lessonOpen(item)
+      ? nav
+      : null;
 
   return (
     <main className="min-h-dvh bg-paper pb-10">
-      <AppBar title={shown?.title ?? '课时'} back={task ? '/homework/' + task.id : back} />
+      <AppBar
+        title={
+          videoNav && shown ? (
+            <>
+              <span className="sr-only">{shown.title}</span>
+              <span aria-hidden="true">
+                {task ? '作业跟练' : '课程目录'}
+                <span className="ml-3 border-l border-line-strong pl-3 text-sm font-medium text-muted">
+                  第 {videoNav.index + 1} 节 · 共 {videoNav.total} 节
+                </span>
+              </span>
+            </>
+          ) : (
+            (shown?.title ?? '课时')
+          )
+        }
+        back={task ? '/homework/' + task.id : back}
+      />
       {task && (
         <div className="mx-4 my-3 flex flex-wrap items-center justify-between gap-2 rounded-[4px] bg-surface px-3 py-2 text-sm">
-          <p className="min-w-0 break-words font-semibold text-navy">
+          <p className="min-w-0 font-semibold text-navy [overflow-wrap:anywhere]">
             老师要求 · {task.practiceTarget ? targetText(task.practiceTarget) : task.title}
           </p>
           <Link
@@ -186,15 +209,23 @@ export function LessonView({
             'lg:grid lg:grid-cols-[minmax(0,1.5fr)_21rem] lg:items-start lg:gap-6 lg:px-4 lg:pt-4',
         )}
       >
-        <div className="min-w-0">
+        <div className="group/lesson min-w-0">
           {body()}
           {shown && kind && (
-            <section className={clsx('px-4 pt-5', hasSidebar && 'lg:px-0')}>
-              <p className="text-xs font-semibold text-faint">
-                {shown.course.title} · {kind.label}
-                {shown.durationSec ? ` · ${minutes(shown.durationSec)}` : ''}
+            <section className={clsx('@container px-4 pt-5', hasSidebar && 'lg:px-0')}>
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-muted">
+                <span className="inline-flex items-center gap-1 border-l-[3px] border-teng pl-2 font-bold text-navy">
+                  <kind.icon aria-hidden="true" className="size-3.5" />
+                  {kind.label}
+                </span>
+                {shown.durationSec ? (
+                  <span className="font-num tabular-nums">{minutes(shown.durationSec)}</span>
+                ) : null}
+                <span className="text-faint group-has-[[data-lesson-poster]]/lesson:hidden">
+                  {shown.course.title}
+                </span>
               </p>
-              <h2 className="title mt-1 text-[1.25rem] leading-snug">
+              <h2 className="title mt-2 text-xl leading-snug text-balance text-navy-deep group-has-[[data-lesson-poster]]/lesson:hidden @min-[36rem]:text-[1.375rem]">
                 {shown.title}
                 {(shown.kind === 'DRILL_3D' || shown.kind === 'AVATAR_3D') && (
                   <span className="ml-2 inline-block rounded bg-surface px-2 py-1 align-middle text-xs font-medium text-muted">
@@ -214,12 +245,12 @@ export function LessonView({
               <Guidance tips={shown.tips} mistakes={shown.mistakes} />
               {me && (
                 <PracticeTools
-                  key={shown.id}
+                  key={`${me.id}:${shown.id}:${shown.timelineId ?? ''}`}
                   lessonId={shown.id}
                   lessonSec={shown.durationSec}
                   container={container}
                   demo={demo}
-                  canAssess={shown.accessAllowed}
+                  canAssess={shown.accessAllowed && item?.ready !== false && !!container}
                 />
               )}
             </section>
@@ -256,54 +287,103 @@ function CourseToc({
   lessons: LessonItem[];
   currentId: string;
 }) {
+  const counts = lessonCounts(lessons);
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const el = list.current;
+    const active = el?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!el || !active || el.scrollHeight <= el.clientHeight) return;
+    const bounds = el.getBoundingClientRect();
+    const row = active.getBoundingClientRect();
+    if (row.top < bounds.top || row.bottom > bounds.bottom) {
+      el.scrollTop += row.top - bounds.top - (bounds.height - row.height) / 2;
+    }
+  }, [currentId, lessons.length]);
   return (
-    <section className="card-flat overflow-hidden">
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-surface/60 px-4 py-2.5">
-        <h3 className="title truncate text-sm text-navy">课程目录</h3>
+    <section className="overflow-hidden rounded-card bg-white shadow-lift">
+      <div className="flex items-center justify-between gap-2 bg-linear-to-r from-night to-navy px-4 text-white">
+        <h3 className="title inline-flex items-center gap-2 text-[0.9375rem]">
+          <span aria-hidden="true" className="h-3.5 w-1 -skew-x-12 bg-teng" />
+          课程目录
+        </h3>
         <Link
           href={`/courses/${encodeURIComponent(slug)}`}
-          className="shrink-0 text-xs font-semibold text-navy hover:underline"
+          className="inline-flex min-h-12 shrink-0 items-center gap-1 text-xs font-semibold text-white/90 underline-offset-4 hover:underline focus-visible:outline-teng focus-visible:-outline-offset-2"
         >
-          {lessons.length} 课时
+          <span className="font-num text-sm font-bold text-teng">{lessons.length}</span> 课时
+          <ChevronRight aria-hidden="true" className="size-3.5" />
         </Link>
       </div>
-      <p className="border-b border-line px-4 py-2 text-xs text-muted">{courseTitle}</p>
-      <ol className="max-h-[22rem] divide-y divide-line overflow-y-auto">
+      <div className="border-b border-line bg-paper/65 px-4 py-3 text-xs text-muted">
+        <p className="text-sm font-semibold leading-5 text-ink [overflow-wrap:anywhere]">
+          {courseTitle}
+        </p>
+        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
+          <strong className="inline-flex items-center gap-1.5 text-field">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-lv-deep" />
+            可学 {counts.open}
+          </strong>
+          {counts.preparing > 0 && <span>准备中 {counts.preparing}</span>}
+          {counts.locked > 0 && <span>未解锁 {counts.locked}</span>}
+        </p>
+      </div>
+      <ol
+        ref={list}
+        className="max-h-[22rem] divide-y divide-line overflow-y-auto lg:max-h-[max(9rem,calc(100dvh-17rem))]"
+      >
         {lessons.map((l, idx) => {
           const active = l.id === currentId;
           const open = lessonOpen(l);
           const k = LESSON_KIND[l.kind ?? 'VIDEO'];
           const inner = (
             <>
-              <span className="w-5 shrink-0 font-num text-xs text-faint">{idx + 1}</span>
+              <span
+                className={clsx(
+                  'grid size-6 shrink-0 place-items-center self-start rounded-btn font-num text-sm font-semibold tabular-nums',
+                  active ? 'bg-navy text-white' : 'text-faint',
+                )}
+              >
+                {String(idx + 1).padStart(2, '0')}
+              </span>
               <span className="min-w-0 flex-1">
                 <span
+                  title={l.title}
                   className={clsx(
-                    'block truncate text-sm',
+                    'line-clamp-2 text-sm leading-5 [overflow-wrap:anywhere]',
                     active
                       ? 'font-semibold text-navy'
                       : open
                         ? 'font-medium text-ink'
-                        : 'text-faint',
+                        : 'text-muted',
                   )}
                 >
                   {l.title}
                 </span>
-                <span className="block text-xs text-faint">
-                  {k.label}
-                  {l.durationSec ? ` · ${minutes(l.durationSec)}` : ''}
+                <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                  <span className="inline-flex items-center gap-1">
+                    <k.icon aria-hidden="true" className="size-3.5" />
+                    {k.label}
+                    {l.durationSec ? ` · ${minutes(l.durationSec)}` : ''}
+                  </span>
+                  {active && (
+                    <span className="ml-auto inline-flex items-center gap-1 font-semibold text-teng-text">
+                      <Play aria-hidden="true" className="size-3" fill="currentColor" />
+                      当前课时
+                    </span>
+                  )}
+                  {!open ? (
+                    <span className="ml-auto inline-flex items-center gap-1">
+                      {l.ready && <Lock aria-hidden="true" className="size-3.5" />}
+                      {l.ready ? '未解锁' : '准备中'}
+                    </span>
+                  ) : l.completed ? (
+                    <span className="ml-auto inline-flex items-center gap-1 font-semibold text-lv-deep">
+                      <Check aria-hidden="true" className="size-3.5" />
+                      已学完
+                    </span>
+                  ) : null}
                 </span>
               </span>
-              {l.completed ? (
-                <span
-                  aria-label="已学完"
-                  className="grid size-5 shrink-0 place-items-center rounded-full bg-lv text-white"
-                >
-                  <Check aria-hidden="true" className="size-3.5" />
-                </span>
-              ) : !open ? (
-                <Lock aria-label="未解锁" className="size-3.5 shrink-0 text-faint" />
-              ) : null}
             </>
           );
           return (
@@ -313,16 +393,16 @@ function CourseToc({
                   href={`/lessons/${l.id}?course=${encodeURIComponent(slug)}`}
                   aria-current={active ? 'page' : undefined}
                   className={clsx(
-                    'flex items-center gap-2.5 border-l-2 px-3.5 py-2.5 transition-colors',
+                    'flex items-center gap-2.5 border-l-[3px] px-3.5 py-3 transition-colors focus-visible:-outline-offset-2 focus-visible:outline-navy lg:py-4',
                     active
-                      ? 'border-l-navy bg-surface/75'
-                      : 'border-l-transparent hover:bg-surface/40',
+                      ? 'border-l-teng bg-linear-to-r from-[#fff1cd] to-[#fffbf0]'
+                      : 'border-l-transparent hover:border-l-navy hover:bg-surface/60 focus-visible:bg-surface/60 active:bg-teng-soft',
                   )}
                 >
                   {inner}
                 </Link>
               ) : (
-                <div className="flex items-center gap-2.5 border-l-2 border-l-transparent px-3.5 py-2.5">
+                <div className="flex items-center gap-2.5 border-l-[3px] border-l-transparent px-3.5 py-3 lg:py-4">
                   {inner}
                 </div>
               )}
@@ -397,11 +477,19 @@ function NavCell({
         open ? `${word}：${lesson.title}` : `${word}：${lesson.title}（${state}，去课程页看看）`
       }
       className={clsx(
-        'card-flat flex min-h-14 items-center gap-2 px-3 py-2.5 transition-colors hover:bg-surface/40',
+        'card-flat group flex min-h-14 items-center gap-2 px-3 py-3 transition-colors hover:bg-teng-soft/40 active:bg-teng-soft',
         dir === 'next' && 'flex-row-reverse text-right',
       )}
     >
-      <Icon aria-hidden="true" className="size-5 shrink-0 text-faint" />
+      <Icon
+        aria-hidden="true"
+        className={clsx(
+          'size-5 shrink-0 text-faint group-hover:text-navy motion-safe:transition-transform',
+          dir === 'next'
+            ? 'motion-safe:group-hover:translate-x-1'
+            : 'motion-safe:group-hover:-translate-x-1',
+        )}
+      />
       <span className="min-w-0 flex-1">
         <span className="block text-xs text-faint">
           {word} · {state}
@@ -412,7 +500,7 @@ function NavCell({
             open ? 'text-ink' : 'text-faint',
           )}
         >
-          {!open && (
+          {!open && lesson.ready && (
             <Lock aria-hidden="true" className="mr-1 inline-block size-3.5 align-[-0.125em]" />
           )}
           {lesson.title}
@@ -518,15 +606,26 @@ function PracticeTools({
 function Guidance({ tips, mistakes }: { tips: string[]; mistakes: string[] }) {
   if (!tips.length && !mistakes.length) return null;
   return (
-    <div className="mt-5 space-y-3">
+    <div
+      className={clsx(
+        'mt-5 grid gap-3',
+        tips.length > 0 && mistakes.length > 0 && '@min-[36rem]:grid-cols-2',
+      )}
+    >
       {tips.length > 0 && (
-        <div className="card px-4 py-4">
-          <h3 className="title text-base">要领</h3>
-          <ol className="mt-3 space-y-3">
+        <div className="rounded-card border-t-[3px] border-field bg-linear-to-b from-[#eff7ee] to-white px-4 py-4 shadow-card">
+          <h3 className="title flex items-center gap-2 text-base text-field">
+            <CircleCheck aria-hidden="true" className="size-5" />
+            要领
+          </h3>
+          <ol className="mt-3 space-y-2.5">
             {tips.map((tip, index) => (
-              <li key={index} className="flex gap-3 text-sm leading-6">
-                <span className="w-5 shrink-0 font-num text-base font-semibold text-navy">
-                  {index + 1}
+              <li
+                key={index}
+                className="flex gap-2.5 text-[0.9375rem] leading-6 [overflow-wrap:anywhere]"
+              >
+                <span className="w-5 shrink-0 font-num text-sm font-bold leading-6 text-lv-deep tabular-nums">
+                  {String(index + 1).padStart(2, '0')}
                 </span>
                 <span>{tip}</span>
               </li>
@@ -535,12 +634,18 @@ function Guidance({ tips, mistakes }: { tips: string[]; mistakes: string[] }) {
         </div>
       )}
       {mistakes.length > 0 && (
-        <div className="card-flat px-4 py-4">
-          <h3 className="title text-base">常见错误</h3>
+        <div className="rounded-card border-t-[3px] border-zhu bg-linear-to-b from-[#fff1eb] to-white px-4 py-4 shadow-card">
+          <h3 className="title flex items-center gap-2 text-base text-[#973523]">
+            <CircleX aria-hidden="true" className="size-5" />
+            常见错误
+          </h3>
           <ul className="mt-3 space-y-2.5">
             {mistakes.map((mistake, index) => (
-              <li key={index} className="flex gap-2.5 text-sm leading-6">
-                <X aria-hidden="true" className="mt-1 size-4 shrink-0 text-muted" />
+              <li
+                key={index}
+                className="flex gap-2.5 text-[0.9375rem] leading-6 [overflow-wrap:anywhere]"
+              >
+                <X aria-hidden="true" className="mt-1 size-4 shrink-0 text-zhu" />
                 <span>{mistake}</span>
               </li>
             ))}
@@ -552,12 +657,28 @@ function Guidance({ tips, mistakes }: { tips: string[]; mistakes: string[] }) {
 }
 
 /** 先领播放凭证（同一账号在别处开始播放后失效），再按模式挑播放器 */
-function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) {
+function Playback({
+  lesson,
+  courseCover,
+  onDemo,
+  target,
+  mirrorHost,
+}: {
+  lesson: Lesson;
+  courseCover?: string;
+  onDemo: DemoListener;
+  target?: PracticeTarget;
+  mirrorHost: (node: HTMLDivElement | null) => void;
+}) {
   const queryClient = useQueryClient();
   const { me } = useMe();
+  const paused = useContext(SessionPaused);
   const stamped = useStampOnComplete(me, lesson.id);
+  const playKey = ['lesson-play', lesson.id, me?.id, lesson.timelineId] as const;
+  const [denied, setDenied] = useState<{ token: string; message: string } | null>(null);
   const play = useQuery({
-    queryKey: ['lesson-play', lesson.id, me?.id],
+    queryKey: playKey,
+    enabled: !paused,
     queryFn: ({ signal }) =>
       call(() =>
         api.POST('/api/v1/lessons/{id}/play', { params: { path: { id: lesson.id } }, signal }),
@@ -565,7 +686,11 @@ function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) 
     staleTime: Infinity,
     gcTime: 0,
     retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
+  const blocked = denied != null && denied.token === play.data?.playToken;
   const reportedStart = useRef<string | null>(null);
   useEffect(() => {
     if (!me || !play.isSuccess || reportedStart.current === lesson.id) return;
@@ -583,12 +708,18 @@ function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) 
     lesson.kind === 'DRILL_3D' ||
     (lesson.kind === 'QUIZ' && Boolean(lesson.timelineId));
   const timeline = useQuery({
-    queryKey: ['lesson-timeline', lesson.id, me?.id],
+    queryKey: ['lesson-timeline', lesson.id, me?.id, lesson.timelineId, play.data?.playToken],
     queryFn: ({ signal }) =>
       call(() =>
         api.GET('/api/v1/lessons/{id}/timeline', { params: { path: { id: lesson.id } }, signal }),
       ),
-    enabled: play.isSuccess && lesson.accessAllowed && usesTimeline && Boolean(lesson.timelineId),
+    enabled:
+      !paused &&
+      play.isSuccess &&
+      !blocked &&
+      lesson.accessAllowed &&
+      usesTimeline &&
+      Boolean(lesson.timelineId),
     // Reuse the existing authoritative read to detect withdrawal; do not renew play tokens.
     refetchInterval: 5000,
     refetchOnWindowFocus: 'always',
@@ -597,14 +728,20 @@ function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) 
     retry: false,
   });
   const progress = useMutation({
-    mutationFn: (body: { positionSec: number; durationSec?: number }) =>
+    mutationFn: (body: { playToken: string; positionSec: number; durationSec?: number }) =>
       call(() =>
         api.POST('/api/v1/lessons/{id}/progress', {
           params: { path: { id: lesson.id } },
-          body: { playToken: play.data!.playToken, ...body },
+          body,
         }),
       ),
-    onSuccess: (result) => {
+    onError: (error, { playToken }) => {
+      const message = playbackDenial(error);
+      if (message && queryClient.getQueryData<LessonPlay>(playKey)?.playToken === playToken)
+        setDenied({ token: playToken, message });
+    },
+    onSuccess: (result, { playToken }) => {
+      if (queryClient.getQueryData<LessonPlay>(playKey)?.playToken !== playToken) return;
       void queryClient.invalidateQueries({ queryKey: ['my-learning'] });
       void queryClient.invalidateQueries({ queryKey: ['course'] });
       if (result.completed) stamped.check();
@@ -612,15 +749,38 @@ function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) 
   });
   const report = useCallback(
     (positionSec: number) => {
-      if (!play.data?.progressTracked) return;
+      if (paused || !play.data || blocked) return;
+      if (!play.data.progressTracked) {
+        // 匿名试看没有进度接口权限。只读课时复核下架与撤权，不自动重领或写进度。
+        if (play.data.mode === 'ALIYUN_PLAYAUTH') {
+          const token = play.data.playToken;
+          void queryClient
+            .fetchQuery({
+              queryKey: ['lesson', lesson.id, me?.id],
+              queryFn: ({ signal }) =>
+                call(() =>
+                  api.GET('/api/v1/lessons/{id}', { params: { path: { id: lesson.id } }, signal }),
+                ),
+              staleTime: 10_000,
+              retry: false,
+            })
+            .catch((error) => {
+              const message = playbackDenial(error);
+              if (message && queryClient.getQueryData<LessonPlay>(playKey)?.playToken === token)
+                setDenied({ token, message });
+            });
+        }
+        return;
+      }
       progress.mutate({
+        playToken: play.data.playToken,
         positionSec: Math.max(0, Math.round(positionSec)),
         ...(lesson.durationSec ? { durationSec: lesson.durationSec } : {}),
       });
     },
     // progress.mutate 是稳定的引用
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [play.data, lesson.durationSec],
+    [play.data, lesson.durationSec, lesson.id, me?.id, queryClient, blocked, paused],
   );
   const parsedTimeline = useMemo(() => {
     if (!timeline.data?.data) return null;
@@ -634,7 +794,23 @@ function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) 
 
   if (play.isPending) return <Skeleton rows={2} />;
   if (play.isError) return <ErrorState error={play.error} retry={() => void play.refetch()} />;
+  if (blocked)
+    return (
+      <div role="alert" className="card m-4 p-5 lg:m-0">
+        <p className="font-semibold text-navy">本页播放与跟练已停止</p>
+        <p className="mt-2 text-sm text-muted">{denied.message}</p>
+        <button
+          type="button"
+          className="btn btn-navy mt-4"
+          disabled={play.isFetching}
+          onClick={() => void play.refetch()}
+        >
+          {play.isFetching ? '正在重新获取播放权限…' : '在此设备重新播放'}
+        </button>
+      </div>
+    );
   if (usesTimeline) {
+    if (!lesson.timelineId) return <Empty art="paused" title="拍点表还在准备中" />;
     if (timeline.isPending) return <Skeleton rows={2} />;
     if (timeline.isError)
       return <ErrorState error={timeline.error} retry={() => void timeline.refetch()} />;
@@ -654,30 +830,57 @@ function Playback({ lesson, onDemo }: { lesson: Lesson; onDemo: DemoListener }) 
       lesson.kind === 'DRILL_3D' ? 'DRILL_3D' : lesson.kind === 'QUIZ' ? 'QUIZ' : 'AVATAR_3D';
     const cueContext = lessonCueContext({
       lessonId: lesson.id,
+      timelineId: lesson.timelineId,
       actorId: me?.id,
       accessAllowed: lesson.accessAllowed,
       playSucceeded: play.isSuccess,
       timelineSucceeded: timeline.isSuccess,
       receipt: timeline.data,
     });
+    if (!cueContext)
+      return <Empty art="paused" title="当前拍点表暂不可用" body="请返回课程目录核对课时。" />;
+    const targetBeat = target ? lessonTargetBeat(timeline.data.data, target) : undefined;
     return (
-      <>
+      <div className="scroll-mt-16 lg:scroll-mt-[7.5rem]">
+        <div ref={mirrorHost} />
         <Timeline3DPlayer
+          key={JSON.stringify([cueContext, play.data.playToken, targetBeat])}
+          cueContext={lesson.kind === 'DRILL_3D' ? cueContext : undefined}
+          targetBeat={targetBeat}
+          resumeAt={play.data.resumeAt}
           timeline={parsedTimeline}
           mode={mode}
           onProgress={report}
           onDemo={onDemo}
         />
-        {cueContext && lesson.kind === 'DRILL_3D' && (
-          <LessonCueSheet key={cueContext} context={cueContext} timeline={parsedTimeline} />
-        )}
         {stamped.drop}
-      </>
+      </div>
     );
   }
   return (
     <>
-      <VideoStage play={play.data} onProgress={report} onDemo={onDemo} />
+      <VideoStage
+        play={play.data}
+        intro={{
+          lessonCover: play.data.cover?.url,
+          courseCover,
+          courseTitle: lesson.course.title,
+          title: lesson.title,
+        }}
+        mirrorHost={mirrorHost}
+        onProgress={report}
+        onDemo={onDemo}
+        retrying={play.isFetching}
+        onRetry={() => {
+          if (play.data.mode === 'ALIYUN_PLAYAUTH' || Date.parse(play.data.expiresAt) <= Date.now())
+            void play.refetch();
+        }}
+      />
+      {target && (
+        <p className="px-4 pt-2 text-xs text-muted">
+          视频没有已核实的拍点。请对照老师要求，用时间条设置循环。
+        </p>
+      )}
       {stamped.drop}
     </>
   );
@@ -713,24 +916,42 @@ function useStampOnComplete(me: ReturnType<typeof useMe>['me'], lessonId: string
 
 function VideoStage({
   play,
+  intro,
+  mirrorHost,
   onProgress,
   onDemo,
+  onRetry,
+  retrying,
 }: {
   play: LessonPlay;
+  intro: VideoIntro;
+  mirrorHost: (node: HTMLDivElement | null) => void;
   onProgress: (sec: number) => void;
   onDemo: DemoListener;
+  onRetry: () => void;
+  retrying: boolean;
 }) {
-  if (play.mode === 'HLS' && play.hlsUrl)
-    return (
-      <VideoPlayer
-        src={play.hlsUrl}
-        watermark={play.watermark}
-        resumeAt={play.resumeAt}
-        onProgress={onProgress}
-        onDemo={onDemo}
-      />
-    );
+  const [checkpoint, setCheckpoint] = useState<{ videoId: string; position: number }>();
+  const encrypted = play.mode === 'ALIYUN_PLAYAUTH';
+  const src = encrypted ? play : play.mode === 'HLS' ? play.hlsUrl : null;
+  if (!src) return <Empty art="paused" title="这段视频暂时播放不了" body="请稍后重试。" />;
   return (
-    <Empty art="paused" title="这段视频暂时播放不了" body="加密视频的播放器正在接入，稍后再来。" />
+    <VideoPlayer
+      key={play.playToken}
+      intro={intro}
+      mirrorHost={mirrorHost}
+      src={src}
+      watermark={play.watermark}
+      resumeAt={
+        encrypted && checkpoint?.videoId === play.videoId ? checkpoint.position : play.resumeAt
+      }
+      onProgress={onProgress}
+      onDemo={onDemo}
+      retrying={retrying}
+      onRetry={(position) => {
+        if (encrypted && play.videoId) setCheckpoint({ videoId: play.videoId, position });
+        onRetry();
+      }}
+    />
   );
 }

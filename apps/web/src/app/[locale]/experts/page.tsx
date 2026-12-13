@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'pages' });
   return {
     title: t('experts'),
-    ...shareCard(t('experts'), t('expertsSub')),
+    ...(await shareCard(locale, t('experts'), t('expertsSub'))),
     description: t('expertsSub'),
     alternates: { languages: alternateLanguages('/experts') },
   };
@@ -56,36 +56,36 @@ async function PageContent({ params, searchParams }: Props) {
   ]);
   const specialty = specialties.some((item) => item.code === requested) ? requested : undefined;
   const list = await getExperts(locale, { specialty });
-  // 不筛选时，排在第一位的名人做首席大版面，照片墙从第二位开始
-  const lead = !specialty && list.items[0] ? await getExpert(locale, list.items[0].id) : null;
+  // 筛选栏始终位于结果之前。仅一人时，切换专长仍在同一位置展示其完整资料。
+  const lead =
+    (!specialty || list.items.length === 1) && list.items[0]
+      ? await getExpert(locale, list.items[0].id)
+      : null;
   const wall = lead ? list.items.slice(1) : list.items;
-  const chip = (active: boolean) => clsx('flag-tag', flagTone(active));
+  const chip = (active: boolean) =>
+    clsx(
+      'flag-tag min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+      flagTone(active),
+    );
 
   return (
     <>
-      <PageHeader title={tp('experts')} en="Hall of Fame" subtitle={tp('expertsSub')} />
+      <PageHeader
+        title={tp('experts')}
+        captionSlot="experts.hall_of_fame"
+        en="Hall of Fame"
+        subtitle={tp('expertsSub')}
+        tone="navy"
+      />
 
-      {lead && (
-        <Reveal as="section" className="container-content py-12 md:py-16">
-          <ExpertProfile
-            expert={lead}
-            action={
-              <Link href={`/experts/${lead.id}`} className="link-yard">
-                {t('viewProfile')}
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            }
-          />
-        </Reveal>
-      )}
-
-      <section className="bg-surface py-12 md:py-16">
-        <div className="container-content">
-          <SectionTitle title={t('wallTitle')} en="The wall" />
+      <section className="py-12 md:py-16">
+        <div className="container-content [overflow-wrap:anywhere]">
+          <SectionTitle title={t('wallTitle')} captionSlot="experts.the_wall" en="The wall" />
           {specialties.length > 0 && (
-            <nav aria-label={t('specialties')} className="mb-10 flex flex-wrap gap-2">
+            <nav aria-label={t('specialties')} className="mb-8 flex flex-wrap gap-2">
               <Link
                 href="/experts"
+                scroll={false}
                 aria-current={!specialty ? 'page' : undefined}
                 className={chip(!specialty)}
               >
@@ -94,6 +94,7 @@ async function PageContent({ params, searchParams }: Props) {
               {specialties.map((item) => (
                 <Link
                   key={item.code}
+                  scroll={false}
                   href={{ pathname: '/experts', query: { specialty: item.code } }}
                   aria-current={specialty === item.code ? 'page' : undefined}
                   className={chip(specialty === item.code)}
@@ -103,9 +104,25 @@ async function PageContent({ params, searchParams }: Props) {
               ))}
             </nav>
           )}
-          {wall.length === 0 ? (
-            <p className="py-10 text-center text-muted">{t('empty')}</p>
-          ) : (
+          {lead && (
+            <Reveal as="section" className="mb-12 last:mb-0">
+              <ExpertProfile
+                expert={lead}
+                action={
+                  <Link href={`/experts/${lead.id}`} className="link-yard">
+                    {t('viewProfile')}
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                }
+              />
+            </Reveal>
+          )}
+          {list.items.length === 0 && (
+            <p role="status" className="py-10 text-center text-muted">
+              {t(specialty ? 'empty' : 'emptyAll')}
+            </p>
+          )}
+          {wall.length > 0 && (
             <Reveal
               as="ul"
               className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-3 lg:grid-cols-4"
@@ -122,7 +139,11 @@ async function PageContent({ params, searchParams }: Props) {
 
       {distribution.points.length > 0 && (
         <section className="container-content py-12 md:py-16">
-          <SectionTitle title={t('mapTitle')} en="Around the world" />
+          <SectionTitle
+            title={t('mapTitle')}
+            captionSlot="experts.around_the_world"
+            en="Around the world"
+          />
           <WorldMap points={distribution.points} />
           <p className="mt-4 text-sm text-muted">
             {t('mapStats', {

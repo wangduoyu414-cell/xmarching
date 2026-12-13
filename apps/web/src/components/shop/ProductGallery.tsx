@@ -3,12 +3,13 @@
 import { clsx } from 'clsx';
 import { useState } from 'react';
 import type { Image } from '@/lib/types';
+import { ProductImagePlaceholder } from './ProductImagePlaceholder';
 
 /** 商品图：大图 + 缩略图，点缩略图换大图 */
 export function ProductGallery({ images, name }: { images: Image[]; name: string }) {
   const [index, setIndex] = useState(0);
   const current = images[index] ?? images[0];
-  if (!current) return <div className="aspect-square bg-surface" />;
+  if (!current) return <ProductImagePlaceholder compact />;
   return (
     <div>
       <div className="aspect-square overflow-hidden card">

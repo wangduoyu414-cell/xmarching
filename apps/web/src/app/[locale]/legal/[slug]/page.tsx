@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   ]);
   return {
     title: page?.title || t(key),
-    ...shareCard(page?.title || t(key)),
+    ...(await shareCard(locale, page?.title || t(key))),
     alternates: { languages: alternateLanguages(`/legal/${slug}`) },
   };
 }

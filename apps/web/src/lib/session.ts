@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLocale } from 'next-intl';
 import { useCallback, useSyncExternalStore } from 'react';
 import { getCaptchaTicket } from './captcha';
@@ -9,32 +9,38 @@ import { api, call, isUnauthenticated, type Country, type Me } from './client';
  * 没有标记的访客不再每个页面都请求一次 /me（必然 401）。
  */
 const HINT_KEY = 'xm_signed_in';
+// 已登录账号切换时，'1' 不变。另发一次性版本号，不在本地存账号或凭证。
+const REVISION_KEY = 'xm_session_revision';
 const listeners = new Set<() => void>();
+let memoryHint = '';
 
-function readHint(): boolean {
+function readHint(): string {
   try {
-    return localStorage.getItem(HINT_KEY) === '1';
+    if (localStorage.getItem(HINT_KEY) !== '1') return '';
+    return localStorage.getItem(REVISION_KEY) || '1';
   } catch {
-    return false;
+    return memoryHint;
   }
 }
 
 function subscribeHint(listener: () => void) {
   listeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === HINT_KEY) listener();
-  };
-  window.addEventListener('storage', onStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener('storage', onStorage);
   };
 }
 
-function setSignedInHint(on: boolean) {
+function setSignedInHint(on: boolean, explicit = false) {
+  memoryHint = on
+    ? explicit
+      ? crypto.getRandomValues(new Uint32Array(4)).join('-')
+      : readHint() || '1'
+    : '';
   try {
+    if (explicit && on) localStorage.setItem(REVISION_KEY, memoryHint);
     if (on) localStorage.setItem(HINT_KEY, '1');
     else localStorage.removeItem(HINT_KEY);
+    if (explicit && !on) localStorage.removeItem(REVISION_KEY);
   } catch {
     // 存不了也不影响登录本身
   }
@@ -43,21 +49,59 @@ function setSignedInHint(on: boolean) {
 
 export const ME_KEY = ['me'] as const;
 
-async function fetchMe(queryClient: ReturnType<typeof useQueryClient>): Promise<Me | null> {
+function clearPersonalQueries(client: QueryClient) {
+  client.removeQueries({
+    predicate: (q) => q.queryKey[0] !== ME_KEY[0] && q.queryKey[0] !== 'countries',
+  });
+}
+
+function replaceSession(client: QueryClient, me: Me | null) {
+  void client.cancelQueries({ queryKey: ME_KEY, exact: true });
+  clearPersonalQueries(client);
+  client.setQueryData(ME_KEY, me);
+}
+
+/** 每个页面只监听一次。其他标签换号时先撤掉旧身份，再用当前 Cookie 获取新身份。 */
+export function watchSession(client: QueryClient) {
+  let previous = readHint();
+  const unsubscribe = subscribeHint(() => {
+    previous = readHint();
+  });
+  const sync = () => {
+    const next = readHint();
+    if (previous === next) return;
+    previous = next;
+    if (next) {
+      clearPersonalQueries(client);
+      void client.resetQueries({ queryKey: ME_KEY, exact: true });
+    } else replaceSession(client, null);
+    listeners.forEach((listener) => listener());
+  };
+  const storage = (event: StorageEvent) => {
+    if (event.key === null || event.key === HINT_KEY || event.key === REVISION_KEY) sync();
+  };
+  window.addEventListener('storage', storage);
+  window.addEventListener('pageshow', sync);
+  return () => {
+    unsubscribe();
+    window.removeEventListener('storage', storage);
+    window.removeEventListener('pageshow', sync);
+  };
+}
+
+async function fetchMe(queryClient: QueryClient, signal: AbortSignal): Promise<Me | null> {
+  const version = readHint();
   try {
-    const me = await call(() => api.GET('/api/v1/me'));
+    const me = await call(() => api.GET('/api/v1/me', { signal, cache: 'no-store' }));
+    signal.throwIfAborted();
+    if (version !== readHint()) throw new Error('Session changed');
     const previous = queryClient.getQueryData<Me | null>(ME_KEY);
-    if (previous?.id !== me.id)
-      queryClient.removeQueries({
-        predicate: (q) => q.queryKey[0] !== ME_KEY[0] && q.queryKey[0] !== 'countries',
-      });
+    if (previous?.id !== me.id) clearPersonalQueries(queryClient);
     setSignedInHint(true);
     return me;
   } catch (error) {
-    if (isUnauthenticated(error)) {
-      queryClient.removeQueries({
-        predicate: (q) => q.queryKey[0] !== ME_KEY[0] && q.queryKey[0] !== 'countries',
-      });
+    if (!signal.aborted && version === readHint() && isUnauthenticated(error)) {
+      clearPersonalQueries(queryClient);
       setSignedInHint(false);
       return null;
     }
@@ -69,17 +113,26 @@ async function fetchMe(queryClient: ReturnType<typeof useQueryClient>): Promise<
  * 当前用户，未登录为 null。
  * required：需要登录的页面不看本地标记，一定向后端确认一次。
  */
-export function useMe({ required = false }: { required?: boolean } = {}) {
+export function useMe({
+  required = false,
+  verifyOnFocus = false,
+}: { required?: boolean; verifyOnFocus?: boolean } = {}) {
   const queryClient = useQueryClient();
-  const hinted = useSyncExternalStore(subscribeHint, readHint, () => false);
+  const hinted = !!useSyncExternalStore(subscribeHint, readHint, () => '');
+  const enabled = hinted || required;
   const query = useQuery({
     queryKey: ME_KEY,
-    queryFn: () => fetchMe(queryClient),
-    enabled: hinted || required,
-    staleTime: 60_000,
+    queryFn: ({ signal }) => fetchMe(queryClient, signal),
+    enabled,
+    staleTime: required && !hinted ? 0 : 60_000,
+    refetchOnWindowFocus: verifyOnFocus ? 'always' : false,
     retry: false,
   });
-  return { me: query.data ?? null, loading: query.isLoading, refetch: query.refetch };
+  return {
+    me: enabled && query.isSuccess && !(verifyOnFocus && query.isFetching) ? query.data : null,
+    loading: enabled && query.isLoading,
+    refetch: query.refetch,
+  };
 }
 
 export function useSession() {
@@ -87,22 +140,16 @@ export function useSession() {
 
   const signedIn = useCallback(
     (me: Me) => {
-      queryClient.removeQueries({
-        predicate: (q) => q.queryKey[0] !== ME_KEY[0] && q.queryKey[0] !== 'countries',
-      });
-      queryClient.setQueryData(ME_KEY, me);
-      setSignedInHint(true);
+      replaceSession(queryClient, me);
+      setSignedInHint(true, true);
     },
     [queryClient],
   );
 
   /** 退出、换绑、注销后：清掉本地登录状态和个人数据缓存 */
   const signedOut = useCallback(() => {
-    setSignedInHint(false);
-    queryClient.setQueryData(ME_KEY, null);
-    queryClient.removeQueries({
-      predicate: (query) => query.queryKey[0] !== ME_KEY[0] && query.queryKey[0] !== 'countries',
-    });
+    replaceSession(queryClient, null);
+    setSignedInHint(false, true);
   }, [queryClient]);
 
   const logout = useCallback(async () => {

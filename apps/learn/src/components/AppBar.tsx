@@ -18,25 +18,31 @@ export function AppBar({
 }) {
   const router = useRouter();
   return (
-    <header className="sticky top-0 z-30 flex h-12 items-center gap-1 border-b border-line bg-white/95 px-2 backdrop-blur lg:top-16 lg:bg-paper/95">
+    <header className="sticky top-0 z-30 flex h-12 items-center gap-1 border-b border-line bg-white/95 px-2 backdrop-blur before:absolute before:-bottom-px before:left-0 before:h-[2px] before:w-12 before:bg-teng lg:top-16 lg:bg-paper/95">
       {back ? (
         <button
           type="button"
           aria-label="返回"
           onClick={() => (window.history.length > 1 ? router.back() : router.push(back))}
-          className="grid size-11 place-items-center text-navy"
+          className="group grid size-11 shrink-0 place-items-center rounded-btn text-navy transition-colors hover:bg-navy/5 active:bg-navy/10"
         >
-          <ChevronLeft aria-hidden="true" className="size-6" />
+          <ChevronLeft
+            aria-hidden="true"
+            className="size-6 motion-safe:transition-transform motion-safe:group-hover:-translate-x-0.5"
+          />
         </button>
       ) : (
-        <span className="w-2" />
+        <span
+          aria-hidden="true"
+          className="ml-2 mr-1.5 h-3 w-4 shrink-0 bg-zhu [clip-path:polygon(0_0,100%_0,75%_50%,100%_100%,0_100%)]"
+        />
       )}
       <h1 className="title min-w-0 flex-1 truncate text-[1.0625rem]">{title}</h1>
       {right}
       {!back && (
         <a
           href={siteHref('/')}
-          className="ml-1 inline-flex items-center gap-0.5 rounded-[3px] border border-line bg-surface/70 px-2 py-1 text-xs font-medium text-navy lg:hidden"
+          className="ml-1 inline-flex h-11 shrink-0 items-center gap-0.5 px-2 text-xs font-semibold text-navy lg:hidden"
         >
           官网
           <ArrowUpRight aria-hidden="true" className="size-3" />
@@ -46,18 +52,19 @@ export function AppBar({
   );
 }
 
-/** 学堂字标：XMarching + 学堂，左边一面小队旗 */
+/** 学堂字标与官网共用 */
 export function Wordmark() {
   return (
-    <Link href="/" className="flex items-center gap-2" aria-label="XMarching 学堂首页">
-      <svg aria-hidden="true" viewBox="0 0 22 16" className="h-4 w-[1.375rem]">
-        <path d="M1 1h20l-5 7 5 7H1z" fill="var(--color-navy)" />
-        <path d="M3 13.5h12.5" stroke="var(--color-teng)" strokeWidth="1.5" />
-      </svg>
-      <span className="font-num text-[1.0625rem] font-semibold tracking-wide text-navy">
-        XMarching
+    <Link
+      href="/"
+      className="flex min-h-11 items-center gap-2 whitespace-nowrap"
+      aria-label="XMarching 学堂首页"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- 官网静态字标 */}
+      <img src="/brand/logo.png" alt="" width={720} height={247} className="h-7 w-auto" />
+      <span className="title border-l border-teng-deep/60 pl-2 text-base leading-5 tracking-widest text-navy">
+        学堂
       </span>
-      <span className="title text-[1.0625rem] text-navy">学堂</span>
     </Link>
   );
 }

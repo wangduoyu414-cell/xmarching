@@ -222,7 +222,13 @@ export class WorkSeasonDto {
   @ApiProperty({ type: 'integer' }) year!: number;
   @ApiProperty() name!: string;
 }
+export class PublicShowRefDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: ImageDto, nullable: true }) cover!: ImageDto | null;
+}
 export class WorkCardDto extends I18nInfoDto {
+  @ApiPropertyOptional({ type: PublicShowRefDto }) show?: PublicShowRefDto;
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty({ type: ImageDto, nullable: true }) cover!: ImageDto | null;
@@ -261,6 +267,7 @@ export class TeamResultEventDto extends WorkEventDto {
   @ApiProperty({ type: String, format: 'date-time' }) startAt!: Date;
 }
 export class TeamResultDto {
+  @ApiPropertyOptional({ type: PublicShowRefDto }) show?: PublicShowRefDto;
   @ApiProperty({ type: TeamResultEventDto }) event!: TeamResultEventDto;
   @ApiProperty({ type: String, nullable: true }) division!: string | null;
   @ApiProperty({ type: 'integer' }) place!: number;

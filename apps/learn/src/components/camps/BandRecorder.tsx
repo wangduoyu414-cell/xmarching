@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { alignmentOffset } from '@/lib/alignment';
 import { scheduleClicks } from '@/lib/audio-capture';
 import { detectOnsets } from '@/lib/rhythm';
+import { useSessionPause } from '@/lib/session';
 
 type Take = { file: File; offset: number | null; url: string; buffer?: AudioBuffer; part: string };
 type Props = {
@@ -32,6 +33,7 @@ export function BandRecorder({ bpm, maxSeconds, confirmed, uploading, submit }: 
   const audio = useRef<HTMLAudioElement>(null);
   const beat = 60 / (bpm ?? 80);
   const timeLimit = Math.min(120, maxSeconds);
+  useSessionPause(() => stop.current?.(true));
   useEffect(() => {
     const leave = () => stop.current?.(true);
     const visibility = () => {

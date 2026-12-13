@@ -1,3 +1,4 @@
+import { websiteReader } from '@/i18n/website-reader';
 import { PageSkeleton } from '@/components/brand/PageSkeleton';
 import { clsx } from 'clsx';
 import { Download } from 'lucide-react';
@@ -56,7 +57,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     requestedYear(await searchParams) ?? (await getSite(locale)).currentSeason?.year ?? 2026;
   return {
     title: t('season', { year }),
-    ...shareCard(t('season', { year }), t('seasonSub')),
+    ...(await shareCard(locale, t('season', { year }), t('seasonSub'))),
     description: t('seasonSub'),
     alternates: { languages: alternateLanguages('/season') },
   };
@@ -91,7 +92,16 @@ async function PageContent({ params, searchParams }: Props) {
   if (!season) {
     if (year) notFound();
     const current = site.currentSeason?.year ?? 2026;
-    return <ComingSoon title={tp('season', { year: current })} en={`Season ${current}`} />;
+    return (
+      <ComingSoon
+        title={tp('season', { year: current })}
+        en={websiteReader(await getTranslations({ locale })).text(
+          'captions.season.title',
+          `Season ${current}`,
+          { year: String(current) },
+        )}
+      />
+    );
   }
   // 往届切换时保留年份；当前赛季不带年份，地址和导航一致
   const linkYear = season.isCurrent ? undefined : season.year;
@@ -120,24 +130,39 @@ async function PageContent({ params, searchParams }: Props) {
   return (
     <>
       {season.year === 2026 ? (
-        <header className="bg-card text-navy">
-          <div className="container-content grid items-center gap-6 py-8 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-10 md:py-12">
-            <div>
-              <p className="font-num font-semibold tracking-[0.25em] text-faint">
+        <header className="season-mast">
+          <div className="container-content grid items-center gap-4 py-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-10 md:py-12">
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <p className="edition-kicker font-num font-semibold tracking-[0.25em]">
+                <span aria-hidden="true" className="march-flags" />
                 SEASON {season.year}
               </p>
-              <h1 className="mt-3 font-serif text-4xl font-bold md:text-5xl">{season.name}</h1>
-              <p className="mt-5 max-w-prose text-muted">{tp('seasonSub')}</p>
+              <h1 className="mt-2 font-serif text-[clamp(1.75rem,8.2vw,2rem)] font-bold leading-tight md:mt-3 md:text-5xl">
+                {season.name.split(/^(\d{4}\s+)/u).map((part, index) => (
+                  <span
+                    key={index}
+                    className={index === 2 ? 'inline-block max-w-full text-balance' : undefined}
+                  >
+                    {part}
+                  </span>
+                ))}
+              </h1>
+              <p className="edition-deck mt-2.5 max-w-prose md:mt-5">{tp('seasonSub')}</p>
             </div>
             <SeasonPoster />
           </div>
-          <div aria-hidden="true" className="yard-ruler h-2.5" />
+          <div aria-hidden="true" className="yard-ruler-light h-2.5" />
         </header>
       ) : (
         <PageHeader
+          tone="navy"
           kicker={`SEASON ${season.year}`}
           title={season.name}
-          en={`Season ${season.year}`}
+          en={websiteReader(await getTranslations({ locale })).text(
+            'captions.season.title',
+            `Season ${season.year}`,
+            { year: String(season.year) },
+          )}
           subtitle={tp('seasonSub')}
         />
       )}
@@ -177,7 +202,7 @@ async function PageContent({ params, searchParams }: Props) {
           </nav>
         </div>
       )}
-      <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
+      <div className="container-content grid gap-10 py-5 md:py-16 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
         <div className="min-w-0">
           {season.planning && (
             <section className="card mb-8 p-5">
@@ -188,7 +213,7 @@ async function PageContent({ params, searchParams }: Props) {
               <p className="mt-1.5 text-sm leading-relaxed text-muted">{t('planningNote')}</p>
             </section>
           )}
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-4 md:mb-8">
             {(alliance.length > 0 && global.length > 0) || scope !== 'all' ? (
               <nav aria-label={t('filterLabel')} className="flex flex-wrap gap-2">
                 {filters.map((item) => (
@@ -248,7 +273,11 @@ async function PageContent({ params, searchParams }: Props) {
           <p className="mt-6 text-xs text-muted">{t('fxNote')}</p>
           {news && news.items.length > 0 && (
             <section className="mt-14">
-              <SectionTitle title={t('seasonNews')} en="Season news" />
+              <SectionTitle
+                title={t('seasonNews')}
+                captionSlot="season.season_news"
+                en="Season news"
+              />
               <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                 {news.items.map((article) => (
                   <li key={article.id}>

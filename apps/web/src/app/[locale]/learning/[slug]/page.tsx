@@ -30,12 +30,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: article.seo.title || article.title,
     description: article.seo.description || article.summary || undefined,
     alternates: { languages },
-    ...shareCard(
+    ...(await shareCard(
+      locale,
       article.seo.title || article.title,
       article.seo.description || article.summary || undefined,
       article.cover?.url,
       'article',
-    ),
+    )),
     // 回落到其他语言的内容不让搜索引擎重复收录
     robots: article.isFallback ? { index: false } : undefined,
   };
@@ -48,13 +49,13 @@ export default async function ArticlePage({ params, searchParams }: Props) {
   setRequestLocale(locale);
   const [article, site] = await Promise.all([getArticle(locale, slug), getSite(locale)]);
   if (!article) notFound();
-  const sceneCs = await getCustomerServices(locale, 'COURSE', article.id);
+  const sceneCs = article.activity ? await getCustomerServices(locale, 'TRAINING', article.id) : [];
   return (
     <>
       <ArticleView
         article={article}
         site={site}
-        listQuery={activityListQuery(query.category, query.page)}
+        listQuery={activityListQuery(query.category, query.page, article.category.channel)}
       />
       {sceneCs.some((c) => Boolean(c.contactUrl)) && (
         <div className="container-content mt-6">

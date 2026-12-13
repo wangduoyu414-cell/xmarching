@@ -4,8 +4,11 @@ import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Bell, BellRing, CalendarPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { DropdownMenu } from 'radix-ui';
+import { useEffect, useState } from 'react';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
+import { localPath } from '@/i18n/href';
+import { publicResultPath } from '@/lib/archive';
 import { googleCalendarUrl, icsFile, type CalendarEntry } from '@/lib/calendar';
 import { api, call } from '@/lib/client';
 import { useMe } from '@/lib/session';
@@ -13,6 +16,26 @@ import { useErrorText } from '../account/errors';
 
 export const followKey = (eventId: string, userId: string | null) =>
   ['event-follow', eventId, userId] as const;
+
+export function watchLegacyResults(slug: string, replace: (href: string) => void) {
+  const migrate = () => {
+    const { pathname, hash } = window.location;
+    const path = localPath(pathname);
+    if (path !== `/events/${slug}` || hash !== '#results') return;
+    const href = publicResultPath(path + hash);
+    if (href) replace(href);
+  };
+  migrate();
+  window.addEventListener('hashchange', migrate);
+  return () => window.removeEventListener('hashchange', migrate);
+}
+
+/** 旧版成绩书签只有浏览器能读到。仅在已公布成绩的赛事详情挂载。 */
+export function LegacyResultsRedirect({ slug }: { slug: string }) {
+  const router = useRouter();
+  useEffect(() => watchLegacyResults(slug, (href) => router.replace(href)), [router, slug]);
+  return null;
+}
 
 /** Keep the registration number out of the shareable event URL. */
 export function RegistrationReturn({ eventId }: { eventId: string }) {
@@ -115,29 +138,31 @@ export function AddToCalendar({ entry, fileName }: { entry: CalendarEntry; fileN
     link.click();
     URL.revokeObjectURL(url);
   };
+  const itemClass =
+    'flex min-h-11 cursor-pointer items-center rounded-btn px-3 py-2 text-left text-sm text-navy outline-none [overflow-wrap:anywhere] data-[highlighted]:bg-surface';
   return (
-    <details className="relative">
-      <summary className="btn btn-sm btn-ghost cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger className="btn btn-sm btn-ghost">
         <CalendarPlus className="size-4" aria-hidden="true" />
         {t('addToCalendar')}
-      </summary>
-      <div className="card absolute left-0 z-20 mt-1 w-56 p-1.5 shadow-lift">
-        <button
-          type="button"
-          onClick={download}
-          className="block w-full rounded-btn px-3 py-2 text-left text-sm text-navy hover:bg-surface"
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="start"
+          sideOffset={4}
+          collisionPadding={12}
+          className="card z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] w-56 max-w-[calc(100vw-24px)] overflow-y-auto p-1.5 shadow-lift"
         >
-          {t('calendarIcs')}
-        </button>
-        <a
-          href={googleCalendarUrl(entry)}
-          target="_blank"
-          rel="noreferrer"
-          className="block rounded-btn px-3 py-2 text-sm text-navy hover:bg-surface"
-        >
-          {t('calendarGoogle')}
-        </a>
-      </div>
-    </details>
+          <DropdownMenu.Item onSelect={download} className={itemClass}>
+            {t('calendarIcs')}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item asChild className={itemClass}>
+            <a href={googleCalendarUrl(entry)} target="_blank" rel="noreferrer">
+              {t('calendarGoogle')}
+            </a>
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

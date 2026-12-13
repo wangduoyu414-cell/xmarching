@@ -1,3 +1,4 @@
+import { websiteReader } from '@/i18n/website-reader';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
@@ -53,15 +54,16 @@ export function SiteFooter({
 }) {
   const t = useTranslations('footer');
   const nav = useTranslations('nav');
+  const local = websiteReader(t);
   const tools = useTranslations('accountTools');
   const year = site.currentSeason?.year ?? 2026;
   const qr = services.find((item) => item.wechatQr)?.wechatQr ?? null;
   const links = [
     { href: '/season', label: t('seasonRegistration', { year }) },
-    { href: '/learning', label: nav('academy') },
-    { href: '/community', label: nav('community') },
-    { href: '/experts', label: nav('experts') },
-    { href: '/education', label: nav('education') },
+    { href: '/learning', label: local.text('quick.academy', nav('academy')) },
+    { href: '/community', label: local.text('quick.community', nav('community')) },
+    { href: '/experts', label: local.text('quick.experts', nav('experts')) },
+    { href: '/education', label: local.text('quick.education', nav('education')) },
     { href: '/shop', label: t('shop') },
     { href: '/about/join', label: t('join') },
     ...(site.features.newsletter ? [{ href: '/newsletter', label: tools('newsletter') }] : []),
@@ -72,12 +74,12 @@ export function SiteFooter({
       <Parade />
       <div className="container-content grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto]">
         <div>
-          <Logo tone="light" className="h-9" />
+          <Logo position="footer" tone="light" className="h-9" />
           <p
             lang="en"
             className="mt-3 font-num text-xs font-semibold uppercase tracking-[0.18em] text-teng"
           >
-            XMarching Arts International
+            {local.text('brandLine', 'XMarching Arts International')}
           </p>
           <p className="mt-4 max-w-sm text-sm leading-relaxed">{t('intro')}</p>
           <SocialAccounts accounts={site.social} dark />

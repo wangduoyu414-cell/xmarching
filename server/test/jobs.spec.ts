@@ -49,6 +49,29 @@ describe('P0 active job handlers', () => {
     const jobs = new Jobs(env, {} as Db, {} as Providers, {} as TaggedCache, redis);
     await jobs.process({ name: 'revalidate.web', data: { tags: ['site'] } } as Job);
     expect(calls).toEqual([{ tags: ['site'], secret: env.get('REVALIDATE_SECRET') }]);
+    const invalidate = jest.fn().mockResolvedValue(undefined);
+    const publisher = new Jobs(
+      env,
+      {} as Db,
+      {} as Providers,
+      { invalidate } as unknown as TaggedCache,
+      redis,
+    );
+    const add = jest.fn().mockResolvedValue({});
+    Object.assign(publisher, { queue: { add } });
+    const tags = ['website:zh-CN'];
+    await publisher.revalidate(tags, { immediate: true });
+    expect(invalidate).toHaveBeenCalledWith(tags);
+    expect(calls[1]).toEqual({ tags, secret: env.get('REVALIDATE_SECRET') });
+    expect(add).not.toHaveBeenCalled();
+    server!.removeAllListeners('request');
+    server!.on('request', (_req, res) => res.writeHead(503).end());
+    await publisher.revalidate(tags, { immediate: true });
+    expect(add).toHaveBeenCalledWith(
+      'revalidate.web',
+      { tags },
+      expect.objectContaining({ attempts: 4 }),
+    );
   });
   test('notify.deliver records provider success and skips an already sent delivery', async () => {
     Object.assign(process.env, testEnv());

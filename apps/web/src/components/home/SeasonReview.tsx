@@ -9,7 +9,7 @@ import { WorkTile } from '../review/WorkTile';
 import { SectionTitle } from '../ui/SectionTitle';
 
 /**
- * 赛季回顾：白底，节目和投票卡片用细线分层。精选节目 + 当前投票 + 人气榜，前三名用藤黄名次牌。
+ * 赛季回顾：球场绿色衬托节目，投票和人气榜用浅色纸面。前三名用藤黄名次牌。
  * 没有数据时整块不显示。
  */
 export function SeasonReview({
@@ -26,11 +26,13 @@ export function SeasonReview({
   if (featuredWorks.length === 0 && !hasSidebar) return null;
 
   return (
-    <section className="relative overflow-hidden bg-card py-16 md:py-20">
+    <section className="edition-review relative overflow-hidden py-16 md:py-20">
       <Reveal className="container-content relative">
         <SectionTitle
           title={t('reviewTitle')}
+          captionSlot="home.season_review"
           en="Season Review"
+          tone="light"
           action={
             <Link href="/review" className="link-yard">
               {t('reviewAll')}
@@ -46,7 +48,7 @@ export function SeasonReview({
             <ul className="grid gap-6 sm:grid-cols-2">
               {featuredWorks.map((work) => (
                 <li key={work.id}>
-                  <WorkTile work={work} tone="light" />
+                  <WorkTile work={work} tone="dark" />
                 </li>
               ))}
             </ul>

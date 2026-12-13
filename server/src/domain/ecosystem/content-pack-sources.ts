@@ -1,6 +1,6 @@
 import { resultPublication } from '../registrations/publication';
 import { resolveText } from '../../common/i18n';
-import { GraphAccess, GraphTx } from './graph-access';
+import { creditPrivacy, GraphAccess, GraphTx } from './graph-access';
 import { ContentPresentation } from '../content/presentation';
 import { ContentPackPublicItemDto, ParticipationCardDto } from './season.dto';
 import { ResumeItemDto } from './graph.dto';
@@ -124,11 +124,15 @@ export async function contentPackSources(
       where: { id: { in: credits.map((c) => c.subjectId).filter((id): id is string => !!id) } },
     });
     const visible = new Map<string, boolean>();
+    const canShow = await creditPrivacy(
+      tx,
+      credits.map((c) => c.id),
+    );
     for (const person of people) visible.set(person.id, await graph.personPublic(tx, person));
     for (const c of credits) {
       const person = people.find((p) => p.id === c.subjectId),
         show = shows.find((s) => s.id === c.showId);
-      if (!person || !show || !visible.get(person.id)) continue;
+      if (!person || !show || !visible.get(person.id) || !canShow(person.userId, c.id)) continue;
       items.push({
         type: 'CREDIT',
         targetId: c.id,
@@ -174,7 +178,11 @@ export async function eventShows(tx: GraphTx, eventId: string) {
     },
     select: { id: true },
   });
-  return shows.filter((s) => teams.some((t) => t.id === s.teamId));
+  return shows.filter(
+    (s) =>
+      teams.some((t) => t.id === s.teamId) &&
+      authorizedLinks.some((link) => link.showId === s.id && link.teamId === s.teamId),
+  );
 }
 /** A card is evidence-backed, not proof that every current member attended. */
 export async function participationView(
@@ -208,7 +216,7 @@ export async function participationView(
     locales = await tx.locale.findMany(),
     text = (v: unknown) => resolveText(v, lang, locales).value;
   const result = await tx.eventResult.findFirst({
-    where: { eventId: card.eventId, teamId: card.teamId, published: true },
+    where: { eventId: card.eventId, teamId: card.teamId, showId: card.showId, published: true },
     orderBy: [{ sort: 'asc' }, { id: 'asc' }],
   });
   return {

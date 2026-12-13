@@ -36,7 +36,12 @@ export default async function CommunityRulesPage({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={t('title')} en="Governance" subtitle={t('sub')} />
+      <PageHeader
+        title={t('title')}
+        captionSlot="community_rules.governance"
+        en="Governance"
+        subtitle={t('sub')}
+      />
       <div className="container-content py-10 md:py-14">
         <nav className="flex flex-wrap gap-2">
           <a href="#community-rules" className="btn btn-navy btn-sm">
@@ -50,7 +55,11 @@ export default async function CommunityRulesPage({ params }: Props) {
         </nav>
 
         <section id="community-rules" className="mt-10 max-w-3xl scroll-mt-24">
-          <SectionTitle title={rulesPage?.title || t('rulesTab')} en="Community Rules" />
+          <SectionTitle
+            title={rulesPage?.title || t('rulesTab')}
+            captionSlot="community_rules.community_rules"
+            en="Community Rules"
+          />
           {rulesPage ? (
             <div className="card p-6">
               <p className="mb-4 text-xs text-muted">
@@ -68,6 +77,7 @@ export default async function CommunityRulesPage({ params }: Props) {
         <section id="quarterly-governance" className="mt-14 max-w-3xl scroll-mt-24">
           <SectionTitle
             title={governancePage?.title || t('governanceTab')}
+            captionSlot="community_rules.governance_report"
             en="Governance Report"
           />
           {governancePage ? (

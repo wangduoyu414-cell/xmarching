@@ -1,3 +1,4 @@
+import { WebsiteImage } from '@/components/ui/WebsiteImage';
 import { SponsorBadge } from '@xmarching/community-ui';
 import { ArrowRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -77,7 +78,7 @@ export function CourseTable({ catalog }: { catalog: CourseCatalog | null }) {
     return (
       <section id="courses" className="scroll-mt-20 bg-card py-8 md:py-10">
         <div className="container-content">
-          <SectionTitle title={t('coursesTitle')} en="Courses" />
+          <SectionTitle title={t('coursesTitle')} captionSlot="learning.courses" en="Courses" />
           <p className="-mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm leading-relaxed text-muted md:text-base">
             {catalog ? t('coursesComingSoon') : t('coursesUnavailable')}
             <a href={LEARN_COURSES} className="link-yard min-h-11 pt-1.5">
@@ -92,7 +93,7 @@ export function CourseTable({ catalog }: { catalog: CourseCatalog | null }) {
   return (
     <section id="courses" className="scroll-mt-20 bg-card py-10 md:py-14">
       <div className="container-content">
-        <SectionTitle title={t('coursesTitle')} en="Courses" />
+        <SectionTitle title={t('coursesTitle')} captionSlot="learning.courses" en="Courses" />
         <p className="-mt-4 mb-8 max-w-3xl text-sm leading-relaxed text-muted">
           {t('coursesNote')}
         </p>
@@ -113,8 +114,8 @@ export function CourseTable({ catalog }: { catalog: CourseCatalog | null }) {
               >
                 <span className="flex items-center gap-4 px-5 py-4">
                   {TRACK_ART[track.code] && (
-                    // eslint-disable-next-line @next/next/no-img-element -- 静态插画
-                    <img
+                    <WebsiteImage
+                      slotKey={'learning.' + track.code}
                       src={TRACK_ART[track.code]}
                       alt=""
                       loading="lazy"

@@ -52,17 +52,27 @@ export function CampPanel({ campId }: { campId: string }) {
           </p>
           {roster.isPending ? (
             <div className="mt-3 h-10 animate-pulse rounded-[4px] bg-surface" />
+          ) : roster.isError ? (
+            <ErrorState error={roster.error} retry={() => void roster.refetch()} />
           ) : people.length ? (
-            <ul className="mt-3 divide-y divide-line">
-              {people.map((p) => (
-                <li key={p.id} className="flex items-center justify-between py-2 text-sm">
-                  <span className="font-semibold">{p.userName}</span>
-                  <span className="text-muted">
-                    {STATUS[p.status] ?? p.status} · {DATE.format(new Date(p.joinedAt))} 加入
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <details className="mt-3 border-t border-line" open={people.length <= 8}>
+              <summary className="cursor-pointer pt-3 text-sm font-semibold text-navy">
+                营员名单 · {people.length} 人
+              </summary>
+              <ul className="mt-3 max-h-96 divide-y divide-line overflow-auto">
+                {people.map((p) => (
+                  <li
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-1 py-2 text-sm"
+                  >
+                    <span className="font-semibold [overflow-wrap:anywhere]">{p.userName}</span>
+                    <span className="text-muted">
+                      {STATUS[p.status] ?? p.status} · {DATE.format(new Date(p.joinedAt))} 加入
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
           ) : (
             <p className="mt-3 text-sm text-muted">还没有人报名。</p>
           )}

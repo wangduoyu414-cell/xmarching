@@ -3,7 +3,8 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import type { SeasonWinners } from '@/lib/types';
 import { CountryFlag } from '../brand/CountryFlag';
-import { AwardBadge } from './AwardBadge';
+import { ResultSummary } from './ArchiveResult';
+import { ShowLink } from './ShowLink';
 
 /**
  * 本届获奖：按赛事、组别列出获奖队伍，名称前是所属国家或地区的旗帜。
@@ -16,20 +17,20 @@ export function WinnersBoard({
   winners: SeasonWinners;
   tone?: 'light' | 'dark';
 }) {
-  const t = useTranslations('review');
+  const t = useTranslations('event');
+  const archive = useTranslations('archive');
   const format = useFormatter();
   if (!winners.events.length) return null;
   const dark = tone === 'dark';
   return (
-    <div className="grid gap-8 lg:grid-cols-2">
+    <div className="grid items-start gap-8 [overflow-wrap:anywhere] lg:grid-cols-2">
       {winners.events.map((view) => (
         <article key={view.event.id} className={dark ? 'border border-white/15 p-5' : 'card p-5'}>
-          <p
-            className={
-              dark ? 'text-xs tracking-widest text-white/60' : 'text-xs tracking-widest text-muted'
-            }
-          >
-            {format.dateTime(new Date(view.event.startAt), { year: 'numeric', month: 'long' })}
+          <p className={dark ? 'text-sm text-white/80' : 'text-sm text-muted'}>
+            {archive('seasonYear', { year: winners.year })} ·{' '}
+            <time dateTime={view.event.startAt}>
+              {format.dateTime(new Date(view.event.startAt), { dateStyle: 'medium' })}
+            </time>
           </p>
           <h3
             className={
@@ -38,13 +39,16 @@ export function WinnersBoard({
                 : 'mt-1 font-serif text-xl font-bold text-navy'
             }
           >
-            <Link href={`/events/${view.event.slug}/results`} className="hover:underline">
+            <Link
+              href={`/events/${view.event.slug}`}
+              className="inline-flex min-h-11 items-center hover:underline"
+            >
               {view.event.name}
             </Link>
           </h3>
           {view.divisions.map((division, index) => (
             <section key={division.code ?? `d-${index}`} className="mt-4">
-              {view.divisions.length > 1 && (
+              {division.name && (
                 <h4
                   className={
                     dark ? 'mb-2 text-sm text-brass-light' : 'mb-2 text-sm font-semibold text-muted'
@@ -53,33 +57,36 @@ export function WinnersBoard({
                   {division.name}
                 </h4>
               )}
-              <ol className="space-y-2">
+              <ol className={dark ? 'divide-y divide-white/20' : 'divide-y divide-line'}>
                 {division.entries.map((entry) => (
-                  <li key={entry.team.id} className="flex items-center gap-3">
-                    <AwardBadge
-                      award={entry.award ?? (entry.place <= 3 ? undefined : null)}
-                      label={
-                        entry.awardLabel ||
-                        (entry.award ? null : t('placeLabel', { place: entry.place }))
-                      }
-                      className="w-20 justify-center"
-                    />
+                  <li key={entry.team.id} className={dark ? 'py-3 text-white' : 'py-3 text-navy'}>
+                    <ResultSummary result={entry} />
                     <ResultTeamLink
                       team={entry.team}
-                      className={
-                        dark
-                          ? 'flex min-w-0 items-center gap-2 text-white hover:underline'
-                          : 'flex min-w-0 items-center gap-2 font-medium text-navy hover:underline'
-                      }
+                      className="flex min-h-11 w-fit max-w-full items-center gap-2 font-semibold hover:underline"
                     >
                       <CountryFlag code={entry.team.countryCode} />
-                      <span className="truncate">{entry.team.name}</span>
+                      {entry.team.name}
                     </ResultTeamLink>
+                    {entry.team.publicProfile !== false && entry.show && (
+                      <ShowLink show={entry.show} dark={dark} />
+                    )}
                   </li>
                 ))}
               </ol>
             </section>
           ))}
+          <Link
+            href={`/events/${view.event.slug}/results`}
+            className={
+              dark
+                ? 'inline-flex min-h-11 items-center text-sm text-white underline'
+                : 'link-yard min-h-11'
+            }
+          >
+            {t('viewResults')}
+            <span className="sr-only"> · {view.event.name}</span>
+          </Link>
         </article>
       ))}
     </div>

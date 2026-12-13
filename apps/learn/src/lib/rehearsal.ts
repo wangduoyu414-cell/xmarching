@@ -33,6 +33,24 @@ export function counts(seats: Pick<Seat, 'confirmation' | 'intent' | 'attendance
 
 export type RehearsalFilter = 'all' | keyof ReturnType<typeof counts>;
 
+/** 每场各计一次。仅已开始且未取消的场次可以点名，先处理最近一场。 */
+export function rehearsalSummary(
+  sessions: readonly Pick<Rehearsal, 'id' | 'startsAt' | 'cancelled' | 'seats'>[],
+  now: number,
+) {
+  const active = sessions.filter((s) => !s.cancelled);
+  const pending = active
+    .filter((s) => Date.parse(s.startsAt) <= now)
+    .map((s) => ({ id: s.id, start: Date.parse(s.startsAt), count: counts(s.seats).unmarked }))
+    .filter((s) => s.count > 0)
+    .sort((a, b) => b.start - a.start);
+  return {
+    scheduled: active.length,
+    unmarked: pending.reduce((sum, s) => sum + s.count, 0),
+    first: pending[0]?.id,
+  };
+}
+
 /** Shared predicates keep the count and its drill-down roster identical. */
 export function rehearsalRoster<
   T extends Pick<Seat, 'confirmation' | 'intent' | 'attendance' | 'sectionCode'>,

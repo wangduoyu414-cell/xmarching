@@ -1,3 +1,4 @@
+import { ArticleCover } from '@/components/learning/ArticleCover';
 import { CalendarDays, MapPin, Pin } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
@@ -23,17 +24,7 @@ export function ArticleTile({
       href={{ pathname: `/learning/${article.slug}`, query: listQuery }}
       className="group flex h-full flex-col overflow-hidden card transition-shadow hover:shadow-lift"
     >
-      <div className="relative aspect-[2/1] overflow-hidden bg-navy/10">
-        {article.cover && (
-          // eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN
-          <img
-            src={article.cover.url}
-            alt={article.cover.alt}
-            className="absolute inset-0 size-full object-cover transition-transform duration-500 group-hover:scale-105"
-            loading="lazy"
-          />
-        )}
-      </div>
+      <ArticleCover cover={article.cover} placement="tile" />
       <div className="flex flex-1 flex-col p-6">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
           <FlagTag tone={categoryTone(article.category.code)}>{article.category.name}</FlagTag>

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Form, Image, Modal, Space, Tag, Typography } from 'antd';
+import { Alert, App, Button, Form, Modal, Space, Tag, Typography } from 'antd';
 import { ApiError, type Schemas } from '@xmarching/api-types';
 import { call, client } from '../api';
 import { useAuth } from '../auth';
 import { webUrl } from '../config';
 import { openPreview, pickText, useContentLocales } from '../content/content';
-import { ImageUpload } from '../content/ImageUpload';
+import { ImageUpload, PlacementPreview } from '../content/ImageUpload';
 import { TranslationReadiness } from '../content/TranslationReadiness';
 import { revisionTranslationRecord, translationFields } from '../content/translation-readiness';
 import { useApiErrorHandler } from '../errors';
@@ -98,7 +98,7 @@ function Editor({
   const [language, setLanguage] = useState(defaultLocale);
   const [dirty, setDirty] = useState(false);
   const [reviewing, setReviewing] = useState(draft.hasDraft);
-  const [pending, setPending] = useState<'save' | 'apply' | 'discard'>();
+  const [pending, setPending] = useState<'save' | 'apply' | 'discard' | 'preview'>();
   const [uploading, setUploading] = useState(false);
   const [versionConflict, setVersionConflict] = useState(false);
   const busy = !!pending || uploading || loading;
@@ -111,10 +111,17 @@ function Editor({
     void cache.invalidateQueries({ queryKey: ['events'] });
     void cache.invalidateQueries({ queryKey: ['daily-content', 'event'] });
   };
-  const update = async (action: 'save' | 'apply' | 'discard') => {
+  const update = async (action: 'save' | 'apply' | 'discard' | 'preview') => {
     if (!access[action]) return;
     setPending(action);
     try {
+      if (action === 'preview') {
+        await openPreview('event', live.id, language, {
+          eventVersion: draft.eventVersion,
+          draftVersion: draft.draftVersion,
+        });
+        return;
+      }
       if (action === 'save') {
         const fields = eventDraftFields(draft.fields, form.getFieldsValue(true), locales);
         const body = { ...access.versions, fields };
@@ -175,8 +182,8 @@ function Editor({
     if (!dirty) return next();
     modal.confirm({ title: pick(['放弃未保存修改？', 'Discard unsaved changes?']), onOk: next });
   };
-  const cover = draft.cover?.url ? (
-    <Image width={240} src={draft.cover.url} />
+  const cover = draft.cover ? (
+    <PlacementPreview placement="event" value={draft.cover} />
   ) : (
     <span>{pick(['无封面', 'No cover'])}</span>
   );
@@ -246,6 +253,7 @@ function Editor({
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Space wrap>
           {draft.hasDraft && <EventDraftTag />}
+          {live.status === 'ARCHIVED' && <Tag>{pick(['已归档', 'Archived'])}</Tag>}
           {pick(['线上版本', 'Live version'])} {live.version}
           {draft.hasDraft && (
             <span>
@@ -315,12 +323,21 @@ function Editor({
             {pick(['查看官网原文', 'View live event'])}
           </Button>
           {draft.hasDraft && (
-            <Button
-              disabled={busy || dirty || conflict || access.stale}
-              onClick={() => void openPreview('event', live.id, language).catch(errors)}
-            >
-              {pick(['官网预览最新保存稿', 'Preview the latest saved version on site'])}
-            </Button>
+            <>
+              <Button
+                disabled={!access.preview}
+                loading={pending === 'preview'}
+                onClick={() => void update('preview')}
+              >
+                {pick(['官网预览此改稿', 'Preview this revision on site'])}
+              </Button>
+              <Typography.Text type="secondary">
+                {pick([
+                  '预览链接 30 分钟内有效。赛事或改稿更新后，请重新读取并预览。',
+                  'Preview links expire after 30 minutes or when the event or revision changes. Reload to preview again.',
+                ])}
+              </Typography.Text>
+            </>
           )}
         </Space>
         {edit ? (
@@ -347,7 +364,11 @@ function Editor({
             />
             {can('file:content') || can('file:write') ? (
               <Form.Item name="cover" label={pick(['封面', 'Cover'])}>
-                <ImageUpload onBusy={setUploading} />
+                <ImageUpload
+                  placement="event"
+                  savedId={draft.cover?.id ?? null}
+                  onBusy={setUploading}
+                />
               </Form.Item>
             ) : (
               cover

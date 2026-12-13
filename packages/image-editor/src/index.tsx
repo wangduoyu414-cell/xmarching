@@ -1,22 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Cropper, { type Area } from 'react-easy-crop';
 import 'react-easy-crop/react-easy-crop.css';
 import { loadSource, mayAnimate, outputSize, renderCrop, type ImageSource } from './bitmap';
+import { cropHistory, reduceCrop, settleCrop, type Ratio } from './history';
 import { cropCopy } from './messages';
 import './editor.css';
 
 export { isImageFile } from './bitmap';
 export { cropCopy } from './messages';
-type Ratio = 'source' | '1:1' | '4:3' | '3:4' | '16:9' | '9:16';
 export type CropOptions = { ratio?: Ratio; avatar?: boolean; qr?: boolean };
 type Result = { kind: 'original' } | { kind: 'crop'; file: File } | null;
 type Request = { key: number; source: ImageSource; options: CropOptions };
 type Theme = 'admin' | 'web';
 const ratios: Ratio[] = ['source', '1:1', '4:3', '3:4', '16:9', '9:16'];
-const center = { x: 0, y: 0 };
 
 /** Every caller owns its pending edit; leaving the form cancels it without an upload. */
 export function useImageCrop(locale: string, theme: Theme) {
@@ -84,16 +83,36 @@ function CropDialog({
   const shell = useRef<HTMLDialogElement>(null);
   const [bitmap, setBitmap] = useState<Bitmap | null>(null);
   const [error, setError] = useState<'read' | 'export' | null>(null);
-  const [ratio, setRatio] = useState<Ratio>(options.avatar ? '1:1' : (options.ratio ?? 'source'));
-  const [zoom, setZoom] = useState(1);
-  const [crop, setCrop] = useState(center);
-  const [area, setArea] = useState<Area | null>(null);
+  const initialRatio = options.avatar ? '1:1' : (options.ratio ?? 'source');
+  const choices = ratios.includes(initialRatio) ? ratios : [initialRatio, ...ratios];
+  const [history, dispatch] = useReducer(reduceCrop, initialRatio, cropHistory);
+  const {
+    current: { ratio, crop, zoom },
+    past,
+    future,
+  } = settleCrop(history);
+  const [selection, setSelection] = useState<{ ratio: Ratio; area: Area }>();
+  const area = selection?.ratio === ratio ? selection.area : undefined;
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   useEffect(() => {
     const el = shell.current!;
     el.showModal();
-    return () => el.close();
+    // When a history button becomes disabled, browsers can move focus back to the body.
+    const shortcut = (e: KeyboardEvent) => {
+      if (!el.open || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.target !== document.body && !el.contains(e.target as Node)) return;
+      const key = e.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!lock.current) dispatch({ type: key === 'y' || e.shiftKey ? 'redo' : 'undo' });
+    };
+    document.addEventListener('keydown', shortcut, true);
+    return () => {
+      document.removeEventListener('keydown', shortcut, true);
+      el.close();
+    };
   }, []);
   useEffect(() => {
     const abort = new AbortController();
@@ -132,11 +151,7 @@ function CropDialog({
       urls.forEach((url) => URL.revokeObjectURL(url));
     };
   }, [source]);
-  const reset = () => {
-    setCrop(center);
-    setZoom(1);
-    setRatio(options.avatar ? '1:1' : (options.ratio ?? 'source'));
-  };
+  const endSlider = () => dispatch({ type: 'end', source: 'slider' });
   const size = area && outputSize(area);
   const aspect =
     ratio === 'source'
@@ -193,6 +208,7 @@ function CropDialog({
         <div className="xm-crop__preview">
           {bitmap ? (
             <Cropper
+              key={ratio}
               image={bitmap.url}
               crop={crop}
               zoom={zoom}
@@ -203,9 +219,20 @@ function CropDialog({
               cropShape={options.avatar ? 'round' : 'rect'}
               showGrid={!options.avatar}
               disableAutomaticStylesInjection
-              onCropChange={setCrop}
-              onZoomChange={setZoom}
-              onCropAreaChange={(_, a) => setArea(a)}
+              onWheelRequest={() => {
+                // The cropper reports its first wheel movement before onInteractionStart.
+                if (!lock.current) dispatch({ type: 'start', source: 'wheel' });
+                return !lock.current;
+              }}
+              onInteractionStart={({ source }) => dispatch({ type: 'start', source })}
+              onInteractionEnd={({ source }) => dispatch({ type: 'end', source })}
+              onCropChange={(crop) => {
+                if (!lock.current) dispatch({ type: 'change', value: { crop } });
+              }}
+              onZoomChange={(zoom) => {
+                if (!lock.current) dispatch({ type: 'change', value: { zoom } });
+              }}
+              onCropAreaChange={(_, area) => setSelection({ ratio, area })}
               cropperProps={{ 'aria-label': copy.preview, 'aria-describedby': hint, role: 'group' }}
               mediaProps={{ alt: '' }}
               keyboardStep={5}
@@ -224,16 +251,15 @@ function CropDialog({
           <div className="xm-crop__ratios" role="group" aria-label={copy.ratio}>
             <strong>{copy.ratio}</strong>
             <div>
-              {ratios.map((r) => (
+              {choices.map((r) => (
                 <button
                   key={r}
                   type="button"
                   aria-pressed={r === ratio}
                   disabled={!bitmap || busy}
-                  onClick={() => {
-                    setRatio(r);
-                    setCrop(center);
-                  }}
+                  onClick={() =>
+                    dispatch({ type: 'step', value: { ratio: r, crop: { x: 0, y: 0 } } })
+                  }
                 >
                   {r === 'source' ? copy.originalRatio : r}
                 </button>
@@ -252,14 +278,39 @@ function CropDialog({
             value={zoom}
             aria-valuetext={Math.round(zoom * 100) + '%'}
             disabled={!bitmap || busy}
-            onChange={(e) => setZoom(Number(e.target.value))}
+            onChange={(e) => {
+              dispatch({ type: 'start', source: 'slider' });
+              dispatch({ type: 'change', value: { zoom: Number(e.target.value) } });
+            }}
+            onPointerUp={endSlider}
+            onPointerCancel={endSlider}
+            onKeyUp={endSlider}
+            onBlur={endSlider}
           />
           <output>{Math.round(zoom * 100)}%</output>
+        </div>
+        <div className="xm-crop__history">
+          <button
+            type="button"
+            disabled={!bitmap || busy || !past.length}
+            aria-keyshortcuts="Control+z Meta+z"
+            onClick={() => dispatch({ type: 'undo' })}
+          >
+            {copy.undo}
+          </button>
+          <button
+            type="button"
+            disabled={!bitmap || busy || !future.length}
+            aria-keyshortcuts="Control+y Control+Shift+z Meta+Shift+z"
+            onClick={() => dispatch({ type: 'redo' })}
+          >
+            {copy.redo}
+          </button>
           <button
             type="button"
             className="xm-crop__text"
             disabled={!bitmap || busy}
-            onClick={reset}
+            onClick={() => dispatch({ type: 'step', value: cropHistory(initialRatio).current })}
           >
             {copy.reset}
           </button>

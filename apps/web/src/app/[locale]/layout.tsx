@@ -24,6 +24,7 @@ import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';
 import '@fontsource/barlow/700.css';
 import '../globals.css';
+import '../edition.css';
 
 type Props = { children: ReactNode; params: Promise<{ locale: string }> };
 
@@ -41,7 +42,7 @@ export async function generateMetadata({ params }: Omit<Props, 'children'>): Pro
     metadataBase: new URL(SITE_ORIGIN),
     title: { default: t('title'), template: `%s | ${t('title')}` },
     description: t('description'),
-    ...shareCard(t('title'), t('description')),
+    ...(await shareCard(locale, t('title'), t('description'))),
     alternates: { languages: alternateLanguages('/') },
   };
 }

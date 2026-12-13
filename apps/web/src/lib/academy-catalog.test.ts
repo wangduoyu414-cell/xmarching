@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { academyTrialHref, isCatalogReady } from './academy-catalog';
+import { academyTrialHref, formationTrial, isCatalogReady } from './academy-catalog';
 
 describe('官网招生页', () => {
   const course = { slug: 'brass', lessonCount: 4, catalogReady: true };
@@ -23,5 +23,38 @@ describe('官网招生页', () => {
     expect(academyTrialHref([course], { ...trial, courseSlug: 'test' })).toBeUndefined();
     expect(academyTrialHref([course], { ...trial, learnHref: '//example.org' })).toBeUndefined();
     expect(academyTrialHref([course], { ...trial, id: 'l2' })).toBeUndefined();
+  });
+  it('单节队形试练独立验证课件、公开权限和时长，不改变整课招生条件', () => {
+    const lesson = {
+      id: 'drill_1',
+      timelineId: 'score',
+      kind: 'DRILL_3D' as const,
+      title: 'Formation',
+      summary: '',
+      freePreview: true,
+      ready: true,
+      accessAllowed: true,
+      durationSec: 37,
+      completed: false,
+      positionSec: null,
+    };
+    const detail = { accessState: 'LOGIN_REQUIRED' as const, lessons: [lesson] };
+    expect(formationTrial(detail)).toEqual({ href: '/learn/lessons/drill_1', seconds: 37 });
+    expect(formationTrial(null)).toBeUndefined();
+    expect(formationTrial({ ...detail, accessState: 'FEATURE_DISABLED' })).toBeUndefined();
+    for (const override of [
+      { kind: 'VIDEO' as const },
+      { timelineId: null },
+      { id: '../me' },
+      { freePreview: false },
+      { ready: false },
+      { accessAllowed: false },
+      { accessAllowed: undefined },
+      { durationSec: 0 },
+      { durationSec: null },
+      { durationSec: NaN },
+    ]) {
+      expect(formationTrial({ ...detail, lessons: [{ ...lesson, ...override }] })).toBeUndefined();
+    }
   });
 });

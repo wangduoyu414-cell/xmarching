@@ -158,21 +158,15 @@ export class Rankings {
           ),
         );
         const rows = officialRanking(events, visibleResults, teams, officialSortBy);
+        const nameOnlyTeams = new Set(
+          visibleResults
+            .filter((r) => publication(r.eventId, r.teamId) === 'NAME')
+            .map((r) => r.teamId),
+        );
         const entries = await Promise.all(
           rows.map(async ({ team, ...entry }) => ({
             ...entry,
-            team: await this.review.teamRef(
-              {
-                ...team,
-                ...(visibleResults.some(
-                  (r) => r.teamId === team.id && publication(r.eventId, team.id) === 'NAME',
-                )
-                  ? { logoFileId: null }
-                  : {}),
-              },
-              lang,
-              locales,
-            ),
+            team: await this.review.teamRef(team, lang, locales, nameOnlyTeams.has(team.id)),
           })),
         );
         const definition = events

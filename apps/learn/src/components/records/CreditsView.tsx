@@ -15,12 +15,13 @@ import { useConfirm } from '@xmarching/community-ui';
  * 确认后这条署名进入双方的档案和作品集；经需求单成交核验的会标出来。
  */
 export function CreditsView() {
-  const { me, loading } = useMe();
+  const { me, loading, error } = useMe();
   const credits = useQuery({
-    queryKey: ['my-credits'],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/me/credits', { params: { query: { pageSize: 50 } } })),
-    enabled: Boolean(me),
+    queryKey: ['my-credits', me?.id],
+    queryFn: ({ signal }) =>
+      call(() => api.GET('/api/v1/me/credits', { params: { query: { pageSize: 50 } }, signal })),
+    enabled: Boolean(me && !error),
+    gcTime: 0,
   });
   const items = [...(credits.data?.items ?? [])].sort(
     (a, b) => Number(b.status === 'INVITED') - Number(a.status === 'INVITED'),
@@ -30,6 +31,8 @@ export function CreditsView() {
       <AppBar title="署名确认" back="/me" />
       {loading ? (
         <Skeleton />
+      ) : error ? (
+        <ErrorState error={error} />
       ) : !me ? (
         <LoginCard body="登录后确认别人给你的署名。" />
       ) : credits.isPending ? (
@@ -93,7 +96,7 @@ export function CreditsView() {
                     </span>
                   )}
                 </p>
-                {c.status === 'INVITED' && <Decide credit={c} />}
+                {c.status === 'INVITED' && <Decide key={me.id} credit={c} userId={me.id} />}
               </li>
             );
           })}
@@ -105,7 +108,7 @@ export function CreditsView() {
 
 type Action = 'confirm' | 'reject' | 'dispute';
 
-function Decide({ credit }: { credit: Credit }) {
+function Decide({ credit, userId }: { credit: Credit; userId: string }) {
   const confirm = useConfirm();
   const queryClient = useQueryClient();
   const [disputing, setDisputing] = useState(false);
@@ -124,7 +127,10 @@ function Decide({ credit }: { credit: Credit }) {
             : api.POST('/api/v1/credits/{id}/dispute', init),
       );
     },
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['my-credits'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['my-credits', userId] });
+      void queryClient.invalidateQueries({ queryKey: ['resume', userId] });
+    },
   });
   return (
     <div className="mt-2">

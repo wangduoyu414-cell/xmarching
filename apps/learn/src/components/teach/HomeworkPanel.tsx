@@ -12,6 +12,28 @@ import type { WorkScope } from '@/lib/teach';
 import { RowLink } from './TeachHome';
 import { useMe } from '@/lib/session';
 
+export function NewHomeworkLink({
+  scope,
+  desktop = false,
+}: {
+  scope: WorkScope;
+  desktop?: boolean;
+}) {
+  return (
+    <Link
+      href={`/teach/homework/new?${scope.type === 'TEAM' ? 'team' : 'camp'}=${scope.id}`}
+      className={
+        desktop
+          ? 'btn btn-flag btn-flag-light hidden lg:inline-flex'
+          : 'inline-flex h-11 items-center gap-1 text-sm font-semibold text-navy lg:hidden'
+      }
+    >
+      <Plus aria-hidden="true" className="size-4" />
+      布置作业
+    </Link>
+  );
+}
+
 /** 本团（或本营）的作业：进行中的在前；布置新作业 */
 export function HomeworkPanel({ scope }: { scope: WorkScope }) {
   const { me } = useMe();
@@ -25,18 +47,7 @@ export function HomeworkPanel({ scope }: { scope: WorkScope }) {
       Number(b.status === 'OPEN') - Number(a.status === 'OPEN') || b.dueAt.localeCompare(a.dueAt),
   );
   return (
-    <Section
-      title="作业"
-      more={
-        <Link
-          href={`/teach/homework/new?${scope.type === 'TEAM' ? 'team' : 'camp'}=${scope.id}`}
-          className="inline-flex h-9 items-center gap-1 text-sm font-semibold text-navy"
-        >
-          <Plus aria-hidden="true" className="size-4" />
-          布置作业
-        </Link>
-      }
-    >
+    <Section title="作业" more={<NewHomeworkLink scope={scope} />}>
       {homework.isError ? (
         <ErrorState error={homework.error} retry={() => void homework.refetch()} />
       ) : homework.isPending ? (

@@ -17,7 +17,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, id } = await params;
   const campaign = await getVoteCampaign(locale, id);
   return campaign
-    ? { title: campaign.title, ...shareCard(campaign.title, undefined, campaign.cover?.url) }
+    ? {
+        title: campaign.title,
+        ...(await shareCard(locale, campaign.title, undefined, campaign.cover?.url)),
+      }
     : {};
 }
 

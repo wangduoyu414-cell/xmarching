@@ -2,11 +2,12 @@ import { PageSkeleton } from '@/components/brand/PageSkeleton';
 import { Suspense } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import type { EventCard, PartnerItem } from '@/lib/types';
+import type { BannerItem, EventCard, PartnerItem } from '@/lib/types';
 import { setRequestLocale } from 'next-intl/server';
 import { EducationGlimpse } from '@/components/home/EducationGlimpse';
 import { ContentDoors } from '@/components/home/ContentDoors';
-import { FocusCarousel } from '@/components/home/FocusCarousel';
+import { FocusCarousel, HomeOpening } from '@/components/home/FocusCarousel';
+import { eventStatus } from '@/components/season/EventTicket';
 import { HallGlimpse } from '@/components/home/HallGlimpse';
 import { LatestNews } from '@/components/home/LatestNews';
 import { JINBAO_2026_ID } from '@/lib/jinbao';
@@ -16,7 +17,7 @@ import { StandHero } from '@/components/home/StandHero';
 import { StoryTimeline } from '@/components/home/StoryTimeline';
 import { UpcomingEvents } from '@/components/home/UpcomingEvents';
 import type { AppLocale } from '@/i18n/routing';
-import { getCurrentSeason, getHome, getSite } from '@/lib/api';
+import { getCurrentSeason, getEvent, getHome, getSite } from '@/lib/api';
 
 /**
  * 首页：看台视角首屏 → 焦点轮播 → 五项入口 → 近期赛事 → 赛季回顾 → 最新资讯 → 走进基地 →
@@ -45,8 +46,9 @@ async function PageContent({ params }: { params: Promise<{ locale: AppLocale }> 
 
   return (
     <>
-      <StandHero year={year} hero={home.hero} />
-      <FocusCarousel banners={home.banners} />
+      <HomeOpening stand={<StandHero year={year} hero={home.hero} />}>
+        <HomeBanners locale={locale} banners={home.banners} events={home.upcomingEvents} />
+      </HomeOpening>
       <ContentDoors year={year} doors={home.contentDoors} expert={home.featuredExperts[0]} />
       {home.upcomingEvents.length ? (
         <UpcomingEvents events={home.upcomingEvents} registrationEnabled={registrationEnabled} />
@@ -68,6 +70,53 @@ async function PageContent({ params }: { params: Promise<{ locale: AppLocale }> 
 }
 
 type SeasonEvents = Promise<EventCard[] | null>;
+
+/** 具体赛事使用票卡的赛名和实时状态。跨赛季的轮播单独补查，不阻塞看台。 */
+function HomeBanners({
+  locale,
+  banners,
+  events,
+}: {
+  locale: AppLocale;
+  banners: BannerItem[];
+  events: EventCard[];
+}) {
+  type Source = Pick<EventCard, 'slug' | 'name' | 'phase' | 'registrationStatus'>;
+  const lookup = new Map<string, Source>(events.map((event) => [event.slug, event]));
+  const missing = new Set(
+    banners.flatMap(({ link }) =>
+      link.type === 'EVENT' && link.target && !lookup.has(link.target) ? [link.target] : [],
+    ),
+  );
+  function render() {
+    const slides = banners.map((banner) => {
+      const { type, target } = banner.link;
+      if (type !== 'EVENT') return banner;
+      const event = target && lookup.get(target);
+      if (!event) return null;
+      return {
+        ...banner,
+        title: event.name,
+        subtitle: '',
+        link: { ...banner.link, target: event.slug },
+        status: eventStatus(event),
+      };
+    });
+    return <FocusCarousel banners={slides.filter((slide) => slide !== null)} />;
+  }
+  if (!missing.size) return render();
+  const pending = Promise.all(
+    [...missing].map(async (slug) => {
+      const event = await getEvent(locale, slug).catch(() => null);
+      if (event) lookup.set(slug, event);
+    }),
+  ).then(render);
+  return (
+    <Suspense fallback={<div className="h-[21rem] md:h-[25rem]" aria-hidden="true" />}>
+      {pending}
+    </Suspense>
+  );
+}
 
 async function SeasonPartners({
   season,

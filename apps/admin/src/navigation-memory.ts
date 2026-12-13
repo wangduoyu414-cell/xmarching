@@ -3,6 +3,19 @@ export function navigationOwner(me: { id: string; permissions: readonly string[]
   return me ? JSON.stringify([me.id, [...me.permissions].sort()]) : 'signed-out';
 }
 
+/** Keep nested records and preset queues separate even when they share a list endpoint. */
+export function resourceListScope(
+  pathname: string,
+  list: string,
+  keys: object = {},
+  presets: object = {},
+  navigationKey?: string,
+) {
+  const ordered = (values: object) =>
+    Object.entries(values).sort(([left], [right]) => left.localeCompare(right));
+  return JSON.stringify(['desk', pathname, list, ordered(keys), ordered(presets), navigationKey]);
+}
+
 export function createNavigationMemory() {
   let owner = '';
   const records = new Map<string, { value: unknown; savedAt: number }>();

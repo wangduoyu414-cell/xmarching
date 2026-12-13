@@ -3,6 +3,7 @@ import {
   canOpenDailyAbout,
   dailyAboutEditor,
   dailyAboutTab,
+  dailyTab,
   hasArticleRevision,
   pageReturnPath,
 } from './dailyContent';
@@ -13,6 +14,14 @@ const permissions =
     grants.includes(code);
 
 describe('daily content navigation', () => {
+  it('opens articles first, respects website links and ignores unavailable tabs', () => {
+    const tabs = [{ key: 'article' }, { key: 'website' }, { key: 'page' }];
+    expect(dailyTab(tabs, null, '')).toBe('article');
+    expect(dailyTab(tabs, 'website', 'article')).toBe('website');
+    expect(dailyTab(tabs, null, 'page')).toBe('page');
+    expect(dailyTab(tabs, 'constructor', 'page')).toBe('article');
+    expect(dailyTab([{ key: 'article' }], 'website', 'website')).toBe('article');
+  });
   it.each(['page:write', 'page:publish', 'page:ABOUT_INTRO:write', 'page:ABOUT_INTRO:publish'])(
     'restores the About tab for %s with page read and daily access',
     (grant) => {

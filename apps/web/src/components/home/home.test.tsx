@@ -2,13 +2,14 @@ import { renderToReadableStream } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HomePage from '../../app/[locale]/page';
 
-const data = vi.hoisted(() => ({ home: vi.fn(), season: vi.fn() }));
+const data = vi.hoisted(() => ({ home: vi.fn(), season: vi.fn(), event: vi.fn() }));
 vi.mock('@/lib/api', () => ({
   getSite: async () => ({
     currentSeason: { year: 2027 },
     features: { eventOnlineRegistration: true },
   }),
   getHome: data.home,
+  getEvent: data.event,
   getCurrentSeason: data.season,
 }));
 vi.mock('next-intl/server', () => ({ setRequestLocale: () => {} }));
@@ -78,6 +79,7 @@ describe('日场首页', () => {
   beforeEach(() => {
     data.home.mockResolvedValue(fixture());
     data.season.mockResolvedValue(null);
+    data.event.mockReset();
   });
   it('看台、轮播、五个门头和后续栏目保持原有顺序，首帧不请求隐藏轮播图', async () => {
     const html = await markup();
@@ -107,6 +109,45 @@ describe('日场首页', () => {
     expect(html).toContain('x-field-800.webp 800w');
     expect(html).not.toContain('/second.jpg');
     expect(html).toContain('aria-pressed="true"');
+  });
+  it('赛事轮播跟随票卡状态与详情地址，不用宣传语代替报名状态', async () => {
+    const home = fixture();
+    const event = {
+      id: 'current',
+      slug: 'winter',
+      name: 'Winter Open',
+      phase: 'UPCOMING',
+      registrationStatus: 'NOT_OPEN',
+    };
+    const banner = {
+      ...home.banners[0],
+      title: 'stale title',
+      subtitle: 'stale status',
+      link: { type: 'EVENT', target: event.slug },
+    };
+    data.home.mockResolvedValue({ ...home, upcomingEvents: [event], banners: [banner] });
+    const html = await markup();
+    expect(html).toContain(event.name);
+    expect(html).toContain('status.NOT_OPEN');
+    expect(html).toContain('href="/events/winter"');
+    expect(html).not.toContain('stale');
+    expect(data.event).not.toHaveBeenCalled();
+  });
+  it('补查跨赛季的赛事，撤下已失效的轮播', async () => {
+    const home = fixture();
+    const banners = ['archived', 'removed'].map((target) => ({
+      ...home.banners[0],
+      id: target,
+      link: { type: 'EVENT', target },
+    }));
+    data.home.mockResolvedValue({ ...home, banners });
+    data.event
+      .mockResolvedValueOnce({ name: 'Past show', slug: 'archived', phase: 'ENDED' })
+      .mockResolvedValueOnce(null);
+    const html = await markup();
+    expect(html).toContain('status.ENDED');
+    expect(html).toContain('href="/events/archived"');
+    expect(html).not.toContain('/events/removed');
   });
   it('季历响应慢时先送出完整看台，拿到数据后再补合作信息', async () => {
     let finish!: () => void;

@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!topic) return {};
   return {
     title: topic.title,
-    ...shareCard(topic.title, topic.intro.slice(0, 120)),
+    ...(await shareCard(locale, topic.title, topic.intro.slice(0, 120))),
     alternates: { languages: alternateLanguages(`/community/topics/${slug}`) },
   };
 }

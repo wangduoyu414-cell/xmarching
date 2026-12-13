@@ -1,4 +1,41 @@
-import { annualRange, annualReady, annualYear } from '../src/domain/ecosystem/annual-data';
+import {
+  annualRange,
+  annualReady,
+  annualSources,
+  annualYear,
+} from '../src/domain/ecosystem/annual-data';
+
+test('only independent results may bring a show from another season into the annual review', async () => {
+  const teams = ['name', 'withdrawn', 'public'].map((id) => ({ id }));
+  const tx = {
+    locale: { findMany: async () => [] },
+    season: {
+      findMany: async () => [
+        { id: 'previous', year: 2025 },
+        { id: 'current', year: 2026 },
+      ],
+    },
+    team: { findMany: async () => teams },
+    event: { findMany: async () => [{ id: 'event', seasonId: 'previous' }] },
+    registration: {
+      findMany: async () => [
+        { targetId: 'event', teamId: 'name', publication: { mode: 'NAME' } },
+        { targetId: 'event', teamId: 'withdrawn', publication: { mode: 'NONE' } },
+      ],
+    },
+    eventResult: {
+      findMany: async () =>
+        teams.map(({ id }) => ({ eventId: 'event', teamId: id, showId: 'show-' + id })),
+    },
+    show: { findMany: jest.fn().mockResolvedValue([]) },
+  };
+  const sources = await annualSources(tx as never, 2026);
+  expect(sources.results.map((r) => r.teamId)).toEqual(['public']);
+  expect(tx.show.findMany.mock.calls[0][0].where.OR).toEqual([
+    { seasonId: { in: ['current'] } },
+    { id: { in: ['show-public'] } },
+  ]);
+});
 
 test('annual eligibility and aggregation boundaries use Beijing calendar time', () => {
   expect(annualReady(2026, new Date('2026-11-30T15:59:59Z'))).toBe(false);

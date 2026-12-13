@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
-import { Prisma } from '../../generated/prisma/client';
+import { File, Prisma } from '../../generated/prisma/client';
 import { Providers } from '../../infra/providers';
 import { Locale, LText, resolveText } from '../../common/i18n';
 import { translationStatus } from './translation-meta';
@@ -19,6 +19,28 @@ export class ContentPresentation {
     private readonly db: Db,
     private readonly providers: Providers,
   ) {}
+  private imageView(f: File, lang: string, locales: Locale[]) {
+    return {
+      id: f.id,
+      url: this.providers.storage.publicUrl(f.objectKey),
+      width: f.width,
+      height: f.height,
+      alt: resolveText(f.alt, lang, locales).value,
+    };
+  }
+  async images(ids: string[], lang: string, locales: Locale[]) {
+    const files = ids.length
+      ? await this.db.client.file.findMany({
+          where: {
+            id: { in: [...new Set(ids)] },
+            status: 'READY',
+            bucket: 'PUBLIC',
+            mime: { startsWith: 'image/' },
+          },
+        })
+      : [];
+    return new Map(files.map((f) => [f.id, this.imageView(f, lang, locales)]));
+  }
   async image(
     id: string | null,
     lang: string,
@@ -30,15 +52,7 @@ export class ContentPresentation {
           where: { id, status: 'READY', bucket: 'PUBLIC', mime: { startsWith: 'image/' } },
         })
       : null;
-    return f
-      ? {
-          id: f.id,
-          url: this.providers.storage.publicUrl(f.objectKey),
-          width: f.width,
-          height: f.height,
-          alt: resolveText(f.alt, lang, locales).value,
-        }
-      : null;
+    return f ? this.imageView(f, lang, locales) : null;
   }
   async fileRef(id: string | null) {
     const f = id ? await this.db.client.file.findFirst({ where: { id, status: 'READY' } }) : null;

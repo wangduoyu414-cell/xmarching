@@ -9,6 +9,8 @@ const site = loopback(process.env.EXPERIENCE_SITE ?? 'http://localhost:3001');
 const admin = loopback(process.env.EXPERIENCE_ADMIN ?? 'http://localhost:3002');
 const sample = process.env.EXPERIENCE_SAMPLE_COURSE;
 if (sample) assert.match(sample, /^[\w-]{1,128}$/, 'Use the slug of a local public preview course');
+const drill = process.env.EXPERIENCE_DRILL_LESSON;
+if (drill) assert.match(drill, /^[\w-]{1,26}$/, 'Use a local public four-seat drill lesson ID');
 const media = process.env.EXPERIENCE_MEDIA && loopback(process.env.EXPERIENCE_MEDIA);
 const user = process.env.EXPERIENCE_LOGIN;
 const password = process.env.EXPERIENCE_PASSWORD;
@@ -118,7 +120,20 @@ async function requireFrom(link, expected) {
 async function hero({ page, visit, check }) {
   await visit('/zh-cn');
   const figure = page.locator('main figure').first();
-  if (page.viewportSize().width === 390) {
+  if (page.viewportSize().width === 1440) {
+    const initial = page.viewportSize();
+    for (const [width, height] of [
+      [1366, 768],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const nav = page.locator('header .header-nav');
+      await check(nav);
+      assert.equal(await nav.locator('a:visible').count(), 7);
+      assert.equal(await page.locator('header .header-menu').isVisible(), false);
+    }
+    await page.setViewportSize(initial);
+  } else if (page.viewportSize().width === 390) {
     const initial = page.viewportSize();
     for (const [width, height] of [
       [320, 844],
@@ -161,6 +176,8 @@ async function hero({ page, visit, check }) {
   await active('一笔圆');
   assert.notEqual(await view(), original);
   assert.ok(!(await figure.innerText()).includes('X 队形 · 日场实景'), 'stale caption');
+  await button('全队').click();
+  await active('一笔圆');
   await button('三排横队').click();
   await button('标出队员').click();
   await active('铜管');
@@ -173,6 +190,17 @@ async function hero({ page, visit, check }) {
   await event.click();
   await page.waitForURL((url) => url.pathname === target);
   await check(page.locator('#event-entry'));
+  const calendar = page.getByRole('button', { name: '加入日历' });
+  if (await calendar.isVisible()) {
+    await calendar.click();
+    const menu = page.getByRole('menu');
+    await check(menu);
+    const bounds = await menu.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width);
+    await page.keyboard.press('Escape');
+    await menu.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.textContent?.includes('加入日历'));
+  }
   await requireFrom(await headerLogin(page), target.slice('/zh-cn'.length));
 }
 
@@ -340,18 +368,91 @@ async function previewLesson({ page, visit, check }) {
   await page.locator('main a[href^="/learn/lessons/"]').first().click();
   await page.waitForURL((url) => url.pathname.startsWith('/learn/lessons/'));
   const video = page.locator('video').first();
-  await check(video);
+  const startPractice = page.getByRole('button', { name: '开始本节练习' });
+  await check(startPractice);
   await video.evaluate((el) => {
     el.muted = true;
-    void el.play().catch(() => {});
   });
+  await startPractice.click();
+  await startPractice.waitFor({ state: 'hidden' });
+  await check(video);
   await page.waitForFunction(() => {
     const el = document.querySelector('video');
     return el?.videoWidth > 0 && el.readyState >= 2 && !el.paused && el.currentTime > 0.5;
   });
   const start = await video.evaluate((el) => el.currentTime);
   await page.waitForFunction((t) => document.querySelector('video')?.currentTime > t + 0.5, start);
-  await video.evaluate((el) => el.pause());
+  await page.getByRole('button', { name: '暂停', exact: true }).click();
+  assert.ok(await video.evaluate((el) => el.paused));
+  const mirror = page.getByRole('button', { name: '镜像', exact: true });
+  const slider = page.getByRole('slider', { name: '视频时间' });
+  const before = await slider.boundingBox();
+  await mirror.click();
+  assert.equal(await mirror.getAttribute('aria-pressed'), 'true');
+  // 减少动态效果时 CSS 仍有极短的过渡，按实际渲染帧检查画面和控件。
+  await page.waitForFunction(() => {
+    const el = document.querySelector('video');
+    if (!el || el.controls) return false;
+    const { scale, transform } = getComputedStyle(el);
+    return (
+      parseFloat(scale) < 0 || (transform !== 'none' && new DOMMatrixReadOnly(transform).a < 0)
+    );
+  });
+  assert.ok(
+    await slider.evaluate((el) => {
+      for (let parent = el; parent; parent = parent.parentElement) {
+        const { scale, transform } = getComputedStyle(parent);
+        if (
+          parseFloat(scale) < 0 ||
+          (transform !== 'none' && new DOMMatrixReadOnly(transform).a < 0)
+        )
+          return false;
+      }
+      return true;
+    }),
+    'video controls should not be mirrored',
+  );
+  assert.deepEqual(await slider.boundingBox(), before);
+  await mirror.click();
+  assert.equal(await mirror.getAttribute('aria-pressed'), 'false');
+}
+
+/** 本机四人课。即使设备不支持三维舞台，选席、走位和逐拍操作也要可用。 */
+async function drillLesson({ page, visit, check }) {
+  await visit('/learn/lessons/' + drill);
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const time = page.getByRole('slider', { name: '时间轴（拍）' });
+  const motion = page.getByRole('region', { name: '席位走位' });
+  const sheet = page.locator('summary').filter({ hasText: '按课时席位查看走位表' });
+  await check(time);
+  assert.equal(await motion.count(), 0);
+  await button('P2 · 打击乐').click();
+  await time.press('PageUp');
+  await time.press('PageUp');
+  await check(motion.getByText('本拍 17', { exact: true }));
+  await check(motion.getByText('下一拍 18', { exact: true }));
+  const before = await time.inputValue();
+  if (await button('俯视').isVisible()) {
+    for (const name of ['俯视', '我的位置', '看台']) {
+      await button(name).click();
+      assert.equal(await button(name).getAttribute('aria-pressed'), 'true');
+      assert.equal(await time.inputValue(), before);
+    }
+  }
+  await button('下一拍').click();
+  await check(motion.getByText('本拍 18', { exact: true }));
+  await button('上一拍').click();
+  assert.equal(await time.inputValue(), before);
+  assert.match(await sheet.innerText(), /P2/);
+  await sheet.click();
+  const picker = page.getByRole('combobox', { name: '课时席位编号' });
+  await picker.selectOption({ label: 'P3 · 铜管' });
+  assert.equal(await button('P3 · 铜管').getAttribute('aria-pressed'), 'true');
+  await time.press('End');
+  await check(motion.getByText('已到最后一拍', { exact: true }));
+  await button('清除选择').click();
+  await motion.waitFor({ state: 'detached' });
+  assert.equal(await picker.inputValue(), '');
 }
 
 async function adminLinks({ page, visit, check }) {
@@ -385,6 +486,8 @@ try {
     await journey('官网 → 课程目录 → 课程 → 返回与刷新', width, academy);
     await journey('指定乐团直播 → 登录 → 注册', width, teaching);
     await journey('社区筛选 → 提问 → 学堂登录', width, community);
+    if (drill)
+      await journey('四人练习 → 选席与逐拍 → 走位表', width, drillLesson, { playback: true });
     if (process.env.EXPERIENCE_SKIP_ADMIN !== '1')
       await journey('后台 → 官网和学堂 → 返回后台', width, adminLinks);
   }

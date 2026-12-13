@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description: product.seo.description || product.subtitle || undefined,
     alternates: { languages },
-    ...shareCard(title, product.subtitle || undefined, product.cover?.url),
+    ...(await shareCard(locale, title, product.subtitle || undefined, product.cover?.url)),
     robots: product.isFallback ? { index: false } : undefined,
   };
 }
@@ -45,6 +45,26 @@ export default async function ProductPage({ params }: Props) {
   if (!product) notFound();
   const sceneCs = await getCustomerServices(locale, 'SHOP', product.id);
   const images = product.images.length > 0 ? product.images : product.cover ? [product.cover] : [];
+  const hasImages = images.length > 0;
+  const gallery = <ProductGallery images={images} name={product.name} />;
+  const purchase = (
+    <div
+      className={
+        hasImages
+          ? 'mt-6 border-t border-dashed border-line pt-6'
+          : 'card min-w-0 p-4 [overflow-wrap:anywhere] lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-start lg:p-6'
+      }
+    >
+      <ProductPurchase product={product} />
+      <SceneCsButton items={sceneCs} className="mt-4" />
+    </div>
+  );
+  const description = product.description && (
+    <section className="min-w-0">
+      <SectionTitle title={t('details')} captionSlot="shop_slug.details" en="Details" />
+      <RichContent html={product.description} />
+    </section>
+  );
 
   return (
     <div className="container-content py-8 md:py-12">
@@ -55,9 +75,15 @@ export default async function ProductPage({ params }: Props) {
         <ArrowLeft className="size-4" aria-hidden="true" />
         {product.category.name}
       </Link>
-      <div className="mt-6 grid gap-10 lg:grid-cols-2 lg:gap-14">
-        <ProductGallery images={images} name={product.name} />
-        <div>
+      <div
+        className={
+          hasImages
+            ? 'mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-14'
+            : 'mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr] lg:gap-10'
+        }
+      >
+        {hasImages && gallery}
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           {product.badges.length > 0 && (
             <p className="mb-3 flex flex-wrap gap-2">
               {product.badges.map((badge, index) => (
@@ -67,21 +93,17 @@ export default async function ProductPage({ params }: Props) {
               ))}
             </p>
           )}
-          <h1 className="font-serif text-3xl font-bold leading-tight text-navy">{product.name}</h1>
+          <h1 className="text-balance font-serif text-[clamp(1.625rem,7vw,1.875rem)] font-bold leading-tight text-navy">
+            {product.name}
+          </h1>
           {product.subtitle && <p className="mt-2 text-muted">{product.subtitle}</p>}
-          <div className="mt-6 border-t border-dashed border-line pt-6">
-            <ProductPurchase product={product} />
-            <SceneCsButton items={sceneCs} className="mt-4" />
-          </div>
+          {hasImages ? purchase : gallery}
         </div>
+        {!hasImages && purchase}
+        {!hasImages && description}
       </div>
-      <div className="mt-14 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        {product.description && (
-          <section className="min-w-0">
-            <SectionTitle title={t('details')} en="Details" />
-            <RichContent html={product.description} />
-          </section>
-        )}
+      <div className="mt-14 grid gap-10 empty:hidden lg:grid-cols-[minmax(0,1fr)_20rem]">
+        {hasImages && description}
         {product.customerServices.length > 0 && (
           <aside id="contacts" className="scroll-mt-24 lg:sticky lg:top-24 lg:self-start">
             <section className="card p-5">

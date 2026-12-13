@@ -11,7 +11,7 @@ import { pageResult } from '../../common/pagination';
 import { Principal } from '../auth/sessions';
 import { lockAccount } from '../auth/account-state';
 import { publishedWork } from '../review/public-review';
-import { GraphAccess, GraphTx, graphYear } from './graph-access';
+import { creditPrivacy, GraphAccess, GraphTx, graphYear } from './graph-access';
 import { GraphCatalog } from './graph-catalog';
 import { EcosystemPolicies, policyMinor } from './policies';
 import { schoolNotice, schoolRecord } from './school-access';
@@ -191,9 +191,20 @@ export class GraphRelations {
         : await this.catalog.publicRow(tx, 'shows', showId);
       if (p) await this.access.manageTeam(tx, p, String(show.teamId));
       const [works, results, links] = await Promise.all([
-        tx.work.findMany({ where: { ...publishedWork(), showId: show.id }, select: { id: true } }),
+        tx.work.findMany({
+          where: {
+            ...publishedWork(),
+            showId: show.id,
+            ...(!p ? { teamId: String(show.teamId), seasonId: String(show.seasonId) } : {}),
+          },
+          select: { id: true, eventId: true },
+        }),
         tx.eventResult.findMany({
-          where: { showId: show.id, published: true },
+          where: {
+            showId: show.id,
+            published: true,
+            ...(!p ? { teamId: String(show.teamId) } : {}),
+          },
           select: { id: true, eventId: true },
         }),
         tx.showMusic.findMany({
@@ -203,7 +214,13 @@ export class GraphRelations {
       ]);
       const events = await tx.event.findMany({
         where: {
-          id: { in: results.map((r) => r.eventId) },
+          id: {
+            in: [
+              ...results.map((r) => r.eventId),
+              ...works.flatMap((w) => (w.eventId ? [w.eventId] : [])),
+            ],
+          },
+          ...(!p ? { seasonId: String(show.seasonId) } : {}),
           deletedAt: null,
           status: { in: ['PUBLISHED', 'ARCHIVED'] },
         },
@@ -241,14 +258,13 @@ export class GraphRelations {
         tx,
         events.map((e) => e.id),
       );
+      const eventIds = new Set(events.map((e) => e.id));
+      const publicLink = (eventId: string) =>
+        eventIds.has(eventId) && publication(eventId, String(show.teamId)) === null;
       return {
-        workIds: works.map((r) => r.id),
+        workIds: works.filter((w) => p || !w.eventId || publicLink(w.eventId)).map((w) => w.id),
         resultIds: results
-          .filter(
-            (r) =>
-              events.some((e) => e.id === r.eventId) &&
-              (p || publication(r.eventId, String(show.teamId)) !== 'NONE'),
-          )
+          .filter((r) => (p ? eventIds.has(r.eventId) : publicLink(r.eventId)))
           .map((r) => r.id),
         music,
       };
@@ -422,6 +438,7 @@ export class GraphRelations {
     r: Credit,
     lang: string,
     locales: Locale[],
+    canShow: Awaited<ReturnType<typeof creditPrivacy>>,
   ): Promise<CreditPublicDto | null> {
     if (r.status !== 'CONFIRMED') return null;
     const view = (
@@ -443,7 +460,7 @@ export class GraphRelations {
     });
     if (r.subjectType === 'PERSON' && r.subjectId) {
       const person = await tx.person.findUnique({ where: { id: r.subjectId } });
-      return person && (await this.access.personPublic(tx, person))
+      return person && canShow(person.userId, r.id) && (await this.access.personPublic(tx, person))
         ? view(
             'PERSON',
             person.id,
@@ -474,7 +491,13 @@ export class GraphRelations {
       });
       if (p) return rows.map(creditView);
       const locales = await tx.locale.findMany();
-      const visible = await Promise.all(rows.map((r) => this.publicCredit(tx, r, lang, locales)));
+      const canShow = await creditPrivacy(
+        tx,
+        rows.filter((r) => r.subjectType === 'PERSON' && r.status === 'CONFIRMED').map((r) => r.id),
+      );
+      const visible = await Promise.all(
+        rows.map((r) => this.publicCredit(tx, r, lang, locales, canShow)),
+      );
       return visible.filter((r): r is NonNullable<typeof r> => r !== null);
     };
     return p

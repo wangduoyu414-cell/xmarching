@@ -419,7 +419,14 @@ export class Translations implements OnApplicationBootstrap {
                   updatedAt: new Date().toISOString(),
                 };
               data.translationMeta = { ...metadata, [locale]: aggregateMeta(detail) };
-              const row = await this.store.write(type, task.entityId, current, data, tx);
+              const row = await this.store.write(
+                type,
+                task.entityId,
+                current,
+                data,
+                tx,
+                task.requestedBy,
+              );
               result = { status: 'DONE', fields: [...new Set(fields.map((f) => f.pattern))] };
               results[locale] = result;
               await tx.translationTask.update({
@@ -519,6 +526,7 @@ export class Translations implements OnApplicationBootstrap {
           old,
           { translationMeta: { ...meta, [input.locale]: aggregateMeta(detail) } },
           tx,
+          actor.adminId,
         );
         await this.audit.write(
           {

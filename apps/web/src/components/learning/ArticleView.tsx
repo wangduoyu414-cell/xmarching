@@ -1,3 +1,4 @@
+import { ArticleCover } from '@/components/learning/ArticleCover';
 import { ContentSocial } from '@/components/social/SocialHub';
 import { clsx } from 'clsx';
 import {
@@ -60,6 +61,7 @@ export function ArticleView({
   listQuery?: Record<string, string>;
 }) {
   const t = useTranslations('learning');
+  const home = useTranslations('home');
   const tEnroll = useTranslations('enroll');
   const format = useFormatter();
   const locale = useLocale();
@@ -96,7 +98,9 @@ export function ArticleView({
               className="inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-navy"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
-              {t('back', { section: t('activitiesTitle') })}
+              {t('back', {
+                section: listQuery.channel === 'NEWS' ? home('newsAll') : t('activitiesTitle'),
+              })}
             </Link>
             <p className="mt-5 flex flex-wrap items-center gap-3 text-sm">
               <FlagTag tone={categoryTone(article.category.code)}>{article.category.name}</FlagTag>
@@ -132,14 +136,7 @@ export function ArticleView({
               {t('fallback', { current: localeName(locale), source: localeName(article.locale) })}
             </p>
           )}
-          {article.cover && (
-            // eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN
-            <img
-              src={article.cover.url}
-              alt={article.cover.alt}
-              className="mb-8 aspect-[2/1] w-full object-cover [clip-path:polygon(0_0,calc(100%-18px)_0,100%_18px,100%_100%,0_100%)]"
-            />
-          )}
+          <ArticleCover cover={article.cover} placement="detail" />
           {article.summary && (
             <p className="mb-8 border-l-4 border-navy pl-4 font-serif text-lg font-bold leading-relaxed text-navy">
               {article.summary}
@@ -310,7 +307,7 @@ export function ArticleView({
       {article.related.length > 0 && (
         <section className="bg-surface py-14">
           <div className="container-content">
-            <SectionTitle title={t('related')} en="Related" />
+            <SectionTitle title={t('related')} captionSlot="learning.related" en="Related" />
             <ul className="grid gap-6 md:grid-cols-3">
               {article.related.slice(0, 3).map((item) => (
                 <li key={item.id}>

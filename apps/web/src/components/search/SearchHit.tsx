@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Fragment } from 'react';
+import { articleFit } from '@xmarching/image-editor/article-fit';
 import { Link } from '@/i18n/navigation';
 import { highlightParts } from '@/lib/highlight';
 import type { SearchItem, SearchType } from '@/lib/types';
@@ -116,7 +117,13 @@ export function SearchHit({ item, showType = true }: { item: SearchItem; showTyp
           src={item.cover.url}
           alt=""
           loading="lazy"
-          className="h-20 w-28 shrink-0 bg-surface object-cover sm:h-24 sm:w-36"
+          className="h-20 w-28 shrink-0 bg-surface sm:h-24 sm:w-36"
+          style={{
+            objectFit:
+              item.type === 'EXPERT' || item.type === 'ARTICLE'
+                ? articleFit(item.cover.width, item.cover.height)
+                : 'cover',
+          }}
         />
       )}
     </>

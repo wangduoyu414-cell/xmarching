@@ -7,6 +7,11 @@ import type { ResponseData } from '@xmarching/api-types';
 type OpportunityItem = ResponseData<'/api/v1/opportunities', 'get'>['items'][number];
 type MyOrg = ResponseData<'/api/v1/me/org-memberships', 'get'>[number];
 
+/** 只在调用方给出的范围内前置已有课时的课程，同组沿用发布顺序。 */
+export function readyCoursesFirst<T extends { lessonCount: number }>(courses: readonly T[]) {
+  return [...courses].sort((a, b) => Number(b.lessonCount > 0) - Number(a.lessonCount > 0));
+}
+
 /** 演员能投的机会：演出和乐团类。教练岗位、编导项目、二手装备、装备租赁不算。 */
 export const PERFORMER_TYPES: ReadonlySet<OpportunityItem['type']> = new Set([
   'BAND_RECRUIT',

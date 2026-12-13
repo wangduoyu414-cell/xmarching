@@ -1,7 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronRight, CircleAlert, ListFilter } from 'lucide-react';
 import Link from 'next/link';
 import clsx from 'clsx';
 import { ErrorState, Section, Skeleton } from '@/components/States';
@@ -11,7 +12,6 @@ import { sectionLabel } from '@/lib/learn';
 import { followUpLabels } from '@/lib/review-timing';
 import { FollowUpAction } from './FollowUpAction';
 import type { WorkScope } from '@/lib/teach';
-import { RowLink } from './TeachHome';
 import { readReviewFilter, reviewHref, saveReviewFilter } from '@/lib/review-context';
 
 const TIME = new Intl.DateTimeFormat('zh-CN', {
@@ -26,7 +26,7 @@ const TIME = new Intl.DateTimeFormat('zh-CN', {
  * 待点评先核本团或本营的重交，再按提交时间看首交。
  * 点进去逐拍点评、评分，必要时退回重交。
  */
-export function ReviewQueue({ scope, userId }: { scope: WorkScope; userId: string }) {
+export function useReviewQueue(scope: WorkScope, userId: string) {
   const [onlyRetry, setOnlyRetry] = useState(() =>
     readReviewFilter(
       typeof window === 'undefined' ? undefined : window.sessionStorage,
@@ -38,64 +38,122 @@ export function ReviewQueue({ scope, userId }: { scope: WorkScope; userId: strin
     queryKey: ['submissions', 'manage', 'SUBMITTED', scope.type, scope.id, userId],
     queryFn: ({ signal }) => submissionsFor(undefined, true, signal, scope),
   });
-  const items = [...(submissions.data?.items ?? [])].sort(pendingOrder);
+  const items = (submissions.isSuccess ? [...submissions.data.items] : []).sort(pendingOrder);
   const retry = items.filter((s) => s.attempt === 2);
+  const toggle = () => {
+    saveReviewFilter(window.sessionStorage, userId, scope, !onlyRetry);
+    setOnlyRetry(!onlyRetry);
+  };
+  return { submissions, scope, userId, items, retry, onlyRetry, toggle };
+}
+
+export function ReviewQueue({ queue }: { queue: ReturnType<typeof useReviewQueue> }) {
+  const { submissions, scope, userId, items, retry, onlyRetry, toggle } = queue;
+  const target = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // 登录与教学范围是异步加载的，返回时浏览器可能还找不到锚点。
+    if (window.location.hash === '#review-queue') target.current?.scrollIntoView();
+  }, []);
 
   return (
     <>
-      <div id="review-queue" className="scroll-mt-20">
+      <div id="review-queue" ref={target} tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
         <Section
           title="待点评"
           more={
-            items.length ? (
-              <span className="font-num text-sm text-muted">{items.length}</span>
-            ) : null
+            <span className="font-num text-sm text-muted lg:flex lg:h-11 lg:items-center">
+              {items.length > 0 && (onlyRetry ? `${retry.length} / ${items.length}` : items.length)}
+            </span>
           }
         >
           {submissions.isError ? (
             <ErrorState error={submissions.error} retry={() => void submissions.refetch()} />
           ) : submissions.isPending ? (
             <Skeleton rows={2} />
-          ) : items.length ? (
+          ) : items.length || onlyRetry ? (
             <>
               {(retry.length > 0 || onlyRetry) && (
                 <button
                   className={clsx(
-                    'mb-2 min-h-10 rounded-[3px] px-3 text-sm font-semibold',
-                    onlyRetry ? 'bg-navy text-white' : 'bg-surface text-navy',
+                    'mb-2 inline-flex min-h-11 items-center gap-2 rounded-btn px-3 text-sm font-semibold transition-colors',
+                    onlyRetry
+                      ? 'bg-navy text-white lg:hover:bg-navy-deep'
+                      : 'bg-surface text-navy lg:hover:shadow-[inset_0_0_0_1px_var(--color-navy)]',
                   )}
                   aria-pressed={onlyRetry}
                   type="button"
-                  onClick={() => {
-                    saveReviewFilter(window.sessionStorage, userId, scope, !onlyRetry);
-                    setOnlyRetry(!onlyRetry);
-                  }}
+                  onClick={toggle}
                 >
+                  <ListFilter aria-hidden="true" className="size-4" />
                   只看重交 · {retry.length}
                 </button>
               )}
-              <ul className="space-y-2">
-                {(onlyRetry ? retry : items).map((s) => (
-                  <li key={s.id}>
-                    <RowLink
-                      href={reviewHref(s.id, { ...scope, retry: onlyRetry })}
-                      title={`${s.userName ?? '学员'} · ${s.homeworkTitle ?? '作业'}`}
-                      meta={`${TIME.format(new Date(s.submittedAt))} 交的${s.attempt > 1 ? ' · 重交' : ''}${
-                        s.mediaStatus === 'FAILED'
-                          ? ' · 素材处理失败'
-                          : s.mediaStatus === 'EXPIRED'
-                            ? ' · 素材过期'
-                            : s.mediaStatus !== 'READY' && s.mediaStatus !== 'NONE'
-                              ? ' · 处理中'
-                              : ''
-                      }`}
-                      tag={s.attempt > 1 ? <span className="tag shrink-0">待复核</span> : undefined}
-                    />
-                  </li>
-                ))}
+              <ul className="divide-y divide-line border-y border-line">
+                {(onlyRetry ? retry : items).map((s) => {
+                  const issue =
+                    s.mediaStatus === 'FAILED'
+                      ? '素材处理失败'
+                      : s.mediaStatus === 'EXPIRED'
+                        ? '素材过期'
+                        : s.mediaStatus !== 'READY' && s.mediaStatus !== 'NONE'
+                          ? '素材处理中'
+                          : null;
+                  return (
+                    <li key={s.id}>
+                      <Link
+                        href={reviewHref(s.id, { ...scope, retry: onlyRetry })}
+                        className={clsx(
+                          'group block px-3 py-3.5 text-sm [overflow-wrap:anywhere] transition-colors hover:bg-surface focus-visible:bg-surface lg:scroll-mt-32 lg:px-4',
+                          s.attempt > 1
+                            ? 'bg-teng-soft/40 shadow-[inset_3px_0_var(--color-teng)]'
+                            : 'bg-white',
+                        )}
+                      >
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-navy lg:text-base">
+                            {s.userName ?? '学员'}
+                          </span>
+                          {s.attempt > 1 && (
+                            <span className="shrink-0 text-xs font-semibold text-teng-text">
+                              重交待复核
+                            </span>
+                          )}
+                          {issue && (
+                            <span
+                              className={clsx(
+                                'inline-flex items-center gap-1 text-xs font-semibold',
+                                s.mediaStatus === 'FAILED' || s.mediaStatus === 'EXPIRED'
+                                  ? 'text-[#aa3326]'
+                                  : 'text-muted',
+                              )}
+                            >
+                              {(s.mediaStatus === 'FAILED' || s.mediaStatus === 'EXPIRED') && (
+                                <CircleAlert aria-hidden="true" className="size-3.5" />
+                              )}
+                              {issue}
+                            </span>
+                          )}
+                          <ChevronRight
+                            aria-hidden="true"
+                            className="ml-auto size-4 shrink-0 text-faint motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 lg:group-hover:text-navy lg:group-focus-visible:text-navy"
+                          />
+                        </span>
+                        <span className="mt-1 block text-[0.9375rem] leading-snug lg:underline-offset-4 lg:group-hover:underline lg:group-focus-visible:underline">
+                          {s.homeworkTitle ?? '作业'}
+                        </span>
+                        <span className="mt-1 block text-xs text-muted lg:text-[0.8125rem] lg:tabular-nums">
+                          {s.sectionCode && sectionLabel(s.sectionCode) + ' · '}
+                          {TIME.format(new Date(s.submittedAt))} 提交
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
               {onlyRetry && !retry.length && (
-                <p className="text-sm text-muted">重交队列已处理完，可取消筛选查看首交。</p>
+                <p role="status" className="text-sm text-muted">
+                  重交队列已处理完。{items.length > 0 && '可取消筛选查看首交。'}
+                </p>
               )}
             </>
           ) : (

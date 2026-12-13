@@ -66,7 +66,7 @@ export function WorkPlayer({
           poster={cover?.url}
           onPlay={onPlay}
           aria-label={title}
-          className="size-full bg-black"
+          className="size-full bg-black object-contain focus-visible:-outline-offset-4"
         />
       ) : (
         <>
@@ -75,7 +75,7 @@ export function WorkPlayer({
             <img
               src={cover.url}
               alt=""
-              className="absolute inset-0 size-full object-cover opacity-50"
+              className="absolute inset-0 size-full object-contain opacity-50"
             />
           )}
           <div className="absolute inset-0 grid place-items-center text-white">

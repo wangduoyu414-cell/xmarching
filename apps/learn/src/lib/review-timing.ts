@@ -93,6 +93,10 @@ export function timedPoint(
     point.count &&
     validCount(point.count) &&
     timing &&
+    Number.isSafeInteger(timing.firstBeatMs) &&
+    timing.firstBeatMs >= 0 &&
+    timing.bpm >= 20 &&
+    timing.bpm <= 300 &&
     Math.abs(beatMs(timing, point.count) - point.startMs) <= 80,
   );
 }
@@ -122,7 +126,7 @@ export function commentWindow(at: number, durationMs: number | undefined) {
   if (startMs >= end) return { startMs: end };
   return { startMs, endMs: Math.min(startMs + 2000, end) };
 }
-export function inClip(at: number | null, durationMs?: number): at is number {
+export function inClip(at: number | null | undefined, durationMs?: number): at is number {
   return (
     at != null &&
     Number.isSafeInteger(at) &&
@@ -132,6 +136,32 @@ export function inClip(at: number | null, durationMs?: number): at is number {
     durationMs > 0 &&
     at <= durationMs
   );
+}
+
+type ReviewMarker = { startMs: number; endMs?: number };
+
+/** 同一刻可以有多条点评，但只停一次。只有明确且片内的结束时间才用于自动暂停。 */
+export function reviewMarkers(reviews: readonly { anchor?: ReviewMarker }[], durationMs: number) {
+  const markers = new Map<number, ReviewMarker>();
+  for (const { anchor } of reviews) {
+    if (!anchor || !inClip(anchor.startMs, durationMs)) continue;
+    const { startMs, endMs } = anchor;
+    const existing = markers.get(startMs);
+    if (!existing) markers.set(startMs, { startMs });
+    if (inClip(endMs, durationMs) && endMs > (existing?.endMs ?? startMs))
+      markers.set(startMs, { startMs, endMs });
+  }
+  return [...markers.values()].sort((a, b) => a.startMs - b.startMs);
+}
+
+export function reviewCursor(markers: readonly ReviewMarker[], ms: number) {
+  const after = markers.findIndex((point) => point.startMs > ms);
+  const index = after < 0 ? markers.length - 1 : after - 1;
+  return {
+    previous: markers[index - 1],
+    replay: markers[Math.max(index, 0)],
+    next: markers[after],
+  };
 }
 
 type AlignmentInput = {
@@ -161,6 +191,39 @@ export function comparisonPoints(input: AlignmentInput) {
   return inClip(point.startMs, oldDuration) && inClip(currentMs, newDuration)
     ? { mode, currentMs, ...timing }
     : null;
+}
+
+/** 已存结果再次按两段当前可播放的时长核验，手动定位缺一处就不联动。 */
+export function replayPositions(
+  alignment:
+    | {
+        mode: 'BEAT' | 'MANUAL';
+        originalMs?: number;
+        currentMs: number;
+        firstBeatMs?: number;
+        bpm?: number;
+      }
+    | undefined,
+  point: ReviewPoint | undefined,
+  originalTiming: Timing | undefined,
+  oldDuration?: number,
+  newDuration?: number,
+) {
+  if (!alignment || !inClip(alignment.currentMs, newDuration)) return null;
+  const { mode, currentMs, originalMs, firstBeatMs, bpm } = alignment;
+  if (mode === 'MANUAL') {
+    if (originalMs == null || !inClip(originalMs, oldDuration)) return null;
+    return { originalMs, currentMs };
+  }
+  if (
+    !timedPoint(point, originalTiming) ||
+    !inClip(point.startMs, oldDuration) ||
+    firstBeatMs == null ||
+    bpm == null ||
+    !timedPoint({ ...point, startMs: currentMs }, { firstBeatMs, bpm })
+  )
+    return null;
+  return { originalMs: point.startMs, currentMs };
 }
 
 /** 通知里的两个参数仅用于核对本次作业，不能指定任意媒体或把首交标注投到新片。 */

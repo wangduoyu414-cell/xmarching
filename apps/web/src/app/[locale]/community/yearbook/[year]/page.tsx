@@ -1,12 +1,15 @@
+import { websiteReader } from '@/i18n/website-reader';
 import { SponsorBadge } from '@xmarching/community-ui';
 import { Download } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { ShowLink } from '@/components/review/ShowLink';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getYearbook } from '@/lib/api';
+import { oneOf, publicResultPath } from '@/lib/archive';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 import type { Yearbook } from '@/lib/types';
 
@@ -29,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'yearbook' });
   return {
     title: book.title || t('title', { year }),
-    ...shareCard(book.title || t('title', { year }), t('sub')),
+    ...(await shareCard(locale, book.title || t('title', { year }), t('sub'))),
     alternates: { languages: alternateLanguages(`/community/yearbook/${year}`) },
   };
 }
@@ -44,11 +47,15 @@ export default async function YearbookPage({ params }: Props) {
   const year = parseYear(raw);
   const book = year ? await getYearbook(locale, year) : null;
   if (!book || !year || book.status !== 'PUBLISHED') notFound();
-  const [t, ts, format] = await Promise.all([
+  const [t, ts, award, format] = await Promise.all([
     getTranslations('yearbook'),
     getTranslations('sponsor'),
+    getTranslations('review.award'),
     getFormatter(),
   ]);
+  const teams = new Map(book.teams.map((team) => [team.id, team]));
+  const events = new Map(book.events.map((event) => [event.id, event]));
+  const shows = new Map(book.shows.map((show) => [show.id, show]));
 
   const sections: { key: 'events' | 'shows' | 'teams' | 'results'; items: Entry[] }[] = [
     { key: 'events', items: book.events },
@@ -61,10 +68,14 @@ export default async function YearbookPage({ params }: Props) {
     <>
       <PageHeader
         title={book.title || t('title', { year })}
-        en={`Yearbook ${year}`}
+        en={websiteReader(await getTranslations({ locale })).text(
+          'captions.yearbook.title',
+          `Yearbook ${year}`,
+          { year: String(year) },
+        )}
         subtitle={t('sub')}
       />
-      <div className="container-content py-10 md:py-14">
+      <div className="container-content py-10 [overflow-wrap:anywhere] md:py-14">
         <div className="flex flex-wrap items-center justify-between gap-4">
           {book.publishedAt && (
             <p className="text-sm text-muted">
@@ -73,7 +84,7 @@ export default async function YearbookPage({ params }: Props) {
               })}
             </p>
           )}
-          <a href={`/api/v1/yearbook/${year}/pdf?lang=${locale}`} className="btn btn-ghost btn-sm">
+          <a href={`/api/v1/yearbook/${year}/pdf?lang=${locale}`} className="btn btn-ghost">
             <Download className="size-4" aria-hidden="true" />
             {t('pdf')}
           </a>
@@ -109,8 +120,22 @@ export default async function YearbookPage({ params }: Props) {
               <h2 className="font-serif text-xl font-bold text-navy">{t(section.key)}</h2>
               <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {section.items.map((entry) => {
+                  const result = section.key === 'results';
+                  const event = result && entry.eventId ? events.get(entry.eventId) : undefined;
+                  const show = result && entry.showId ? shows.get(entry.showId) : undefined;
+                  const href = result
+                    ? (publicResultPath(entry.href) ??
+                      publicResultPath(`${entry.href}/results`) ??
+                      entry.href)
+                    : entry.href;
                   const meta = [
-                    entry.award,
+                    section.key === 'shows' && entry.teamId && teams.get(entry.teamId)?.title,
+                    oneOf(
+                      ['GOLD', 'SILVER', 'BRONZE', 'SPECIAL', 'EXCELLENCE'] as const,
+                      entry.award,
+                    )
+                      ? award(entry.award)
+                      : entry.award,
                     entry.place ? t('place', { place: entry.place }) : null,
                     entry.score != null ? t('score', { score: format.number(entry.score) }) : null,
                     entry.startAt
@@ -119,6 +144,7 @@ export default async function YearbookPage({ params }: Props) {
                   ].filter(Boolean);
                   const inner = (
                     <>
+                      {event && <span className="block text-sm text-muted">{event.title}</span>}
                       <span className="block font-serif text-lg font-bold leading-snug text-ink">
                         {entry.title}
                       </span>
@@ -128,17 +154,25 @@ export default async function YearbookPage({ params }: Props) {
                     </>
                   );
                   return (
-                    <li key={`${section.key}-${entry.id}`}>
-                      {LINKABLE.test(entry.href) ? (
-                        <Link
-                          href={entry.href}
-                          className="card block px-5 py-4 transition-shadow hover:shadow-lift"
-                        >
+                    <li
+                      key={`${section.key}-${entry.id}`}
+                      className="card transition-shadow hover:shadow-lift"
+                    >
+                      {LINKABLE.test(href) ? (
+                        <Link href={href} className="block min-h-11 px-5 py-4">
                           {inner}
                         </Link>
                       ) : (
-                        <div className="card px-5 py-4">{inner}</div>
+                        <div className="px-5 py-4">{inner}</div>
                       )}
+                      {show &&
+                        entry.teamId &&
+                        show.teamId === entry.teamId &&
+                        show.href === `/shows/${show.id}` && (
+                          <div className="mx-5 border-t border-line">
+                            <ShowLink show={{ id: show.id, title: show.title, cover: null }} />
+                          </div>
+                        )}
                     </li>
                   );
                 })}

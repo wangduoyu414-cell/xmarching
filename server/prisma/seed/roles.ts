@@ -28,6 +28,7 @@ export const ROLES = [
       'article:publish',
       'page:read',
       'page:ABOUT_INTRO:publish',
+      'website:publish',
     ],
   },
   { code: 'SUPER_ADMIN', name: '超级管理员', permissions: [...PERMISSIONS] },

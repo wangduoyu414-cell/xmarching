@@ -20,7 +20,7 @@ import { useAuth } from '../auth';
 import { webUrl } from '../config';
 import { pickText, useContentLocales } from '../content/content';
 import { EditorVersionNotice } from '../content/EditorVersionNotice';
-import { ImageUpload, type ImageValue } from '../content/ImageUpload';
+import { ImageUpload, PlacementPreview, type ImageValue } from '../content/ImageUpload';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
 import { eventTime, FieldGrid, LanguageSelect, TextField, utcTime } from './EventFields';
@@ -85,6 +85,7 @@ export function EventEditor({
   const publicEvent = usesEventRevision(row?.status);
   const [form] = Form.useForm<Fields>(),
     [language, setLang] = useState(defaultLocale),
+    [uploading, setUploading] = useState(false),
     [conflict, setConflict] = useState(false),
     [seasonPage, setSeasonPage] = useState(1),
     [problem, setProblem] = useState('');
@@ -193,7 +194,7 @@ export function EventEditor({
           <Button
             type="primary"
             loading={save.isPending}
-            disabled={conflict || (publicEvent && !form.isFieldsTouched())}
+            disabled={uploading || conflict || (publicEvent && !form.isFieldsTouched())}
             onClick={() => form.submit()}
           >
             {publicEvent ? label('保存业务设置', 'Save settings') : label('保存草稿', 'Save draft')}
@@ -285,7 +286,13 @@ export function EventEditor({
         initialValues={defaults(row)}
         disabled={!write}
         onFinish={() => {
-          if (write && !conflict && !save.isPending && (!publicEvent || form.isFieldsTouched()))
+          if (
+            write &&
+            !uploading &&
+            !conflict &&
+            !save.isPending &&
+            (!publicEvent || form.isFieldsTouched())
+          )
             save.mutate();
         }}
       >
@@ -334,13 +341,17 @@ export function EventEditor({
             {localized('summary', '摘要', 'Summary', 'long')}
             <Form.Item name="cover" label={label('封面', 'Cover')}>
               {write && (can('file:write') || can('file:content')) ? (
-                <ImageUpload />
+                <ImageUpload
+                  placement="event"
+                  savedId={row?.coverFileId?.id ?? null}
+                  onBusy={setUploading}
+                />
               ) : (
-                <span>
+                <div>
                   {row?.coverFileId && (
-                    <img src={row.coverFileId.url ?? ''} alt="" style={{ maxWidth: '100%' }} />
+                    <PlacementPreview placement="event" value={row.coverFileId} />
                   )}
-                </span>
+                </div>
               )}
             </Form.Item>
             {localized('description', '赛事介绍与章程', 'Description and rules', 'rich')}

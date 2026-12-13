@@ -33,7 +33,7 @@ export function publicLoginHref(path: string, params: Params, hash: string) {
   };
   let anchor = '';
   if (path === '/learning' || path.startsWith('/learning/')) {
-    const activity = activityListQuery(one('category'), one('page'));
+    const activity = activityListQuery(one('category'), one('page'), one('channel'));
     for (const [key, value] of Object.entries(activity)) query.set(key, value);
     if (path === '/learning') {
       if (hash === '#courses') anchor = hash;

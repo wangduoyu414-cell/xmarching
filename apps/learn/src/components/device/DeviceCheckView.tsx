@@ -18,7 +18,7 @@ import {
 } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
-import { useMe } from '@/lib/session';
+import { useMe, useSessionPause } from '@/lib/session';
 import {
   clearLatency,
   deviceKey,
@@ -296,7 +296,8 @@ export function DeviceCheckView() {
     setLoopStatus((prev) => (prev === 'running' ? 'idle' : prev));
   }, []);
 
-  // 离开、切后台立刻停掉全部设备
+  // 会话核验失败、离开或切后台时立刻停掉全部设备。
+  useSessionPause(cleanupAll);
   useEffect(() => {
     const onPageHide = () => cleanupAll();
     const onVisibility = () => {

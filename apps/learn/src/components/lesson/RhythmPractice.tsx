@@ -5,10 +5,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { verifiedLatency, type OutputRoute } from '@/lib/audio-calibration';
 import { gradeBeat, RHYTHM_RULE as rule, rhythmReport } from '@/lib/rhythm';
 import { readRoute, runRhythm } from '@/lib/rhythm-session';
+import { useSessionPause } from '@/lib/session';
 type Result = Awaited<ReturnType<typeof runRhythm>>;
 
 export function RhythmPractice({
   tempo,
+  practiceBpm,
   playing,
   onSave,
   saving,
@@ -16,13 +18,15 @@ export function RhythmPractice({
   onReset,
 }: {
   tempo?: number;
+  practiceBpm?: number;
   playing: boolean;
   onSave: (report: ReturnType<typeof rhythmReport>) => void;
   saving: boolean;
   saved: boolean;
   onReset: () => void;
 }) {
-  const bpm = tempo ?? 80;
+  // 只在主动选速时切换。播放器随后调速不能改写本轮采集和结果所用的 BPM。
+  const [bpm, setBpm] = useState(tempo ?? 80);
   const [route, setRoute] = useState<OutputRoute>('SPEAKER');
   const [working, setWorking] = useState(false);
   const [beat, setBeat] = useState(-1);
@@ -38,6 +42,7 @@ export function RhythmPractice({
     setBeat(-1);
     setError('本轮已停止。请暂停示范，保持页面打开再试一次。');
   }, []);
+  useSessionPause(cancel);
   useEffect(() => {
     const hide = () => {
       if (document.hidden) cancel();
@@ -83,11 +88,43 @@ export function RhythmPractice({
     }
   }
   const report = result?.kind === 'FULL' ? rhythmReport(result.offsetsMs, bpm) : null;
+  const chooseTempo = (next: number) => {
+    if (bpm === next) return;
+    setBpm(next);
+    setResult(null);
+    setError('');
+    onReset();
+  };
   return (
     <>
+      {tempo != null && practiceBpm != null && (
+        <fieldset disabled={working || saving} className="flex flex-wrap gap-2">
+          <legend className="mb-2 text-sm font-semibold">自测速度 · {bpm} BPM</legend>
+          <button
+            type="button"
+            aria-pressed={bpm === tempo}
+            onClick={() => chooseTempo(tempo)}
+            className={bpm === tempo ? 'btn btn-navy' : 'btn btn-ghost'}
+          >
+            课时原速 {tempo} BPM
+          </button>
+          {practiceBpm !== tempo ? (
+            <button
+              type="button"
+              aria-pressed={bpm === practiceBpm}
+              onClick={() => chooseTempo(practiceBpm)}
+              className={bpm === practiceBpm ? 'btn btn-navy' : 'btn btn-ghost'}
+            >
+              沿用练速 {practiceBpm} BPM
+            </button>
+          ) : (
+            <span className="self-center text-xs text-muted">当前练速与原速相同</span>
+          )}
+        </fieldset>
+      )}
       <fieldset disabled={working || saving} className="flex flex-wrap gap-2">
         <legend className="mb-2 text-sm font-semibold">
-          选择收听方式 · {tempo ? '课时速度' : '按默认'} {bpm} BPM
+          选择收听方式{tempo == null && ' · 默认 80 BPM'}
         </legend>
         {(
           [

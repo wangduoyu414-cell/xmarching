@@ -249,9 +249,9 @@ export class MyRegistrationQueryDto extends PaginationDto {
   @IsOptional()
   @IsIn(REGISTRATION_STATUSES)
   status?: RegistrationStatus;
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) eventId?: string;
 }
 export class RegistrationQueryDto extends MyRegistrationQueryDto {
-  @ApiPropertyOptional() @IsOptional() @IsString() @Length(26, 26) eventId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(30) divisionCode?: string;
   @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Z]{2}$/) country?: string;
   @ApiPropertyOptional({ type: Boolean })

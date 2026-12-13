@@ -1,4 +1,4 @@
-import { useSearchParams, useNavigate, useParams } from 'react-router';
+import { useLocation, useSearchParams, useNavigate, useParams } from 'react-router';
 import { useState } from 'react';
 import { PageContainer } from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +19,7 @@ import { call, client } from '../api';
 import { useAuth } from '../auth';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
+import { useReturnTable, useTableReturn } from '../useListReturn';
 import { formatDateTime } from '../utils';
 type Message = Schemas['AdminMessageDto'];
 export function MessagesPage() {
@@ -29,21 +30,30 @@ export function MessagesPage() {
   const { id: routeId } = useParams(),
     navigate = useNavigate();
   const [params] = useSearchParams();
-  const [page, setPage] = useState(1),
-    [status, filter] = useState<Message['status'] | undefined>(
-      params.get('status') === 'PENDING' ? 'PENDING' : undefined,
-    ),
-    id = routeId ?? null,
-    [reply, setReply] = useState('');
+  const location = useLocation();
+  const preset = params.get('status') === 'PENDING' ? 'PENDING' : undefined;
+  const suffix = preset ? '?status=PENDING' : '';
+  const scope = 'messages:list' + suffix;
+  const { page, filters, anchor, owner, setPage, setFilters, rememberRow } = useTableReturn<{
+    status?: Message['status'];
+  }>(scope, { status: preset });
+  const { status } = filters;
+  const id = routeId ?? null;
+  const [reply, setReply] = useState('');
   const list = useQuery({
-    queryKey: ['messages', status, page, locale],
+    queryKey: ['messages', status, page, locale, owner],
     queryFn: () =>
       call(() =>
         client.GET('/api/admin/v1/messages', { params: { query: { page, pageSize: 20, status } } }),
       ),
   });
+  const returnRef = useReturnTable(
+    owner + scope + location.key,
+    anchor,
+    !!list.data && !list.isFetching && !id,
+  );
   const detail = useQuery({
-    queryKey: ['message', id],
+    queryKey: ['message', id, owner],
     queryFn: () =>
       call(() => client.GET('/api/admin/v1/messages/{id}', { params: { path: { id: id! } } })),
     enabled: !!id,
@@ -61,7 +71,7 @@ export function MessagesPage() {
         : call(() => client.POST('/api/admin/v1/messages/{id}/close', { params }));
     },
     onSuccess: async (row) => {
-      cache.setQueryData(['message', row.id], row);
+      cache.setQueryData(['message', row.id, owner], row);
       setReply('');
       await cache.invalidateQueries({ queryKey: ['messages'] });
       await cache.invalidateQueries({ queryKey: ['dashboard'] });
@@ -83,14 +93,12 @@ export function MessagesPage() {
         allowClear
         placeholder={pick(['全部状态', 'All statuses'])}
         value={status}
-        onChange={(v) => {
-          filter(v);
-          setPage(1);
-        }}
+        onChange={(status) => setFilters({ status })}
         options={Object.entries(names).map(([value, label]) => ({ value, label }))}
       />
       {list.isError && <Alert type="error" message={list.error.message} />}
       <Table<Message>
+        ref={returnRef}
         rowKey="id"
         loading={list.isLoading}
         scroll={{ x: 570 }}
@@ -109,7 +117,10 @@ export function MessagesPage() {
               <Button
                 type="link"
                 onClick={() => {
-                  navigate('/messages/' + encodeURIComponent(m.id));
+                  rememberRow(m.id);
+                  navigate('/messages/' + encodeURIComponent(m.id) + suffix, {
+                    state: { source: 'messages', owner },
+                  });
                   setReply('');
                 }}
               >
@@ -129,7 +140,12 @@ export function MessagesPage() {
         open={!!id}
         width="min(580px, 100vw)"
         title={d?.subject}
-        onClose={() => navigate('/messages' + (status ? '?status=' + status : ''))}
+        onClose={() => {
+          setReply('');
+          const origin = location.state as { source?: string; owner?: string } | null;
+          if (origin?.source === 'messages' && origin.owner === owner) navigate(-1);
+          else navigate('/messages' + suffix, { replace: true });
+        }}
       >
         {detail.isError && <Alert type="error" message={detail.error.message} />}
         {d && (

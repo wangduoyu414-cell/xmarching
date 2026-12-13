@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { languages },
-    ...shareCard(title, description, event.cover?.url),
+    ...(await shareCard(locale, title, description, event.cover?.url)),
     robots: event.isFallback ? { index: false } : undefined,
   };
 }
@@ -61,7 +61,7 @@ export default async function EventPage({ params }: Props) {
       />
       {event.phase === 'ENDED' && (
         <Suspense fallback={null}>
-          <EventContentPack eventId={event.id} locale={locale} />
+          <EventContentPack event={event} locale={locale} />
         </Suspense>
       )}
       {(disclosures.length > 0 || sceneCs.some((c) => Boolean(c.contactUrl))) && (

@@ -8,7 +8,9 @@
 
 1. 按服务端说明启动后端，确认 [API 健康检查](http://localhost:3000/api/v1/health)成功。前后端使用同一套数据和服务地址。
 2. 在根目录运行 `pnpm install --frozen-lockfile`。分别在三个终端运行 `pnpm dev:web`、`pnpm dev:learn` 和 `pnpm dev:admin`。
-3. 用同一浏览器从 [官网](http://localhost:3001/zh-cn)进入[学堂](http://localhost:3001/learn)，另开[管理后台](http://localhost:3002)。默认配置下保留 `localhost` 主机名。直接访问学堂 3081 可排查渲染，带 Cookie 的写操作应从配置的站点来源发起。
+3. 用同一浏览器从 [官网](http://localhost:3001/zh-cn)进入[学堂](http://localhost:3001/learn)，另开[管理后台](http://localhost:3002)。默认配置下保留 `localhost` 主机名，播放、登录和提交都从官网进入。
+
+**直接打开本地学堂。** 在 3081 调试播放器时，后端可显式设置 `LOCAL_LEARN_ORIGIN=http://localhost:3081` 并重启。若 `WEB_ORIGIN` 使用 `127.0.0.1`，则改为 `http://127.0.0.1:3081`。只允许 development 或 test，协议和回环主机必须与官网一致，端口固定为 3081。请求仍由学堂同源转发至 `/api/v1/`，不扩展后台权限和跨域访问。未配置时直连只能用于页面排查，播放授权等写请求仍需走官网。生产环境不要设置此项。
 
 | 服务 | 默认端口 | 联调配置 |
 |---|---:|---|
@@ -102,11 +104,17 @@ EXPERIENCE_SITE=http://localhost:3001 EXPERIENCE_ADMIN=http://localhost:3002 \
 
 脚本在 390 和 1440 像素宽度下点击真实入口。检查镜头复位、赛季到赛事、活动分类与登录回退、课程方向与详情返回、指定乐团直播到注册、社区提问及后台外链。筛选同时核对地址和页面选中项。未提供账号时只读，不提交报名、注册或提问。
 
-另在八语下连续切换两次活动分类、后退并检查登录目标。若有公开的本地视频样课，将 `EXPERIENCE_SAMPLE_COURSE` 设为课程 slug，另有媒体端口时用 `EXPERIENCE_MEDIA` 指定回环源地址。此时允许匿名请求课时播放，并检查实际解码和时间前进。
+另在八语下连续切换两次活动分类、后退并检查登录目标。若有公开的本地视频样课，将 `EXPERIENCE_SAMPLE_COURSE` 设为课程 slug，另有媒体端口时用 `EXPERIENCE_MEDIA` 指定回环源地址。此时允许匿名请求课时播放，并检查实际解码、时间前进和镜像时控件方向。
+
+对本机公开四人队形样课，可将 `EXPERIENCE_DRILL_LESSON` 设为对应课时 ID。脚本验证第 17 拍切换镜头时位置不变、前后逐拍和走位表选席同步、末拍不再提示下一拍。测试样本需包含 P2 打击乐、P3 铜管和至少 18 拍。无 WebGL 时仍验逐拍与选席。
 
 同源会话检查可在本机进程环境单独传入 `EXPERIENCE_LOGIN` 和 `EXPERIENCE_PASSWORD`，只使用专用演示会员。脚本将实际登录，检查活动分类、锚点、官网中英文版与学堂的「我的进度」、详情链接来源及同源会员状态。个人进度至少启用一个可见模块。不要将凭据写入脚本、报告或版本库。预览地址临时与后台构建地址不一致时可用 `EXPERIENCE_SKIP_ADMIN=1` 单独排查官网和学堂，最终联验须恢复后台检查。
 
 ## 资料预览与验收
+
+现有 Windows 本地展示库 `xmarching_showcase` 可运行 [原始资料补录脚本](beijing-acceptance/supplement-local-archive.mjs)。在仓库根目录执行 `node deploy/beijing-acceptance/supplement-local-archive.mjs` 只核对本地配置、原图与已有记录。先备份展示库，确认目标后加 `--apply` 写入。脚本只支持本机展示环境的固定地址和演练课程，保留既有角色、课程教师与已编辑内容。不要在正式环境执行。独立资料版继续使用下面的隔离流程。
+
+验收时打开「关于我们」查看主席履历及档案链接，从首页「全部资讯」打开人物报道并返回。核对津宝历史赛事的章程、日程和四张相册图，培训基地的入口照与四张图库照片，以及五个咨询场景中的企业微信原图。四个平台只有账号名，真机扫码和平台归属另验。
 
 需要单独预览资料时，使用[资料版覆盖文件](docker-compose.public-preview.yml)。它以独立项目名隔离数据卷，启用 `SEED_PUBLIC_CONTENT` 并关闭开发演示种子。在另一个终端启动官网，访问 `http://127.0.0.1:3011`。使用支持 `!reset` 和 `!override` 的 Compose 版本。
 

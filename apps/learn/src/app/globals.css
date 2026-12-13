@@ -9,14 +9,16 @@
 @theme {
   --color-navy: #1a3a5c;
   --color-navy-deep: #122b45;
-  --color-paper: #f4f7fb;
+  --color-paper: #f8f7f1;
+  --color-night: #0c243d;
+  --color-field: #155345;
   --color-card: #ffffff;
-  --color-ink: #1a3a5c;
-  --color-muted: #4a5f75;
-  --color-faint: #5e7184;
-  --color-line: #dce3ec;
-  --color-line-strong: #c3cdd9;
-  --color-surface: #edf2f7;
+  --color-ink: #162e45;
+  --color-muted: #415366;
+  --color-faint: #536576;
+  --color-line: #dcded7;
+  --color-line-strong: #bcc7c6;
+  --color-surface: #edeee8;
   --color-zhu: #d6402e;
   --color-zhu-soft: #fde3de;
   --color-teng: #f5b731;
@@ -54,6 +56,26 @@
   :focus-visible {
     outline: 2px solid var(--color-zhu);
     outline-offset: 2px;
+  }
+
+  @media (max-width: 63.999rem) {
+    :where(main :focus:not(:target)) {
+      scroll-margin-block: 3.5rem calc(4.5rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  @media (min-width: 64rem) {
+    /* 桌面全站栏 4rem + 页顶栏 3rem。保留锚点和组件自身的滚动偏移。 */
+    main :focus:not(:target) {
+      scroll-margin-top: 7.5rem;
+    }
+
+    :where(button:enabled, details > summary:first-of-type):not(
+      [aria-disabled='true'],
+      [disabled]
+    ) {
+      cursor: pointer;
+    }
   }
 }
 
@@ -103,6 +125,22 @@
     outline: none;
     box-shadow: inset 0 0 0 2px var(--color-teng);
   }
+  .btn-flag-light {
+    background: var(--color-teng);
+    color: var(--color-night);
+  }
+  .btn-flag-light::after {
+    background: var(--color-navy);
+  }
+  .btn-flag-light:hover {
+    background: #ffc84b;
+  }
+  .btn-flag-light:focus-visible {
+    box-shadow:
+      inset 0 0 0 2px white,
+      inset 0 0 0 4px var(--color-night);
+  }
+
   .btn-ghost {
     background: var(--color-card);
     color: var(--color-navy);
@@ -171,6 +209,85 @@
     font-weight: 700;
   }
 
+  .academy-columns section > div:first-child:has(> h2.title) {
+    align-items: center;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--color-line-strong);
+  }
+  .academy-columns h2.title {
+    padding-left: 0.625rem;
+    border-left: 3px solid var(--color-teng-deep);
+    line-height: 1.25;
+    font-size: 1.125rem;
+  }
+
+  .academy-side-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding-inline: 0.75rem;
+    color: #d9e3ec;
+    border-radius: var(--radius-btn);
+    transition:
+      background-color 180ms,
+      color 180ms;
+  }
+  .academy-side-link > svg {
+    color: #9fb7cd;
+    transition:
+      color 180ms,
+      transform 220ms var(--ease-march);
+  }
+  .academy-side-link:focus-visible {
+    outline-color: var(--color-teng);
+  }
+  .academy-side-link:is(:hover, :focus-visible) {
+    color: white;
+    background: rgb(255 255 255 / 7%);
+  }
+  .academy-side-link[aria-current] {
+    background: #234466;
+    color: white;
+    font-weight: 600;
+    box-shadow: inset 3px 0 var(--color-teng);
+  }
+  .academy-side-link:is([aria-current], :hover, :focus-visible) > svg {
+    color: var(--color-teng);
+  }
+  .academy-side-link[aria-current]::after {
+    content: '';
+    width: 0.5rem;
+    height: 0.625rem;
+    margin-left: auto;
+    background: var(--color-teng);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .academy-side-link:is(:hover, :focus-visible) > svg {
+      transform: translateX(2px);
+    }
+    .academy-reveal {
+      animation: academy-reveal 280ms var(--ease-march) both;
+    }
+  }
+
+  /* 课程与工作台分节。与主操作共用队旗的燕尾切角。 */
+  .section-flag {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+  }
+  .section-flag::before {
+    content: '';
+    display: block;
+    flex: none;
+    width: 1rem;
+    height: 0.75rem;
+    background: var(--color-zhu);
+    clip-path: polygon(0 0, 100% 0, 75% 50%, 100% 100%, 0 100%);
+  }
+
   /* 小标签：细边框，颜色由 --tag 决定 */
   .tag {
     display: inline-flex;
@@ -189,6 +306,17 @@
   /* 码线：节拍条和进度条下面的刻度 */
   .yard-ticks {
     background: repeating-linear-gradient(90deg, rgb(26 58 92 / 30%) 0 1px, transparent 1px 12.5%);
+  }
+}
+
+@keyframes academy-reveal {
+  from {
+    opacity: 0.6;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -256,11 +384,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .btn-flag:hover,
+  .btn-flag:active {
+    transform: none;
+  }
   *,
   ::before,
   ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
 }

@@ -1,3 +1,9 @@
+import {
+  EditorialPagePublishDto,
+  EditorialReviewDto,
+  EditorialStateDto,
+  EditorialVersionDto,
+} from '../../domain/content/editorial.dto';
 import { BizException } from '../../common/errors/biz.exception';
 import { assertPageScope } from '../../domain/content/editor-policy';
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
@@ -46,6 +52,44 @@ export class AdminPagesController {
   update(@Param('key') key: string, @Body() input: PagePatchDto, @Req() req: HttpRequest) {
     assertPageScope(req.principal!, key, 'write');
     return this.pages.update(key, input, auditActor(req));
+  }
+
+  @Get(':key/editorial')
+  @RequirePermissions('page:read')
+  @ApiDataResponse(EditorialStateDto)
+  editorial(@Param('key') key: string) {
+    return this.pages.editorial(key);
+  }
+  @Post(':key/editorial/review')
+  @HttpCode(200)
+  @RequireAnyPermissions('page:publish', 'page:ABOUT_INTRO:publish')
+  @ApiDataResponse(EditorialStateDto)
+  review(@Param('key') key: string, @Body() input: EditorialReviewDto, @Req() req: HttpRequest) {
+    return this.pages.review(key, input, req.principal!, auditActor(req));
+  }
+  @Post(':key/editorial/publish')
+  @HttpCode(200)
+  @RequireAnyPermissions('page:publish', 'page:ABOUT_INTRO:publish')
+  @ApiDataResponse(AdminPageDto)
+  publishLocale(
+    @Param('key') key: string,
+    @Body() input: EditorialPagePublishDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.pages.publish(key, input, auditActor(req), req.principal!);
+  }
+
+  @Post(':key/versions/:versionId/restore')
+  @HttpCode(200)
+  @RequireAnyPermissions('page:write', 'page:ABOUT_INTRO:write')
+  @ApiDataResponse(AdminPageDto)
+  restoreVersion(
+    @Param('key') key: string,
+    @Param('versionId') versionId: string,
+    @Body() input: EditorialVersionDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.pages.restoreVersion(key, versionId, input, req.principal!, auditActor(req));
   }
   @Post(':key/publish')
   @HttpCode(200)

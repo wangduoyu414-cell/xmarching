@@ -19,7 +19,12 @@ import {
   FEED_TYPES,
   FeedType,
 } from './community-feed.dto';
-import { communityAuthors, contentExcerpt, questionSummaries } from './community-summary';
+import {
+  clinicExcerpt,
+  communityAuthors,
+  contentExcerpt,
+  questionSummaries,
+} from './community-summary';
 import { CompanionSources } from './companion-sources';
 import { publicGearWhere } from './gear';
 import { Opportunities } from './opportunities';
@@ -565,7 +570,7 @@ export class CommunityContentFeed {
           )
             return null;
           item.title = clinic.title;
-          item.excerpt = clinic.date.toISOString();
+          item.excerpt = clinicExcerpt(clinic, lang);
           item.webHref = prefix + '/community/clinics/' + r.id;
           item.learnHref = '/learn/clinics/' + r.id;
         }

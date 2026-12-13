@@ -22,18 +22,20 @@ const VISIBILITY_LABEL: Record<Visibility, { label: string; hint: string }> = {
  * 默认 PRIVATE；可切换可见范围，并基于 card.resultId 生成公开乐团参演记录海报（PARTICIPATION）。
  */
 export function ParticipationCardsView() {
-  const { me, loading } = useMe();
+  const { me, loading, error } = useMe();
   const queryClient = useQueryClient();
 
   const cards = useQuery({
-    queryKey: ['my-participation-cards'],
-    queryFn: () =>
+    queryKey: ['my-participation-cards', me?.id],
+    queryFn: ({ signal }) =>
       call(() =>
         api.GET('/api/v1/me/participation-cards', {
           params: { query: { pageSize: 50, lang: 'zh-CN' } },
+          signal,
         }),
       ),
-    enabled: Boolean(me),
+    enabled: Boolean(me && !error),
+    gcTime: 0,
   });
 
   const updateVisibility = useMutation({
@@ -52,10 +54,15 @@ export function ParticipationCardsView() {
           body: { version, visibility },
         }),
       ),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['my-participation-cards'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['my-participation-cards'] });
+      void queryClient.invalidateQueries({ queryKey: ['resume', me?.id] });
+      void queryClient.invalidateQueries({ queryKey: ['resume-exports', me?.id] });
+    },
   });
 
   if (loading) return <Skeleton rows={3} />;
+  if (error) return <ErrorState error={error} />;
   if (!me) {
     return (
       <main>

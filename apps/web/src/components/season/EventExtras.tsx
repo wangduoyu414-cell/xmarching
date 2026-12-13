@@ -3,7 +3,8 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 import { SectionRetry } from '@/components/ui/SectionRetry';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
-import { oneOf } from '@/lib/archive';
+import { oneOf, publicResultPath } from '@/lib/archive';
+import type { EventDetail } from '@/lib/types';
 import {
   getContentPack,
   getEventBroadcast,
@@ -70,20 +71,29 @@ export async function EventLive({ eventId, locale }: { eventId: string; locale: 
 }
 
 /** 赛后 48 小时内容包（WP3.7）：新闻、作品、成绩、参演卡、图集、署名；AI 起草的新闻写明人工审定 */
-export async function EventContentPack({ eventId, locale }: { eventId: string; locale: string }) {
-  const t = await getTranslations('eventExtras');
-  const pack = await getContentPack(locale, eventId).catch(() => undefined);
+export async function EventContentPack({
+  event,
+  locale,
+}: {
+  event: Pick<EventDetail, 'id' | 'name' | 'season'>;
+  locale: string;
+}) {
+  const [t, archive, pack] = await Promise.all([
+    getTranslations('eventExtras'),
+    getTranslations('archive'),
+    getContentPack(locale, event.id).catch(() => undefined),
+  ]);
   if (pack === undefined)
     return (
       <div className="container-content">
         <SectionRetry label={t('pack')} />
       </div>
     );
-  if (!pack) return null;
+  if (!pack || pack.eventId !== event.id) return null;
   const items = [...pack.items].sort((a, b) => a.sort - b.sort);
   return (
-    <section className="container-content mt-12">
-      <SectionTitle title={t('pack')} en="Post-event pack" />
+    <section className="container-content mt-12 [overflow-wrap:anywhere]">
+      <SectionTitle title={t('pack')} captionSlot="season.post_event_pack" en="Post-event pack" />
       {pack.news && (
         <div className="max-w-3xl">
           <p className="whitespace-pre-line leading-relaxed text-ink">{pack.news}</p>
@@ -100,15 +110,16 @@ export async function EventContentPack({ eventId, locale }: { eventId: string; l
           {items.map((item) => (
             <li key={`${item.type}-${item.targetId}`}>
               <Link
-                href={item.href}
-                className="card block h-full overflow-hidden transition-shadow hover:shadow-lift"
+                href={publicResultPath(item.href) ?? item.href}
+                className="card block h-full min-h-11 overflow-hidden transition-shadow hover:shadow-lift"
               >
                 {item.image && (
                   // eslint-disable-next-line @next/next/no-img-element -- 内容包图片来自 CDN
                   <img
                     src={item.image.url}
                     alt={item.image.alt || ''}
-                    className="aspect-video w-full object-cover"
+                    className="aspect-video w-full bg-surface object-contain"
+                    loading="lazy"
                   />
                 )}
                 <span className="block px-4 py-3">
@@ -120,6 +131,11 @@ export async function EventContentPack({ eventId, locale }: { eventId: string; l
                   <span className="mt-0.5 block font-serif font-bold leading-snug text-ink">
                     {item.title}
                   </span>
+                  {item.type === 'PARTICIPATION_CARD' && (
+                    <span className="mt-3 block border-l-2 border-teng pl-2 text-sm text-muted">
+                      {archive('seasonYear', { year: event.season.year })} · {event.name}
+                    </span>
+                  )}
                 </span>
               </Link>
             </li>
@@ -152,7 +168,7 @@ export async function ResultsDiscussionPanel({
   const cjk = locale.startsWith('zh') || locale === 'ja';
   return (
     <section className="mt-12">
-      <SectionTitle title={t('discussion')} en="Discussion" />
+      <SectionTitle title={t('discussion')} captionSlot="season.discussion" en="Discussion" />
       <div className="card max-w-3xl space-y-3 px-5 py-4 text-sm leading-relaxed">
         {discussion.resultsPublishedAt && (
           <p>{t('published', { date: date(discussion.resultsPublishedAt) })}</p>

@@ -18,7 +18,7 @@ export function MembershipPass({
     format = useFormatter();
   return (
     <section className="membership-pass relative overflow-hidden rounded-lg border border-teng/70 bg-navy p-6 text-white sm:p-8">
-      <Logo tone="light" className="h-8" />
+      <Logo position="membership" tone="light" className="h-8" />
       <h2 className="mt-5 font-serif text-2xl font-bold">{t('memberCard')}</h2>
       <p className="mt-3 font-semibold">{[name, level].filter(Boolean).join(' · ')}</p>
       <p className="mt-1 break-all font-num text-xl tracking-wider text-teng">{number}</p>

@@ -73,6 +73,19 @@ describe('event revisions', () => {
     });
     expect(eventDraftAccess(grants('event:write'), stale, live, locales, editing).save).toBe(false);
   });
+  it.each(['PUBLISHED', 'ARCHIVED'] as const)(
+    'previews only a clean current revision of a %s event, including for readers',
+    (status) => {
+      const event = { ...live, status };
+      expect(eventDraftAccess(grants(), draft, event, locales, reviewing).preview).toBe(true);
+      for (const state of [editing, { ...reviewing, busy: true }, { ...reviewing, conflict: true }])
+        expect(eventDraftAccess(publisher, draft, event, locales, state).preview).toBe(false);
+      for (const change of [{ hasDraft: false }, { eventVersion: 8 }, { baseVersion: 4 }])
+        expect(
+          eventDraftAccess(publisher, { ...draft, ...change }, event, locales, reviewing).preview,
+        ).toBe(false);
+    },
+  );
   it('checks both versions for archived events and does not grant publishing to their writers', () => {
     const archived = { ...live, status: 'ARCHIVED' as const };
     const writer = grants('event:write');

@@ -1,7 +1,18 @@
 import { translationTargets } from './translationTargets';
 import { createContext, useContext, useId, useState } from 'react';
 import { type CropOptions, useImageCrop } from '@xmarching/image-editor';
-import { App, Button, Checkbox, Form, Input, InputNumber, Select, Space, Upload } from 'antd';
+import {
+  App,
+  Button,
+  Checkbox,
+  ConfigProvider,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  Upload,
+} from 'antd';
 import type { FieldSchema } from './contract';
 import { useQuery } from '@tanstack/react-query';
 import { call, client } from '../api';
@@ -9,7 +20,14 @@ import { WEB_ORIGIN } from '../config';
 import { useAuth } from '../auth';
 export const UploadActivity = createContext<((busy: boolean) => void) | undefined>(undefined);
 import { uploadFile, useContentLocales } from '../content/content';
-import { existingSource, ImageUpload, type ImageValue } from '../content/ImageUpload';
+import {
+  chooseImage,
+  ImageUpload,
+  PlacementPreview,
+  useImageChange,
+  type ImageValue,
+} from '../content/ImageUpload';
+import { fieldPlacement, imageSlotKeys, type ImagePlacement } from '../content/imagePlacement';
 import { RichTextEditor } from '../content/LazyRichTextEditor';
 import { useI18n, type Bilingual } from '../i18n';
 import {
@@ -344,12 +362,22 @@ function ModelFileInput({
 
 export function FileInput({
   name,
+  scope,
   value,
   onChange,
+  placement,
+  savedValue,
+  language,
+  onRemove,
 }: {
   name: string;
+  scope?: 'site.social';
   value: unknown;
   onChange: (v: unknown) => void;
+  placement?: ImagePlacement;
+  savedValue?: unknown;
+  language?: string;
+  onRemove?: () => void;
 }) {
   const onBusy = useContext(UploadActivity);
   const { can } = useAuth(),
@@ -363,17 +391,19 @@ export function FileInput({
       : /qrfileid/i.test(name)
         ? 'QR_CODE'
         : 'CONTENT_IMAGE';
-  const options: CropOptions =
-    name === 'imagePc'
-      ? { ratio: '16:9' }
-      : name === 'imageMobile'
-        ? { ratio: '9:16' }
-        : name === 'photoFileId'
-          ? { ratio: '1:1' }
-          : {};
+  // A daily editor can upload these two public images without browsing the file library.
+  const socialUpload =
+    scope === 'site.social' &&
+    (name === 'iconFileId' || name === 'qrFileId') &&
+    can('setting:content') &&
+    can('file:content');
+  const options: CropOptions = name === 'photoFileId' ? { ratio: '1:1' } : {};
+  const saved = fileId(savedValue);
+  const savedId = typeof saved === 'string' ? saved : null;
   const crop = useImageCrop(locale, 'admin');
   const { message } = App.useApp();
   const [choosing, setChoosing] = useState(false);
+  const latest = useImageChange(onChange);
   const chooseAsset = async (asset: ImageValue) => {
     if (!can('file:write')) {
       onChange(asset);
@@ -382,17 +412,10 @@ export function FileInput({
     setChoosing(true);
     onBusy?.(true);
     try {
-      const result = await crop.edit(existingSource(asset), {
-        ...options,
-        qr: purpose === 'QR_CODE',
-      });
-      if (result?.kind === 'original') onChange(asset);
-      if (result?.kind === 'crop') {
-        const variant = await uploadFile(result.file, purpose);
-        onChange({ id: variant.id, url: variant.url });
-      }
+      const selected = await chooseImage(crop.edit, asset, purpose, placement, options);
+      if (selected) latest.current?.(selected);
     } catch (error) {
-      message.error((error as Error).message);
+      if (latest.current) message.error((error as Error).message);
     } finally {
       setChoosing(false);
       onBusy?.(false);
@@ -422,15 +445,26 @@ export function FileInput({
           />
         </div>
       )}
-      {can('file:write') && (
+      {can('file:write') || socialUpload ? (
         <ImageUpload
           value={entry}
           onChange={onChange}
+          placement={placement}
+          savedId={savedId}
+          language={language}
+          onRemove={onRemove}
           onBusy={onBusy}
           purpose={purpose}
           options={options}
         />
-      )}
+      ) : placement && can('file:read') ? (
+        <PlacementPreview
+          value={entry}
+          placement={placement}
+          savedId={savedId}
+          language={language}
+        />
+      ) : null}
       {can('file:read') && (
         <Select
           aria-label={pick(['选择已有素材', 'Choose existing asset'])}
@@ -444,7 +478,7 @@ export function FileInput({
             setPage(1);
           }}
           loading={files.isFetching || choosing}
-          disabled={choosing}
+          disabled={choosing || undefined}
           options={rowsOf(files.data).map((r) => ({ value: String(r.id), label: String(r.name) }))}
           onChange={(id) => {
             const r = rowsOf(files.data).find((f) => f.id === id);
@@ -536,6 +570,9 @@ function Entries({
 
 export function RecordFields({
   schema,
+  resource,
+  baseline,
+  uploading,
   value,
   onChange,
   language,
@@ -543,8 +580,11 @@ export function RecordFields({
   labels,
 }: {
   schema: FieldSchema;
+  resource?: string;
+  baseline?: Row;
+  uploading?: boolean;
   value: Row;
-  onChange: (v: Row) => void;
+  onChange: (v: Row, field: string) => void;
   language: string;
   omit?: string[];
   labels?: Record<string, Bilingual>;
@@ -558,12 +598,15 @@ export function RecordFields({
           <Field
             key={k}
             name={k}
+            resource={resource}
+            uploading={uploading}
+            savedValue={baseline?.[k]}
             labelText={labels?.[k]}
             schema={f}
             value={value[k]}
             language={language}
             required={s.required?.includes(k)}
-            onChange={(v) => onChange({ ...value, [k]: v })}
+            onChange={(v) => onChange({ ...value, [k]: v }, k)}
             context={value}
           />
         ))}
@@ -572,6 +615,9 @@ export function RecordFields({
 }
 export function Field({
   name,
+  resource,
+  uploading,
+  savedValue,
   schema,
   value,
   onChange,
@@ -581,6 +627,9 @@ export function Field({
   labelText,
 }: {
   name: string;
+  resource?: string;
+  uploading?: boolean;
+  savedValue?: unknown;
   schema: FieldSchema;
   value: unknown;
   onChange: (v: unknown) => void;
@@ -865,7 +914,11 @@ export function Field({
     const map = isRow(value) ? value : {};
     control = (
       <FileInput
+        key={language}
         name={name}
+        placement={fieldPlacement(resource, name)}
+        savedValue={isRow(savedValue) ? savedValue[language] : null}
+        language={language}
         value={map[language]}
         onChange={(v) => onChange({ ...map, [language]: v })}
       />
@@ -876,7 +929,15 @@ export function Field({
     control = <ModelFileInput value={value} onChange={onChange} invoice />;
   else if (name === 'model3dFileId') control = <ModelFileInput value={value} onChange={onChange} />;
   else if (name.endsWith('FileId'))
-    control = <FileInput name={name} value={value} onChange={onChange} />;
+    control = (
+      <FileInput
+        name={name}
+        value={value}
+        placement={fieldPlacement(resource, name)}
+        savedValue={savedValue}
+        onChange={onChange}
+      />
+    );
   else if (f.type === 'boolean')
     control = (
       <Checkbox id={id} checked={value === true} onChange={(e) => onChange(e.target.checked)}>
@@ -911,15 +972,22 @@ export function Field({
     );
   } else if (f.type === 'array' && (fieldSpec(f.items ?? {}).properties || fileField(name))) {
     const array = Array.isArray(value) ? value : [],
-      item = fieldSpec(f.items ?? {});
+      item = fieldSpec(f.items ?? {}),
+      imageKeys = fileField(name) ? imageSlotKeys(array.map(fileId)) : null,
+      inlineRemove = !!fieldPlacement(resource, name) && can('file:write');
     control = (
       <Space direction="vertical" style={{ width: '100%' }}>
         {array.map((entry, i) => (
-          <div className="desk-subrecord" key={i}>
+          <div className="desk-subrecord" key={imageKeys?.[i] ?? i}>
             {fileField(name) ? (
               <FileInput
                 name={name}
                 value={entry}
+                placement={fieldPlacement(resource, name, i)}
+                savedValue={Array.isArray(savedValue) ? savedValue[i] : null}
+                onRemove={
+                  inlineRemove ? () => onChange(array.filter((_, j) => j !== i)) : undefined
+                }
                 onChange={(v) =>
                   onChange(
                     v ? array.map((a, j) => (j === i ? v : a)) : array.filter((_, j) => j !== i),
@@ -934,9 +1002,11 @@ export function Field({
                 onChange={(v) => onChange(array.map((a, j) => (j === i ? v : a)))}
               />
             )}
-            <Button size="small" onClick={() => onChange(array.filter((_, j) => j !== i))}>
-              {pick(['移除', 'Remove'])}
-            </Button>
+            {!inlineRemove && (
+              <Button size="small" onClick={() => onChange(array.filter((_, j) => j !== i))}>
+                {pick(['移除', 'Remove'])}
+              </Button>
+            )}
           </div>
         ))}
         <Button onClick={() => onChange([...array, fileField(name) ? null : initialData(item)])}>
@@ -1060,7 +1130,11 @@ export function Field({
           : undefined
       }
     >
-      {control}
+      {fieldPlacement(resource, name) ? (
+        <ConfigProvider componentDisabled={uploading}>{control}</ConfigProvider>
+      ) : (
+        control
+      )}
     </Form.Item>
   );
 }

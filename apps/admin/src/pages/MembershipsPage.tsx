@@ -7,6 +7,7 @@ import {
   ProTable,
   type ActionType,
   type ProColumns,
+  type ProFormInstance,
 } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -37,6 +38,7 @@ import { useAuth } from '../auth';
 import { pickText, useContentLocales, type LText } from '../content/content';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
+import { useReturnRow, useTableReturn } from '../useListReturn';
 import { formatDateTime } from '../utils';
 
 const STATUSES: MembershipStatus[] = [
@@ -67,6 +69,15 @@ interface Filters {
   submitted?: [string, string];
   tab: 'pending' | 'all';
 }
+
+const clearFilters: Omit<Filters, 'tab'> = {
+  q: undefined,
+  status: undefined,
+  levelCode: undefined,
+  type: undefined,
+  role: undefined,
+  submitted: undefined,
+};
 
 /** 会员等级下拉（审核时可以改等级） */
 export function useMembershipLevels() {
@@ -224,7 +235,7 @@ function MembershipDrawer({
               message={t('memberships.revokeReasonShown', { reason: record.revokeReason })}
             />
           )}
-          <Descriptions column={1} size="small" bordered labelStyle={{ width: 140 }}>
+          <Descriptions column={1} size="small" bordered styles={{ label: { width: 140 } }}>
             <Descriptions.Item label={t('memberships.statusLabel')}>
               <Tag color={STATUS_COLOR[record.status]}>
                 {t(`memberships.status.${record.status}`)}
@@ -400,17 +411,32 @@ export function MembershipsPage() {
   const { defaultLocale } = useContentLocales();
   const levels = useMembershipLevels();
   const actionRef = useRef<ActionType>(null);
+  const formRef = useRef<ProFormInstance | undefined>(undefined);
   const lastQuery = useRef<Record<string, unknown>>({});
-  const [tab, setTab] = useState<Filters['tab']>('pending');
+  const scope = 'memberships:list';
+  const { filters, page, pageSize, anchor, owner, setPage, setFilters, rememberRow } =
+    useTableReturn<Filters & { order?: 'ascend' | 'descend' }>(scope, {
+      ...clearFilters,
+      tab: 'pending',
+    });
+  const { tab, order, ...search } = filters;
+  const [initialValues] = useState(() => ({
+    ...search,
+    submitted: search.submitted?.map((date) => dayjs(date)),
+  }));
+  const [ready, setReady] = useState(false);
+  const returnRef = useReturnRow(owner + scope, anchor, ready);
   const [params, setParams] = useSearchParams();
   const openId = params.get('id');
-  const setOpenId = (id: string | null) =>
+  const setOpenId = (id: string | null) => {
+    if (id) rememberRow(id);
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       if (id) next.set('id', id);
       else next.delete('id');
       return next;
     });
+  };
   const [exporting, setExporting] = useState(false);
 
   const columns: ProColumns<MembershipItem>[] = [
@@ -425,6 +451,7 @@ export function MembershipsPage() {
       dataIndex: 'submittedAt',
       search: false,
       sorter: true,
+      defaultSortOrder: order,
       render: (_, row) => formatDateTime(row.submittedAt),
     },
     {
@@ -549,56 +576,86 @@ export function MembershipsPage() {
         { key: 'all', tab: t('memberships.tabAll') },
       ]}
       tabActiveKey={tab}
-      onTabChange={(key) => setTab(key as Filters['tab'])}
+      onTabChange={(key) => setFilters({ tab: key as Filters['tab'] })}
     >
-      <ProTable<MembershipItem, Filters>
-        rowKey="id"
-        actionRef={actionRef}
-        columns={columns}
-        params={{ tab }}
-        search={{ labelWidth: 'auto' }}
-        pagination={{ defaultPageSize: 20, showSizeChanger: true }}
-        scroll={{ x: 'max-content' }}
-        request={async (params, sort) => {
-          const order = sort.submittedAt;
-          const query = {
-            q: params.q?.trim() || undefined,
-            status: params.tab === 'pending' ? ('PENDING' as const) : params.status,
-            levelCode: params.levelCode,
-            type: params.type,
-            role: params.role,
-            from: params.submitted?.[0],
-            to: params.submitted?.[1],
-            sort: order ? `${order === 'descend' ? '-' : ''}submittedAt` : undefined,
-          };
-          lastQuery.current = query;
-          try {
-            const result = await call(() =>
-              client.GET('/api/admin/v1/memberships', {
-                params: { query: { ...query, page: params.current, pageSize: params.pageSize } },
-              }),
-            );
-            return { data: result.items, total: result.total, success: true };
-          } catch (error) {
-            handleError(error);
-            return { data: [], total: 0, success: false };
+      <div ref={returnRef}>
+        <ProTable<MembershipItem, Filters>
+          rowKey="id"
+          actionRef={actionRef}
+          columns={columns}
+          params={{ ...search, tab }}
+          formRef={formRef}
+          form={{ initialValues }}
+          search={{ labelWidth: 'auto' }}
+          onSubmit={(values) =>
+            setFilters({
+              q: values.q,
+              status: values.status,
+              levelCode: values.levelCode,
+              type: values.type,
+              role: values.role,
+              submitted: values.submitted
+                ? [
+                    dayjs(values.submitted[0]).format('YYYY-MM-DD'),
+                    dayjs(values.submitted[1]).format('YYYY-MM-DD'),
+                  ]
+                : undefined,
+            })
           }
-        }}
-        toolBarRender={() =>
-          can('membership:export')
-            ? [
-                <Button
-                  key="export"
-                  icon={<DownloadOutlined />}
-                  loading={exporting}
-                  onClick={() => void exportAll()}
-                >
-                  {t('memberships.export')}
-                </Button>,
-              ]
-            : []
-        }
-      />
+          onReset={() => {
+            formRef.current?.setFieldsValue(clearFilters);
+            setFilters(clearFilters);
+          }}
+          onLoad={() => setReady(true)}
+          onChange={(_page, _filters, sorter, extra) => {
+            if (extra.action === 'sort') {
+              const active = Array.isArray(sorter) ? sorter[0] : sorter;
+              setFilters({ order: active?.order ?? undefined });
+            }
+          }}
+          pagination={{ current: page, pageSize, showSizeChanger: true, onChange: setPage }}
+          scroll={{ x: 'max-content' }}
+          request={async (params, sort) => {
+            const order = sort.submittedAt;
+            const query = {
+              q: params.q?.trim() || undefined,
+              status: params.tab === 'pending' ? ('PENDING' as const) : params.status,
+              levelCode: params.levelCode,
+              type: params.type,
+              role: params.role,
+              from: params.submitted?.[0],
+              to: params.submitted?.[1],
+              sort: order ? `${order === 'descend' ? '-' : ''}submittedAt` : undefined,
+            };
+            lastQuery.current = query;
+            try {
+              const result = await call(() =>
+                client.GET('/api/admin/v1/memberships', {
+                  params: { query: { ...query, page: params.current, pageSize: params.pageSize } },
+                }),
+              );
+              return { data: result.items, total: result.total, success: true };
+            } catch (error) {
+              handleError(error);
+              return { data: [], total: 0, success: false };
+            }
+          }}
+          toolBarRender={() =>
+            can('membership:export')
+              ? [
+                  <Button
+                    key="export"
+                    icon={<DownloadOutlined />}
+                    loading={exporting}
+                    onClick={() => void exportAll()}
+                  >
+                    {t('memberships.export')}
+                  </Button>,
+                ]
+              : []
+          }
+        />
+      </div>
       <MembershipDrawer
         id={openId}
         onClose={() => setOpenId(null)}

@@ -19,6 +19,7 @@ import {
   inClip,
   outcomeLabels,
   pointText,
+  replayPositions,
   seconds,
   timedPoint,
 } from '@/lib/review-timing';
@@ -35,7 +36,7 @@ type Props = {
   current: HTMLMediaElement | null;
   currentDuration?: number;
   children: ReactNode;
-  notes: ReactNode;
+  notes: (showCurrent: () => void) => ReactNode;
   drafting: boolean;
   flow: { nextId: string | null; listHref: string; resolveNext: () => Promise<string> } | null;
 };
@@ -138,18 +139,27 @@ function Compare({
         })
       : null;
   const saved = submission.outcome ? pair.alignment : undefined;
-  const points = both ? (submission.outcome ? saved : candidate) : undefined;
-  const first = points?.originalMs ?? point?.startMs;
-  const second = points?.currentMs;
+  const points = both ? (submission.outcome ? saved : (candidate ?? undefined)) : undefined;
+  const positions = replayPositions(
+    points,
+    point,
+    pair.originalTiming,
+    oldDuration,
+    currentDuration,
+  );
+  const first = positions?.originalMs;
+  const second = positions?.currentMs;
+  const [blocked, setBlocked] = useState(false);
   const loaded = useRef(false);
   useEffect(() => {
     if (loaded.current || !both || !prior || !current) return;
     loaded.current = true;
-    if (prior.paused) pauseAt(prior, saved?.originalMs ?? point?.startMs);
-    if (saved && current.paused) pauseAt(current, saved.currentMs);
-  }, [both, prior, current, saved, point]);
+    if (prior.paused) pauseAt(prior, saved ? first : point?.startMs);
+    if (saved && current.paused) pauseAt(current, second);
+  }, [both, prior, current, saved, point, first, second]);
 
   const locate = () => {
+    if (!positions || !prior || !current) return;
     pauseAt(prior, first);
     pauseAt(current, second);
     setConfirmed(true);
@@ -158,6 +168,17 @@ function Compare({
     pauseAt(prior, confirmed || saved ? first : undefined);
     pauseAt(current, confirmed || saved ? second : undefined);
     setOldSide(old);
+  };
+  const replay = (old: boolean) => {
+    if (!positions || !prior || !current || drafting || !(saved || confirmed)) return;
+    const player = old ? prior : current;
+    const at = old ? positions.originalMs : positions.currentMs;
+    if (!inClip(at, player.duration * 1000) || at >= player.duration * 1000) return;
+    switchSide(old);
+    playAtSpeed(player, current.playbackRate);
+    setBlocked(false);
+    void player.play().catch(() => setBlocked(true));
+    requestAnimationFrame(() => player.scrollIntoView({ block: 'center' }));
   };
   const oldProps = {
     controls: true,
@@ -301,7 +322,7 @@ function Compare({
           ))}
         </div>
       )}
-      <div className={clsx('grid gap-4', canAlign && 'lg:grid-cols-2')}>
+      <div className={clsx('grid grid-cols-1 gap-4', canAlign && 'lg:grid-cols-2')}>
         {previousPanel}
         <div className={clsx('min-w-0', canAlign && oldSide && 'hidden lg:block')}>
           {canAlign && <p className="mb-2 hidden text-sm font-semibold text-navy lg:block">重交</p>}
@@ -362,7 +383,7 @@ function Compare({
                 <p className="mt-3 text-sm text-muted">
                   变速、删节或起拍不清时，分别暂停在同一动作。首交的标注只留在首交画面。
                 </p>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <PointInput
                     label="首交位置"
                     player={() => prior}
@@ -434,6 +455,33 @@ function Compare({
               >
                 {locked || confirmed ? '回到两版位置' : '定位并确认两版'}
               </button>
+              {(locked || confirmed) && (
+                <div role="group" aria-label="同速比对" className="w-full">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={drafting || first >= (oldDuration ?? 0)}
+                      className={modeButton(false)}
+                      onClick={() => replay(true)}
+                    >
+                      重放首交
+                    </button>
+                    <button
+                      type="button"
+                      disabled={drafting || second >= (currentDuration ?? 0)}
+                      className={modeButton(false)}
+                      onClick={() => replay(false)}
+                    >
+                      重放重交
+                    </button>
+                  </div>
+                  <p className="mt-2 text-sm text-muted" role="status">
+                    {blocked
+                      ? '已定位，请点播放器上的播放键。'
+                      : '分别从两处定位重放，沿用重交播放器的倍速。'}
+                  </p>
+                </div>
+              )}
             </div>
           ) : (
             <p className="mt-2 text-sm text-muted">
@@ -450,8 +498,11 @@ function Compare({
           )}
         </section>
       )}
-      <div className="grid gap-5 lg:grid-cols-2">
-        {notes}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {notes(() => {
+          prior?.pause();
+          setOldSide(false);
+        })}
         <Recheck
           actorId={actorId}
           submission={submission}

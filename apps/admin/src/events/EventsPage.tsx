@@ -10,6 +10,7 @@ import { useAuth } from '../auth';
 import { openPreview, pickText, useContentLocales } from '../content/content';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
+import { useReturnTable, useTableReturn } from '../useListReturn';
 import { EventEditor } from './EventEditor';
 import { EventDraftDialog, EventDraftTag } from './EventDraftDialog';
 import { usesEventRevision } from './eventDraft';
@@ -23,11 +24,14 @@ export function EventsPage() {
     err = useApiErrorHandler();
   const [editor, edit] = useState<Event | 'new' | null>(null),
     [revisionId, revise] = useState<string>(),
-    [program, setProgram] = useState<Event | null>(null),
-    [page, setPage] = useState(1),
-    [deleted, trash] = useState(false),
-    [status, setStatus] = useState<Event['status']>(),
-    [q, keyword] = useState('');
+    [program, setProgram] = useState<Event | null>(null);
+  const scope = 'events:list';
+  const { page, filters, anchor, owner, setPage, setFilters, rememberRow } = useTableReturn(scope, {
+    deleted: false,
+    status: undefined as Event['status'] | undefined,
+    q: '',
+  });
+  const { deleted, status, q } = filters;
   const { defaultLocale } = useContentLocales();
   const refreshLists = () =>
     Promise.all([
@@ -35,7 +39,7 @@ export function EventsPage() {
       cache.invalidateQueries({ queryKey: ['daily-content', 'event'] }),
     ]);
   const list = useQuery({
-    queryKey: ['events', page, q, status, locale, deleted],
+    queryKey: ['events', page, q, status, locale, deleted, owner],
     queryFn: () =>
       call(() =>
         client.GET('/api/admin/v1/events', {
@@ -43,6 +47,7 @@ export function EventsPage() {
         }),
       ),
   });
+  const returnRef = useReturnTable(owner + scope, anchor, !!list.data && !list.isFetching);
   const change = useMutation({
     mutationFn: async (
       input:
@@ -96,37 +101,29 @@ export function EventsPage() {
       }
     >
       <Space wrap style={{ marginBottom: 16 }}>
-        <Checkbox
-          checked={deleted}
-          onChange={(e) => {
-            trash(e.target.checked);
-            setPage(1);
-          }}
-        >
+        <Checkbox checked={deleted} onChange={(e) => setFilters({ deleted: e.target.checked })}>
           {pick(['回收站', 'Recycle bin'])}
         </Checkbox>
         <Input.Search
           allowClear
+          defaultValue={q}
+          maxLength={200}
           placeholder={pick(['查赛事名称', 'Search event names'])}
-          onSearch={(s) => {
-            keyword(s);
-            setPage(1);
-          }}
+          onSearch={(q) => setFilters({ q })}
         />
         <Select
           allowClear
           placeholder={pick(['全部状态', 'All statuses'])}
           value={status}
-          onChange={(s) => {
-            setStatus(s);
-            setPage(1);
-          }}
+          onChange={(status) => setFilters({ status })}
           options={Object.entries(states).map(([value, label]) => ({ value, label }))}
         />
       </Space>
       {list.isError && <Alert type="error" message={list.error.message} />}
       <Table<Event>
+        ref={returnRef}
         rowKey="id"
+        onRow={(row) => ({ onClickCapture: () => rememberRow(row.id) })}
         loading={list.isLoading}
         dataSource={list.data?.items}
         scroll={{ x: 780 }}
@@ -193,7 +190,10 @@ export function EventsPage() {
                     {pick(['日程与资料', 'Program and files'])}
                   </Button>
                   {can('registration:read') && (
-                    <Link to={'/events/registrations?eventId=' + e.id}>
+                    <Link
+                      to={'/events/registrations?eventId=' + e.id}
+                      state={{ source: 'events', owner }}
+                    >
                       {pick(['报名', 'Entries'])}
                     </Link>
                   )}
@@ -225,7 +225,9 @@ export function EventsPage() {
                               <>
                                 <Button
                                   onClick={() =>
-                                    void openPreview('event', e.id, defaultLocale).catch(err)
+                                    void openPreview('event', e.id, defaultLocale, {
+                                      eventVersion: e.version,
+                                    }).catch(err)
                                   }
                                 >
                                   {pick(['预览赛事草稿', 'Preview event draft'])} · v{e.version}

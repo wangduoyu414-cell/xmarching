@@ -90,19 +90,25 @@ export class Jobs
       logger.error({ jobId: job?.id, name: job?.name }, 'Job failed'),
     );
   }
-  async revalidate(tags: string[]) {
+  async revalidate(tags: string[], options: { immediate?: boolean } = {}) {
     await this.cache.invalidate(tags);
+    const data = { tags: [...new Set(tags)] };
+    if (options.immediate) {
+      try {
+        await this.refreshWeb(data, 1500);
+        return;
+      } catch {
+        // Saving has already committed. Keep the normal retry path when the site is busy.
+        logger.warn({ tags: data.tags }, 'Web refresh deferred to worker');
+      }
+    }
     if (!this.queue) throw new Error('Queue not started');
-    await this.queue.add(
-      'revalidate.web',
-      { tags: [...new Set(tags)] },
-      {
-        attempts: 4,
-        backoff: { type: 'exponential', delay: 1000 },
-        removeOnComplete: 100,
-        removeOnFail: 100,
-      },
-    );
+    await this.queue.add('revalidate.web', data, {
+      attempts: 4,
+      backoff: { type: 'exponential', delay: 1000 },
+      removeOnComplete: 100,
+      removeOnFail: 100,
+    });
   }
   async onApplicationBootstrap() {
     if (process.env.OPENAPI_EXPORT !== 'true') await this.schedule('notify.deliver', 60000);
@@ -202,21 +208,20 @@ export class Jobs
       throw error;
     }
   }
+  private async refreshWeb(data: { tags: string[] }, timeout: number) {
+    const res = await fetch(this.env.get('REVALIDATE_URL'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Revalidate-Secret': this.env.get('REVALIDATE_SECRET'),
+      },
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(timeout),
+    });
+    if (!res.ok) throw new Error('Revalidation upstream unavailable');
+  }
   private async execute(job: Job) {
-    if (job.name === 'revalidate.web') {
-      const data = job.data as { tags: string[] };
-      const res = await fetch(this.env.get('REVALIDATE_URL'), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Revalidate-Secret': this.env.get('REVALIDATE_SECRET'),
-        },
-        body: JSON.stringify(data),
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!res.ok) throw new Error('Revalidation upstream unavailable');
-      return;
-    }
+    if (job.name === 'revalidate.web') return this.refreshWeb(job.data as { tags: string[] }, 5000);
     const handler = this.handlers.get(job.name);
     if (handler) return handler(job.data);
     if (job.name !== 'notify.deliver') throw new Error('Job has no active handler in this phase');

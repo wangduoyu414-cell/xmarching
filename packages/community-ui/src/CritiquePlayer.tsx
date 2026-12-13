@@ -1,9 +1,10 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { Clock, Play, RotateCcw, Video } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Clock, Play, RotateCcw, Video } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { communityApi, communityCall } from './api';
+import { clinicSkillLabel } from './clinic-skills';
 import { IdentityBar, isPersonaKey, PERSONA_LABELS } from './IdentityBar';
 
 export interface ClinicAnchor {
@@ -36,6 +37,33 @@ export function resolveAnchorMs(anchor?: ClinicAnchor | null): number | null {
     return Math.max(0, Math.round(anchor.atSec * 1000));
   }
   return null;
+}
+
+/** 同一时刻只显示一个跳转按钮，保留投稿者设置的标题，补入点评独有的时间点。 */
+export function critiqueTimeline(anchors: ClinicAnchor[], comments: CritiqueCommentItem[]) {
+  const points = new Map<number, ClinicAnchor>();
+  for (const anchor of [...anchors, ...comments.map((comment) => comment.anchor)]) {
+    const ms = resolveAnchorMs(anchor);
+    if (anchor && ms !== null && !points.has(ms)) points.set(ms, anchor);
+  }
+  return [...points.entries()].sort(([a], [b]) => a - b);
+}
+
+export function currentCritique(timeline: ReturnType<typeof critiqueTimeline>, positionMs: number) {
+  for (let index = timeline.length - 1; index >= 0; index--) {
+    const [ms, anchor] = timeline[index]!;
+    if (ms > positionMs) continue;
+    if (anchor.endMs != null && anchor.endMs > ms && positionMs >= anchor.endMs) return null;
+    return ms;
+  }
+  return null;
+}
+
+export function critiqueNeighbors(commentTimes: number[], positionMs: number) {
+  return {
+    previous: commentTimes.filter((ms) => ms < positionMs).at(-1),
+    next: commentTimes.find((ms) => ms > positionMs),
+  };
 }
 
 /** 把毫秒时间锚点格式化为 mm:ss（看片会与作业按拍点评共用） */
@@ -74,18 +102,19 @@ export function AnchorChip({
     <button
       type="button"
       onClick={onClick}
+      aria-current={active ? 'time' : undefined}
       className={clsx(
-        'inline-flex items-center gap-1 rounded-[3px] px-2.5 py-1 font-num text-xs font-semibold transition-colors',
+        'inline-flex min-h-10 max-w-full items-center gap-1 rounded-[3px] px-2.5 py-1 text-left font-num text-xs font-semibold tabular-nums transition-colors [overflow-wrap:anywhere]',
         active
-          ? 'bg-navy text-white'
+          ? 'bg-navy text-white shadow-[inset_0_-2px_0_var(--color-teng)]'
           : variant === 'card'
             ? 'border border-line bg-card text-navy hover:border-navy'
             : 'bg-surface text-navy hover:bg-navy hover:text-white',
         className,
       )}
     >
-      <Clock className="size-3" aria-hidden="true" />
-      <span>{formatAnchorMs(ms)}</span>
+      <Clock className="size-3 shrink-0" aria-hidden="true" />
+      <span className="shrink-0">{formatAnchorMs(ms)}</span>
       {caption ? <span>· {caption}</span> : null}
     </button>
   );
@@ -94,10 +123,12 @@ export function AnchorChip({
 /** 技能标签列表（看片会与社区点评共用） */
 export function SkillTagChips({
   tags,
+  names,
   variant = 'pill',
   className,
 }: {
   tags: { code: string; count?: number }[];
+  names?: Record<string, string>;
   variant?: 'pill' | 'subtle';
   className?: string;
 }) {
@@ -114,7 +145,7 @@ export function SkillTagChips({
               : 'bg-surface px-1.5 py-0.5 text-[11px] text-muted',
           )}
         >
-          {item.code}
+          {clinicSkillLabel(item.code, names)}
           {item.count != null ? ` · ${item.count}` : ''}
         </span>
       ))}
@@ -126,6 +157,10 @@ export interface CritiquePlayerLabels {
   playVideo?: string;
   loadingVideo?: string;
   videoError?: string;
+  retryVideo?: string;
+  previous?: string;
+  next?: string;
+  skills?: Record<string, string>;
   critiquesTitle?: string;
   critiquesEmpty?: string;
   verifiedLabel?: string;
@@ -158,11 +193,16 @@ export function CritiquePlayer({
   onTimeSecChange?: (sec: number) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const playerRef = useRef<HTMLDivElement | null>(null);
   const pendingSeekRef = useRef<number | null>(null);
   const [playUrl, setPlayUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState(false);
-  const [activeAnchor, setActiveAnchor] = useState<number | null>(null);
+  const [positionMs, setPositionMs] = useState(-1);
+  const timeline = useMemo(() => critiqueTimeline(anchors, comments), [anchors, comments]);
+  const commentTimes = useMemo(() => critiqueTimeline([], comments).map(([ms]) => ms), [comments]);
+  const activeAnchor = currentCritique(timeline, positionMs);
+  const { previous, next } = critiqueNeighbors(commentTimes, positionMs);
 
   const playLabel = labels?.playVideo ?? '播放送审视频';
   const loadingLabel = labels?.loadingVideo ?? '加载中…';
@@ -187,12 +227,11 @@ export function CritiquePlayer({
       void el.play().catch(() => {});
     };
 
+    // HLS 清单就绪时首片可能尚未到达，两种播放路径均等元数据就绪再消费最后一次跳转。
+    el.addEventListener('loadedmetadata', applySeekAndPlay, { once: true });
     const isHls = /\.m3u8(?:$|\?)/i.test(playUrl);
     if (!isHls || nativeAppleHls(el)) {
       el.src = playUrl;
-      const onReady = () => applySeekAndPlay();
-      el.addEventListener('loadedmetadata', onReady, { once: true });
-      destroy = () => el.removeEventListener('loadedmetadata', onReady);
     } else {
       void import('hls.js')
         .then(({ default: Hls }) => {
@@ -204,7 +243,6 @@ export function CritiquePlayer({
           const hls = new Hls();
           hls.loadSource(playUrl);
           hls.attachMedia(el);
-          hls.on(Hls.Events.MANIFEST_PARSED, () => applySeekAndPlay());
           hls.on(Hls.Events.ERROR, (_, data) => {
             if (data.fatal) setErr(true);
           });
@@ -217,6 +255,7 @@ export function CritiquePlayer({
 
     return () => {
       cancelled = true;
+      el.removeEventListener('loadedmetadata', applySeekAndPlay);
       destroy?.();
     };
   }, [playUrl]);
@@ -229,12 +268,14 @@ export function CritiquePlayer({
       }
       return;
     }
-    setLoading(true);
-    setErr(false);
     if (seekMs != null && Number.isFinite(seekMs)) {
       pendingSeekRef.current = seekMs;
-      setActiveAnchor(seekMs);
+      setPositionMs(seekMs);
     }
+    if (loading) return;
+    setLoading(true);
+    setErr(false);
+    if (forceReload) setPlayUrl(null);
     try {
       const data = await communityCall(() =>
         communityApi.GET('/api/v1/clinic-submissions/{id}/play', {
@@ -251,8 +292,14 @@ export function CritiquePlayer({
 
   const seekTo = (ms: number) => {
     if (!Number.isFinite(ms)) return;
-    setActiveAnchor(ms);
+    setPositionMs(ms);
+    // 只有用户明确请求跳转时才带回画面，正常播放、暂停和阅读不滚动页面。
+    playerRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     if (videoRef.current && playUrl && !err) {
+      if (!videoRef.current.readyState) {
+        pendingSeekRef.current = ms;
+        return;
+      }
       videoRef.current.currentTime = ms / 1000;
       void videoRef.current.play().catch(() => {});
     } else {
@@ -268,68 +315,84 @@ export function CritiquePlayer({
           : 'space-y-4',
       )}
     >
-      <div>
-        {playUrl && !err ? (
-          <video
-            ref={videoRef}
-            controls
-            playsInline
-            poster={poster}
-            onError={() => setErr(true)}
-            onTimeUpdate={() => {
-              if (
-                onTimeSecChange &&
-                videoRef.current &&
-                Number.isFinite(videoRef.current.currentTime)
-              ) {
-                onTimeSecChange(Math.floor(videoRef.current.currentTime));
-              }
-            }}
-            className="aspect-video w-full rounded-[3px] bg-navy-deep"
-          />
-        ) : (
-          <div
-            className={clsx(
-              'flex flex-col items-center justify-center rounded-[3px] border border-line bg-surface px-4 text-center',
-              compact ? 'h-36' : 'aspect-video',
-            )}
-          >
-            <Video
-              className={clsx(compact ? 'size-6' : 'size-8', 'text-navy/65')}
-              aria-hidden="true"
+      <div className="min-w-0">
+        <div ref={playerRef} className="scroll-mt-24">
+          {playUrl && !err ? (
+            <video
+              ref={videoRef}
+              controls
+              playsInline
+              poster={poster}
+              onError={() => setErr(true)}
+              onTimeUpdate={(event) => {
+                const sec = event.currentTarget.currentTime;
+                if (!Number.isFinite(sec) || pendingSeekRef.current !== null) return;
+                setPositionMs(Math.round(sec * 1000));
+                onTimeSecChange?.(Math.floor(sec));
+              }}
+              className="aspect-video w-full rounded-[3px] bg-navy-deep"
             />
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => void loadVideo(activeAnchor ?? undefined, true)}
-              className="btn btn-flag btn-sm mt-3 disabled:opacity-50"
-            >
-              {err ? (
-                <RotateCcw className="size-4" aria-hidden="true" />
-              ) : (
-                <Play className="size-4" aria-hidden="true" />
+          ) : (
+            <div
+              className={clsx(
+                'flex flex-col items-center justify-center rounded-[3px] border border-line bg-surface px-4 text-center',
+                compact ? 'h-36' : 'aspect-video',
               )}
-              {loading ? loadingLabel : err ? '重新加载视频' : playLabel}
-            </button>
-            {err && <p className="mt-2 text-xs text-zhu">{errorLabel}</p>}
+            >
+              <Video
+                className={clsx(compact ? 'size-6' : 'size-8', 'text-navy/65')}
+                aria-hidden="true"
+              />
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void loadVideo(activeAnchor ?? undefined, true)}
+                className="btn btn-flag btn-sm mt-3 disabled:opacity-50"
+              >
+                {err ? (
+                  <RotateCcw className="size-4" aria-hidden="true" />
+                ) : (
+                  <Play className="size-4" aria-hidden="true" />
+                )}
+                {loading ? loadingLabel : err ? (labels?.retryVideo ?? '重新加载视频') : playLabel}
+              </button>
+              {err && <p className="mt-2 text-xs text-zhu">{errorLabel}</p>}
+            </div>
+          )}
+        </div>
+        {timeline.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {timeline.map(([ms, a]) => (
+              <AnchorChip
+                key={ms}
+                anchor={a}
+                active={activeAnchor === ms}
+                variant="card"
+                onClick={() => seekTo(ms)}
+              />
+            ))}
           </div>
         )}
-
-        {anchors.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {anchors.map((a, idx) => {
-              const ms = resolveAnchorMs(a);
-              if (ms === null) return null;
-              return (
-                <AnchorChip
-                  key={`${ms}-${idx}`}
-                  anchor={a}
-                  active={activeAnchor === ms}
-                  variant="card"
-                  onClick={() => seekTo(ms)}
-                />
-              );
-            })}
+        {commentTimes.length > 3 && (
+          <div className="mt-2 flex flex-wrap justify-between gap-x-4 text-sm font-medium text-navy">
+            <button
+              type="button"
+              disabled={previous === undefined}
+              onClick={() => previous !== undefined && seekTo(previous)}
+              className="inline-flex min-h-11 items-center gap-1 disabled:opacity-50"
+            >
+              <ChevronLeft className="size-4" aria-hidden="true" />
+              {labels?.previous ?? '上一条点评'}
+            </button>
+            <button
+              type="button"
+              disabled={next === undefined}
+              onClick={() => next !== undefined && seekTo(next)}
+              className="inline-flex min-h-11 items-center gap-1 disabled:opacity-50"
+            >
+              {labels?.next ?? '下一条点评'}
+              <ChevronRight className="size-4" aria-hidden="true" />
+            </button>
           </div>
         )}
       </div>
@@ -340,8 +403,16 @@ export function CritiquePlayer({
           <ul className={clsx('divide-y divide-line', !compact && 'mt-3')}>
             {comments.map((c) => {
               const ms = resolveAnchorMs(c.anchor);
+              const current = ms !== null && activeAnchor === ms;
               return (
-                <li key={c.id} className="py-3 first:pt-0">
+                <li
+                  key={c.id}
+                  aria-current={current ? 'time' : undefined}
+                  className={clsx(
+                    'border-l-2 py-3 pl-3 first:pt-0 [overflow-wrap:anywhere]',
+                    current ? 'border-l-teng-deep bg-teng-soft/40' : 'border-l-transparent',
+                  )}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <IdentityBar
                       displayName={c.personaSnapshot.displayName}
@@ -364,6 +435,7 @@ export function CritiquePlayer({
                   {c.skillTags && c.skillTags.length > 0 && (
                     <SkillTagChips
                       tags={c.skillTags.map((code) => ({ code }))}
+                      names={labels?.skills}
                       variant="subtle"
                       className="mt-1.5"
                     />

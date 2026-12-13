@@ -953,6 +953,32 @@ model ExchangeRateSnapshot {
   @@map("exchange_rate_snapshots")
 }
 
+model WebsiteEntry {
+  locale    String   @db.VarChar(10)
+  slot      String   @db.VarChar(160)
+  version   Int      @default(0)
+  draft     Json?
+  live      Json?
+  updatedBy String?  @map("updated_by") @db.Char(26)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@id([locale, slot])
+  @@map("website_entries")
+}
+
+model WebsiteRevision {
+  id          String   @id @db.Char(26)
+  locale      String   @db.VarChar(10)
+  slot        String   @db.VarChar(160)
+  version     Int
+  snapshot    Json
+  publishedBy String   @map("published_by") @db.Char(26)
+  publishedAt DateTime @default(now()) @map("published_at") @db.DateTime(3)
+
+  @@unique([locale, slot, version])
+  @@map("website_revisions")
+}
+
 model SiteSetting {
   createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
@@ -2605,6 +2631,7 @@ model Lesson {
   courseId        String    @map("course_id") @db.Char(26)
   title           Json
   summary         Json?
+  coverFileId     String?   @map("cover_file_id") @db.Char(26)
   video           Json
   freePreview     Boolean   @default(false) @map("free_preview")
   stageId         String?   @map("stage_id") @db.Char(26)
@@ -5090,4 +5117,34 @@ model EventScheduleReceipt {
   @@id([changeId, registrationId])
   @@index([registrationId, userId])
   @@map("event_schedule_receipts")
+}
+
+// Immutable snapshots. The published row and its pending revision advance separately.
+model ArticleVersion {
+  id           String   @id @db.Char(26)
+  articleId    String   @map("article_id") @db.Char(26)
+  version      Int
+  draftVersion Int      @map("draft_version")
+  action       String   @db.VarChar(40)
+  snapshot     Json
+  createdBy    String?  @map("created_by") @db.Char(26)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@unique([articleId, version, draftVersion])
+  @@map("article_versions")
+}
+
+// Current decision per language. Audit entries retain the decision history.
+model EditorialReview {
+  kind        String   @db.VarChar(12)
+  resourceId  String   @map("resource_id") @db.VarChar(40)
+  locale      String   @db.VarChar(20)
+  digest      String   @db.Char(64)
+  approved    Boolean
+  note        String?  @db.VarChar(200)
+  reviewedBy  String   @map("reviewed_by") @db.Char(26)
+  reviewedAt  DateTime @map("reviewed_at") @db.DateTime(3)
+
+  @@id([kind, resourceId, locale])
+  @@map("editorial_reviews")
 }

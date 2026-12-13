@@ -2,13 +2,14 @@
 
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowRight,
   ArrowUpRight,
   Bell,
   CalendarCheck,
   ChevronRight,
   KeyRound,
   MessageSquare,
-  PlayCircle,
+  Play,
   Radio,
   Search,
   Tent,
@@ -18,15 +19,17 @@ import { useRouter } from 'next/navigation';
 import { type CSSProperties, useEffect } from 'react';
 import { Wordmark } from '@/components/AppBar';
 import { Seal } from '@/components/checkin/Seal';
-import { CourseTile } from '@/components/CourseTile';
+import { CourseMeter, CourseTile } from '@/components/CourseTile';
 import { ErrorState, Section, Skeleton } from '@/components/States';
 import { beijingToday, useDayCheckIns, useMemberships } from '@/lib/checkin';
 import { api, call, type Me, type MyCourse, type PersonaKind } from '@/lib/client';
 import { isAvailable, useFeatures } from '@/lib/features';
 import { actionableTasks, myTasks, taskLabel } from '@/lib/homework-pages';
+import { readyCoursesFirst } from '@/lib/home-today';
 import { awaitingMyDecision } from '@/lib/guardians';
 import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
 import {
+  courseArt,
   PERSONA_LABEL,
   primaryPersona,
   useCourses,
@@ -49,7 +52,6 @@ export function HomeView() {
   const siteLocale = useSiteLocale();
   const personas = usePersonas(me);
   const router = useRouter();
-  const hello = useGreeting();
   const noPersona = Boolean(me) && personas.isSuccess && personas.data.length === 0;
   // 第一次进入：先选身份（09 §2.5）
   useEffect(() => {
@@ -58,15 +60,12 @@ export function HomeView() {
 
   return (
     <main className="pb-10">
-      <header className="flex h-14 items-center justify-between px-4 lg:h-12">
-        <span className="lg:hidden">
-          <Wordmark />
-        </span>
-        <span className="hidden text-sm font-medium text-muted lg:inline">{hello}</span>
-        <span className="flex items-center gap-1 lg:hidden">
+      <header className="flex h-14 items-center justify-between gap-2 border-b border-line bg-white pl-4 pr-2 lg:hidden">
+        <Wordmark />
+        <span className="flex items-center">
           <a
             href={siteHref('/', siteLocale)}
-            className="inline-flex items-center gap-0.5 rounded-[3px] border border-line bg-white px-2.5 py-1 text-xs font-medium text-navy"
+            className="inline-flex h-11 items-center gap-0.5 px-1.5 text-xs font-semibold text-navy"
           >
             官网
             <ArrowUpRight aria-hidden="true" className="size-3" />
@@ -120,32 +119,47 @@ function UnreadBell() {
 /** 没登录：一句话说明学堂是什么，登录；也可以先看课程 */
 function Welcome() {
   const courses = useCourses();
+  const hello = useGreeting();
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-      <section className="px-4 pt-2">
-        <div className="overflow-hidden border-t-2 border-navy">
-          {/* eslint-disable-next-line @next/next/no-img-element -- 官网的日场插画 */}
+    <div className="lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-2 lg:pt-8 xl:gap-4 xl:pt-10">
+      <section className="lg:px-4">
+        <div className="overflow-hidden bg-navy-deep text-white lg:rounded-card">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 官网的排练厅场景 */}
           <img
             src="/art/scenes/practice-hall.webp"
-            alt="排练厅里，几名队员拿着鼓和号对着镜子练习"
-            className="aspect-[21/9] w-full object-cover lg:aspect-[16/9]"
+            alt="排练厅里，老师指导队员练习小鼓"
+            fetchPriority="high"
+            className="aspect-[2.1] w-full object-cover lg:aspect-[16/10]"
           />
-          <div className="pb-3 pt-5 lg:pr-5">
-            <h1 className="title max-w-lg text-[1.375rem] leading-snug lg:text-[1.75rem]">
-              行进乐团的课程、练习和乐团生活
-            </h1>
-            <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">
-              跟着拍点学基本功，在乐团里打卡、交作业，老师按拍点评。和官网用同一个账号。
+          <div className="relative px-5 pb-6 pt-5 lg:p-7 xl:p-8">
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-[3px] bg-teng before:block before:h-full before:w-[12%] before:bg-zhu"
+            />
+            <p className="hidden items-center gap-3 text-sm font-medium tracking-wide text-teng lg:flex">
+              {hello}，欢迎来到 XMarching 学堂
+              <span aria-hidden="true" className="h-px w-12 bg-teng/60" />
             </p>
-            <div className="mt-5 flex flex-wrap items-center gap-4">
-              <a href={loginHref('/')} className="btn btn-flag">
+            <h1 className="title text-[clamp(1.125rem,5.6vw,1.5rem)] leading-snug text-balance lg:mt-3 lg:text-[clamp(1.75rem,2.55vw,2.25rem)]">
+              行进乐团的<span className="lg:block">课程、练习和乐团生活</span>
+            </h1>
+            <p className="mt-2 text-[0.9375rem] leading-relaxed text-white/85 lg:mt-3 lg:text-base lg:leading-relaxed">
+              跟着拍点学基本功，在乐团里打卡、交作业，老师按拍点评。
+              <span className="inline-block">和官网用同一个账号。</span>
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 lg:mt-6 lg:gap-x-6">
+              <a href={loginHref('/')} className="btn btn-flag btn-flag-light">
                 登录进入学堂
               </a>
               <Link
                 href="/courses"
-                className="inline-flex min-h-11 items-center text-sm font-semibold text-navy underline underline-offset-4"
+                className="group inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-white hover:text-teng focus-visible:outline-teng"
               >
                 先看看课程
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+                />
               </Link>
             </div>
           </div>
@@ -186,22 +200,23 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
 
   return (
     <>
-      <section className="px-4 pt-1">
-        <p className="text-sm text-muted lg:hidden">{hello}</p>
+      <section className="px-4 pt-4 lg:pt-7">
+        <p className="text-sm font-medium text-muted">{hello}</p>
         <div className="mt-0.5 flex items-center gap-2">
-          <p className="title truncate text-[1.5rem]">{me.nickname}</p>
+          <h1 className="title truncate text-2xl lg:text-3xl">{me.nickname}</h1>
           <Link
             href="/me"
-            className="tag shrink-0"
+            className="ml-1 inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-teng-text underline-offset-4 hover:underline"
             aria-label={`主身份：${PERSONA_LABEL[persona]}，去切换`}
           >
             {PERSONA_LABEL[persona]}
+            <ChevronRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
       </section>
 
       {/* 手机端高频学习快捷入口（<1024px 补足桌面侧栏的伴学、学习营、直播与打卡入口） */}
-      <nav aria-label="快捷入口" className="mt-3 px-4 lg:hidden">
+      <nav aria-label="快捷入口" className="mx-4 mt-3 border-y border-line lg:hidden">
         <ul
           className={`grid gap-2 ${shortcuts.length === 2 ? 'grid-cols-2' : shortcuts.length === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}
         >
@@ -209,9 +224,9 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
             <li key={item.href}>
               <Link
                 href={item.href}
-                className="card-flat flex min-h-14 flex-col items-center justify-center gap-1 px-2 py-2 text-xs font-semibold text-navy transition-colors hover:bg-surface"
+                className="flex min-h-16 flex-col items-center justify-center gap-1.5 py-2 text-xs font-semibold text-navy transition-colors active:bg-surface"
               >
-                <item.icon aria-hidden="true" className="size-4 text-navy" />
+                <item.icon aria-hidden="true" className="size-5 text-field" />
                 <span>{item.label}</span>
               </Link>
             </li>
@@ -240,8 +255,8 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
         </section>
       )}
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-        <div>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-2 xl:gap-4">
+        <div className="academy-columns min-w-0">
           {latest?.lastLessonId && <ContinueCard item={latest} />}
           {persona === 'STUDENT' && <StudentToday me={me} />}
           {persona === 'PARENT' && <ParentToday me={me} />}
@@ -283,6 +298,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
         </div>
 
         <Recommended
+          member
           courses={courses.data?.filter((course) => !started.has(course.id))}
           loading={courses.isPending}
           error={courses.error}
@@ -295,36 +311,32 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
 
 /** 接着学：上次看到的课时，一键继续 */
 function ContinueCard({ item }: { item: MyCourse }) {
-  const total = item.course.lessonCount || 1;
+  const { course, completedLessons } = item;
   return (
     <section className="mt-5 px-4">
       <Link
-        href={`/lessons/${item.lastLessonId}?course=${encodeURIComponent(item.course.slug)}`}
-        className="card flex items-center gap-4 px-4 py-4"
+        href={`/lessons/${item.lastLessonId}?course=${encodeURIComponent(course.slug)}`}
+        className="group block overflow-hidden rounded-card bg-navy-deep text-white"
       >
-        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-navy text-white">
-          <PlayCircle aria-hidden="true" className="size-6" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold text-faint">
-            接着学 · {item.course.title}
+        <span className="relative block aspect-[2.4] overflow-hidden border-b-2 border-teng lg:aspect-[2.2]">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 学习进度关联的课程封面 */}
+          <img
+            src={courseArt(course)}
+            alt=""
+            className="size-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-march motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105"
+          />
+          <span className="absolute bottom-0 left-0 flex items-center gap-2 bg-teng px-4 py-2 text-sm font-bold text-night">
+            <Play aria-hidden="true" className="size-4 fill-current" />
+            接着学
           </span>
-          <span className="title mt-0.5 block truncate text-[1.0625rem]">
+        </span>
+        <span className="block px-4 py-4 [overflow-wrap:anywhere] lg:p-6">
+          <span className="block text-xs text-white/80 lg:text-sm">{course.title}</span>
+          <span className="title mb-3 mt-1 block text-lg leading-snug lg:text-xl">
             {item.lastLessonTitle}
           </span>
-          <span className="mt-2 flex items-center gap-2 text-xs text-muted">
-            <span className="h-1 flex-1 overflow-hidden rounded-full bg-surface">
-              <span
-                className="block h-full bg-navy"
-                style={{ width: `${Math.round((item.completedLessons / total) * 100)}%` }}
-              />
-            </span>
-            <span className="font-num">
-              {item.completedLessons}/{item.course.lessonCount}
-            </span>
-          </span>
+          <CourseMeter done={completedLessons} total={course.lessonCount} dark />
         </span>
-        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
       </Link>
     </section>
   );
@@ -532,43 +544,50 @@ function TeacherToday({ me }: { me: Me }) {
 }
 
 function Recommended({
+  member,
   courses,
   loading,
   error,
   retry,
 }: {
+  member?: boolean;
   courses: ReturnType<typeof useCourses>['data'];
   loading: boolean;
   error?: unknown;
   retry?: () => void;
 }) {
   return (
-    <Section
-      title="推荐课程"
-      more={
+    <section className={member ? 'mt-5 px-4' : 'mt-5 px-4 lg:mt-0'}>
+      <div className="flex min-h-12 items-center justify-between gap-3 border-b-2 border-navy lg:pb-2">
+        <h2 className="section-flag title text-xl lg:text-2xl">推荐课程</h2>
         <Link
           href="/courses"
-          className="inline-flex min-h-11 items-center text-sm font-semibold text-navy"
+          className="group inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-navy hover:text-qing"
         >
           全部课程
+          <ArrowRight
+            aria-hidden="true"
+            className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+          />
         </Link>
-      }
-    >
+      </div>
       {error ? (
         <ErrorState error={error} retry={retry} />
       ) : loading ? (
         <Skeleton rows={2} />
       ) : courses?.length ? (
-        <ul className="divide-y divide-line border-y border-line">
-          {courses.slice(0, 4).map((course) => (
-            <li key={course.id}>
-              <CourseTile course={course} layout="row" />
-            </li>
-          ))}
+        <ul className="divide-y divide-line-strong/70 border-b border-line-strong/70">
+          {readyCoursesFirst(courses)
+            .slice(0, 4)
+            .map((course) => (
+              <li key={course.id}>
+                <CourseTile course={course} layout="row" />
+              </li>
+            ))}
         </ul>
       ) : (
         <p className="card-flat px-4 py-5 text-sm text-muted">课程正在准备中。</p>
       )}
-    </Section>
+    </section>
   );
 }

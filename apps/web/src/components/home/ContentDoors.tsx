@@ -1,3 +1,5 @@
+import { websiteReader } from '@/i18n/website-reader';
+import { WebsiteImage } from '@/components/ui/WebsiteImage';
 import { ArrowRight } from 'lucide-react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { localPath } from '@/i18n/href';
@@ -26,6 +28,7 @@ export function ContentDoors({
   expert: ExpertCard | undefined;
 }) {
   const t = useTranslations();
+  const slots = websiteReader(t);
   const format = useFormatter();
   const showEnglish = useLocale() !== 'en';
   const event = doors?.nextEvent ?? null;
@@ -72,18 +75,20 @@ export function ContentDoors({
     {
       key: 'academy',
       index: '02',
-      title: t('nav.academy'),
+      title: t('nav.aboutAcademy'),
       en: 'Academy',
       photo: '/art/doors/academy.webp',
       kicker: lesson ? t('home.door.todayLesson') : undefined,
       main: lesson ? { text: lesson.title, href: lesson.learnHref, external: true } : null,
       meta: lesson
         ? [
-            lesson.durationSec
-              ? t('home.door.minutes', {
-                  minutes: Math.max(1, Math.round(lesson.durationSec / 60)),
-                })
-              : null,
+            lesson.durationSec && lesson.durationSec < 60
+              ? t('home.door.seconds', { seconds: lesson.durationSec })
+              : lesson.durationSec
+                ? t('home.door.minutes', {
+                    minutes: Math.max(1, Math.round(lesson.durationSec / 60)),
+                  })
+                : null,
             lesson.courseTitle,
           ]
             .filter(Boolean)
@@ -129,7 +134,7 @@ export function ContentDoors({
   ];
 
   return (
-    <section className="container-content py-10 md:py-14">
+    <section className="edition-doors container-content py-10 md:py-14">
       <Reveal
         as="ol"
         className="grid gap-y-6 sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-5 lg:gap-x-5 lg:gap-y-0"
@@ -140,10 +145,10 @@ export function ContentDoors({
               href={d.more}
               tabIndex={-1}
               aria-hidden="true"
-              className="relative aspect-[16/10] w-28 shrink-0 overflow-hidden rounded-card border-t-2 border-navy bg-navy/5 shadow-card ring-1 ring-line sm:w-full"
+              className="relative aspect-[16/10] w-28 shrink-0 overflow-hidden bg-navy/5 sm:w-full"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- 静态纪实摄影门头图，本地预压 WebP */}
-              <img
+              <WebsiteImage
+                slotKey={'home.' + d.key}
                 src={d.photo}
                 alt=""
                 width={640}
@@ -152,8 +157,7 @@ export function ContentDoors({
                 decoding="async"
                 className="size-full object-cover transition-transform duration-500 ease-march group-hover/door:scale-[1.04]"
               />
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-navy/25 to-transparent" />
-              <span className="pointer-events-none absolute left-2 top-2 rounded-[2px] bg-navy/85 px-1.5 py-0.5 font-num text-[10px] font-semibold tracking-[0.14em] text-white backdrop-blur-[2px]">
+              <span className="door-index pointer-events-none absolute left-0 top-0 font-num font-semibold">
                 {d.index}
               </span>
             </Link>
@@ -161,12 +165,14 @@ export function ContentDoors({
             <div className="min-w-0 flex-1 sm:mt-3.5 sm:w-full">
               <Link
                 href={d.more}
-                className="group inline-flex items-baseline gap-2 text-navy transition-transform duration-200 ease-march hover:translate-x-1"
+                className="group inline-flex min-h-11 max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 text-navy [overflow-wrap:anywhere] transition-transform duration-200 ease-march hover:translate-x-1"
               >
-                <span className="font-serif text-lg font-bold">{d.title}</span>
+                <span className="font-serif text-lg font-bold">
+                  {slots.text('home.tile.' + d.key, d.title)}
+                </span>
                 {showEnglish && (
                   <span lang="en" className="text-xs text-faint">
-                    {d.en}
+                    {slots.text('home.tileEn.' + d.key, d.en, { year: String(year) })}
                   </span>
                 )}
                 <ArrowRight

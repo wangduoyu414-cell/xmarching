@@ -1,10 +1,32 @@
-import { CheckCircle2, MessagesSquare, Play, ShieldCheck, ThumbsUp } from 'lucide-react';
+import {
+  CheckCircle2,
+  MessagesSquare,
+  Play,
+  ShieldCheck,
+  ThumbsUp,
+  Trophy,
+  Clapperboard,
+  Flag,
+  Drum,
+  IdCard,
+  Music,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { localPath } from '@/i18n/href';
 import { Link } from '@/i18n/navigation';
 import type { FeedItem } from '@/lib/types';
 import { CommercialFrame } from './CommercialFrame';
+
+const SOURCE_ICON = {
+  QUESTION: MessagesSquare,
+  SHOW: Music,
+  RESULT: Trophy,
+  OPPORTUNITY: Flag,
+  GEAR: Drum,
+  CARD: IdCard,
+  CLINIC: Clapperboard,
+};
 
 /** 视频时长 m:ss */
 function duration(sec: number | null): string | null {
@@ -41,15 +63,19 @@ export function FeedCard({ item }: { item: FeedItem }) {
   const t = useTranslations('community');
   const tq = useTranslations('qa');
   const video = item.cover?.kind === 'VIDEO';
+  const SourceIcon = item.type !== 'COMMERCIAL' ? SOURCE_ICON[item.type] : null;
   const card = (
-    <article className="card-flat flex gap-4 px-5 py-4">
+    <article data-type={item.type} className="forum-entry flex gap-4 py-4 [overflow-wrap:anywhere]">
       <div className="min-w-0 flex-1">
-        {item.type !== 'COMMERCIAL' && (
-          <p className="text-xs font-semibold text-muted">{t(`type.${item.type}`)}</p>
+        {SourceIcon && item.type !== 'COMMERCIAL' && (
+          <p className="forum-source mb-1 flex items-center gap-1.5 text-[13px] font-semibold">
+            <SourceIcon aria-hidden="true" className="size-4 shrink-0" />
+            {t(`type.${item.type}`)}
+          </p>
         )}
         <ItemLink
           href={item.webHref}
-          className="mt-0.5 block font-serif text-lg font-bold leading-snug text-ink hover:text-navy"
+          className="mt-0.5 block font-serif text-lg font-bold leading-snug text-ink underline-offset-4 hover:underline md:text-xl"
         >
           <span className="line-clamp-2">{item.title}</span>
         </ItemLink>
@@ -117,14 +143,14 @@ export function FeedCard({ item }: { item: FeedItem }) {
       {item.cover && (
         <ItemLink
           href={item.webHref}
-          className="relative block h-20 w-28 shrink-0 overflow-hidden rounded-[3px] bg-surface sm:h-24 sm:w-36"
+          className="relative block aspect-video w-[32%] max-w-48 shrink-0 self-center overflow-hidden bg-navy-deep"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN（签名地址） */}
           <img
             src={item.cover.url}
             alt={item.cover.alt || ''}
             loading="lazy"
-            className="size-full object-cover"
+            className="size-full object-contain"
           />
           {video && (
             <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 rounded-[2px] bg-ink/75 px-1 font-num text-[0.6875rem] text-white">

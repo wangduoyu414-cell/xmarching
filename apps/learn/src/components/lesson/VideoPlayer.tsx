@@ -1,12 +1,34 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { FlipHorizontal2, Repeat, RotateCcw, RotateCw, X } from 'lucide-react';
+import {
+  FlipHorizontal2,
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
+  Repeat,
+  RotateCcw,
+  RotateCw,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import type { DemoListener } from '@/lib/practice';
+import { mountAliyunPlayer, type AliyunSource } from '@/lib/aliyun-player';
 import { nativeHls } from '@/lib/hls';
-import { useEffect, useRef, useState } from 'react';
+import { lessonPoster, type LessonCovers } from '@/lib/lesson-poster';
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react';
+import { VideoCaptions } from './VideoCaptions';
+import { usePlayerFullscreen } from './usePlayerFullscreen';
+import { playerKey } from './player-key';
+import { PlayerRange } from './PlayerRange';
+import ui from './Player.module.css';
+
+export type VideoIntro = LessonCovers & { courseTitle: string; title: string };
 
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25] as const;
+const LOAD_FAILED = '视频加载失败，请检查网络后重试。';
 
 function fmtSec(sec: number): string {
   const s = Math.max(0, Math.floor(sec));
@@ -14,28 +36,42 @@ function fmtSec(sec: number): string {
 }
 
 /**
- * 课时视频：支持签名 HLS 与直链 MP4；Safari 原生播放，其余按需加载 hls.js。
+ * 课时视频：私有加密只走 VidAuth。普通签名 HLS 与直链 MP4 用原生播放或按需加载 hls.js。
  * 内置行进乐团跟练常用控制条：水平镜像翻转、倍速（0.5×–1.25×）、±5 秒快进退、A-B 段落循环。
  * 动态水印每 20 秒换一次位置；播放中每 15 秒、暂停和结束时记一次进度，拖回进度条后自动重置计时基线。
  */
 export function VideoPlayer({
   src,
+  intro,
   watermark,
   resumeAt,
   onProgress,
   onDemo,
+  onRetry,
+  retrying,
+  mirrorHost,
 }: {
-  src: string;
+  src: string | AliyunSource;
+  intro: VideoIntro;
   watermark: string;
   resumeAt: number;
   onProgress: (positionSec: number) => void;
   onDemo?: DemoListener;
+  onRetry?: (positionSec: number) => void;
+  retrying?: boolean;
+  mirrorHost?: (node: HTMLDivElement | null) => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
-  const [failed, setFailed] = useState(false);
+  const privateHost = useRef<HTMLDivElement>(null);
+  const encrypted = typeof src !== 'string';
+  const [attached, setAttached] = useState(false);
+  const [failure, setFailure] = useState('');
+  const failed = !!failure;
+  const loading = encrypted && !attached && !failed;
+  const disabled = failed || loading;
   useEffect(() => {
     const el = video.current;
-    if (!el || !onDemo || failed) return;
+    if (!el || !onDemo || disabled) return;
     let playing = false;
     const sync = (event: Event) => {
       if (event.type === 'playing' || event.type === 'seeked')
@@ -60,245 +96,565 @@ export function VideoPlayer({
       events.forEach((name) => el.removeEventListener(name, sync));
       onDemo({ playing: false });
     };
-  }, [src, onDemo, failed]);
-  const [spot, setSpot] = useState({ x: 8, y: 10 });
+  }, [src, onDemo, disabled]);
+  const player = useRef<HTMLDivElement>(null);
+  const { expanded, toggle: fullscreen } = usePlayerFullscreen(player);
+  const [spot, setSpot] = useState({ x: 8, y: 28 });
   const [mirrored, setMirrored] = useState(false);
-  const [rate, setRate] = useState<number>(1);
-  const [loopA, setLoopA] = useState<number | null>(null);
-  const [loopB, setLoopB] = useState<number | null>(null);
-  const loopRef = useRef<{ a: number | null; b: number | null }>({ a: null, b: null });
+  const [revealed, setRevealed] = useState(false);
+  const [failedCovers, setFailedCovers] = useState<string[]>([]);
+  const poster = lessonPoster(intro, failedCovers);
+  const [rate, setRate] = useState(1);
+  const [playing, setPlaying] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const [duration, setDuration] = useState(0);
+  const [time, setTime] = useState(0);
+  const [notice, setNotice] = useState('');
+  const [loop, setLoop] = useState<{ a: number; b?: number } | null>(null);
+  const last = useRef(0);
+  const ready = duration > 0 && !disabled;
+  const silent = muted || volume === 0;
+  const completed = ready && time >= duration && !playing;
+  const action = playing ? '暂停' : completed ? '重播' : '播放';
+  const preview = !revealed && !failed;
 
   useEffect(() => {
-    loopRef.current = { a: loopA, b: loopB };
-  }, [loopA, loopB]);
-
-  useEffect(() => {
+    if (failed) return;
+    if (typeof src !== 'string') {
+      if (!privateHost.current) return;
+      const dispose = mountAliyunPlayer(
+        privateHost.current,
+        src,
+        (el) => {
+          video.current = el;
+          setAttached(true);
+        },
+        setFailure,
+      );
+      return () => {
+        video.current = null;
+        dispose();
+      };
+    }
     const el = video.current;
     if (!el) return;
     let destroy: (() => void) | undefined;
     let cancelled = false;
-    const isHls = /\.m3u8(?:$|\?)/i.test(src);
-    if (!isHls || nativeHls(el)) el.src = src;
+    const fail = () => {
+      if (!cancelled) setFailure(LOAD_FAILED);
+    };
+    if (!/\.m3u8(?:$|[?#])/i.test(src) || nativeHls(el)) el.src = src;
     else
-      void import('hls.js').then(({ default: Hls }) => {
-        if (cancelled) return;
-        if (!Hls.isSupported()) {
-          setFailed(true);
-          return;
-        }
-        const hls = new Hls();
-        hls.loadSource(src);
-        hls.attachMedia(el);
-        hls.on(Hls.Events.ERROR, (_, data) => {
-          if (data.fatal) setFailed(true);
-        });
-        destroy = () => hls.destroy();
-      });
+      void import('hls.js')
+        .then(({ default: Hls }) => {
+          if (cancelled) return;
+          if (!Hls.isSupported()) return fail();
+          const hls = new Hls();
+          destroy = () => hls.destroy();
+          hls.on(Hls.Events.ERROR, (_, data) => {
+            if (data.fatal) fail();
+          });
+          hls.loadSource(src);
+          hls.attachMedia(el);
+        })
+        .catch(fail);
     return () => {
       cancelled = true;
       destroy?.();
+      el.removeAttribute('src');
+      el.load();
     };
-  }, [src]);
+  }, [src, failed]);
+
+  // A-B 短循环、反复拖动与慢放都不能延后服务端对单设备令牌和学习权益的核对。
+  const heartbeat = useEffectEvent(() => {
+    const el = video.current;
+    if (el && !el.paused && !el.ended && el.readyState) onProgress(el.currentTime);
+  });
+  useEffect(() => {
+    if (!encrypted || disabled) return;
+    const timer = window.setInterval(heartbeat, 15_000);
+    return () => window.clearInterval(timer);
+  }, [encrypted, disabled]);
 
   useEffect(() => {
+    if (disabled) return;
     const timer = window.setInterval(
-      () => setSpot({ x: 6 + Math.random() * 52, y: 8 + Math.random() * 70 }),
+      () => setSpot({ x: 6 + Math.random() * 52, y: 25 + Math.random() * 38 }),
       20_000,
     );
     return () => window.clearInterval(timer);
-  }, []);
+  }, [disabled]);
 
+  // timeupdate 在慢速设备上间隔较长。仅在播放已设终点的片段时逐帧核对边界。
   useEffect(() => {
     const el = video.current;
-    if (!el) return;
-    let last = 0;
+    if (!el || !playing || failed || loop?.b == null) return;
+    const end = loop.b;
+    let frame = 0;
     const tick = () => {
-      const { a, b } = loopRef.current;
-      if (a != null && b != null && b > a + 0.3 && el.currentTime >= b) {
-        el.currentTime = a;
-        last = a;
-        return;
-      }
-      if (el.currentTime - last >= 15) {
-        last = el.currentTime;
-        onProgress(el.currentTime);
-      }
+      if (!el.paused && !el.seeking && el.currentTime >= end) el.currentTime = loop.a;
+      frame = requestAnimationFrame(tick);
     };
-    const onSeeked = () => {
-      last = el.currentTime;
-    };
-    const flush = () => onProgress(el.currentTime);
-    const resume = () => {
-      if (resumeAt > 0 && Number.isFinite(el.duration) && resumeAt < el.duration - 5) {
-        el.currentTime = resumeAt;
-        last = resumeAt;
-      }
-    };
-    el.addEventListener('timeupdate', tick);
-    el.addEventListener('seeked', onSeeked);
-    el.addEventListener('pause', flush);
-    el.addEventListener('ended', flush);
-    el.addEventListener('loadedmetadata', resume);
-    return () => {
-      el.removeEventListener('timeupdate', tick);
-      el.removeEventListener('seeked', onSeeked);
-      el.removeEventListener('pause', flush);
-      el.removeEventListener('ended', flush);
-      el.removeEventListener('loadedmetadata', resume);
-    };
-  }, [onProgress, resumeAt]);
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, failed, loop]);
 
-  const applyRate = (next: number) => {
-    setRate(next);
-    if (video.current) video.current.playbackRate = next;
+  function play(el: HTMLVideoElement) {
+    setNotice('');
+    void el.play().catch((error) => {
+      if (el.isConnected && error.name !== 'AbortError') setNotice('播放中断，请点播放重试。');
+    });
+  }
+
+  const toggle = () => {
+    const el = video.current;
+    if (!el || disabled) return;
+    if (el.paused) play(el);
+    else el.pause();
   };
-
-  const skip = (delta: number) => {
+  const seek = (seconds: number) => {
+    const el = video.current;
+    if (!el || !ready) return;
+    const next = Math.max(0, Math.min(duration, seconds));
+    if (loop?.b != null && (next < loop.a || next >= loop.b)) setLoop(null);
+    setRevealed(true);
+    setNotice('');
+    setTime(next);
+    el.currentTime = next;
+  };
+  const skip = (delta: number) => seek((video.current?.currentTime ?? time) + delta);
+  const mute = () => {
     const el = video.current;
     if (!el) return;
-    const max = Number.isFinite(el.duration) ? el.duration : el.currentTime + Math.max(0, delta);
-    el.currentTime = Math.max(0, Math.min(max, el.currentTime + delta));
+    if (el.volume === 0) el.volume = 1;
+    el.muted = !silent;
+  };
+  const adjustVolume = (value: number) => {
+    const el = video.current;
+    if (!el) return;
+    el.volume = Math.max(0, Math.min(value, 1));
+    el.muted = el.volume === 0;
   };
 
   const markLoopPoint = () => {
     const el = video.current;
-    if (!el) return;
+    if (!el || !ready) return;
     const t = el.currentTime;
-    if (loopA == null || loopB != null) {
-      setLoopA(t);
-      setLoopB(null);
-    } else if (t > loopA + 0.5) {
-      setLoopB(t);
-      el.currentTime = loopA;
-      void el.play().catch(() => {});
+    setRevealed(true);
+    setNotice('');
+    if (!loop || loop.b != null) {
+      if (duration - t < 0.5) return setNotice('距片尾不足半秒，请向前选择起点。');
+      setLoop({ a: t });
+    } else if (t - loop.a >= 0.5) {
+      setLoop({ a: loop.a, b: t });
+      el.currentTime = loop.a;
+      play(el);
     } else {
-      setLoopA(t);
+      setNotice('终点需比起点晚至少半秒。');
     }
   };
 
-  const clearLoop = () => {
-    setLoopA(null);
-    setLoopB(null);
+  const keydown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const key = playerKey(e);
+    if (key === 'f') void fullscreen();
+    else if (disabled) return;
+    else if (key === 'k' || key === ' ') toggle();
+    else if (key === 'm') mute();
+    else if (key === 'arrowleft' || key === 'arrowright') skip(key === 'arrowleft' ? -5 : 5);
+    else if (key === 'arrowup' || key === 'arrowdown')
+      adjustVolume(volume + (key === 'arrowup' ? 0.1 : -0.1));
+    else return;
+    e.preventDefault();
   };
 
   return (
-    <div className="w-full overflow-hidden bg-navy-deep">
-      <div className="relative aspect-video w-full overflow-hidden bg-navy-deep">
-        <video
-          ref={video}
-          controls
-          playsInline
+    <div
+      ref={player}
+      role="group"
+      aria-label="课时视频"
+      aria-keyshortcuts="Space K M F ArrowLeft ArrowRight"
+      tabIndex={0}
+      onKeyDown={keydown}
+      className={clsx(
+        '@container flex w-full scroll-mt-16 flex-col bg-navy-deep text-white focus-visible:outline-navy lg:scroll-mt-[7.5rem] [&_button:enabled]:cursor-pointer [&_:focus-visible]:outline-teng',
+        !expanded && 'overflow-hidden lg:rounded-card lg:shadow-lift',
+        expanded &&
+          'fixed inset-0 z-[100] h-dvh overflow-y-auto bg-black pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
+      )}
+    >
+      <div ref={mirrorHost} className={clsx('shrink-0', expanded && 'sticky top-0 z-10')} />
+      <div
+        className={clsx(
+          'relative w-full overflow-hidden bg-black',
+          expanded ? 'min-h-24 flex-1' : 'aspect-video',
+        )}
+      >
+        {/* 媒体事件不冒泡。用容器捕获，原生和 SDK 创建的 video 共用进度、字幕和跟练控制。 */}
+        <div
           className={clsx(
-            'size-full transition-transform duration-200',
-            mirrored && '-scale-x-100',
+            'pointer-events-none absolute inset-0 [&_video]:size-full [&_video]:object-contain',
+            mirrored && '[&_video]:-scale-x-100',
           )}
-        />
+          onLoadedMetadataCapture={({ target: el }) => {
+            if (!(el instanceof HTMLVideoElement)) return;
+            el.playbackRate = rate;
+            const start = last.current || resumeAt;
+            if (start > 0 && Number.isFinite(el.duration) && start < el.duration - 5) {
+              setRevealed(true);
+              el.currentTime = start;
+              last.current = start;
+            }
+          }}
+          onDurationChangeCapture={({ target: el }) => {
+            if (el instanceof HTMLVideoElement)
+              setDuration(Number.isFinite(el.duration) ? el.duration : 0);
+          }}
+          onTimeUpdateCapture={({ target: el }) => {
+            if (!(el instanceof HTMLVideoElement)) return;
+            if (el.seeking || el.ended) return;
+            if (loop?.b != null && el.currentTime >= loop.b) {
+              el.currentTime = loop.a;
+              return;
+            }
+            setTime(el.currentTime);
+            if (!encrypted && !el.paused && el.currentTime - last.current >= 15) {
+              last.current = el.currentTime;
+              onProgress(el.currentTime);
+            }
+          }}
+          onSeekedCapture={({ target: el }) => {
+            if (!(el instanceof HTMLVideoElement)) return;
+            if (el.currentTime > 0) setRevealed(true);
+            last.current = el.currentTime;
+            setTime(el.currentTime);
+            setWaiting(false);
+          }}
+          onPlayCapture={() => {
+            setRevealed(true);
+            setPlaying(true);
+          }}
+          onWaitingCapture={() => setWaiting(true)}
+          onPlayingCapture={() => setWaiting(false)}
+          onPauseCapture={({ target: el }) => {
+            if (!(el instanceof HTMLVideoElement)) return;
+            setPlaying(false);
+            setWaiting(false);
+            if (!el.ended && el.readyState && !failed) {
+              last.current = el.currentTime;
+              onProgress(el.currentTime);
+            }
+          }}
+          onEndedCapture={({ target: el }) => {
+            if (!(el instanceof HTMLVideoElement)) return;
+            if (loop?.b != null) {
+              el.currentTime = loop.a;
+              play(el);
+            } else {
+              setTime(el.currentTime);
+              setPlaying(false);
+              onProgress(el.currentTime);
+            }
+          }}
+          onRateChangeCapture={({ target: el }) => {
+            if (el instanceof HTMLVideoElement) setRate(el.playbackRate);
+          }}
+          onVolumeChangeCapture={({ target: el }) => {
+            if (!(el instanceof HTMLVideoElement)) return;
+            setMuted(el.muted);
+            setVolume(el.volume);
+          }}
+          onErrorCapture={({ target }) => {
+            if (target instanceof HTMLVideoElement) setFailure(LOAD_FAILED);
+          }}
+        >
+          {encrypted ? (
+            <div ref={privateHost} className="size-full" />
+          ) : (
+            <video ref={video} playsInline />
+          )}
+        </div>
+        <button
+          type="button"
+          tabIndex={preview ? 0 : -1}
+          aria-hidden={!preview}
+          aria-label={preview ? '开始本节练习' : undefined}
+          disabled={disabled}
+          onClick={() => {
+            player.current?.focus({ preventScroll: true });
+            toggle();
+          }}
+          className="absolute inset-0 size-full focus-visible:-outline-offset-4"
+        >
+          {preview && (
+            <span className={ui.poster} data-lesson-poster="">
+              {poster && (
+                // eslint-disable-next-line @next/next/no-img-element -- 使用本课 CDN 封面，不替换签名视频。
+                <img
+                  key={poster}
+                  src={poster}
+                  alt=""
+                  onError={() => setFailedCovers((urls) => [...urls, poster])}
+                />
+              )}
+              <span className={ui.slate}>{intro.courseTitle}</span>
+              <span className={ui.start}>
+                <Play
+                  fill="currentColor"
+                  aria-hidden="true"
+                  className="size-[40%] translate-x-[5%]"
+                />
+              </span>
+              <span className={ui.headline}>{intro.title}</span>
+            </span>
+          )}
+        </button>
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute select-none text-xs font-semibold text-white/45 transition-[left,top] duration-1000 [text-shadow:0_1px_2px_rgb(0_0_0/40%)]"
-          style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
+          className="pointer-events-none absolute max-w-[40%] select-none text-xs font-semibold text-white/55 motion-safe:transition-[left,top] motion-safe:duration-1000 [overflow-wrap:anywhere] [text-shadow:0_1px_2px_rgb(0_0_0/40%)]"
+          style={preview ? { left: '5%', top: '23%' } : { left: spot.x + '%', top: spot.y + '%' }}
         >
           {watermark}
         </span>
         {mirrored && (
-          <span className="pointer-events-none absolute left-3 top-3 rounded-[2px] bg-navy/85 px-2 py-0.5 text-[11px] font-semibold text-teng">
+          <span className="pointer-events-none absolute left-3 top-3 rounded-[2px] bg-navy/85 px-2 py-1 text-xs font-semibold text-teng">
             镜像跟练已开启
           </span>
         )}
-        {failed && (
-          <p className="absolute inset-0 grid place-items-center bg-navy-deep/90 px-6 text-center text-sm text-white">
-            视频加载失败，请换个网络再试。
+        {!disabled && <VideoCaptions video={video} />}
+        {loading && (
+          <p
+            role="status"
+            className="absolute inset-x-0 top-1/2 bg-navy-deep/90 py-2 text-center text-sm"
+          >
+            正在加载加密播放器…
           </p>
         )}
-      </div>
-
-      {/* 跟练专业控制条：镜像 / 倍速 / ±5s / A-B 循环 */}
-      <div
-        aria-label="跟练控制条"
-        className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-[#122b45] px-3 py-2 text-xs text-white/90"
-      >
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            aria-pressed={mirrored}
-            onClick={() => setMirrored((m) => !m)}
-            className={clsx(
-              'inline-flex h-8 items-center gap-1 rounded-[3px] px-2.5 font-semibold transition-colors',
-              mirrored
-                ? 'bg-teng text-navy'
-                : 'border border-white/20 bg-white/10 text-white hover:bg-white/20',
-            )}
+        {!failed && waiting && playing && (
+          <p
+            role="status"
+            className="pointer-events-none absolute inset-x-0 top-1/2 text-center text-sm"
           >
-            <FlipHorizontal2 aria-hidden="true" className="size-3.5" />
-            镜像
-          </button>
-
+            缓冲中…
+          </p>
+        )}
+        {failed && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-navy-deep/95 px-4 text-center text-sm">
+            <p role="alert">{failure}</p>
+            <button
+              type="button"
+              disabled={retrying}
+              className="min-h-11 rounded-[3px] bg-white px-4 font-semibold text-navy"
+              onClick={() => {
+                if (!encrypted) {
+                  setPlaying(false);
+                  setWaiting(false);
+                  setLoop(null);
+                  setNotice('');
+                  setFailure('');
+                }
+                onRetry?.(duration > 0 ? time : resumeAt);
+              }}
+            >
+              {retrying ? '正在获取播放权限…' : encrypted ? '重新获取播放权限' : '重新加载'}
+            </button>
+          </div>
+        )}
+      </div>
+      <div className={clsx(ui.deck, 'shrink-0 px-3 pt-2 text-white sm:px-4')}>
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => skip(-5)}
+            disabled={disabled}
+            aria-label={action}
+            title={'K · ' + action}
+            onClick={toggle}
+            className={clsx(ui.transport, 'mr-2 size-11')}
+          >
+            {playing ? (
+              <Pause aria-hidden="true" fill="currentColor" className="size-5" />
+            ) : completed ? (
+              <RotateCcw aria-hidden="true" className="size-5" />
+            ) : (
+              <Play aria-hidden="true" fill="currentColor" className="size-5 translate-x-0.5" />
+            )}
+          </button>
+          <span className="mr-auto whitespace-nowrap font-num text-sm font-semibold tabular-nums">
+            {fmtSec(time)} <span className="mx-1 text-white/40">/</span>{' '}
+            <span className="text-white/75">{ready ? fmtSec(duration) : '--:--'}</span>
+          </span>
+          <span className="mr-auto hidden whitespace-nowrap text-xs text-white/75 @min-[38rem]:block">
+            <kbd>K</kbd> 播放 / 暂停 <kbd className="ml-3">← →</kbd> 5 秒{' '}
+            <kbd className="ml-3">F</kbd> 全屏
+          </span>
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={silent ? '取消静音' : '静音'}
+            title={'M · ' + (silent ? '取消静音' : '静音')}
+            onClick={mute}
+            className={ui.icon}
+          >
+            {silent ? (
+              <VolumeX aria-hidden="true" className="size-5" />
+            ) : (
+              <Volume2 aria-hidden="true" className="size-5" />
+            )}
+          </button>
+          <PlayerRange
+            compact
+            max={1}
+            step={0.05}
+            value={silent ? 0 : volume}
+            disabled={disabled}
+            aria-label="音量"
+            aria-valuetext={Math.round((silent ? 0 : volume) * 100) + '%'}
+            onChange={(e) => adjustVolume(Number(e.target.value))}
+            className="hidden w-20 @min-[27rem]:block"
+          />
+          <button
+            type="button"
+            aria-label={expanded ? '退出全屏' : '全屏'}
+            title={'F · ' + (expanded ? '退出全屏' : '全屏')}
+            onClick={() => void fullscreen()}
+            className={ui.icon}
+          >
+            {expanded ? (
+              <Minimize aria-hidden="true" className="size-5" />
+            ) : (
+              <Maximize aria-hidden="true" className="size-5" />
+            )}
+          </button>
+        </div>
+        <PlayerRange
+          max={duration || 1}
+          step={0.1}
+          value={Math.min(time, duration)}
+          disabled={!ready}
+          aria-label="视频时间"
+          aria-valuetext={fmtSec(time) + ' / ' + fmtSec(duration)}
+          onChange={(e) => seek(Number(e.target.value))}
+        >
+          {loop && ready && (
+            <span
+              className={ui.loop}
+              data-complete={loop.b != null}
+              style={{
+                left: (100 * loop.a) / duration + '%',
+                width: (100 * ((loop.b ?? loop.a) - loop.a)) / duration + '%',
+              }}
+            />
+          )}
+        </PlayerRange>
+      </div>
+      <div
+        role="group"
+        aria-label="跟练控制条"
+        className={clsx(
+          ui.tools,
+          'grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 px-3 py-2.5 text-xs font-semibold text-white @min-[40rem]:grid-cols-2 sm:px-4 sm:text-sm',
+        )}
+      >
+        <div className="flex min-w-0 gap-1">
+          <button
+            type="button"
+            disabled={disabled}
+            aria-pressed={mirrored}
+            onClick={() => {
+              setRevealed(true);
+              setMirrored((m) => !m);
+            }}
+            className={clsx(ui.tool, 'px-2')}
+          >
+            <FlipHorizontal2 aria-hidden="true" className="size-4" /> 镜像
+          </button>
+          <button
+            type="button"
+            disabled={!ready}
             aria-label="后退 5 秒"
-            className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-white/20 bg-white/10 px-2 font-num font-semibold text-white hover:bg-white/20"
+            onClick={() => skip(-5)}
+            className={clsx(ui.tool, 'w-11 font-num')}
           >
             <RotateCcw aria-hidden="true" className="size-3.5" />
             5s
           </button>
           <button
             type="button"
-            onClick={() => skip(5)}
+            disabled={!ready}
             aria-label="前进 5 秒"
-            className="inline-flex h-8 items-center gap-1 rounded-[3px] border border-white/20 bg-white/10 px-2 font-num font-semibold text-white hover:bg-white/20"
+            onClick={() => skip(5)}
+            className={clsx(ui.tool, 'w-11 font-num')}
           >
             5s
             <RotateCw aria-hidden="true" className="size-3.5" />
           </button>
-
           <button
             type="button"
+            disabled={!ready}
             onClick={markLoopPoint}
-            className={clsx(
-              'inline-flex h-8 items-center gap-1 rounded-[3px] px-2.5 font-semibold transition-colors',
-              loopA != null
-                ? 'bg-teng text-navy'
-                : 'border border-white/20 bg-white/10 text-white hover:bg-white/20',
-            )}
+            aria-label={
+              !loop
+                ? '设 A-B 循环'
+                : loop.b == null
+                  ? 'A ' + fmtSec(loop.a) + '，设终点 B'
+                  : '循环 ' + fmtSec(loop.a) + ' 至 ' + fmtSec(loop.b) + '，重设起点'
+            }
+            data-active={!!loop}
+            className={clsx(ui.tool, 'min-w-0 flex-1 tabular-nums')}
           >
-            <Repeat aria-hidden="true" className="size-3.5" />
-            {loopA == null
-              ? '设 A-B 循环'
-              : loopB == null
-                ? `A ${fmtSec(loopA)} · 点设 B`
-                : `循环 ${fmtSec(loopA)}–${fmtSec(loopB)}`}
+            {!loop ? (
+              <>
+                <Repeat aria-hidden="true" className="size-4" />设 A-B 循环
+              </>
+            ) : (
+              <span className="flex flex-wrap items-center justify-center gap-x-1 leading-4">
+                <span className="whitespace-nowrap">A {fmtSec(loop.a)}</span>
+                <span className="whitespace-nowrap">
+                  {loop.b == null ? '设终点' : 'B ' + fmtSec(loop.b)}
+                </span>
+              </span>
+            )}
           </button>
-          {loopA != null && (
+          {loop && (
             <button
               type="button"
-              onClick={clearLoop}
               aria-label="清除 A-B 循环"
-              className="inline-flex h-8 items-center rounded-[3px] border border-white/20 bg-white/10 px-2 text-white hover:bg-white/20"
+              className={clsx(ui.tool, 'w-11')}
+              onClick={() => {
+                setLoop(null);
+                setNotice('');
+              }}
             >
-              <X aria-hidden="true" className="size-3.5" />
+              <X aria-hidden="true" className="size-4" />
             </button>
           )}
         </div>
-
-        <div role="group" aria-label="播放倍速" className="flex items-center gap-1">
+        <div role="group" aria-label="播放倍速" className={clsx(ui.rates, 'grid grid-cols-4')}>
           {PLAYBACK_RATES.map((r) => (
             <button
-              key={r}
               type="button"
+              key={r}
+              disabled={disabled}
               aria-pressed={rate === r}
-              onClick={() => applyRate(r)}
-              className={clsx(
-                'h-8 rounded-[3px] px-2 font-num font-semibold transition-colors',
-                rate === r
-                  ? 'bg-white text-navy'
-                  : 'border border-white/15 bg-white/5 text-white/85 hover:bg-white/15',
-              )}
+              onClick={() => {
+                const el = video.current;
+                if (!el) return;
+                el.defaultPlaybackRate = r;
+                el.playbackRate = r;
+              }}
+              className="h-11 font-num text-sm font-semibold"
             >
               {r}×
             </button>
           ))}
         </div>
+        {notice && !failed && (
+          <p role="status" className="col-span-full text-teng">
+            {notice}
+          </p>
+        )}
       </div>
     </div>
   );

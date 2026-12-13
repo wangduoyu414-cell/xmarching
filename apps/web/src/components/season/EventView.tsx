@@ -1,6 +1,7 @@
 import { ResultTeamLink } from '../review/ResultTeamLink';
+import { WorkTile } from '../review/WorkTile';
 import { SponsorBadge } from '@xmarching/community-ui';
-import { CalendarDays, Download, ExternalLink, Landmark, MapPin, Play } from 'lucide-react';
+import { CalendarDays, Download, ExternalLink, Landmark, MapPin } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
@@ -19,7 +20,14 @@ import { ServiceContact } from '../ServiceContact';
 import { SectionTitle } from '../ui/SectionTitle';
 import { JINBAO_2026_ID } from '@/lib/jinbao';
 import { JinbaoRules, JinbaoFees } from './JinbaoRules';
-import { AddToCalendar, FollowEventButton, RegistrationReturn } from './EventActions';
+import {
+  AddToCalendar,
+  FollowEventButton,
+  LegacyResultsRedirect,
+  RegistrationReturn,
+} from './EventActions';
+import { EventRegistrationProgress } from './EventRegistrationProgress';
+import { EventName } from './EventName';
 import { eventStatus, isAllianceEvent, modeKey } from './EventTicket';
 
 /** 右栏报名卡：像一张票，费用和项目之间有撕口 */
@@ -38,10 +46,9 @@ function EntryCard({
   const locale = useLocale();
   const charterFees = event.id === JINBAO_2026_ID && event.registrationMode === 'CONTACT';
   const ended = event.phase === 'ENDED';
-  const canRegister =
-    online && !ended && event.registrationMode === 'ONLINE' && event.registrationStatus === 'OPEN';
-  const external = !ended && event.registrationMode === 'EXTERNAL' && !!event.officialUrl;
   const closedReason = registrationClosedReason(event, online);
+  const canRegister = closedReason === null;
+  const external = !ended && event.registrationMode === 'EXTERNAL' && !!event.officialUrl;
   const date = (iso: string) => zonedTime(iso, locale, event.timezone);
 
   return (
@@ -51,6 +58,7 @@ function EntryCard({
     >
       <div className="p-5">
         <h2 className="font-serif text-lg font-bold text-navy">{t('entry')}</h2>
+        <EventRegistrationProgress eventId={event.id} />
         {!charterFees && (
           <>
             <p className="mt-3 text-sm text-muted">{t('fee')}</p>
@@ -210,12 +218,12 @@ export function EventView({
   const place = [event.venue.name, event.city, event.country.name].filter(Boolean).join(' · ');
   const calendar = event.datePrecision === 'DAY' && event.phase !== 'ENDED';
   const ended = event.phase === 'ENDED';
-  const canRegister =
-    online && !ended && event.registrationMode === 'ONLINE' && event.registrationStatus === 'OPEN';
+  const canRegister = registrationClosedReason(event, online) === null;
 
   return (
     <>
-      <section className="bg-card text-navy [overflow-wrap:anywhere]">
+      {hasResults && <LegacyResultsRedirect slug={event.slug} />}
+      <section className="event-mast [overflow-wrap:anywhere]">
         <div
           className={
             event.cover
@@ -224,7 +232,7 @@ export function EventView({
           }
         >
           <div className="min-w-0">
-            <p className="flex flex-wrap items-center gap-3">
+            <p className="event-kicker flex flex-wrap items-center gap-3">
               <FlagTag tone={status.tone}>{tAll(status.key)}</FlagTag>
               <span
                 className={
@@ -237,16 +245,16 @@ export function EventView({
               </span>
               <Link
                 href={{ pathname: '/season', query: { year: event.season.year } }}
-                className="font-num text-sm tracking-[0.3em] text-faint hover:text-navy"
+                className="inline-flex min-h-11 items-center font-num text-sm tracking-[0.15em] underline-offset-4 hover:underline"
               >
                 SEASON {event.season.year} ·{' '}
                 {calendarYear !== String(event.season.year) && calendarYear + ' '}Q{event.quarter}
               </Link>
             </p>
-            <h1 className="mt-4 max-w-4xl font-serif text-3xl font-bold leading-tight md:text-[2.4rem]">
-              {event.name}
+            <h1 className="mt-4 max-w-4xl text-balance font-serif text-3xl font-bold leading-tight md:text-[2.4rem]">
+              <EventName name={event.name} />
             </h1>
-            <dl className="mt-5 grid gap-2 text-sm text-muted md:text-base">
+            <dl className="event-meta mt-5 grid gap-2 text-sm md:text-base">
               <div className="flex items-center gap-2">
                 <dt className="sr-only">{t('when')}</dt>
                 <CalendarDays className="size-4 shrink-0 text-navy" aria-hidden="true" />
@@ -279,7 +287,7 @@ export function EventView({
               )}
             </dl>
             {event.venue.address && (
-              <p className="mt-1.5 pl-6 text-xs text-faint md:text-sm">{event.venue.address}</p>
+              <p className="edition-deck mt-1.5 pl-6 text-xs md:text-sm">{event.venue.address}</p>
             )}
             {event.sponsor && (
               <SponsorBadge
@@ -291,13 +299,20 @@ export function EventView({
                 className="mt-4 max-w-xl"
               />
             )}
-            <div className="mt-6 flex flex-wrap items-start gap-3">
+            {!ended && event.registrationStatus === 'COMING_SOON' && event.registrationOpensAt && (
+              <p className="mt-4 text-sm font-medium tabular-nums">
+                {t('opensAt', {
+                  date: zonedTime(event.registrationOpensAt, locale, event.timezone),
+                })}
+              </p>
+            )}
+            <div className="event-actions mt-6 flex flex-wrap items-start gap-3">
               {hasResults && ended ? (
-                <Link href={`/events/${event.slug}/results`} className="btn btn-navy">
+                <Link href={`/events/${event.slug}/results`} className="btn btn-flag">
                   {t('viewResults')}
                 </Link>
               ) : canRegister ? (
-                <Link href={`/events/${event.slug}/register`} className="btn btn-flag lg:hidden">
+                <Link href={`/events/${event.slug}/register`} className="btn btn-flag">
                   {t('registerOnline')}
                 </Link>
               ) : null}
@@ -306,8 +321,13 @@ export function EventView({
                   {t('schedule')}
                 </a>
               )}
+              {event.works.length > 0 && (
+                <a href="#event-works" className="btn btn-ghost">
+                  {t('works')}
+                </a>
+              )}
               {!ended && (
-                <a href="#event-entry" className="btn btn-ghost lg:hidden">
+                <a href="#event-entry" className={canRegister ? 'btn btn-ghost' : 'btn btn-flag'}>
                   {t('entry')}
                 </a>
               )}
@@ -342,18 +362,20 @@ export function EventView({
             </div>
           </div>
           {event.cover && (
-            <figure className="overflow-hidden rounded-card ring-1 ring-line">
+            <figure>
               {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN */}
               <img
                 src={event.cover.url}
                 alt={event.cover.alt}
-                className="aspect-[4/3] w-full object-cover"
+                className="max-h-[min(60svh,25rem)] w-full bg-surface object-contain"
+                width={event.cover.width ?? undefined}
+                height={event.cover.height ?? undefined}
                 fetchPriority="high"
               />
             </figure>
           )}
         </div>
-        <div aria-hidden="true" className="yard-ruler h-2.5" />
+        <div aria-hidden="true" className="yard-ruler-light h-2.5" />
       </section>
 
       {broadcast}
@@ -375,7 +397,7 @@ export function EventView({
         </aside>
         <div className="min-w-0 space-y-14 lg:col-start-1 lg:row-start-1">
           {event.summary && (
-            <p className="font-serif text-lg font-bold leading-relaxed text-navy md:text-xl">
+            <p className="event-summary text-balance font-serif text-lg font-bold leading-relaxed text-navy [overflow-wrap:anywhere] md:text-xl">
               {event.summary}
             </p>
           )}
@@ -384,7 +406,7 @@ export function EventView({
             <RegistrationReturn eventId={event.id} />
             {event.scheduleItems.length > 0 && (
               <Reveal as="section">
-                <SectionTitle title={t('schedule')} en="Schedule" />
+                <SectionTitle title={t('schedule')} captionSlot="event.schedule" en="Schedule" />
                 <ol className="ml-2.5 border-l-2 border-navy pl-7">
                   {event.scheduleItems.map((item, index) => (
                     <li
@@ -437,7 +459,7 @@ export function EventView({
 
           {event.description && (
             <section>
-              <SectionTitle title={t('about')} en="About" />
+              <SectionTitle title={t('about')} captionSlot="event.about" en="About" />
               <RichContent html={event.description} />
             </section>
           )}
@@ -453,7 +475,7 @@ export function EventView({
 
           {event.gallery.length > 0 && (
             <Reveal as="section">
-              <SectionTitle title={t('gallery')} en="Gallery" />
+              <SectionTitle title={t('gallery')} captionSlot="event.gallery" en="Gallery" />
               <ul className="columns-2 gap-3 md:columns-3">
                 {event.gallery.map((photo) => (
                   <li key={photo.id} className="mb-3 break-inside-avoid">
@@ -484,7 +506,7 @@ export function EventView({
 
           {event.documents.length > 0 && (
             <section>
-              <SectionTitle title={t('documents')} en="Downloads" />
+              <SectionTitle title={t('documents')} captionSlot="event.downloads" en="Downloads" />
               <ul className="divide-y divide-line border-y border-line">
                 {event.documents.map((doc) => (
                   <li key={doc.id}>
@@ -511,35 +533,12 @@ export function EventView({
           )}
 
           {event.works.length > 0 && (
-            <section>
-              <SectionTitle title={t('works')} en="Shows" />
+            <section id="event-works" className="scroll-mt-24">
+              <SectionTitle title={t('works')} captionSlot="event.shows" en="Shows" />
               <ul className="grid gap-5 sm:grid-cols-2">
                 {event.works.map((work) => (
-                  <li key={work.id}>
-                    <Link href={`/works/${work.id}`} className="group block">
-                      <span className="relative block aspect-video overflow-hidden bg-navy-deep">
-                        {work.cover && (
-                          // eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN
-                          <img
-                            src={work.cover.url}
-                            alt={work.cover.alt}
-                            loading="lazy"
-                            className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-105"
-                          />
-                        )}
-                        <span className="absolute inset-0 grid place-items-center">
-                          <span className="grid size-11 place-items-center rounded-full border-2 border-white/85 bg-navy-deep/40 text-white">
-                            <Play className="ml-0.5 size-4 fill-current" aria-hidden="true" />
-                          </span>
-                        </span>
-                      </span>
-                      <span className="mt-2 block font-serif font-bold text-navy group-hover:underline">
-                        {work.title}
-                      </span>
-                      {work.team && (
-                        <span className="block text-sm text-muted">{work.team.name}</span>
-                      )}
-                    </Link>
+                  <li key={work.id} className="min-w-0">
+                    <WorkTile work={work} linkTo="show" />
                   </li>
                 ))}
               </ul>
@@ -548,7 +547,7 @@ export function EventView({
 
           {event.relatedArticles.length > 0 && (
             <section>
-              <SectionTitle title={t('related')} en="Season news" />
+              <SectionTitle title={t('related')} captionSlot="event.season_news" en="Season news" />
               <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                 {event.relatedArticles.map((article) => (
                   <li key={article.id}>

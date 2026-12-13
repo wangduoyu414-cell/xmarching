@@ -98,6 +98,10 @@ export class AdminCourseQueryDto extends CatalogQueryDto {
 }
 export class LessonInputDto extends CatalogInputDto {
   @ApiProperty() @Matches(ULID) courseId!: string;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @Matches(ULID)
+  coverFileId?: string | null;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   @IsObject()
   title!: Record<string, string>;
@@ -118,6 +122,7 @@ export class LessonPatchDto extends PartialType(LessonInputDto, { skipNullProper
   @ApiProperty({ type: 'integer' }) @IsInt() @Min(0) version!: number;
 }
 export class AdminLessonDto extends AdminContentDto {
+  @ApiProperty({ type: ContentFileRefDto, nullable: true }) coverFileId!: ContentFileRefDto | null;
   @ApiProperty({ type: [String] }) tips!: string[];
   @ApiProperty({ type: [String] }) mistakes!: string[];
   @ApiProperty({ enum: ['VIDEO', 'AVATAR_3D', 'DRILL_3D', 'LIVE_REPLAY', 'QUIZ'] }) kind!: string;
@@ -224,6 +229,8 @@ export class CourseDetailDto extends CourseCardDto {
   @ApiProperty({ type: [String] }) availableLocales!: string[];
 }
 export class LessonPlayDto {
+  @ApiPropertyOptional({ type: ImageDto, nullable: true, description: '视频课时封面' })
+  cover?: ImageDto | null;
   @ApiPropertyOptional({ description: '登录后记录学习进度；匿名免费课不记录' })
   progressTracked?: boolean;
   @ApiProperty({

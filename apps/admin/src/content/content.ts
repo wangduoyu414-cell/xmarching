@@ -92,11 +92,16 @@ type PreviewType = 'article' | 'page' | 'expert' | 'base' | 'product' | 'team' |
  * 在官网打开草稿预览（token 30 分钟有效）。
  * 先同步打开新窗口再填地址：等接口返回后才打开会被浏览器当成弹窗拦掉。
  */
-export async function openPreview(type: PreviewType, id: string, locale: string) {
+export async function openPreview(
+  type: PreviewType,
+  id: string,
+  locale: string,
+  expected?: { eventVersion: number; draftVersion?: number },
+) {
   const win = window.open('about:blank', '_blank');
   try {
     const { previewPath } = await call(() =>
-      client.POST('/api/admin/v1/preview-tokens', { body: { type, id } }),
+      client.POST('/api/admin/v1/preview-tokens', { body: { type, id, ...expected } }),
     );
     if (win) win.location.href = webUrl(locale, previewPath);
   } catch (error) {

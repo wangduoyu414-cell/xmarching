@@ -1,7 +1,27 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createNavigationMemory, navigationOwner } from './navigation-memory';
+import { createNavigationMemory, navigationOwner, resourceListScope } from './navigation-memory';
 
 describe('ephemeral list return context', () => {
+  it('isolates resource presets, parent records, entry points and explicit task scopes', () => {
+    const scope = (path: string, id: string, status: string, key?: string) =>
+      resourceListScope(path, 'teams/{id}/entries', { id }, { status, deleted: false }, key);
+    const original = scope('/teams', 'a', 'ACTIVE');
+    expect(original).toBe(
+      resourceListScope(
+        '/teams',
+        'teams/{id}/entries',
+        { id: 'a' },
+        { deleted: false, status: 'ACTIVE' },
+      ),
+    );
+    for (const other of [
+      scope('/schools', 'a', 'ACTIVE'),
+      scope('/teams', 'b', 'ACTIVE'),
+      scope('/teams', 'a', 'PENDING'),
+      scope('/teams', 'a', 'ACTIVE', 'task-1'),
+    ])
+      expect(other).not.toBe(original);
+  });
   it('restores filters, page and row without coupling event scopes', () => {
     const memory = createNavigationMemory();
     const state = {

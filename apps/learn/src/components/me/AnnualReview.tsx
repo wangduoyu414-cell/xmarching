@@ -1,26 +1,34 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { Download, X } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { ErrorState, LoginCard, Skeleton } from '@/components/States';
-import { api, call } from '@/lib/client';
+import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
+import { isAvailable, useFeatures } from '@/lib/features';
+import { ME_LINKS, type MeLink } from '@/lib/me-menu';
 import { useMe } from '@/lib/session';
+import { useAnnualReview } from '@/lib/use-annual-review';
 
 /** 每个数字配一句话（后端只给标签） */
 const LINE: Record<string, string> = {
-  shows: '登上舞台的节目',
-  events: '一起走过的赛场',
-  awards: '写进档案的奖项',
+  shows: '有你署名的公开节目',
+  events: '署名节目参加的赛事',
+  awards: '署名节目的获奖记录',
   credits: '确认过的署名',
   checkin: '每一次打卡，都是一拍',
   lesson_completed: '学完的课时',
   homework_submitted: '交给老师的作业',
-  homework_graded: '逐拍点评过的作业',
+  homework_graded: '已点评的作业',
   answer_accepted: '被采纳的回答',
+};
+
+const RECORDS: Partial<Record<string, [MeLink, string]>> = {
+  shows: [ME_LINKS.participation, 'season'],
+  events: [ME_LINKS.participation, 'season'],
+  credits: [ME_LINKS.credits, 'graph'],
+  checkin: [ME_LINKS.checkin, 'learning'],
 };
 
 /**
@@ -28,20 +36,23 @@ const LINE: Record<string, string> = {
  * 只放有数的指标；分享海报默认不带学校名。点右边下一屏、点左边上一屏，也可以用方向键。
  */
 export function AnnualReview({ year }: { year: number }) {
-  const { me, loading } = useMe();
-  const review = useQuery({
-    queryKey: ['annual-review', year],
-    queryFn: () =>
-      call(() =>
-        api.GET('/api/v1/me/annual-reviews/{year}', { params: { path: { year: String(year) } } }),
-      ),
-    enabled: Boolean(me),
-    retry: false,
-  });
-  const [index, setIndex] = useState(0);
+  const { me, loading, error } = useMe();
+  const features = useFeatures();
+  if (loading || features.isPending) return <Skeleton />;
+  if (error) return <ErrorState error={error} />;
+  if (!me) return <LoginCard body="登录后看你这一年的年度回顾。" />;
+  if (!isAvailable(features.data, 'yearbook')) return <Empty title="年度回顾暂未开放" />;
+  return <Story key={me.id + '/' + year} userId={me.id} year={year} />;
+}
+
+function Story({ year, userId }: { year: number; userId: string }) {
+  const review = useAnnualReview(userId, year);
+  const features = useFeatures();
+  const [slide, setIndex] = useState(0);
 
   const metrics = (review.data?.metrics ?? []).filter((m) => m.value > 0);
   const total = 1 + Math.max(metrics.length, 1) + (review.data?.highlights.length ? 1 : 0) + 1;
+  const index = Math.min(slide, total - 1);
   const go = useCallback(
     (step: number) => setIndex((i) => Math.min(Math.max(i + step, 0), total - 1)),
     [total],
@@ -55,8 +66,6 @@ export function AnnualReview({ year }: { year: number }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [go]);
 
-  if (loading) return <Skeleton />;
-  if (!me) return <LoginCard body="登录后看你这一年的年度回顾。" />;
   if (review.isPending) return <Skeleton rows={3} />;
   if (review.isError)
     return review.error instanceof ApiError && review.error.status === 404 ? (
@@ -79,16 +88,28 @@ export function AnnualReview({ year }: { year: number }) {
       ),
     },
     ...(metrics.length
-      ? metrics.map((m) => ({
-          key: m.key,
-          node: (
-            <>
-              <p className="text-sm tracking-widest text-white/70">{m.label}</p>
-              <p className="mt-3 font-num text-8xl font-bold text-teng">{m.value}</p>
-              <p className="mt-4 text-lg">{LINE[m.key] ?? m.label}</p>
-            </>
-          ),
-        }))
+      ? metrics.map((m) => {
+          const link = RECORDS[m.key];
+          const record = link && isAvailable(features.data, link[1]) ? link[0] : undefined;
+          return {
+            key: m.key,
+            node: (
+              <>
+                <p className="text-sm tracking-widest text-white/70">{m.label}</p>
+                <p className="mt-3 font-num text-8xl font-bold text-teng">{m.value}</p>
+                <p className="mt-4 text-lg">{LINE[m.key] ?? m.label}</p>
+                {record && (
+                  <Link
+                    href={record.href}
+                    className="pointer-events-auto mt-5 inline-flex min-h-11 items-center text-sm font-semibold text-teng underline underline-offset-4"
+                  >
+                    查看{record.label}
+                  </Link>
+                )}
+              </>
+            ),
+          };
+        })
       : [
           {
             key: 'empty',
@@ -174,6 +195,14 @@ export function AnnualReview({ year }: { year: number }) {
         <p className="px-2 text-xs text-white/60">
           {index + 1} / {slides.length}
         </p>
+        {isAvailable(features.data, 'graph') && (
+          <Link
+            href={ME_LINKS.resume.href + '?year=' + year}
+            className="ml-auto inline-flex min-h-11 items-center px-3 text-sm font-semibold text-teng underline underline-offset-4"
+          >
+            {year} 年成长时间线
+          </Link>
+        )}
         <Link
           href="/me"
           aria-label="关闭"

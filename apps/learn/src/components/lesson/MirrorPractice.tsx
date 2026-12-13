@@ -3,6 +3,7 @@ import { Camera } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { practiceClock, practiceReport, practiceTarget, type PracticeDemo } from '@/lib/practice';
+import { useSessionPause } from '@/lib/session';
 
 export function MirrorPractice({
   demo,
@@ -47,6 +48,9 @@ export function MirrorPractice({
       elapsed ? '跟练已停止。保存时仅发送完成度与练习秒数。' : '还没有计时。请开镜后播放示范。',
     );
   }, [release]);
+  useSessionPause(() => {
+    if (phase !== 'idle') finish();
+  });
   useEffect(() => {
     function hide() {
       if (document.hidden && phase !== 'idle') finish();
@@ -117,23 +121,26 @@ export function MirrorPractice({
       {container &&
         createPortal(
           <div
-            hidden={phase !== 'active'}
-            className="pointer-events-auto absolute left-2 top-2 z-10 w-[30%] max-w-48 overflow-hidden rounded bg-navy text-white shadow-md lg:static lg:w-52 lg:max-w-none"
+            className={
+              phase === 'active'
+                ? 'flex min-w-0 items-center gap-2 bg-navy pr-3 text-white'
+                : 'hidden'
+            }
           >
             <video
               ref={video}
               muted
               playsInline
-              className="aspect-[4/3] w-full -scale-x-100 object-cover"
+              className="aspect-[4/3] w-[28%] max-w-44 shrink-0 -scale-x-100 object-cover [@media(max-height:480px)]:max-w-20"
             />
-            <span className="block px-1 py-1 text-center text-xs tabular-nums">
+            <span className="min-w-0 flex-1 text-center text-xs tabular-nums sm:text-sm">
               {demo.playing ? (demo.bpm ? '跟着拍点' : '跟练中') : '等待播放'} ·{' '}
               {Math.floor(seconds)} 秒
             </span>
             <button
               type="button"
               onClick={finish}
-              className="min-h-11 w-full bg-white text-sm font-semibold text-navy"
+              className="min-h-11 shrink-0 rounded-[3px] bg-white px-3 text-sm font-semibold text-navy"
             >
               结束跟练
             </button>

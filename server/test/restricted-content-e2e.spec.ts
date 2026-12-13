@@ -1,7 +1,10 @@
 import 'reflect-metadata';
+import { ulid } from 'ulid';
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../src/bootstrap';
+import { Env } from '../src/config/env';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { Page, Prisma } from '../src/generated/prisma/client';
@@ -155,6 +158,118 @@ describe('restricted editors hand saved content to a different publishing accoun
     } finally {
       await app?.close();
     }
+  });
+
+  test('website drafts, media, revisions and default restoration stay scoped to one locale and position', async () => {
+    const slot = 'home.tagline',
+      image = 'image.home.baseHall',
+      fileId = ulid();
+    const where = { locale: 'zh-CN', slot: { in: [slot, image] } };
+    const put = (key: string, cookies: string[], body: object) =>
+      api
+        .put('/api/admin/v1/website-content/zh-CN/' + key)
+        .set(headers)
+        .set('Cookie', cookies)
+        .send(body);
+    const live = async (locale = 'zh-CN') =>
+      (await api.get('/api/v1/website-content/' + locale).expect(200)).body.data;
+    expect(await db.client.websiteEntry.count({ where })).toBe(0);
+    try {
+      await get('website-content/zh-CN', viewer).expect(403);
+      await put('image.nav.logo', editor, { action: 'reset', version: 0 }).expect(403);
+      await put('home.tileEn.events', editor, {
+        action: 'save',
+        version: 0,
+        text: 'Missing year',
+      }).expect(400);
+      const save = { action: 'save', version: 0, text: '联调 ' + run };
+      await put(slot, publisher, save).expect(403);
+      await put(slot, editor, save).expect(200);
+      await put(slot, editor, save).expect(409);
+      await put(slot, editor, { action: 'publish', version: 1 }).expect(403);
+      expect(await live()).toEqual([]);
+      await put(slot, publisher, { action: 'publish', version: 1 }).expect(200);
+      const published = [{ slot, value: { text: save.text } }];
+      expect(await live()).toEqual(published);
+      expect(await live('en')).toEqual([]);
+      const history = await get('website-content/zh-CN/' + slot + '/history', editor).expect(200);
+      await put(slot, editor, { action: 'reset', version: 2 }).expect(200);
+      expect(await live()).toEqual(published);
+      await put(slot, publisher, { action: 'publish', version: 3 }).expect(200);
+      expect(await live()).toEqual([]);
+      const restored = await put(slot, editor, {
+        action: 'restore',
+        version: 4,
+        revisionId: history.body.data[0].id,
+      }).expect(200);
+      expect(restored.body.data.draft.text).toBe(save.text);
+      expect(await live()).toEqual([]);
+      await db.client.file.create({
+        data: {
+          id: fileId,
+          bucket: 'PUBLIC',
+          objectKey: 'website/' + fileId + '.png',
+          purpose: 'CONTENT_IMAGE',
+          originalName: 'image.png',
+          mime: 'image/png',
+          size: 512,
+          ownerType: 'ADMIN',
+          ownerId: adminIds[1],
+          status: 'READY',
+          readyAt: new Date(),
+        },
+      });
+      await put(image, editor, { action: 'save', version: 0, fileId, alt: '教室' }).expect(200);
+      await put(image, publisher, { action: 'publish', version: 1 }).expect(200);
+      expect(await live()).toEqual([
+        { slot: image, value: { fileId, alt: '教室', url: expect.any(String) } },
+      ]);
+      const fields = (await get('website-content/zh-CN', editor).expect(200)).body.data;
+      expect(
+        fields.find((f: { slot: string }) => f.slot === 'image.education.photoHall'),
+      ).toMatchObject({ version: 0, original: '/brand/base-hall.jpg' });
+    } finally {
+      await db.client.websiteRevision.deleteMany({ where });
+      await db.client.websiteEntry.deleteMany({ where });
+      await db.client.file.deleteMany({ where: { id: fileId } });
+    }
+  });
+
+  test('article review is bound to the language, version and decision, and history restores privately', async () => {
+    const row = await createArticle('language');
+    const path = 'articles/' + row.id;
+    const state = async () => (await get(path + '/editorial', publisher).expect(200)).body.data;
+    const command = async (locale: string) => {
+      const { expectedVersion, draftVersion, languages } = await state();
+      const { token } = languages.find((item: { locale: string }) => item.locale === locale);
+      return { expectedVersion, draftVersion, locale, token };
+    };
+    const review = path + '/editorial/review',
+      publish = path + '/editorial/publish';
+    const first = await command('zh-CN');
+    await post(review, editor, { ...first, approved: true }).expect(403);
+    await post(review, publisher, { ...first, approved: true }).expect(200);
+    await post(publish, publisher, first).expect(409);
+    await post(publish, publisher, await command('zh-CN')).expect(200);
+    const snapshot = await db.client.article.findUniqueOrThrow({ where: { id: row.id } });
+    expect(snapshot.title).toEqual({ 'zh-CN': '上线标题' });
+    expect((await state()).fields.title.en).toBe('Live title');
+    await post(review, publisher, { ...(await command('en')), approved: true }).expect(200);
+    await post(publish, publisher, await command('en')).expect(200);
+    const publicEn = () => api.get('/api/v1/articles/' + row.slug + '?lang=en').expect(200);
+    expect((await publicEn()).body.data.title).toBe('Live title');
+    const versions = (await get(path + '/versions', editor).expect(200)).body.data;
+    const old = versions.find(
+      (entry: { fields: { title: Record<string, string> } }) => !entry.fields.title.en,
+    );
+    expect(old).toBeDefined();
+    const { expectedVersion, draftVersion } = await state();
+    const restore = path + '/versions/' + old.id + '/restore';
+    await post(restore, publisher, { expectedVersion, draftVersion }).expect(403);
+    await post(restore, editor, { expectedVersion, draftVersion }).expect(200);
+    await post(restore, editor, { expectedVersion, draftVersion }).expect(409);
+    expect((await state()).fields.title.en).toBeFalsy();
+    expect((await publicEn()).body.data.title).toBe('Live title');
   });
 
   test('a publisher must re-review a changed news draft; editor and viewer cannot publish or withdraw', async () => {
@@ -503,10 +618,25 @@ describe('restricted editors hand saved content to a different publishing accoun
     await save(base, '越权上线', operator, { status: 'ARCHIVED' }).expect(400);
     const first = (await save(base, '首稿').expect(200)).body.data;
     expect(first.fields.description['zh-CN']).toBe('<p>改稿正文</p>');
-    const token = (
-      await post('preview-tokens', operator, { type: 'event', id: row.id }).expect(200)
-    ).body.data.token;
+    const previewInput = (revision: typeof base) => ({
+      type: 'event',
+      id: row.id,
+      eventVersion: revision.eventVersion,
+      draftVersion: revision.draftVersion,
+    });
+    const token = (await post('preview-tokens', operator, previewInput(first)).expect(200)).body
+      .data.token;
     const previewUrl = `/api/v1/preview/event/${row.id}?token=${encodeURIComponent(token)}`;
+    const expired = new JwtService().sign(
+      {
+        type: 'event',
+        id: row.id,
+        event: { eventVersion: first.eventVersion, draftVersion: first.draftVersion },
+        exp: Math.floor(Date.now() / 1000) - 1,
+      },
+      { secret: app.get(Env).get('PREVIEW_SECRET') },
+    );
+    await api.get(`/api/v1/preview/event/${row.id}?token=${expired}`).expect(401);
     await api
       .get(previewUrl)
       .expect(200)
@@ -517,6 +647,7 @@ describe('restricted editors hand saved content to a different publishing accoun
     await post(path + '/publish', operator, { expectedVersion: live.version }).expect(422);
     const second = (await save(first, '二稿').expect(200)).body.data;
     await api.get(previewUrl).expect(409);
+    await post('preview-tokens', operator, previewInput(first)).expect(409);
     await save(first, '过时').expect(409);
     await post(draftPath + '/apply', operator, versions(first)).expect(409);
     await post(draftPath + '/discard', operator, versions(first)).expect(409);
@@ -536,6 +667,7 @@ describe('restricted editors hand saved content to a different publishing accoun
     const changed = (await patch(path, operator, { version: live.version, quota: 44 }).expect(200))
       .body.data;
     const stale = { ...versions(second), baseVersion: changed.version };
+    await post('preview-tokens', operator, { type: 'event', id: row.id }).expect(409);
     await post(draftPath + '/apply', operator, versions(second)).expect(409);
     await post(draftPath + '/apply', operator, stale).expect(409);
     await save({ ...second, ...stale }, '强制覆盖').expect(409);
@@ -571,9 +703,45 @@ describe('restricted editors hand saved content to a different publishing accoun
     }).expect(403);
     const archiveBase = (await get(draftPath, operator).expect(200)).body.data;
     const archiveDraft = (await save(archiveBase, '归档改稿').expect(200)).body.data;
+    const publicUrl = '/api/v1/events/' + row.slug;
+    const archiveToken = (
+      await post('preview-tokens', operator, previewInput(archiveDraft)).expect(200)
+    ).body.data.token;
+    const archivePreview = `/api/v1/preview/event/${row.id}?token=${archiveToken}`;
+    await api
+      .get(archivePreview)
+      .expect(200)
+      .expect((r) => expect(r.body.data.name).toBe('归档改稿'));
+    await api
+      .get(publicUrl)
+      .expect(200)
+      .expect((r) => expect(r.body.data.name).toBe(reviewed.fields.name['zh-CN']));
+    await post(draftPath + '/discard', operator, versions(archiveBase)).expect(409);
     const revised = (await post(draftPath + '/apply', operator, versions(archiveDraft)).expect(200))
       .body.data;
-    expect(revised.status).toBe('ARCHIVED');
+    expect(revised).toMatchObject({
+      status: 'ARCHIVED',
+      slug: row.slug,
+      startAt: row.startAt,
+      endAt: row.endAt,
+      quota: 44,
+      priceBase: 10000,
+      registrationMode: row.registrationMode,
+      hasDraft: false,
+    });
+    await api.get(archivePreview).expect(409);
+    await api
+      .get(publicUrl)
+      .expect(200)
+      .expect((r) =>
+        expect(r.body.data).toMatchObject({
+          name: '归档改稿',
+          slug: row.slug,
+          startAt: row.startAt,
+          endAt: row.endAt,
+        }),
+      );
+    await post(draftPath + '/discard', operator, versions(archiveDraft)).expect(409);
     await post(path + '/publish', operator, { expectedVersion: archived.version }).expect(409);
     await post(path + '/publish', operator, { expectedVersion: revised.version }).expect(200);
   });

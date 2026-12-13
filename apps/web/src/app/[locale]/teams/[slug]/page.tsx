@@ -1,11 +1,12 @@
 import { ExternalLink, MapPin } from 'lucide-react';
 import type { Metadata } from 'next';
-import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Reveal } from '@/components/brand/Reveal';
 import { CountryFlag } from '@/components/brand/CountryFlag';
 import { RichContent } from '@/components/RichContent';
-import { AwardBadge } from '@/components/review/AwardBadge';
+import { ArchiveResult } from '@/components/review/ArchiveResult';
+import { ShowLink } from '@/components/review/ShowLink';
 import { TeamVotes } from '@/components/review/TeamVotes';
 import { WorkTile } from '@/components/review/WorkTile';
 import { ClaimNote } from '@/components/archive/ArchiveBits';
@@ -30,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   );
   return {
     title: team.name,
-    ...shareCard(team.name, undefined, team.logo?.url),
+    ...(await shareCard(locale, team.name, undefined, team.logo?.url)),
     alternates: { languages },
   };
 }
@@ -44,11 +45,7 @@ const TYPES = ['SCHOOL', 'COMMUNITY', 'PROFESSIONAL', 'OTHER'] as const;
 export default async function TeamPage({ params }: Props) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
-  const [t, format, team] = await Promise.all([
-    getTranslations('review'),
-    getFormatter(),
-    getTeam(locale, slug),
-  ]);
+  const [t, team] = await Promise.all([getTranslations('review'), getTeam(locale, slug)]);
   if (!team) notFound();
   const [shows, teamGear, ta, tg] = await Promise.all([
     getTeamShows(locale, team.id),
@@ -65,15 +62,15 @@ export default async function TeamPage({ params }: Props) {
         title={team.name}
         en=""
         kicker={
-          <span className="inline-flex items-center gap-2">
+          <span className="inline-flex max-w-full items-center gap-2 tracking-normal [overflow-wrap:anywhere]">
             <CountryFlag code={team.countryCode} title={team.country.name} />
             {[team.country.name, team.city].filter(Boolean).join(' · ')}
           </span>
         }
       />
-      <div className="container-content grid gap-10 py-12 md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
-        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
-          <div className="grid aspect-square place-items-center overflow-hidden card">
+      <div className="container-content grid gap-10 py-12 [overflow-wrap:anywhere] md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <div className="grid aspect-square w-40 place-items-center overflow-hidden card sm:w-48 lg:w-full">
             {team.logo ? (
               // eslint-disable-next-line @next/next/no-img-element -- 队徽来自 CDN
               <img src={team.logo.url} alt="" className="size-3/4 object-contain" />
@@ -113,7 +110,7 @@ export default async function TeamPage({ params }: Props) {
                     href={team.website}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-navy underline-offset-4 hover:underline"
+                    className="inline-flex min-h-11 items-center gap-1 text-navy underline-offset-4 hover:underline"
                   >
                     {t('website')}
                     <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -126,7 +123,7 @@ export default async function TeamPage({ params }: Props) {
                     href={social.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-navy underline-offset-4 hover:underline"
+                    className="inline-flex min-h-11 items-center gap-1 text-navy underline-offset-4 hover:underline"
                   >
                     {social.platform}
                     <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -149,63 +146,39 @@ export default async function TeamPage({ params }: Props) {
           {team.intro && <RichContent html={team.intro} />}
           {team.votes.length > 0 && (
             <section>
-              <SectionTitle title={t('teamVoteTitle')} en="Popular vote" />
+              <SectionTitle
+                title={t('teamVoteTitle')}
+                captionSlot="teams_slug.popular_vote"
+                en="Popular vote"
+              />
               <TeamVotes votes={team.votes} teamName={team.name} />
             </section>
           )}
           {team.results.length > 0 && (
             <Reveal as="section">
-              <SectionTitle title={t('resultsTitle')} en="Results" />
+              <SectionTitle
+                title={t('resultsTitle')}
+                captionSlot="teams_slug.results"
+                en="Results"
+              />
               <ol className="divide-y divide-line border-y border-line">
                 {team.results.map((result) => (
-                  <li
-                    key={`${result.event.id}-${result.division}`}
-                    className="flex items-center gap-4 py-3"
-                  >
-                    <span className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-surface font-num text-lg text-navy">
-                      {result.place}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <Link
-                        href={`/events/${result.event.slug}/results`}
-                        className="block truncate font-serif font-bold text-navy hover:underline"
-                      >
-                        {result.event.name}
-                      </Link>
-                      <span className="block text-xs text-muted">
-                        {format.dateTime(new Date(result.event.startAt), { dateStyle: 'medium' })}
-                        {result.division ? ` · ${result.division}` : ''}
-                      </span>
-                    </span>
-                    <AwardBadge award={result.award} label={result.awardLabel} />
-                    <span className="font-num text-xl text-navy">
-                      {format.number(result.totalScore, { maximumFractionDigits: 2 })}
-                    </span>
-                  </li>
+                  <ArchiveResult key={`${result.event.id}-${result.division}`} result={result} />
                 ))}
               </ol>
             </Reveal>
           )}
           {shows.length > 0 && (
             <Reveal as="section">
-              <SectionTitle title={ta('teamShows')} en="Archive" />
+              <SectionTitle title={ta('teamShows')} captionSlot="teams_slug.archive" en="Archive" />
               <ol className="divide-y divide-line border-y border-line">
                 {shows.map((show) => (
-                  <li key={show.id} className="flex items-center gap-4 py-3">
-                    <span className="w-14 shrink-0 font-num text-sm text-muted">
-                      {show.season.year}
-                    </span>
-                    <Link
-                      href={`/shows/${show.id}`}
-                      className="min-w-0 flex-1 truncate font-serif font-bold text-navy hover:underline"
-                    >
-                      {show.title}
-                    </Link>
-                    {show.theme && (
-                      <span className="hidden truncate text-sm text-muted sm:block">
-                        {show.theme}
-                      </span>
-                    )}
+                  <li
+                    key={show.id}
+                    className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3"
+                  >
+                    <ShowLink show={show} caption={ta('seasonYear', { year: show.season.year })} />
+                    {show.theme && <span className="text-sm text-muted">{show.theme}</span>}
                   </li>
                 ))}
               </ol>
@@ -215,6 +188,7 @@ export default async function TeamPage({ params }: Props) {
             <Reveal as="section">
               <SectionTitle
                 title={ta('teamGear')}
+                captionSlot="teams_slug.gear_wall"
                 en="Gear Wall"
                 action={
                   // eslint-disable-next-line @next/next/no-html-link-for-pages -- 跨应用跳转
@@ -259,11 +233,11 @@ export default async function TeamPage({ params }: Props) {
           )}
           {team.works.length > 0 && (
             <section>
-              <SectionTitle title={t('teamWorks')} en="Shows" />
+              <SectionTitle title={t('teamWorks')} captionSlot="teams_slug.shows" en="Shows" />
               <ul className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
                 {team.works.map((work) => (
                   <li key={work.id}>
-                    <WorkTile work={work} />
+                    <WorkTile work={work} linkTo="show" />
                   </li>
                 ))}
               </ul>

@@ -27,6 +27,11 @@ describe('公共页登录与活动列表返回', () => {
     expect(activityListQuery('ALL&ticket=x', '1')).toEqual({});
     expect(activityListQuery(undefined, '0002')).toEqual({});
     expect(from('/learning', 'category=A&category=B&page=2&page=3')).toBe('/learning');
+    expect(from('/learning', 'channel=NEWS&category=ANNOUNCEMENT&page=2&ticket=private')).toBe(
+      '/learning?channel=NEWS&category=ANNOUNCEMENT&page=2#activities',
+    );
+    expect(from('/learning', 'channel=NEWS&channel=LEARNING')).toBe('/learning');
+    expect(from('/learning', 'channel=OTHER')).toBe('/learning');
     expect(from('/about/bases/north', 'ticket=x')).toBe('/about/bases/north');
   });
   it('赛季、赛事、社区和回顾只带回公开字段', () => {

@@ -3,7 +3,7 @@
 import { createElement, useEffect, useState, type ReactNode } from 'react';
 
 /**
- * 8 拍入场：进入视口后给容器加 data-in，子元素按四分之一拍依次出现（样式见 globals.css）。
+ * 8 拍入场：进入视口后给容器加 data-in，子元素依次归位（样式见 globals.css）。
  * 没有脚本时内容直接显示；系统设了“减少动态效果”时不做动画。
  */
 export function Reveal({

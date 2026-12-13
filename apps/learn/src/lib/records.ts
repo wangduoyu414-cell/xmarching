@@ -87,6 +87,86 @@ export function sectionOfKind(kind: string): string {
   return RESUME_SECTIONS.find((s) => s.kinds.includes(kind))?.title ?? '其他';
 }
 
+/** RESULT 只证明有成绩，获奖次数由年度回顾单独给出。 */
+const ENTRY_LABELS = new Map([
+  ['TEAM_MEMBER', '乐团经历'],
+  ['ALUMNI', '毕业记录'],
+  ['COURSE', '完成课程'],
+  ['TEACHING', '授课'],
+  ['PARTICIPATION_CARD', '参演卡'],
+  ['RESULT', '赛事成绩'],
+  ['CREDIT', '确认署名'],
+  ['VERIFICATION', '认证'],
+  ['CERTIFICATE', '证书'],
+  ['MENTORSHIP', '师承'],
+  ['OPPORTUNITY', '录用记录'],
+]);
+
+export function entryLabel(kind: string) {
+  return ENTRY_LABELS.get(kind) ?? '其他经历';
+}
+
+export function resumeYear(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1900 && value <= 2200
+    ? value
+    : null;
+}
+
+/** 跨年记录在总表只列一次。查看某年时只匹配有明确起止年的区间。 */
+export function inResumeYear(item: ResumeItem, year: number) {
+  const start = resumeYear(item.year);
+  return (
+    start != null &&
+    (start === year || (start < year && year <= (resumeYear(item.toYear) ?? start)))
+  );
+}
+
+/** 只列出有记录覆盖的年份，缺少截止年不默认延续到今年。 */
+export function resumeYears(items: readonly ResumeItem[]) {
+  const years = new Set<number>();
+  for (const item of items) {
+    const start = resumeYear(item.year);
+    if (!start) continue;
+    const end = Math.max(start, resumeYear(item.toYear) ?? start);
+    for (let year = start; year <= end; year++) years.add(year);
+  }
+  return [...years].sort((a, b) => b - a);
+}
+
+export function resumeTimeline(items: readonly ResumeItem[]) {
+  const years = new Map<number | null, ResumeItem[]>();
+  for (const item of items) {
+    const year = resumeYear(item.year);
+    const rows = years.get(year);
+    if (rows) rows.push(item);
+    else years.set(year, [item]);
+  }
+  return [...years].sort(([a], [b]) => (b ?? 0) - (a ?? 0));
+}
+
+/** 只在展示时转换旧官网路径。证书继承被证明条目的来源，不能改写参与核验的原数据。 */
+export function resumeSourcePath({ kind, source }: ResumeItem): string | null {
+  const path = source.path;
+  if (source.type !== kind || typeof path !== 'string') return null;
+  const accepts = (...kinds: string[]) => kind === 'CERTIFICATE' || kinds.includes(kind);
+  if (path === '/learn/me' && accepts('VERIFICATION')) return path;
+  const match =
+    /^\/(teams|shows|people|learn\/courses|events|(?:community\/)?opportunities)\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,199})(#results|\/results)?$/.exec(
+      path,
+    );
+  if (!match) return null;
+  const [, area, slug, suffix] = match;
+  if (area === 'events') return suffix && accepts('RESULT') ? '/events/' + slug + '/results' : null;
+  if (suffix) return null;
+  if (area === 'teams' && accepts('TEAM_MEMBER', 'ALUMNI')) return path;
+  if (area === 'shows' && accepts('CREDIT', 'PARTICIPATION_CARD')) return path;
+  if (area === 'people' && accepts('MENTORSHIP', 'VERIFICATION')) return path;
+  if (area === 'learn/courses' && accepts('COURSE', 'TEACHING')) return path;
+  if (area.endsWith('opportunities') && accepts('OPPORTUNITY'))
+    return '/community/opportunities/' + slug;
+  return null;
+}
+
 export const VERIFICATION_TYPE = {
   REAL_NAME: '实名',
   TEACHER: '老师',

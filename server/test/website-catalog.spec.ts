@@ -1,0 +1,185 @@
+import 'reflect-metadata';
+import {
+  websiteCatalog,
+  validateWebsiteText,
+  websiteLocales,
+} from '../src/domain/site/website-catalog';
+import { WebsiteContent } from '../src/domain/site/website';
+import type { Principal } from '../src/domain/auth/sessions';
+
+const catalog = websiteCatalog('zh-CN');
+const field = (slot: string) => catalog.get(slot)!;
+const daily = [
+  'home.tagline',
+  'footer.quick.experts',
+  'captions.home.upcoming',
+  'captions.season.title',
+  'home.tileEn.events',
+  'home.story.y2024.text',
+  'about.story.y2024.text',
+  'image.education.photoHall',
+  'image.home.baseHall',
+  'image.home.defaultScene',
+  'image.review.poster',
+  'captions.home.our_story',
+  'captions.about.our_story',
+  'education.leadText',
+  'learning.featureCheckinTitle',
+];
+const restricted = [
+  'home.register',
+  'home.fee',
+  'home.voteNow',
+  'home.door.registrationCloses',
+  'nav.login',
+  'footer.terms',
+  'footer.privacy',
+  'shop.buyNow',
+  'shop.offlineNote',
+  'shop.refPrice',
+  'shop.placeOrder',
+  'event.registerOnline',
+  'event.fee',
+  'event.quota',
+  'event.memberDiscount',
+  'eventExtras.rule.ADULTS',
+  'review.ruleDaily',
+  'review.voteForThis',
+  'opportunity.guardian',
+  'archive.rights.LICENSED',
+  'registration.members',
+  'enroll.idNumber',
+  'account.agree',
+  'legal.PRIVACY_POLICY',
+  'orders.paymentTitle',
+  'membership.benefitDiscount',
+  'onlinePay.scan',
+  'captions.shop_checkout.checkout',
+  'captions.registration.register',
+  'captions.community_rules.governance',
+  'image.nav.logo',
+  'image.membership.logo',
+  'image.status.success',
+  'learning.previewBanner',
+  'community.sponsored',
+  'sponsor.note',
+];
+test('catalog is cached per locale, distinguishes identical copy and keeps artwork crops independent', () => {
+  expect(websiteCatalog('zh-CN')).toBe(catalog);
+  expect(websiteCatalog('en')).not.toBe(catalog);
+  expect(() => websiteCatalog('unknown')).toThrow();
+  expect(field('captions.home.our_story')).toMatchObject({
+    group: 'captions',
+    label: '首页 · 英文副标 · Our Story',
+  });
+  expect(field('captions.about.our_story').label).toBe('关于我们 · 英文副标 · Our Story');
+  expect(field('home.story.y2024.title').label).not.toEqual(field('about.story.y2024.title').label);
+  expect(field('event.modeOnline').label).not.toEqual(field('event.registerOnline').label);
+  expect(field('image.education.photoHall').aspect).toBe('4 / 5');
+  expect(field('image.home.baseHall').aspect).toBe('4 / 3');
+  expect(field('image.education.photoPlaque').aspect).toBe('900 / 693');
+  expect(field('image.home.defaultScene').original).toBe('/art/scenes/x-field.webp');
+  expect(field('image.review.poster').aspect).toBe('16 / 9');
+  expect(Object.isFrozen(field('shop.buyNow'))).toBe(true);
+});
+test('delegates only selected presentation slots in every locale', () => {
+  for (const lang of websiteLocales) {
+    const fields = websiteCatalog(lang);
+    for (const slot of daily) expect(fields.get(slot)).toMatchObject({ slot, restricted: false });
+    for (const slot of restricted)
+      expect(fields.get(slot)).toMatchObject({ slot, restricted: true });
+  }
+});
+test('every shipped message survives validation and an ordinary wording edit', () => {
+  let count = 0;
+  for (const lang of websiteLocales) {
+    for (const entry of websiteCatalog(lang).values()) {
+      if (entry.aspect) continue;
+      validateWebsiteText(entry, entry.original);
+      if (!entry.slot.endsWith('.year')) validateWebsiteText(entry, '• ' + entry.original);
+      count++;
+    }
+  }
+  expect(count).toBeGreaterThan(12000);
+  const and = websiteCatalog('en').get('account.and')!;
+  expect(and.original).toBe(' and ');
+  validateWebsiteText(and, ' plus ');
+  validateWebsiteText({ ...and, original: '1 < 5 > 3' }, '2 < 6 > 4');
+  validateWebsiteText(field('home.story.y2008.year'), '2028');
+  expect(() => validateWebsiteText(field('home.story.y2008.year'), '2028年')).toThrow();
+});
+test('ICU preserves nested branch signatures, number symbols and argument multiplicity', () => {
+  const plural = websiteCatalog('en').get('home.door.daysLeft')!;
+  validateWebsiteText(plural, '{days, plural, one {# day} =0 {Today} other {# days}}');
+  const select = websiteCatalog('en').get('account.codeHint')!;
+  validateWebsiteText(select, '{channel, select, SMS {A text} other {An email}}');
+  const movie = field('home.tileEn.events');
+  validateWebsiteText(movie, '{year} · Season');
+  validateWebsiteText(movie, "Season ''{year}''");
+  for (const text of [
+    '{days, plural, =0 {Today} other {# days}}',
+    '{days, plural, one {# day} =0 {Today} other {days}}',
+    '{days, plural, one {# day} =0 {Today} other {{private}}}',
+    '{days, plural, one {# day} =0 {Today} other {# days} other {#}}',
+    '{days, select, one {# day} =0 {Today} other {# days}}',
+    "{days, plural, one {'#' day} =0 {Today} other {# days}}",
+  ]) {
+    expect(() => validateWebsiteText(plural, text)).toThrow();
+  }
+  for (const text of [
+    '{year}{year}',
+    "'{year}'",
+    '{year, number}',
+    '{year',
+    { toString: () => '{year}' } as unknown as string,
+    'Season {year}<img src=x>',
+    'Season {year}<script>alert(1)</script>',
+    '{year}\x00',
+    '\u202e{year}',
+    ' '.repeat(8),
+    'x'.repeat(121) + '{year}',
+  ])
+    expect(() => validateWebsiteText(movie, text)).toThrow();
+});
+test('daily roles cannot enumerate restricted history or use a privileged action by naming its slot', async () => {
+  const db = { client: { websiteEntry: { findMany: async () => [] }, $transaction: jest.fn() } };
+  const service = Object.assign(Object.create(WebsiteContent.prototype), { db }) as WebsiteContent;
+  const principal = (grant: string): Principal => ({
+    id: 'user',
+    sessionId: 's',
+    typ: 'admin',
+    permissions: [grant],
+  });
+  const actor = { adminId: 'user', ip: '', ua: 'unit' };
+  for (const grant of ['setting:content', 'website:publish']) {
+    const p = principal(grant);
+    const available = (await service.list('en', p)).map((row) => row.slot);
+    expect(available).toEqual(expect.arrayContaining(daily));
+    expect(restricted.filter((key) => available.includes(key))).toEqual([]);
+    await expect(service.history('en', 'event.fee', p)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    await expect(
+      service.write(
+        'en',
+        'event.fee',
+        { action: grant === 'setting:content' ? 'reset' : 'publish', version: 1 },
+        p,
+        actor,
+      ),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      service.write(
+        'en',
+        'home.tagline',
+        { action: grant === 'setting:content' ? 'publish' : 'reset', version: 1 },
+        p,
+        actor,
+      ),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  }
+  expect(db.client.$transaction).not.toHaveBeenCalled();
+  expect(await service.list('en', principal('setting:write'), 'event.fee')).toMatchObject([
+    { slot: 'event.fee' },
+  ]);
+});

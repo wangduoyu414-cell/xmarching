@@ -43,6 +43,7 @@ export {
   type CritiqueCommentItem,
   type CritiquePlayerLabels,
 } from './CritiquePlayer';
+export { clinicSkillLabel, CLINIC_SKILLS } from './clinic-skills';
 export { ConfirmProvider, ConfirmSheet } from './ConfirmDialog';
 export {
   useConfirm,

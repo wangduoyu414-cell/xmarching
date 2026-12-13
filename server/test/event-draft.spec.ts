@@ -1,11 +1,15 @@
 import 'reflect-metadata';
+import { JwtService } from '@nestjs/jwt';
 import { Env } from '../src/config/env';
 import { Principal } from '../src/domain/auth/sessions';
+import { Previews } from '../src/domain/content/preview';
 import { RichText } from '../src/domain/content/rich-text';
 import { EventDraftFieldsDto } from '../src/domain/events/event.dto';
 import {
   assertEventDraftVersion,
   eventDraftState,
+  eventPreviewVersion,
+  EventPreviewVersion,
   normalizeEventCopy,
 } from '../src/domain/events/event-draft';
 import { Events } from '../src/domain/events/events';
@@ -95,6 +99,19 @@ test('a superseded draft can only be discarded against the current event and exa
   );
 });
 
+test('stale event copy cannot get a new preview even with the current version numbers', () => {
+  const expired = { draftVersion: 7, baseVersion: row.version - 1 };
+  const current = { eventVersion: row.version, draftVersion: expired.draftVersion };
+  expect(() => eventPreviewVersion(row, expired, current)).toThrow('VERSION_CONFLICT');
+  expect(() => eventPreviewVersion(row, expired, {})).toThrow('VERSION_CONFLICT');
+  const cleared = { draftVersion: 8, baseVersion: null };
+  expect(eventPreviewVersion(row, cleared, {})).toEqual({ ...current, draftVersion: 8 });
+  expect(() => eventPreviewVersion(row, cleared, current)).toThrow('VERSION_CONFLICT');
+  expect(() => eventPreviewVersion({ ...row, deletedAt: new Date() }, null, {})).toThrow(
+    'NOT_FOUND',
+  );
+});
+
 function fixture() {
   let draft: EventEditorialDraft | null = null;
   const file = {
@@ -140,6 +157,44 @@ function fixture() {
   }) as Events;
   return { file, service, tx, translations };
 }
+
+test('preview issuance pins the reviewed version and signed event links expire at 30 minutes', async () => {
+  const { service } = fixture();
+  const saved = await service.saveDraft(row.id, { ...versions, fields }, editor, actor);
+  const expected = { eventVersion: saved.eventVersion, draftVersion: saved.draftVersion };
+  const detail = jest.fn((id: string, _lang: string, version: EventPreviewVersion) =>
+    service.previewRow(id, version),
+  );
+  const previews = Object.assign(Object.create(Previews.prototype), {
+    jwt: new JwtService(),
+    admins: { me: async () => ({ permissions: ['event:read'] }) },
+    env: { get: () => 'test-preview-secret' },
+    events: service,
+    publicEvents: { detail },
+  }) as Previews;
+  const now = Date.UTC(2030, 0, 1);
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+  try {
+    const { token, expiresAt } = await previews.issue('event', row.id, operator, expected);
+    expect(+expiresAt).toBe(now + 30 * 60_000);
+    clock.mockReturnValue(+expiresAt - 1);
+    await expect(previews.view('event', row.id, token, 'en')).resolves.toMatchObject({
+      name: saved.fields.name,
+    });
+    clock.mockReturnValue(+expiresAt);
+    await expect(previews.view('event', row.id, token, 'en')).rejects.toThrow('UNAUTHENTICATED');
+    expect(detail).toHaveBeenCalledTimes(1);
+    await service.discardDraft(row.id, saved, operator, actor);
+    await expect(previews.issue('event', row.id, operator, expected)).rejects.toThrow(
+      'VERSION_CONFLICT',
+    );
+    await expect(
+      previews.issue('event', row.id, operator, { eventVersion: row.version - 1 }),
+    ).rejects.toThrow('VERSION_CONFLICT');
+  } finally {
+    clock.mockRestore();
+  }
+});
 
 test('approving event copy leaves registration data and unrelated translations alone', async () => {
   const { service, tx, translations } = fixture();

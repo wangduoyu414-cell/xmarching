@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'membership' });
   return {
     title: t('joinTitle'),
-    ...shareCard(t('joinTitle'), t('joinSubtitle')),
+    ...(await shareCard(locale, t('joinTitle'), t('joinSubtitle'))),
     description: t('joinSubtitle'),
     alternates: { languages: alternateLanguages('/about/join') },
   };
@@ -27,7 +27,12 @@ export default async function JoinPage({ params }: Props) {
   const t = await getTranslations('membership');
   return (
     <>
-      <PageHeader title={t('joinTitle')} en="Join Us" subtitle={t('joinSubtitle')} />
+      <PageHeader
+        title={t('joinTitle')}
+        captionSlot="about_join.join_us"
+        en="Join Us"
+        subtitle={t('joinSubtitle')}
+      />
       <section className="bg-surface py-10 md:py-14">
         <div className="container-content grid gap-8 lg:grid-cols-[18rem_minmax(0,1fr)]">
           <LevelBenefits />

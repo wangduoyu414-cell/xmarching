@@ -1,3 +1,5 @@
 node_modules/
 dist/
 src/generated/
+# Generated and verified by scripts/website-copy.mjs
+src/domain/site/website-copy.json

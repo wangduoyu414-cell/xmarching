@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: t('teams'),
     description: t('teamsSub'),
-    ...shareCard(t('teams'), t('teamsSub')),
+    ...(await shareCard(locale, t('teams'), t('teamsSub'))),
     alternates: { languages: alternateLanguages('/teams') },
   };
 }
@@ -47,7 +47,12 @@ export default async function TeamsPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={tp('teams')} en="Bands" subtitle={tp('teamsSub')} />
+      <PageHeader
+        title={tp('teams')}
+        captionSlot="teams.bands"
+        en="Bands"
+        subtitle={tp('teamsSub')}
+      />
       <section className="container-content py-10 md:py-14">
         {list.items.length ? (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

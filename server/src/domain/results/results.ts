@@ -544,6 +544,12 @@ export class Results {
       { isolationLevel: 'RepeatableRead' },
     );
     const publication = await resultPublication(this.db.client, [event.id]);
+    const shows = await this.review.showRefs(
+      rows.map((row) => ({ ...row, seasonId: event.seasonId })),
+      lang,
+      locales,
+      publication,
+    );
     const teams = await this.db.client.team.findMany({
         where: { id: { in: rows.map((r) => r.teamId) }, deletedAt: null },
       }),
@@ -566,14 +572,13 @@ export class Results {
                 ),
             )
             .map(async (r) => ({
+              ...(shows.has(r.id) ? { show: shows.get(r.id) } : {}),
               place: r.place,
               team: await this.review.teamRef(
-                {
-                  ...teams.find((t) => t.id === r.teamId)!,
-                  ...(publication(event.id, r.teamId) === 'NAME' ? { logoFileId: null } : {}),
-                },
+                teams.find((t) => t.id === r.teamId)!,
                 lang,
                 locales,
+                publication(event.id, r.teamId) === 'NAME',
               ),
               totalScore: Number(r.totalScore),
               award: r.award,

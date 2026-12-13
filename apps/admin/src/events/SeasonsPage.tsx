@@ -19,6 +19,7 @@ import { useAuth } from '../auth';
 import { pickText } from '../content/content';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
+import { useReturnTable, useTableReturn } from '../useListReturn';
 import { LanguageSelect, TextField } from './EventFields';
 import { DocumentList } from '../management/DocumentList';
 type Season = Schemas['AdminSeasonDto'];
@@ -27,18 +28,22 @@ export function SeasonsPage() {
     { can } = useAuth(),
     error = useApiErrorHandler(),
     cache = useQueryClient();
-  const [page, setPage] = useState(1),
-    [deleted, trash] = useState(false),
-    [selected, select] = useState<Season | 'new' | null>(null),
+  const scope = 'seasons:list';
+  const { page, filters, anchor, owner, setPage, setFilters, rememberRow } = useTableReturn(scope, {
+    deleted: false,
+  });
+  const { deleted } = filters;
+  const [selected, select] = useState<Season | 'new' | null>(null),
     [lang, setLang] = useState('zh-CN');
   const [form] = Form.useForm<Schemas['SeasonInputDto']>();
   const list = useQuery({
-    queryKey: ['seasons', page, locale, deleted],
+    queryKey: ['seasons', page, locale, deleted, owner],
     queryFn: () =>
       call(() =>
         client.GET('/api/admin/v1/seasons', { params: { query: { page, pageSize: 20, deleted } } }),
       ),
   });
+  const returnRef = useReturnTable(owner + scope, anchor, !!list.data && !list.isFetching);
   const change = useMutation({
     mutationFn: async ({
       action,
@@ -104,18 +109,14 @@ export function SeasonsPage() {
         )
       }
     >
-      <Checkbox
-        checked={deleted}
-        onChange={(e) => {
-          trash(e.target.checked);
-          setPage(1);
-        }}
-      >
+      <Checkbox checked={deleted} onChange={(e) => setFilters({ deleted: e.target.checked })}>
         {pick(['回收站', 'Recycle bin'])}
       </Checkbox>
       {list.isError && <Alert type="error" message={list.error.message} />}
       <Table<Season>
+        ref={returnRef}
         rowKey="id"
+        onRow={(row) => ({ onClickCapture: () => rememberRow(row.id) })}
         loading={list.isLoading}
         dataSource={list.data?.items}
         scroll={{ x: 580 }}

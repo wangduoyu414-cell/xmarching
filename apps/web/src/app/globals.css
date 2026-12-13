@@ -15,16 +15,16 @@
   --color-brass: #c48a16;
   --color-brass-dark: #8f5f08;
   --color-brass-light: #f5b731;
-  --color-paper: #f4f7fb;
+  --color-paper: #f8f7f1;
   --color-card: #ffffff;
   --color-cream: #fbf7ee;
-  --color-ink: #1a3a5c;
-  --color-muted: #4a5f75;
-  --color-faint: #5e7184;
-  --color-line: #dce3ec;
-  --color-line-strong: #c3cdd9;
-  --color-surface: #edf2f7;
-  --color-footer: #122b45;
+  --color-ink: #162e45;
+  --color-muted: #415366;
+  --color-faint: #536576;
+  --color-line: #dcded7;
+  --color-line-strong: #bcc7c6;
+  --color-surface: #edeee8;
+  --color-footer: #0c243d;
   --color-flag-red: #d6402e;
   --color-flag-yellow: #f5b731;
   --color-flag-blue: #2f64b5;
@@ -102,6 +102,24 @@
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
+  }
+  /* Tab 和反向 Tab 移动焦点时，为页头留出空间。原有锚点的滚动偏移优先。 */
+  :where(
+    main
+      :is(
+        a[href],
+        button,
+        input,
+        select,
+        textarea,
+        summary,
+        [tabindex],
+        [contenteditable],
+        video[controls],
+        audio[controls]
+      )
+  ) {
+    scroll-margin-block-start: var(--focus-inset, 5.5rem);
   }
 }
 
@@ -336,10 +354,12 @@
   /* 栏目标题下的码线：进入视口时从左向右画出 */
   .yard-line {
     transform-origin: 0 50%;
-    transition: transform 1s var(--ease-march) 0.2s;
+    transition: transform 0.55s var(--ease-march) 0.1s;
   }
-  [data-reveal]:not([data-in]) .yard-line {
-    transform: scaleX(0);
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    [data-reveal]:not([data-in]) .yard-line {
+      transform: scaleX(0);
+    }
   }
 
   /* 一笔圆：在 Reveal 里进入视口时描出，其他地方直接显示 */
@@ -469,14 +489,13 @@
 }
 
 /*
- * 8 拍入场：区块进入视口后，子元素按四分之一拍（125ms）依次出现，最多 8 拍。
- * 只在脚本可用时先隐藏，没有脚本的浏览器直接显示。
+ * 8 拍入场：交错间隔控制在 55ms。首帧保留正文，脚本延迟、禁用、键盘聚焦时均可读。
  */
 [data-reveal] > * {
   transition:
-    opacity 0.5s var(--ease-march),
-    transform 0.5s var(--ease-march);
-  transition-delay: calc(var(--beat, 0) * 125ms);
+    opacity 0.38s var(--ease-march),
+    transform 0.38s var(--ease-march);
+  transition-delay: calc(var(--beat, 0) * 55ms);
 }
 [data-reveal] > :nth-child(2) {
   --beat: 1;
@@ -499,10 +518,13 @@
 [data-reveal] > :nth-child(n + 8) {
   --beat: 7;
 }
-@media (scripting: enabled) {
-  [data-reveal]:not([data-in]) > * {
-    opacity: 0;
-    transform: translateY(14px);
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-reveal]:not([data-in]):not(:focus-within) > * {
+    opacity: 0.78;
+    transform: translateY(9px);
+  }
+  [data-reveal]:focus-within > * {
+    transition-delay: 0s;
   }
 }
 
@@ -704,5 +726,36 @@
   }
   .header-menu {
     display: none;
+  }
+  /* 矮屏的社交入口仍在页头，长译文和登录昵称需要同时容纳。 */
+  .site-header-row:not(:lang(zh), :lang(ja), :lang(ko)) {
+    .header-nav ul {
+      gap: 0.125rem;
+    }
+    .header-nav a {
+      padding-inline: 0.4375rem;
+    }
+  }
+}
+
+/* 中日韩短栏目可提前展开；收紧导航间距，给社交入口和登录后的昵称留出空间。 */
+@container site-header (76em <= width < 88em) {
+  .site-header-row:is(:lang(zh), :lang(ja), :lang(ko)) {
+    .header-nav,
+    .header-divider {
+      display: block;
+    }
+    .header-tools {
+      display: flex;
+    }
+    .header-menu {
+      display: none;
+    }
+    .header-nav ul {
+      gap: 0.25rem;
+    }
+    .header-nav a {
+      padding-inline: 0.5rem;
+    }
   }
 }

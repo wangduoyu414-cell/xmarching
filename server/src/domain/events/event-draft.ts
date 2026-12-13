@@ -6,6 +6,24 @@ import { EVENT_COPY_FIELDS, EventDraftFieldsDto, EventDraftVersionDto } from './
 
 export type EventPreviewVersion = { eventVersion: number; draftVersion: number };
 
+/** Check the reviewer's snapshot when signing and the signed versions on each preview read. */
+export function eventPreviewVersion(
+  row: Pick<Event, 'deletedAt' | 'version'>,
+  draft: Pick<EventEditorialDraft, 'draftVersion' | 'baseVersion'> | null,
+  expected: Partial<EventPreviewVersion>,
+): EventPreviewVersion {
+  if (row.deletedAt) throw new BizException('NOT_FOUND');
+  const eventVersion = row.version;
+  const draftVersion = draft?.draftVersion ?? 0;
+  if (
+    (draft && draft.baseVersion !== null && draft.baseVersion !== eventVersion) ||
+    (expected.eventVersion !== undefined && expected.eventVersion !== eventVersion) ||
+    (expected.draftVersion !== undefined && expected.draftVersion !== draftVersion)
+  )
+    throw new BizException('VERSION_CONFLICT');
+  return { eventVersion, draftVersion };
+}
+
 export function eventCopy(row: Event): EventDraftFieldsDto {
   return {
     name: row.name as LText,

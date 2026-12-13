@@ -3,3 +3,7 @@
 .frame {
   aspect-ratio: 1600 / 893;
 }
+
+.marker {
+  filter: drop-shadow(0 1px 1px rgb(18 43 69 / 70%));
+}

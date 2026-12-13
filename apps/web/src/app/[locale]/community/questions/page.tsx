@@ -51,7 +51,12 @@ export default async function QuestionsPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={t('title')} en="Q&A" subtitle={t('sub')} />
+      <PageHeader
+        title={t('title')}
+        captionSlot="community_questions.q_a"
+        en="Q&A"
+        subtitle={t('sub')}
+      />
       <div className="container-content py-10 md:py-14">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <nav aria-label={t('section')} className="-mx-1 flex flex-wrap gap-2">

@@ -40,6 +40,7 @@ export const PERMISSIONS = [
   'event:content',
   'product:content',
   'setting:content',
+  'website:publish',
   'page:ABOUT_INTRO:write',
   'page:ABOUT_INTRO:publish',
   'dashboard:view',

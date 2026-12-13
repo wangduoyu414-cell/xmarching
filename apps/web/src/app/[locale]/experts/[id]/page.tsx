@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: expert.name,
     description: expert.title,
     alternates: { languages },
-    ...shareCard(expert.name, expert.title, expert.photo.url),
+    ...(await shareCard(locale, expert.name, expert.title, expert.photo.url)),
     robots: expert.isFallback ? { index: false } : undefined,
   };
 }

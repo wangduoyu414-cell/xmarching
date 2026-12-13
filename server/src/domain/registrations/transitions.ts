@@ -324,6 +324,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
     await this.registrations.changed(saved.targetId);
     await this.jobs.revalidate([
       'rankings',
+      'works',
       'teams',
       'events',
       'home',

@@ -1,0 +1,315 @@
+/* 首播画面只在播放器内取景，跟练工具与原片不参与裁切。 */
+.poster {
+  --gutter: clamp(16px, 4cqw, 42px);
+  container: intro / size;
+  isolation: isolate;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: left;
+  background: radial-gradient(ellipse at top right, #395777, #122b45 70%);
+}
+.poster img,
+.poster::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.poster::after {
+  content: '';
+  background:
+    linear-gradient(105deg, rgb(5 19 35 / 38%), transparent 78%),
+    linear-gradient(
+      0deg,
+      #08192e 0%,
+      rgb(5 19 35 / 65%) 17%,
+      transparent 50%,
+      rgb(6 20 37 / 64%) 100%
+    );
+}
+.slate,
+.headline {
+  position: absolute;
+  left: var(--gutter);
+  right: var(--gutter);
+  z-index: 1;
+  text-shadow: 0 1px 5px rgb(0 0 0 / 40%);
+}
+.slate {
+  top: var(--gutter);
+  right: 3.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(12px, 2cqw, 16px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.slate::before {
+  content: '';
+  display: inline-block;
+  width: 1.65em;
+  height: 0.24em;
+  margin-right: 0.7em;
+  vertical-align: middle;
+  background: var(--color-teng);
+  transform: skewX(-18deg);
+}
+.headline {
+  bottom: var(--gutter);
+  max-width: 33em;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 700;
+  font-size: clamp(15px, 3.35cqw, 30px);
+  line-height: 1.4;
+}
+.start,
+.transport {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #10253b;
+  border: 1px solid #ffdb7c;
+  background: linear-gradient(150deg, #ffe095, #f7bd41 54%, #e7a425);
+  box-shadow:
+    inset 0 1px #ffeba9,
+    0 3px 9px rgb(0 0 0 / 22%);
+}
+.start {
+  position: relative;
+  z-index: 1;
+  width: clamp(48px, min(13cqw, 24cqh), 80px);
+  aspect-ratio: 1;
+  outline: 1px solid rgb(255 233 181 / 78%);
+  outline-offset: 6px;
+  box-shadow:
+    inset 0 1px #ffeba9,
+    0 0 0 6px rgb(4 15 30 / 32%),
+    0 8px 24px rgb(4 15 30 / 36%);
+}
+@container intro (max-height: 200px) {
+  .headline {
+    -webkit-line-clamp: 1;
+  }
+}
+@container intro (max-height: 160px) {
+  .headline,
+  .slate {
+    display: none;
+  }
+}
+
+/* 视频和课件的走带控制使用同一层级。 */
+.deck {
+  background: linear-gradient(115deg, #1a3855, #10253b 65%, #0d2136);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%);
+}
+.deck kbd {
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-bottom-width: 2px;
+  color: #fffbec;
+  background: rgb(255 255 255 / 6%);
+}
+.tools {
+  border-top: 1px solid rgb(255 255 255 / 13%);
+  background: #11283f;
+}
+.icon,
+.tool {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  border-radius: 6px;
+}
+.icon {
+  width: 44px;
+}
+.tool {
+  border: 1px solid rgb(224 236 255 / 22%);
+  background: linear-gradient(rgb(236 247 255 / 12%), rgb(236 247 255 / 5%));
+}
+.rates,
+.cameras {
+  border-radius: 7px;
+  background: rgb(6 19 33 / 45%);
+  box-shadow: inset 0 0 0 1px rgb(235 242 255 / 17%);
+}
+.rates button,
+.cameras button {
+  position: relative;
+  border-radius: 6px;
+}
+.tool[aria-pressed='true'],
+.tool[data-active='true'],
+.rates button[aria-pressed='true'],
+.cameras button[aria-pressed='true'] {
+  color: #10253b;
+  border-color: transparent;
+  background: linear-gradient(165deg, #ffdb82, var(--color-teng));
+  box-shadow:
+    inset 0 1px 0 #ffebbb,
+    0 2px 5px rgb(0 0 0 / 16%);
+}
+.deck button:disabled,
+.tools button:disabled {
+  opacity: 0.55;
+}
+.cameras {
+  color: white;
+  background: rgb(8 30 50 / 91%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 25%),
+    0 3px 9px rgb(3 14 27 / 20%);
+}
+.cameras button:disabled {
+  color: #b4c1cf;
+}
+.cameras button:focus-visible {
+  outline-color: white;
+}
+.beat {
+  background: #fcfaf3;
+  border: 3px solid #18344f;
+  box-shadow:
+    0 0 0 1px #f7ca6d,
+    0 3px 9px rgb(3 14 27 / 22%);
+}
+@media (hover: hover) {
+  .deck button:enabled:hover,
+  .tools button:enabled:hover,
+  .cameras button:enabled:hover {
+    background-color: rgb(255 255 255 / 15%);
+    filter: brightness(1.08);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deck button,
+  .tools button,
+  .cameras button,
+  .start {
+    transition:
+      transform 150ms ease-out,
+      background-color 150ms,
+      filter 150ms;
+  }
+  @media (hover: hover) {
+    .poster:hover .start {
+      transform: scale(1.065);
+    }
+  }
+  .deck button:enabled:active,
+  .tools button:enabled:active,
+  .cameras button:enabled:active,
+  .poster:active .start {
+    transform: scale(0.95);
+  }
+}
+.field::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 47%, rgb(4 23 34 / 28%));
+}
+
+/* 保留原生 range 的焦点、触摸命中区与键盘行为。 */
+.range {
+  --thumb: 14px;
+  position: relative;
+  height: 44px;
+}
+.track {
+  pointer-events: none;
+  position: absolute;
+  inset-inline: calc(var(--thumb) / 2);
+  top: calc(50% - 2px);
+  height: 4px;
+  background: #57718c;
+  border-radius: 2px;
+}
+.elapsed {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(to right, #eaaa2b, #ffdb7a);
+}
+.range input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  background: transparent;
+}
+.range input:disabled {
+  cursor: default;
+}
+.range input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  background: #fff8dc;
+  border-radius: 50%;
+  border: 3px solid var(--color-teng);
+  box-shadow: 0 1px 4px #061527;
+}
+.range input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--thumb);
+  height: var(--thumb);
+  background: #fff8dc;
+  border-radius: 50%;
+  border: 3px solid var(--color-teng);
+  box-shadow: 0 1px 4px #061527;
+}
+.range input:enabled:is(:hover, :active) {
+  filter: drop-shadow(0 0 4px #f5b73199);
+}
+.compact {
+  --thumb: 11px;
+}
+.compact .elapsed {
+  background: #f6edcf;
+}
+.loop {
+  position: absolute;
+  top: -3px;
+  height: 10px;
+  background: rgb(255 220 138 / 35%);
+  box-shadow:
+    inset 0 1px #ffeac0,
+    inset 0 -1px #ffeac0;
+}
+.loop::before,
+.loop[data-complete='true']::after {
+  position: absolute;
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: #fff6df;
+}
+.loop::before {
+  left: -5px;
+  top: -10px;
+  clip-path: polygon(0 0, 100% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.loop::after {
+  right: -5px;
+  bottom: -10px;
+  clip-path: polygon(50% 0, 100% 50%, 100% 100%, 0 100%, 0 50%);
+}

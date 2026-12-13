@@ -7,6 +7,7 @@ import { BadgeCheck, CircleSlash, ShieldQuestion } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link } from '@/i18n/navigation';
+import { publicResultPath } from '@/lib/archive';
 import { api, call } from '@/lib/client';
 import { SystemIllustration } from '../brand/SystemIllustration';
 
@@ -37,9 +38,12 @@ export function VerifyCard({ code }: { code: string }) {
   const [checkedAt] = useState(() => new Date());
   const result = useQuery({
     queryKey: ['verify', code],
-    queryFn: () => call(() => api.GET('/api/v1/verify/{code}', { params: { path: { code } } })),
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/verify/{code}', { params: { path: { code } }, signal, cache: 'no-store' }),
+      ),
     retry: false,
-    staleTime: Infinity,
+    gcTime: 0,
   });
   const date = (iso: string | Date) => format.dateTime(new Date(iso), { dateStyle: 'long' });
 
@@ -72,7 +76,7 @@ export function VerifyCard({ code }: { code: string }) {
         ? CircleSlash
         : ShieldQuestion;
   return (
-    <article className="card w-full max-w-lg overflow-hidden">
+    <article className="card w-full max-w-lg overflow-hidden [overflow-wrap:anywhere]">
       <header
         className={clsx(
           'flex items-center gap-3 px-8 py-5',
@@ -118,7 +122,10 @@ export function VerifyCard({ code }: { code: string }) {
         )}
         <div className="mt-8 flex flex-wrap items-center gap-4">
           {data.valid && data.sourcePath && LINKABLE.test(data.sourcePath) && (
-            <Link href={data.sourcePath} className="btn btn-flag">
+            <Link
+              href={publicResultPath(data.sourcePath) ?? data.sourcePath}
+              className="btn btn-flag"
+            >
               {t('viewRecord')}
             </Link>
           )}

@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!q || q.type !== 'QUESTION') return {};
   return {
     title: q.title,
-    ...shareCard(q.title ?? '', q.body.slice(0, 120)),
+    ...(await shareCard(locale, q.title ?? '', q.body.slice(0, 120))),
     alternates: { languages: alternateLanguages(`/community/questions/${id}`) },
   };
 }

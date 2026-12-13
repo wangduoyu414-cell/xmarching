@@ -54,7 +54,7 @@ export function UserMenu() {
         aria-label={t('accountMenu')}
       >
         <Avatar me={me} />
-        <span className="hidden max-w-28 truncate xl:inline">{me.nickname}</span>
+        <span className="hidden max-w-20 truncate xl:inline 2xl:max-w-28">{me.nickname}</span>
         <ChevronDown className="size-3.5 text-muted" aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

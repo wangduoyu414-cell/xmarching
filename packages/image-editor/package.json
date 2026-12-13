@@ -4,9 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.tsx"
+    ".": "./src/index.tsx",
+    "./article-fit": "./src/article-fit.ts"
   },
   "scripts": {
+    "test": "node --experimental-strip-types --test test/history.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

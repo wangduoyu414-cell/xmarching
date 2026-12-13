@@ -55,10 +55,15 @@ export async function annualSources(tx: GraphTx, year: number, language = 'zh-CN
     orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
   });
 
-  const results = await tx.eventResult.findMany({
+  const rows = await tx.eventResult.findMany({
     where: { eventId: { in: events.map((r) => r.id) }, teamId: { in: teamIds }, published: true },
     orderBy: [{ sort: 'asc' }, { id: 'asc' }],
   });
+  const publication = await resultPublication(
+    tx,
+    events.map((e) => e.id),
+  );
+  const results = rows.filter((r) => publication(r.eventId, r.teamId) === null);
   const shows = await tx.show.findMany({
     where: {
       OR: [
@@ -76,10 +81,6 @@ export async function annualSources(tx: GraphTx, year: number, language = 'zh-CN
     },
     orderBy: { id: 'asc' },
   });
-  const publication = await resultPublication(
-    tx,
-    events.map((e) => e.id),
-  );
   return {
     year,
     lang,
@@ -87,7 +88,7 @@ export async function annualSources(tx: GraphTx, year: number, language = 'zh-CN
     teams,
     events,
     shows,
-    results: results.filter((r) => publication(r.eventId, r.teamId) === null),
+    results,
   };
 }
 export type AnnualSources = Awaited<ReturnType<typeof annualSources>>;

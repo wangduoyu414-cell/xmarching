@@ -155,6 +155,7 @@ describe('P0 foundation', () => {
       'article:publish',
       'page:read',
       'page:ABOUT_INTRO:publish',
+      'website:publish',
     ]);
     expect(ROLES.find((role) => role.code === 'EVENT_OPERATOR')!.permissions).toEqual(
       expect.arrayContaining(['event:write', 'event:publish', 'registration:process']),

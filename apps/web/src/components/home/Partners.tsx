@@ -35,7 +35,11 @@ export function Partners({ partners, event }: { partners: PartnerItem[]; event?:
   return (
     <section className="py-14">
       <div className="container-content">
-        <SectionTitle title={t('partnersTitle')} en="Collaborations" />
+        <SectionTitle
+          title={t('partnersTitle')}
+          captionSlot="home.collaborations"
+          en="Collaborations"
+        />
         {event && (
           <article className="mb-5 max-w-3xl border-l-4 border-brass bg-card px-5 py-4">
             <h3 className="font-serif text-lg font-bold text-navy">

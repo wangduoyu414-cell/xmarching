@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { lessonOpen, neighborLessons } from './lesson-nav';
+import { lessonCounts, lessonOpen, neighborLessons } from './lesson-nav';
 
 const lessons = ['l1', 'l2', 'l3', 'l4'].map((id) => ({ id }));
 const ids = (n: ReturnType<typeof neighborLessons<{ id: string }>>) =>
   n && { prev: n.prev?.id ?? null, next: n.next?.id ?? null, index: n.index, total: n.total };
 
 describe('课时页的上一节 / 下一节（B4）', () => {
+  it('未发布的课时计入准备中，不重复计为未解锁', () => {
+    expect(
+      lessonCounts([
+        { ready: true },
+        { ready: true, accessAllowed: true },
+        { ready: true, accessAllowed: false },
+        { ready: false, accessAllowed: false },
+      ]),
+    ).toEqual({ open: 2, preparing: 1, locked: 1 });
+  });
+
   it('第一节没有上一节', () => {
     expect(ids(neighborLessons(lessons, 'l1'))).toEqual({
       prev: null,

@@ -67,6 +67,7 @@ export function eventDraftAccess(
     stale,
     editable,
     save: ready && editable && !stale && !state.reviewing && state.dirty,
+    preview: ready && draft.hasDraft && !stale && !state.dirty,
     discard: reviewed,
     apply: reviewed && !stale,
     versions: { baseVersion: draft.eventVersion, draftVersion: draft.draftVersion },

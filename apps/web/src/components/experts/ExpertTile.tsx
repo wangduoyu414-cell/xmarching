@@ -8,7 +8,10 @@ import { ExpertPortrait } from './ExpertPortrait';
  */
 export function ExpertTile({ expert }: { expert: ExpertCard }) {
   return (
-    <Link href={`/experts/${expert.id}`} className="group block text-center">
+    <Link
+      href={`/experts/${expert.id}`}
+      className="expert-tile group block text-center [overflow-wrap:anywhere]"
+    >
       <ExpertPortrait src={expert.photo.url} alt="" />
       <span className="mt-4 block font-serif text-lg font-bold tracking-wide text-navy underline-offset-4 group-hover:underline">
         {expert.name}

@@ -41,13 +41,15 @@ pnpm typecheck
 
 | 场景 | 客户端与服务端共同遵守 |
 |---|---|
+| 课时封面 | [课时编辑](../server/src/domain/courses/course.dto.ts)接收可选的 `coverFileId`，编辑时省略保留原值，传 `null` 清空。[播放接口](../server/src/domain/courses/courses.ts)在视频课授权通过后返回可用的 `cover`，无图时客户端回退到所属课程的封面。 |
 | 身份与家庭 | 学生走 `POST /api/v1/auth/register-student`。不满 14 岁至少需要监护短信，站点政策可更严格。注册确认、亲子绑定、购买和作业录制分别授权。按 `policyMinor` 与业务权限展示操作，`PROFILE_INCOMPLETE` 按返回字段补齐 |
 | 作业与排练 | 新上传的作业媒体携带 `homeworkId`。无编号的兼容暂存保持私有，提交时重查权限。首交退回后最多重交一次，过期清理不恢复次数。排练变更校验 `version`，回复与点名还校验 `seatVersion`，位置、意向和实际出席分别记录 |
 | 云合奏与市场 | `canViewMixes` 只决定能否进入列表，成片按负责人权限或本人入选分轨版本授权，取流再次检查。带 `xmarchingLicense` 的时间轴可在授权范围内制课，禁止再次作为市场作品上架。购买同意核对 `itemVersion` |
 | 赛程 | 报名账号只确认本人仍有效的变更。`canAcknowledge` 缺失或为假时只读，归档保留历史。提醒还要求未通知，站内信已读与报名确认分别记录 |
 | 成绩 | 后台通过 `GET /api/admin/v1/events/{id}/results/workspace` 取得工作稿、正式成绩和 `revision`。有工作稿或正式成绩时写入带 `expectedRevision`。已发布成绩的 Excel 导入先存稿，手工更正可带 `correctionReason` 直接发布。保留首次公布时间和同组同队记录编号 |
 | 官方排名 | `officialSortBy` 仅在官方榜返回。`LATEST` 取 `latestScore`，`AVG_LAST_3` 取 `avgLast3`。每场取本团最高分，最近至多三场的均分四舍五入至三位小数，再判定并列。缺省时不要推断当前排序配置 |
-| 编辑与发布 | 受限文章和单页发布须带 `expectedVersion`。已发布新闻的 [editorial-draft](../server/src/domain/content/article-draft.ts) 单独保存，核对原稿与改稿版本后方可应用。后台文章列表与详情提供 `hasDraft`。旧确认冲突时重新预览，禁止用刚查询的新版本自动重试 |
+| 官网图文 | 后台 `website-content/{locale}` 读取授权目录，`PUT .../{slot}` 带当前版本保存、放弃、恢复或发布，`.../{slot}/history` 读取同一位置的发布历史。公开端只返回本语言已发布的覆盖项。发布后失效 `website:{locale}`。新增迁移只给内置日常发布角色追加 `website:publish`，自定义角色另行分配。更新默认文案或英文副标后运行 `node scripts/website-copy.mjs --write` |
+| 编辑与发布 | 受限文章和单页发布须带 `expectedVersion`。已发布新闻的 [editorial-draft](../server/src/domain/content/article-draft.ts) 单独保存，核对原稿与改稿版本后方可应用。文章与单页的 `editorial/review` 记录语言审核，`versions/{versionId}/restore` 恢复草稿。后台文章列表与详情提供 `hasDraft`。旧确认冲突时重新预览，禁止用刚查询的新版本自动重试 |
 | 赛事图文 | 首次发布和从归档重新发布须传 `expectedVersion`。[赛事改稿](../server/src/domain/events/event-draft.ts)使用后台 `events/{id}/editorial-draft`。GET 读取，PUT 带 `baseVersion`、`draftVersion` 和图文字段保存。POST 到 `apply` 或 `discard` 时核对这两个版本。预览令牌绑定版本，过期或并发修改返回 409。先部署[增量迁移](../server/prisma/migrations/20261212100000_event_editorial_draft/migration.sql)，再更新服务端和后台 |
 | 个人进度 | [共享读取逻辑](../packages/api-types/src/member-tasks.ts)分别调用本人的报名、作业、订单、通知和留言接口。缓存按账号区分，各模块自行核权。返回来源只允许约定值，不能把外部网址作为跳转目标 |
 | 报名与发榜 | 报名照片使用私有 `REGISTRATION_ATTACHMENT`，历史公开照片仅可沿用本单原引用。队名是否可展示按场次决定，结果引用 `publicProfile` 为假时不生成资料链接 |

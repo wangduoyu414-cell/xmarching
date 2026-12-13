@@ -1,3 +1,4 @@
+import { WebsiteImage } from '@/components/ui/WebsiteImage';
 import { ArrowRight, BookOpenCheck, Globe2, Megaphone, Music } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
@@ -17,11 +18,11 @@ export function AboutIntro({ intro }: { intro: AboutView['intro'] }) {
   if (!intro) return null;
   return (
     <Reveal as="section" className="container-content py-12 md:py-16">
-      <SectionTitle title={intro.title} en="Who we are" />
+      <SectionTitle title={intro.title} captionSlot="about.who_we_are" en="Who we are" />
       <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
         <figure className="m-0 lg:sticky lg:top-24 lg:self-start">
-          {/* eslint-disable-next-line @next/next/no-img-element -- 静态照片 */}
-          <img
+          <WebsiteImage
+            slotKey="about.hall"
             src="/brand/about-hall.jpg"
             alt={t('photoAlt')}
             width={1400}
@@ -59,7 +60,7 @@ export function Businesses() {
   return (
     <section className="bg-surface py-12 md:py-16">
       <Reveal className="container-content">
-        <SectionTitle title={t('businessTitle')} en="What we do" />
+        <SectionTitle title={t('businessTitle')} captionSlot="about.what_we_do" en="What we do" />
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {BUSINESSES.map(({ key, icon: Icon }, index) => (
             <li key={key} className="relative card p-6">
@@ -107,6 +108,7 @@ export function HallOfFame({ experts }: { experts: ExpertCard[] }) {
     <section className="container-content py-12 md:py-16">
       <SectionTitle
         title={t('hallTitle')}
+        captionSlot="about.hall_of_fame"
         en="Hall of Fame"
         action={
           <Link href="/experts" className="link-yard">
@@ -126,15 +128,48 @@ export function HallOfFame({ experts }: { experts: ExpertCard[] }) {
   );
 }
 
-/** Xmarching 中国区优秀行进人（11 月调整新增板块）：省份方块地图 + 名单，后台“中国区优秀行进人”维护 */
-export function Leaders({ leaders }: { leaders: LeaderItem[] }) {
+/** 两边均须同名且唯一。头衔、拼音和部分姓名都不能作为匹配依据。 */
+function uniqueNames<T extends { name: string }>(items: T[]) {
+  const index = new Map<string, T | null>();
+  for (const item of items) {
+    const name = item.name.normalize().trim();
+    if (name) index.set(name, index.has(name) ? null : item);
+  }
+  return index;
+}
+
+/** 简介只采用本人条目。富文本在服务端清洗，客户端只负责省份筛选。 */
+export function Leaders({
+  leaders,
+  experts = [],
+}: {
+  leaders: LeaderItem[];
+  experts?: Pick<ExpertCard, 'id' | 'name' | 'country'>[];
+}) {
   const t = useTranslations('about');
   if (leaders.length === 0) return null;
+  const membersByName = uniqueNames(leaders);
+  const expertsByName = uniqueNames(experts);
+  const members = leaders.map(({ bio, ...member }) => {
+    const name = member.name.normalize().trim();
+    const expert = membersByName.get(name) && expertsByName.get(name);
+    return {
+      ...member,
+      expertId: expert && expert.country.code === member.country.code ? expert.id : undefined,
+      bio: bio?.trim() ? (
+        <RichContent html={bio} className="max-w-prose whitespace-pre-line text-sm" />
+      ) : null,
+    };
+  });
   return (
-    <section className="bg-surface py-12 md:py-16">
+    <section id="regional-members" className="scroll-mt-20 bg-surface py-12 md:py-16">
       <div className="container-content">
-        <SectionTitle title={t('regionalTitle')} en="Outstanding marchers in China" />
-        <RegionalMembers members={leaders} />
+        <SectionTitle
+          title={t('regionalTitle')}
+          captionSlot="about.outstanding_marchers_in_china"
+          en="Outstanding marchers in China"
+        />
+        <RegionalMembers members={members} />
       </div>
     </section>
   );
@@ -147,7 +182,11 @@ export function BaseCards({ bases }: { bases: BaseCard[] }) {
   return (
     <section className="bg-surface py-12 md:py-16">
       <div className="container-content">
-        <SectionTitle title={t('basesTitle')} en="Training bases" />
+        <SectionTitle
+          title={t('basesTitle')}
+          captionSlot="about.training_bases"
+          en="Training bases"
+        />
         <Reveal as="ul" className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {bases.map((base) => (
             <li key={base.id}>

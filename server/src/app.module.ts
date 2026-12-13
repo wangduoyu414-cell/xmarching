@@ -219,6 +219,9 @@ import {
 } from './api/admin/dictionaries.controller';
 import { Dictionaries } from './domain/site/dictionaries';
 import { AdminSettingsController } from './api/admin/settings.controller';
+import { AdminWebsiteController } from './api/admin/website.controller';
+import { WebsiteController } from './api/public/website.controller';
+import { WebsiteContent } from './domain/site/website';
 import { SettingsManagement } from './domain/site/settings-management';
 import { ExchangeRates } from './domain/site/fx';
 import { ExchangeRatesController, AdminExchangeRatesController } from './api/fx.controller';
@@ -419,6 +422,8 @@ import { CommunityProviders } from './infra/community-providers';
     AdminCurrenciesController,
     AdminCountriesController,
     AdminSettingsController,
+    AdminWebsiteController,
+    WebsiteController,
     ExchangeRatesController,
     AdminExchangeRatesController,
     SearchController,
@@ -561,6 +566,7 @@ import { CommunityProviders } from './infra/community-providers';
     AdminUsers,
     Dictionaries,
     SettingsManagement,
+    WebsiteContent,
     ExchangeRates,
     Search,
     Products,

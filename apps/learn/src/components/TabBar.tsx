@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import {
   BookOpen,
+  ChevronRight,
+  LibraryBig,
   Briefcase,
   Building2,
   Compass,
@@ -25,6 +27,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { FieldDiagram } from '@/components/FieldDiagram';
 import { hidesSidebar, hidesTabBar } from '@/components/Shell';
 import { api, call } from '@/lib/client';
 import { isAvailable, useFeatures } from '@/lib/features';
@@ -52,7 +55,7 @@ const ICONS: Record<string, LucideIcon> = {
   compass: Compass,
 };
 
-/** 课程、课时归在首页那一格（学员的“学习”） */
+/** 手机端课程、课时归在首页那一格（学员的“学习”） */
 const STUDY_PATHS = ['/courses', '/lessons'];
 
 function isNavActive(pathname: string, path: string): boolean {
@@ -116,7 +119,7 @@ export function TabBar() {
   ].filter(Boolean) as { href: string; label: string; icon: LucideIcon }[];
 
   const quickLinks = [
-    { href: '/courses', label: '课程目录', icon: BookOpen, feature: 'learning' },
+    { href: '/courses', label: '课程目录', icon: LibraryBig, feature: 'learning' },
     { href: '/live', label: '直播课表', icon: Radio, feature: 'live' },
     { href: '/companion', label: 'AI 伴学', icon: MessageSquare, feature: 'companion' },
     { href: '/camps', label: '学习营与挑战', icon: Tent, feature: null },
@@ -126,12 +129,25 @@ export function TabBar() {
     .filter((q) => !paths.includes(q.href))
     .filter((q) => !q.feature || featureOn(q.feature));
 
+  // 桌面侧栏三个分组共用一个选中项。已配置为主栏目的工作台不再重复列出。
+  const desktopWorkbenches = workbenches.filter((item) => !paths.includes(item.href));
+  const desktopRoute = isNavActive(pathname, '/lessons') ? '/courses' : pathname;
+  const desktopPath =
+    [
+      ...paths,
+      ...quickLinks.map((item) => item.href),
+      ...desktopWorkbenches.map((item) => item.href),
+    ]
+      .filter((path) => isNavActive(desktopRoute, path))
+      .sort((a, b) => b.length - a.length)[0] ?? paths[active];
+  const desktopTab = paths.indexOf(desktopPath);
+
   return (
     <>
       {!hideMobile && (
         <nav
           aria-label="学堂导航"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 bg-night pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_15px_rgb(12_36_61/10%)] lg:hidden"
         >
           <ul className="mx-auto grid max-w-[36rem] grid-cols-5">
             {tabs.map((tab, i) => {
@@ -143,18 +159,18 @@ export function TabBar() {
                     href={paths[i]!}
                     aria-current={current ? 'page' : undefined}
                     className={clsx(
-                      'relative flex h-14 flex-col items-center justify-center gap-0.5 text-[0.6875rem] font-semibold transition-colors',
-                      current ? 'text-navy' : 'text-faint',
+                      'group relative flex h-[3.75rem] flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors focus-visible:outline-teng focus-visible:-outline-offset-4',
+                      current ? 'text-teng' : 'text-white/80 active:bg-white/10',
                     )}
                   >
                     <span
                       aria-hidden="true"
                       className={clsx(
-                        'absolute inset-x-5 top-0 h-[2px] transition-transform duration-300',
-                        current ? 'scale-x-100 bg-teng' : 'scale-x-0',
+                        'absolute inset-x-[24%] top-0 h-[3px] bg-teng transition-transform duration-300 ease-march',
+                        current ? 'scale-x-100' : 'scale-x-0',
                       )}
                     />
-                    <span className="relative">
+                    <span className="relative motion-safe:transition-transform motion-safe:group-active:scale-95">
                       <Icon
                         aria-hidden="true"
                         className="size-[1.375rem]"
@@ -181,126 +197,82 @@ export function TabBar() {
       {!hideDesktop && (
         <aside
           aria-label="学堂侧栏导航"
-          className="hidden lg:fixed lg:bottom-0 lg:left-0 lg:top-16 lg:z-40 lg:flex lg:w-56 lg:flex-col lg:border-r lg:border-line lg:bg-white xl:w-60"
+          className="hidden bg-night text-white lg:fixed lg:inset-y-0 lg:left-0 lg:top-16 lg:z-40 lg:flex lg:w-56 lg:flex-col xl:w-60"
         >
-          <div className="flex h-12 items-center justify-between border-b border-line bg-surface/40 px-4">
-            <span className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className="h-3 w-3.5 bg-navy [clip-path:polygon(0_0,100%_0,75%_50%,100%_100%,0_100%)]"
-              />
-              <span className="title text-sm text-navy">学堂工作区</span>
-            </span>
+          <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-white/15 px-5">
+            <Link
+              href="/"
+              className="section-flag title h-11 text-[1.0625rem] tracking-wide focus-visible:outline-teng"
+            >
+              学堂工作区
+            </Link>
             {primary && (
               <Link
                 href="/me"
-                className="rounded-[2px] border border-line bg-white px-1.5 py-0.5 text-[11px] font-medium text-muted hover:border-navy hover:text-navy"
+                className="inline-flex h-11 min-w-0 items-center gap-1 text-xs font-medium text-teng hover:underline focus-visible:outline-teng"
               >
-                {PERSONA_LABEL[primary]}
+                <span className="truncate">{PERSONA_LABEL[primary]}</span>
+                <ChevronRight aria-hidden="true" className="size-3" />
               </Link>
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto px-3 py-4">
-            <ul className="space-y-1">
-              {tabs.map((tab, i) => {
-                const Icon = ICONS[tab.icon] ?? BookOpen;
-                const href = paths[i]!;
-                const current = i === active;
-                return (
-                  <li key={tab.key}>
-                    <Link
-                      href={href}
-                      aria-current={current ? 'page' : undefined}
-                      className={clsx(
-                        'relative flex h-10 items-center gap-3 rounded-[3px] px-3 text-sm font-semibold transition-colors',
-                        current
-                          ? 'bg-surface text-navy'
-                          : 'text-muted hover:bg-surface/70 hover:text-navy',
-                      )}
-                    >
-                      {current && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-teng"
-                        />
-                      )}
-                      <Icon
-                        aria-hidden="true"
-                        className="size-[1.125rem] shrink-0"
-                        strokeWidth={current ? 2.2 : 1.8}
-                      />
-                      <span className="min-w-0 flex-1 truncate">{tab.label}</span>
-                      {tab.key === 'messages' && unread > 0 && (
-                        <span className="min-w-5 rounded-full bg-zhu px-1.5 text-center font-num text-xs leading-5 text-white">
-                          {unread > 99 ? '99+' : unread}
-                        </span>
-                      )}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-
-            <div className="mt-5 border-t border-line pt-4">
-              <p className="px-3 text-xs font-semibold text-faint">学习与探索</p>
-              <ul className="mt-1.5 space-y-0.5">
-                {quickLinks.map((item) => {
-                  const current = isNavActive(pathname, item.href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        aria-current={current ? 'page' : undefined}
-                        className={clsx(
-                          'flex h-9 items-center gap-2.5 rounded-[3px] px-3 text-sm transition-colors',
-                          current
-                            ? 'bg-surface font-semibold text-navy'
-                            : 'text-muted hover:bg-surface/70 hover:text-navy',
-                        )}
-                      >
-                        <item.icon aria-hidden="true" className="size-4 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-
-            {workbenches.length > 0 && (
-              <div className="mt-5 border-t border-line pt-4">
-                <p className="px-3 text-xs font-semibold text-faint">工作台直达</p>
-                <ul className="mt-1.5 space-y-0.5">
-                  {workbenches.map((wb) => {
-                    const current = isNavActive(pathname, wb.href);
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto [scrollbar-color:rgb(255_255_255/25%)_transparent] [scrollbar-width:thin]">
+            <nav className="px-3 py-5" aria-label="学堂栏目">
+              {tabs.length > 0 && (
+                <ul className="space-y-1">
+                  {tabs.map((tab, i) => {
+                    const Icon = ICONS[tab.icon] ?? BookOpen;
                     return (
-                      <li key={wb.href}>
+                      <li key={tab.key}>
                         <Link
-                          href={wb.href}
-                          aria-current={current ? 'page' : undefined}
-                          className={clsx(
-                            'relative flex h-9 items-center gap-2.5 rounded-[3px] px-3 text-sm transition-colors',
-                            current
-                              ? 'bg-surface font-semibold text-navy'
-                              : 'text-muted hover:bg-surface/70 hover:text-navy',
-                          )}
+                          href={paths[i]!}
+                          aria-current={i === desktopTab ? 'page' : undefined}
+                          className="academy-side-link min-h-11 text-[0.9375rem] font-semibold"
                         >
-                          {current && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute inset-y-1.5 left-0 w-[3px] rounded-r bg-teng"
-                            />
+                          <Icon aria-hidden="true" className="size-[1.125rem] shrink-0" />
+                          <span className="min-w-0 flex-1 truncate">{tab.label}</span>
+                          {tab.key === 'messages' && unread > 0 && (
+                            <span className="min-w-5 rounded-full bg-zhu px-1.5 text-center font-num text-xs leading-5 text-white">
+                              {unread > 99 ? '99+' : unread}
+                            </span>
                           )}
-                          <wb.icon aria-hidden="true" className="size-4 shrink-0" />
-                          <span className="truncate">{wb.label}</span>
                         </Link>
                       </li>
                     );
                   })}
                 </ul>
-              </div>
-            )}
+              )}
+              {[
+                { label: '学习与探索', links: quickLinks },
+                { label: '工作台直达', links: desktopWorkbenches },
+              ].map(
+                ({ label, links }) =>
+                  links.length > 0 && (
+                    <div key={label} className="mt-5 first:mt-0">
+                      <p className="flex items-center gap-3 px-3 text-xs font-semibold tracking-widest text-white/65">
+                        {label}
+                        <span aria-hidden="true" className="h-px flex-1 bg-white/20" />
+                      </p>
+                      <ul className="mt-2 space-y-0.5">
+                        {links.map(({ href, label, icon: Icon }) => (
+                          <li key={href}>
+                            <Link
+                              href={href}
+                              aria-current={desktopPath === href ? 'page' : undefined}
+                              className="academy-side-link min-h-10 text-sm"
+                            >
+                              <Icon aria-hidden="true" className="size-[1.125rem] shrink-0" />
+                              <span className="truncate">{label}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ),
+              )}
+            </nav>
+            <FieldDiagram className="pointer-events-none mt-auto w-full shrink-0 opacity-75" />
           </div>
         </aside>
       )}

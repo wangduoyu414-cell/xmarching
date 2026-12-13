@@ -1,7 +1,7 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { Menu, X } from 'lucide-react';
+import { ChevronDown, Menu, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Dialog } from 'radix-ui';
 import { useState } from 'react';
@@ -81,46 +81,8 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
               })}
             </ul>
           </nav>
-          <section className="mt-6">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-              {t('language')}
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {options.map((item) => (
-                <button
-                  key={item.code}
-                  type="button"
-                  lang={item.code}
-                  className={chip(item.code === locale)}
-                  onClick={() => {
-                    setOpen(false);
-                    change(item.code);
-                  }}
-                >
-                  {item.nativeName}
-                </button>
-              ))}
-            </div>
-          </section>
-          <section className="mt-6">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-              {t('currency')}
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {currencies.map((item) => (
-                <button
-                  key={item.code}
-                  type="button"
-                  className={chip(item.code === currency)}
-                  onClick={() => setCurrency(item.code)}
-                >
-                  {item.code}
-                </button>
-              ))}
-            </div>
-          </section>
           {me ? (
-            <div className="mt-8 grid gap-3">
+            <div className="mt-4 grid gap-2 [overflow-wrap:anywhere]">
               <Link
                 href="/me"
                 onClick={() => setOpen(false)}
@@ -141,7 +103,7 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
               </button>
             </div>
           ) : (
-            <div className="mt-8 grid gap-3">
+            <div className="mt-4 grid gap-2 [overflow-wrap:anywhere]">
               <SiteLoginLink
                 onClick={() => setOpen(false)}
                 className="rounded bg-navy px-4 py-3 text-center font-medium text-white hover:bg-navy-dark"
@@ -150,6 +112,52 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
               </SiteLoginLink>
             </div>
           )}
+          <details className="group mt-4 border-y border-line open:pb-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-muted [&::-webkit-details-marker]:hidden">
+              {t('language')}
+              <span className="ml-auto font-medium text-navy">
+                {options.find((item) => item.code === locale)?.nativeName ?? locale}
+              </span>
+              <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="flex flex-wrap gap-2">
+              {options.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  lang={item.code}
+                  className={chip(item.code === locale)}
+                  aria-pressed={item.code === locale}
+                  onClick={() => {
+                    setOpen(false);
+                    change(item.code);
+                  }}
+                >
+                  {item.nativeName}
+                </button>
+              ))}
+            </div>
+          </details>
+          <details className="group border-b border-line open:pb-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-muted [&::-webkit-details-marker]:hidden">
+              {t('currency')}
+              <span className="ml-auto font-medium text-navy">{currency}</span>
+              <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="flex flex-wrap gap-2">
+              {currencies.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  className={chip(item.code === currency)}
+                  aria-pressed={item.code === currency}
+                  onClick={() => setCurrency(item.code)}
+                >
+                  {item.code}
+                </button>
+              ))}
+            </div>
+          </details>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

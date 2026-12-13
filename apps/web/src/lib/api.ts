@@ -212,15 +212,11 @@ export function getSeason(locale: string, year: number): Promise<SeasonView | nu
 }
 
 export function getEvent(locale: string, slug: string): Promise<EventDetail | null> {
-  return orNull(
-    apiGet<EventDetail>(`/events/${encodeURIComponent(slug)}`, locale, {
-      tags: ['events', `event:${slug}`],
-      revalidate: 300,
-    }),
-  );
+  // 赛事内的节目、成绩及其关联授权可随时撤回。跨请求不复用这些公开视图。
+  return orNull(apiGet<EventDetail>(`/events/${encodeURIComponent(slug)}`, locale, 'no-store'));
 }
 
-/** 节目：按赛季、赛事、队伍筛选。标签同后端（translation-store：WORK） */
+/** 节目：按赛季、赛事、队伍筛选。 */
 export function getWorks(
   locale: string,
   query: {
@@ -240,17 +236,12 @@ export function getWorks(
   if (query.eventId) search.set('eventId', query.eventId);
   if (query.teamId) search.set('teamId', query.teamId);
   if (query.featured) search.set('featured', 'true');
-  return apiGet<WorkList>(`/works?${search}`, locale, { tags: ['works'], revalidate: 120 });
+  return apiGet<WorkList>(`/works?${search}`, locale, 'no-store');
 }
 
 /** 节目详情（不含本人的点赞、收藏；播放地址带签名和有效期，由浏览器再取一次） */
 export function getWork(locale: string, id: string): Promise<WorkDetail | null> {
-  return orNull(
-    apiGet<WorkDetail>(`/works/${encodeURIComponent(id)}`, locale, {
-      tags: ['works', `work:${id}`],
-      revalidate: 120,
-    }),
-  );
+  return orNull(apiGet<WorkDetail>(`/works/${encodeURIComponent(id)}`, locale, 'no-store'));
 }
 
 export async function getCurrentVote(locale: string): Promise<VoteCampaign | null> {
@@ -302,30 +293,19 @@ export function getTeams(
 /** 公开年鉴（09 §3.14）：没发布、开关关着或不存在时为 null */
 export async function getYearbook(locale: string, year: number): Promise<Yearbook | null> {
   try {
-    return await apiGet<Yearbook>(`/yearbook/${year}`, locale, {
-      tags: ['yearbook', `yearbook:${year}`],
-      revalidate: 600,
-    });
+    return await apiGet<Yearbook>(`/yearbook/${year}`, locale, 'no-store');
   } catch {
     return null;
   }
 }
 
 export function getTeam(locale: string, slug: string): Promise<TeamDetail | null> {
-  return orNull(
-    apiGet<TeamDetail>(`/teams/${encodeURIComponent(slug)}`, locale, {
-      tags: ['teams', `team:${slug}`],
-      revalidate: 300,
-    }),
-  );
+  return orNull(apiGet<TeamDetail>(`/teams/${encodeURIComponent(slug)}`, locale, 'no-store'));
 }
 
 export function getEventResults(locale: string, slug: string): Promise<ResultsView | null> {
   return orNull(
-    apiGet<ResultsView>(`/events/${encodeURIComponent(slug)}/results`, locale, {
-      tags: ['events', `event:${slug}`, 'rankings'],
-      revalidate: 300,
-    }),
+    apiGet<ResultsView>(`/events/${encodeURIComponent(slug)}/results`, locale, 'no-store'),
   );
 }
 
@@ -493,12 +473,7 @@ export function getCourse(locale: string, slug: string): Promise<CourseDetail | 
 
 /** 往期回顾与赛后：本季各场赛事的获奖队伍 */
 export function getSeasonWinners(locale: string, year: number): Promise<SeasonWinners | null> {
-  return orNull(
-    apiGet<SeasonWinners>(`/seasons/${year}/winners`, locale, {
-      tags: ['events', 'rankings', 'teams', `season:${year}`],
-      revalidate: 300,
-    }),
-  );
+  return orNull(apiGet<SeasonWinners>(`/seasons/${year}/winners`, locale, 'no-store'));
 }
 
 /** 社区档案：开关关着或不公开（未成年人、草稿）时为 null，页面显示 404 */
@@ -515,33 +490,21 @@ const ARCHIVE_CACHE = (tag: string) => ({ tags: ['archive', tag], revalidate: 30
 
 /** 节目页（09 §3.7）：乐团、赛季、已确认的演职员表、曲目、作品、成绩一次给出 */
 export function getShow(locale: string, id: string): Promise<ShowPublic | null> {
-  return archive(
-    apiGet<ShowPublic>(`/shows/${encodeURIComponent(id)}`, locale, ARCHIVE_CACHE(`show:${id}`)),
-  );
+  return archive(apiGet<ShowPublic>(`/shows/${encodeURIComponent(id)}`, locale, 'no-store'));
 }
 
 /** 乐团的公开节目；开关关着时为空 */
 export async function getTeamShows(locale: string, teamId: string): Promise<TeamShowCard[]> {
   return (
     (await archive(
-      apiGet<TeamShowCard[]>(
-        `/teams/${encodeURIComponent(teamId)}/shows`,
-        locale,
-        ARCHIVE_CACHE(`team-shows:${teamId}`),
-      ),
+      apiGet<TeamShowCard[]>(`/teams/${encodeURIComponent(teamId)}/shows`, locale, 'no-store'),
     )) ?? []
   );
 }
 
 /** 人物页（09 §3.8）：接受 slug；未成年人和未公开的人物没有公开页 */
 export function getPerson(locale: string, slug: string): Promise<PersonPublic | null> {
-  return archive(
-    apiGet<PersonPublic>(
-      `/people/${encodeURIComponent(slug)}`,
-      locale,
-      ARCHIVE_CACHE(`person:${slug}`),
-    ),
-  );
+  return archive(apiGet<PersonPublic>(`/people/${encodeURIComponent(slug)}`, locale, 'no-store'));
 }
 
 /** 机构名录（09 §3.9）：按品类筛，分页 */
@@ -751,11 +714,7 @@ export function getEventBroadcast(locale: string, eventId: string): Promise<Even
 /** 赛后 48 小时内容包（WP3.7）：没发布时为 null */
 export function getContentPack(locale: string, eventId: string): Promise<ContentPack | null> {
   return archive(
-    apiGet<ContentPack>(
-      `/events/${encodeURIComponent(eventId)}/content-pack`,
-      locale,
-      ARCHIVE_CACHE(`content-pack:${eventId}`),
-    ),
+    apiGet<ContentPack>(`/events/${encodeURIComponent(eventId)}/content-pack`, locale, 'no-store'),
   );
 }
 

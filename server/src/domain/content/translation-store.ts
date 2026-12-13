@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
-import { Prisma } from '../../generated/prisma/client';
+import { Article, Page, Prisma } from '../../generated/prisma/client';
+import { articleDraftFields, readArticleDraft } from './article-draft';
+import { rememberArticle } from './article-versions';
+import { articleLocation, invalidateDecisions } from './editorial';
 import { BizException } from '../../common/errors/biz.exception';
 import { LText } from '../../common/i18n';
 import { Jobs } from '../../jobs/jobs';
@@ -263,11 +266,68 @@ export class TranslationStore {
     row: ContentRow,
     data: Record<string, unknown>,
     tx: Prisma.TransactionClient,
+    actor: string | null = null,
   ) {
-    return this.delegate(type, tx).update({
+    if (
+      type === 'ARTICLE' &&
+      row.status === 'SCHEDULED' &&
+      Object.keys(data).some((key) => key !== 'translationMeta')
+    )
+      throw new Error('CONCURRENT_EDIT');
+    if (
+      type === 'ARTICLE' &&
+      row.status === 'PUBLISHED' &&
+      Object.keys(data).some((key) => key !== 'translationMeta')
+    ) {
+      // A translation job may finish after a human has edited the pending revision.
+      // Merge only its changed keys and never overwrite an editor's pending text.
+      const old = row as unknown as Article;
+      const draft = readArticleDraft(old);
+      if (draft.fields && draft.baseVersion !== old.version) throw new Error('CONCURRENT_EDIT');
+      const fields = structuredClone(draft.fields ?? articleDraftFields(old));
+      const location = structuredClone(draft.location ?? articleLocation(old));
+      const pending = textFields({ ...fields, activity: { location } }, TRANSLATABLE.ARTICLE);
+      const live = textFields(row, TRANSLATABLE.ARTICLE);
+      for (const next of textFields({ ...row, ...data }, TRANSLATABLE.ARTICLE)) {
+        const current = live.find((f) => f.pattern === next.pattern)!;
+        const target = pending.find((f) => f.pattern === next.pattern)!;
+        for (const [code, value] of Object.entries(next.value)) {
+          if (value === current.value[code]) continue;
+          if (target.value[code] !== current.value[code]) throw new Error('CONCURRENT_EDIT');
+          target.value[code] = value;
+        }
+      }
+      const saved = await tx.article.update({
+        where: { id },
+        data: {
+          editorialDraft: {
+            baseVersion: old.version,
+            draftVersion: draft.draftVersion + 1,
+            fields,
+            location,
+          } as unknown as Prisma.InputJsonValue,
+          updatedAt: old.updatedAt,
+        },
+      });
+      await rememberArticle(tx, old, saved, 'translation.draft', actor);
+      return saved;
+    }
+    if (type === 'ARTICLE' && readArticleDraft(row as unknown as Article).fields)
+      throw new BizException('VERSION_CONFLICT', 409, { reason: 'PENDING_DRAFT' });
+    const saved = await this.delegate(type, tx).update({
       where: { [this.definition(type).key ?? 'id']: id },
       data: { ...data, ...('version' in row ? { version: { increment: 1 } } : {}) },
     });
+    if (type === 'ARTICLE')
+      await rememberArticle(
+        tx,
+        row as unknown as Article,
+        saved as unknown as Article,
+        'translation',
+        actor,
+      );
+    if (type === 'PAGE') await invalidateDecisions(tx, saved as unknown as Page);
+    return saved;
   }
   async *scan(type: TranslatableType) {
     const key = this.definition(type).key ?? 'id';

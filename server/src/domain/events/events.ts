@@ -25,6 +25,7 @@ import {
   assertEventDraftVersion,
   eventCopy,
   eventDraftState,
+  eventPreviewVersion,
   EventPreviewVersion,
   normalizeEventCopy,
 } from './event-draft';
@@ -180,16 +181,18 @@ export class Events implements OnApplicationBootstrap {
     );
     return this.draftView(state);
   }
-  async previewVersion(id: string): Promise<EventPreviewVersion> {
+  async previewVersion(
+    id: string,
+    expected: Partial<EventPreviewVersion> = {},
+  ): Promise<EventPreviewVersion> {
     return this.db.client.$transaction(
       async (tx) => {
         const row = await this.row(id, tx);
-        if (row.deletedAt) throw new BizException('NOT_FOUND');
         const draft = await tx.eventEditorialDraft.findUnique({
           where: { eventId: id },
-          select: { draftVersion: true },
+          select: { draftVersion: true, baseVersion: true },
         });
-        return { eventVersion: row.version, draftVersion: draft?.draftVersion ?? 0 };
+        return eventPreviewVersion(row, draft, expected);
       },
       { isolationLevel: 'RepeatableRead' },
     );
@@ -198,13 +201,8 @@ export class Events implements OnApplicationBootstrap {
     return this.db.client.$transaction(
       async (tx) => {
         const row = await this.row(id, tx);
-        if (row.deletedAt) throw new BizException('NOT_FOUND');
         const draft = await tx.eventEditorialDraft.findUnique({ where: { eventId: id } });
-        if (
-          row.version !== expected.eventVersion ||
-          (draft?.draftVersion ?? 0) !== expected.draftVersion
-        )
-          throw new BizException('VERSION_CONFLICT');
+        eventPreviewVersion(row, draft, expected);
         if (!draft?.fields) return row;
         const fields = normalizeEventCopy(
           eventDraftState(row, draft).fields,

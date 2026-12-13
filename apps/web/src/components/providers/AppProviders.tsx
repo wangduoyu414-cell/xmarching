@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { ConfirmProvider } from '@xmarching/community-ui';
 import { useTranslations } from 'next-intl';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { watchSession } from '@/lib/session';
 import type { CurrencyCode, SiteView } from '@/lib/types';
 import { CurrencyProvider } from '../CurrencyProvider';
 
@@ -40,6 +41,8 @@ export function AppProviders({
         },
       }),
   );
+
+  useEffect(() => watchSession(queryClient), [queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -261,13 +261,13 @@ export class PublicEvents {
       },
       customerServices: await this.cs.list('EVENT', lang, this.db.client, row.id),
       relatedArticles: await Promise.all(related.map((a) => this.articles.card(a, lang))),
-      works: await Promise.all(
-        (
-          await this.db.client.work.findMany({
-            where: { ...publishedWork(), eventId: row.id },
-            orderBy: [{ sort: 'asc' }, { publishedAt: 'desc' }],
-          })
-        ).map((w) => this.review.workCard(w, lang, locales)),
+      works: await this.review.workCards(
+        await this.db.client.work.findMany({
+          where: { ...publishedWork(), eventId: row.id },
+          orderBy: [{ sort: 'asc' }, { publishedAt: 'desc' }],
+        }),
+        lang,
+        locales,
       ),
       seo: {
         title: resolveText(seo.title, lang, locales).value,

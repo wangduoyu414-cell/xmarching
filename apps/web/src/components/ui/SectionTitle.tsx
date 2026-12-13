@@ -1,5 +1,6 @@
+import { websiteReader } from '@/i18n/website-reader';
 import { clsx } from 'clsx';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 
 /**
@@ -8,30 +9,35 @@ import type { ReactNode } from 'react';
  */
 export function SectionTitle({
   title,
-  en,
+  en: originalEn,
+  captionSlot,
   align = 'left',
   tone = 'dark',
   action,
 }: {
   title: string;
   en: string;
+  captionSlot?: string;
   align?: 'left' | 'center';
   tone?: 'dark' | 'light';
   action?: ReactNode;
 }) {
+  const slots = websiteReader(useTranslations());
+  const en = captionSlot ? slots.text('captions.' + captionSlot, originalEn) : originalEn;
   const showEnglish = useLocale() !== 'en' && en !== title;
   const light = tone === 'light';
   const center = align === 'center';
   return (
     <div
       className={clsx(
-        'relative mb-8 flex flex-wrap items-baseline gap-x-4 gap-y-1 pb-4 md:mb-10',
+        'edition-heading relative mb-8 flex flex-wrap items-baseline gap-x-4 gap-y-1 pb-4 md:mb-10',
+        light && 'edition-heading-light',
         center && 'justify-center text-center',
       )}
     >
       <h2
         className={clsx(
-          'font-serif text-2xl font-bold leading-snug md:text-[1.75rem]',
+          'min-w-0 font-serif text-2xl font-bold leading-snug [overflow-wrap:anywhere] md:text-[1.75rem]',
           light ? 'text-white' : 'text-navy',
         )}
       >
@@ -40,12 +46,19 @@ export function SectionTitle({
       {showEnglish && (
         <span
           lang="en"
-          className={clsx('text-sm font-medium', light ? 'text-white/60' : 'text-faint')}
+          className={clsx(
+            'edition-english min-w-0 font-num text-sm font-semibold uppercase [overflow-wrap:anywhere]',
+            light ? 'text-white/80' : 'text-faint',
+          )}
         >
           {en}
         </span>
       )}
-      {action && !center && <span className="ml-auto flex items-baseline gap-5">{action}</span>}
+      {action && !center && (
+        <span className="ml-auto flex min-w-0 flex-wrap items-baseline gap-5 [overflow-wrap:anywhere]">
+          {action}
+        </span>
+      )}
       <span
         aria-hidden="true"
         className={clsx(

@@ -90,12 +90,22 @@ export class SecurityGuard implements CanActivate {
         throw new BizException('FORBIDDEN');
       if (!bearer) {
         let origin = req.get('origin');
+        // The local academy proxies its own /api requests. Require the actual Origin header.
+        const localLearn =
+          !admin &&
+          req.path.startsWith('/api/v1/') &&
+          !!origin &&
+          origin === this.env.get('LOCAL_LEARN_ORIGIN');
         if (!origin && req.get('referer')) {
           try {
             origin = new URL(req.get('referer')!).origin;
           } catch {}
         }
-        if (!origin || ![this.env.get('WEB_ORIGIN'), this.env.get('ADMIN_ORIGIN')].includes(origin))
+        if (
+          !origin ||
+          (!localLearn &&
+            ![this.env.get('WEB_ORIGIN'), this.env.get('ADMIN_ORIGIN')].includes(origin))
+        )
           throw new BizException('FORBIDDEN');
       }
     }

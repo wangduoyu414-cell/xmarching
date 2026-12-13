@@ -1,3 +1,4 @@
+import { WebsiteImage } from '@/components/ui/WebsiteImage';
 import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getTranslations({ locale, namespace: 'pages' });
   return {
     title: t('education'),
-    ...shareCard(t('education'), t('educationSub')),
+    ...(await shareCard(locale, t('education'), t('educationSub'))),
     description: t('educationSub'),
     alternates: { languages: alternateLanguages('/education') },
   };
@@ -51,13 +52,22 @@ export default async function EducationPage({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={tp('education')} en="Education" subtitle={tp('educationSub')} />
+      <PageHeader
+        title={tp('education')}
+        captionSlot="education.education"
+        en="Education"
+        subtitle={tp('educationSub')}
+      />
 
       <Reveal as="section" className="container-content py-12 md:py-16">
-        <SectionTitle title={t('baseTitle')} en="Training base" />
+        <SectionTitle
+          title={t('baseTitle')}
+          captionSlot="education.training_base"
+          en="Training base"
+        />
         <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          {/* eslint-disable-next-line @next/next/no-img-element -- 静态照片 */}
-          <img
+          <WebsiteImage
+            slotKey="education.photoPlaque"
             src="/brand/base-plaque.jpg"
             alt={t('plaqueAlt')}
             width={900}
@@ -76,15 +86,19 @@ export default async function EducationPage({ params }: Props) {
 
       <section className="bg-surface py-12 md:py-16">
         <div className="container-content">
-          <SectionTitle title={t('photosTitle')} en="Inside the base" />
+          <SectionTitle
+            title={t('photosTitle')}
+            captionSlot="education.inside_the_base"
+            en="Inside the base"
+          />
         </div>
         <ul className="container-content flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:thin] md:grid md:grid-cols-4 md:overflow-visible md:pb-0">
           {PHOTOS.map((photo) => (
             <li key={photo.key} className="w-[72%] shrink-0 snap-start md:w-auto">
               <figure className="m-0">
                 <div className="aspect-[4/5] overflow-hidden bg-navy/10">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- 静态照片 */}
-                  <img
+                  <WebsiteImage
+                    slotKey={'education.' + photo.key}
                     src={photo.src}
                     alt={t(photo.key)}
                     width={photo.width}
@@ -107,7 +121,11 @@ export default async function EducationPage({ params }: Props) {
 
       <section className="border-y border-line bg-card py-12 md:py-16">
         <Reveal className="container-content">
-          <SectionTitle title={t('teacherTitle')} en="Teacher training" />
+          <SectionTitle
+            title={t('teacherTitle')}
+            captionSlot="education.teacher_training"
+            en="Teacher training"
+          />
           <div className="grid gap-8 md:grid-cols-2">
             <p className="leading-relaxed text-ink">{t('teacherText1')}</p>
             <p className="leading-relaxed text-ink">{t('teacherText2')}</p>
@@ -119,6 +137,7 @@ export default async function EducationPage({ params }: Props) {
         <section className="container-content py-12 md:py-16">
           <SectionTitle
             title={t('trainingTitle')}
+            captionSlot="education.training_news"
             en="Training news"
             action={
               <Link

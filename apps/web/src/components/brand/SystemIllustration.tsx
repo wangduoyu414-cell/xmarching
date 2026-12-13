@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import { WebsiteImage } from '@/components/ui/WebsiteImage';
 export type EmptyIllustration = 'search' | 'orders' | 'favorites' | 'registrations' | 'messages';
 type Illustration = EmptyIllustration | 'lost' | 'paused' | 'success';
 
@@ -24,13 +24,14 @@ export function SystemIllustration({
   className?: string;
 }) {
   return (
-    <Image
+    <WebsiteImage
+      slotKey={'status.' + name}
+      optimized
       alt=""
       aria-hidden="true"
       src={SOURCES[name]}
       width={256}
       height={256}
-      unoptimized
       className={className}
     />
   );

@@ -4,9 +4,10 @@ import clsx from 'clsx';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, call } from '@/lib/client';
-import { clock, type Review, type SubmissionMedia } from '@/lib/homework';
+import { type Review, type SubmissionMedia } from '@/lib/homework';
 import { anchorActive } from '@/lib/shapes';
-import { leadIn, pointText, type Timing } from '@/lib/review-timing';
+import { inClip, leadIn, pointText, type Timing } from '@/lib/review-timing';
+import { ReviewTimeline } from './ReviewTimeline';
 import { mediaMs, PLAYBACK_RATES } from '@/lib/review-flow';
 import { ShapeLayer } from './ShapeLayer';
 import { useMediaSource } from './useMediaSource';
@@ -50,9 +51,9 @@ export function ReviewPlayer({
   const primary = reviews.find((review) => review.id === primaryId);
   const point = primary?.anchor;
   const cue = point && leadIn(point, timing);
-  const anchored = reviews
-    .filter((r): r is Review & { anchor: NonNullable<Review['anchor']> } => Boolean(r.anchor))
-    .sort((a, b) => a.anchor.startMs - b.anchor.startMs);
+  const anchored = reviews.filter((r): r is Review & { anchor: NonNullable<Review['anchor']> } =>
+    inClip(r.anchor?.startMs, duration),
+  );
   const shapes = anchored
     .filter((r) => anchorActive(r.anchor, ms))
     .flatMap((r) => r.anchor.shapes ?? []);
@@ -60,16 +61,14 @@ export function ReviewPlayer({
   useMediaSource(element, media);
 
   // 先等点评与元数据都就绪。通知只定位一次，不在刷新查询时打断学生播放。
-  const position = cue?.ms;
+  const position = inClip(point?.startMs, duration) ? cue?.ms : undefined;
   useEffect(() => {
     const player = ref.current;
     if (
       !player ||
       !primaryId ||
       focused.current === primaryId ||
-      !duration ||
-      position == null ||
-      position > duration ||
+      !inClip(position, duration) ||
       unavailable ||
       !player.paused
     )
@@ -81,7 +80,7 @@ export function ReviewPlayer({
 
   const seek = (startMs: number, play = false) => {
     const element = ref.current;
-    if (!element || unavailable || startMs > duration || !duration) return;
+    if (!element || unavailable || !inClip(startMs, duration)) return;
     element.pause();
     element.currentTime = startMs / 1000;
     setMs(startMs);
@@ -114,13 +113,20 @@ export function ReviewPlayer({
   };
 
   return (
-    <div ref={container} className="scroll-mt-20">
+    <div
+      ref={container}
+      className="scroll-mt-20"
+      onPlayCapture={(event) => {
+        for (const other of event.currentTarget.querySelectorAll<HTMLMediaElement>('video,audio'))
+          if (other !== event.target && !other.paused) other.pause();
+      }}
+    >
       {primary && (
         <div className="card-flat mx-4 mb-3 break-words px-4 py-3">
           <p className="text-sm font-semibold text-navy">
             本次先改{point && ' · ' + pointText(point)}
           </p>
-          {primary.body && <p className="mt-1 whitespace-pre-line">{primary.body}</p>}
+          {primary.body && <ReviewText text={primary.body} />}
           {primary.audioUrl && (
             <audio controls preload="none" src={primary.audioUrl} className="mt-2 h-10 w-full" />
           )}
@@ -149,30 +155,39 @@ export function ReviewPlayer({
           </button>
         </p>
       )}
-      {!unavailable && point && cue && (
+      {!unavailable && (point || anchored.length > 0) && (
         <div className="mx-4 mt-3">
-          {duration > 0 && point.startMs > duration ? (
-            <p className="text-sm text-muted">点评位置超过这段素材的时长，请联系老师。</p>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => seek(cue.ms, true)}
-                disabled={!duration}
-                className="btn btn-flag disabled:opacity-50"
-              >
-                {cue.label}
-              </button>
-              <button
-                type="button"
-                disabled={!duration}
-                className="btn btn-ghost disabled:opacity-50"
-                onClick={() => seek(point.startMs)}
-              >
-                停在点评处
-              </button>
-            </div>
-          )}
+          <ReviewTimeline
+            player={element}
+            reviews={reviews}
+            ms={ms}
+            duration={duration}
+            onSeek={seek}
+          />
+          {point &&
+            cue &&
+            (duration > 0 && !inClip(point.startMs, duration) ? (
+              <p className="text-sm text-muted">点评位置超过这段素材的时长，请联系老师。</p>
+            ) : (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => seek(cue.ms, true)}
+                  disabled={!duration || cue.ms >= duration}
+                  className="btn btn-flag disabled:opacity-50"
+                >
+                  {cue.label}
+                </button>
+                <button
+                  type="button"
+                  disabled={!duration}
+                  className="btn btn-ghost disabled:opacity-50"
+                  onClick={() => seek(point.startMs)}
+                >
+                  停在点评处
+                </button>
+              </div>
+            ))}
           {blocked && (
             <p role="status" className="mt-1 text-sm text-muted">
               已定位，请点播放器上的播放键。
@@ -203,36 +218,47 @@ export function ReviewPlayer({
           </div>
         </div>
       )}
-      {!unavailable && duration > 0 && anchored.length > 0 && (
-        <div className="px-4">
-          <div className="yard-ticks relative mt-3 h-7" aria-label="点评在录像里的位置">
-            {anchored.map((review) => (
-              <button
-                key={review.id}
-                type="button"
-                disabled={review.anchor.startMs > duration}
-                onClick={() => seek(review.anchor.startMs)}
-                aria-label={`跳到 ${clock(review.anchor.startMs)} 的点评`}
-                className={clsx('absolute top-0 grid h-7 w-6 -translate-x-1/2 place-items-center')}
-                style={{ left: `${Math.min(100, (review.anchor.startMs / duration) * 100)}%` }}
-              >
-                <span
-                  className={clsx(
-                    'block h-5 w-1.5 rounded-full',
-                    anchorActive(review.anchor, ms) ? 'bg-teng' : 'bg-navy',
-                  )}
-                />
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       <ReviewList
         reviews={reviews.filter((r) => r.id !== primaryId)}
         activeMs={ms}
-        onSeek={!unavailable && duration > 0 ? seek : undefined}
+        duration={duration}
+        onSeek={
+          !unavailable && duration > 0
+            ? (at) => {
+                seek(at);
+                element?.scrollIntoView({ block: 'center' });
+              }
+            : undefined
+        }
       />
     </div>
+  );
+}
+
+function ReviewText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > 110 || text.split('\n').length > 4;
+  return (
+    <>
+      <p
+        className={clsx(
+          'mt-2 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]',
+          long && !open && 'line-clamp-3',
+        )}
+      >
+        {text}
+      </p>
+      {long && (
+        <button
+          type="button"
+          className="min-h-10 text-sm font-semibold text-navy"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? '收起点评' : '展开点评'}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -240,12 +266,14 @@ export function ReviewPlayer({
 export function ReviewList({
   reviews,
   activeMs = -1,
+  duration,
   onSeek,
   primaryId,
   onPrimary,
 }: {
   reviews: Review[];
   activeMs?: number;
+  duration?: number;
   onSeek?: (ms: number) => void;
   primaryId?: string;
   onPrimary?: (comment: Review | null) => void;
@@ -259,12 +287,13 @@ export function ReviewList({
     <ul className="mt-4 space-y-2 px-4">
       {sorted.map((review) => {
         const anchor = review.anchor;
-        const active = anchor ? anchorActive(anchor, activeMs) : false;
+        const valid = anchor && inClip(anchor.startMs, duration);
+        const active = valid && anchorActive(anchor, activeMs);
         return (
           <li
             key={review.id}
             className={clsx(
-              'card-flat px-4 py-3',
+              'card-flat px-4 py-3 [overflow-wrap:anywhere]',
               active && 'shadow-[inset_3px_0_0_var(--color-teng),0_0_0_1px_var(--color-line)]',
             )}
           >
@@ -272,11 +301,12 @@ export function ReviewList({
               {anchor ? (
                 <button
                   type="button"
-                  disabled={!onSeek}
+                  disabled={!onSeek || !valid}
                   onClick={() => onSeek?.(anchor.startMs)}
-                  className="min-h-9 max-w-full break-words rounded-[3px] bg-navy px-2 py-1 text-left text-sm font-semibold text-white"
+                  className="min-h-11 max-w-full break-words rounded-[3px] bg-navy px-2 py-1 text-left text-sm font-semibold text-white disabled:bg-surface disabled:text-muted"
                 >
                   {pointText(anchor)}
+                  {duration && !valid ? ' · 超出素材时长' : ''}
                 </button>
               ) : (
                 <span className="tag">总评</span>
@@ -298,9 +328,7 @@ export function ReviewList({
                 primaryId === review.id && <span className="tag">本次先改</span>
               )}
             </div>
-            {review.body && (
-              <p className="mt-2 whitespace-pre-line break-words leading-relaxed">{review.body}</p>
-            )}
+            {review.body && <ReviewText text={review.body} />}
             {review.audioUrl && (
               <audio controls preload="none" src={review.audioUrl} className="mt-2 h-10 w-full" />
             )}

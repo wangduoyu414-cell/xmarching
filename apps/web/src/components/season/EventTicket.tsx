@@ -1,9 +1,12 @@
 import { SponsorBadge } from '@xmarching/community-ui';
 import { clsx } from 'clsx';
+import { EventName } from './EventName';
 import { ExternalLink, MapPin } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { ticketWhen } from '@/lib/event-dates';
+import { registrationClosedReason } from '@/lib/event-registration';
+import { zonedTime } from '@/lib/format';
 import type { EventCard, RegistrationStatus } from '@/lib/types';
 import { FlagTag, REGISTRATION_TONE, type FlagTone } from '../brand/FlagTag';
 import { Price } from '../Price';
@@ -59,11 +62,7 @@ export function EventTicket({
   );
   const status = eventStatus(event);
   const ended = event.phase === 'ENDED';
-  const canRegister =
-    registrationEnabled &&
-    !ended &&
-    event.registrationMode === 'ONLINE' &&
-    event.registrationStatus === 'OPEN';
+  const canRegister = registrationClosedReason(event, registrationEnabled) === null;
   const external = !ended && event.registrationMode === 'EXTERNAL' && !!event.officialUrl;
   const href = `/events/${event.slug}`;
   const cta = ended
@@ -75,14 +74,14 @@ export function EventTicket({
         : t('home.details');
 
   return (
-    <article className="relative grid h-full overflow-hidden card transition-shadow hover:shadow-lift sm:grid-cols-[minmax(0,1fr)_9.5rem]">
+    <article className="event-ticket relative grid h-full overflow-hidden card [overflow-wrap:anywhere] transition-shadow hover:shadow-lift sm:grid-cols-[minmax(0,1fr)_9.5rem]">
       {showCover && event.cover && (
         // eslint-disable-next-line @next/next/no-img-element -- Show only this event’s published cover.
         <img
           src={event.cover.url}
           alt={event.cover.alt}
           loading="lazy"
-          className="h-36 w-full object-cover sm:col-span-2 md:h-48"
+          className="ticket-cover w-full object-contain sm:col-span-2"
         />
       )}
       <div className="flex min-w-0 flex-col p-5 md:p-6">
@@ -98,9 +97,9 @@ export function EventTicket({
           </span>
           <span className="font-num text-xs tracking-[0.2em] text-faint">Q{event.quarter}</span>
         </div>
-        <h3 className="mt-3 font-serif text-lg font-bold leading-snug text-navy">
+        <h3 className="mt-3 text-balance font-serif text-lg font-bold leading-snug text-navy">
           <Link href={href} className="decoration-navy/40 underline-offset-4 hover:underline">
-            {event.name}
+            <EventName name={event.name} />
           </Link>
         </h3>
         <p className="mt-1.5 flex items-center gap-1.5 text-sm text-muted">
@@ -121,9 +120,17 @@ export function EventTicket({
             />
           </div>
         )}
-        <details className="ticket-fold mt-4 border-t border-dashed border-line text-sm">
-          <summary className="cursor-pointer py-2 font-semibold text-navy">
-            {t('event.ticketDetails')}
+        {!ended && event.registrationStatus === 'COMING_SOON' && event.registrationOpensAt && (
+          <p className="mt-2 text-sm font-medium tabular-nums text-navy">
+            {t('event.opensAt', {
+              date: zonedTime(event.registrationOpensAt, locale, event.timezone),
+            })}
+          </p>
+        )}
+        <details className="ticket-fold group mt-4 border-t border-dashed border-line text-sm">
+          <summary className="min-h-11 cursor-pointer py-3 font-semibold text-navy">
+            <span className="group-open:hidden">{t('event.ticketDetails')}</span>
+            <span className="hidden group-open:inline">{t('event.ticketCollapse')}</span>
           </summary>
           <div className="pb-2 leading-relaxed text-muted">
             {event.summary && <p>{event.summary}</p>}
@@ -145,7 +152,7 @@ export function EventTicket({
           </p>
         )}
       </div>
-      <div className="relative flex items-center justify-between gap-4 border-t-2 border-dashed border-line bg-[repeating-linear-gradient(135deg,transparent_0_9px,rgb(26_58_92/6%)_9px_10px)] px-5 py-4 sm:flex-col sm:justify-center sm:border-l-2 sm:border-t-0 sm:px-3 sm:text-center">
+      <div className="ticket-date relative flex flex-wrap items-center justify-between gap-4 border-t-2 border-dashed border-line bg-[repeating-linear-gradient(135deg,transparent_0_9px,rgb(26_58_92/6%)_9px_10px)] px-5 py-4 sm:flex-col sm:flex-nowrap sm:justify-center sm:border-l-2 sm:border-t-0 sm:px-3 sm:text-center">
         <span
           aria-hidden="true"
           className="absolute -left-2.5 -top-2.5 size-5 rounded-full border border-line bg-paper"
@@ -157,7 +164,7 @@ export function EventTicket({
         <span className="flex flex-col sm:items-center">
           <span
             className={clsx(
-              'leading-none tracking-wide text-navy',
+              'leading-none tracking-wide tabular-nums text-navy',
               range ? 'font-num text-[1.7rem]' : 'text-xl font-bold',
             )}
           >

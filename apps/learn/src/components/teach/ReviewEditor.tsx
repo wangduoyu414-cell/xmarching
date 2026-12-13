@@ -11,6 +11,7 @@ import { AppBar } from '@/components/AppBar';
 import { AudioRecorder } from '@/components/homework/AudioRecorder';
 import { DrawLayer, TOOL_LABEL, type Tool } from '@/components/review/DrawLayer';
 import { ReviewList } from '@/components/review/ReviewPlayer';
+import { ReviewTimeline } from '@/components/review/ReviewTimeline';
 import { ShapeLayer } from '@/components/review/ShapeLayer';
 import { useMediaSource } from '@/components/review/useMediaSource';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
@@ -188,18 +189,13 @@ function ReviewWorkspace({
   const timing = fixedSpeed ? parseTiming(timingFields) : null;
   const target = homework.data?.practiceTarget;
   const targetMs = timing && target ? beatMs(timing, target.targetCount) : null;
-  const anchored = list.filter((r) => r.anchor);
+  const anchored = list.filter((r) => inClip(r.anchor?.startMs, duration));
   const visible = anchored
     .filter((r) => anchorActive(r.anchor!, ms))
     .flatMap((r) => r.anchor!.shapes ?? []);
   const seek = (at: number) => {
     const element = ref.current;
-    if (
-      !element ||
-      element.readyState < 1 ||
-      (Number.isFinite(element.duration) && at > element.duration * 1000)
-    )
-      return;
+    if (!element || element.readyState < 1 || !inClip(at, element.duration * 1000)) return;
     element.pause();
     element.currentTime = at / 1000;
     setMs(at);
@@ -462,24 +458,14 @@ function ReviewWorkspace({
           </button>
         </p>
       )}
-      {playable && !mediaError && duration != null && duration > 0 && Number.isFinite(duration) && (
-        <div className="yard-ticks relative mx-4 mt-3 h-7 lg:mx-0" aria-label="点评位置">
-          {anchored.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => seek(r.anchor!.startMs)}
-              aria-label={`跳到 ${clock(r.anchor!.startMs)} 的点评`}
-              className="absolute top-0 grid h-7 w-6 -translate-x-1/2 place-items-center"
-              style={{ left: `${Math.min(100, (r.anchor!.startMs / duration) * 100)}%` }}
-            >
-              <span className="block h-5 w-1.5 rounded-full bg-navy" />
-            </button>
-          ))}
-          <span
-            aria-hidden="true"
-            className="absolute top-0 h-7 w-0.5 bg-teng"
-            style={{ left: `${Math.min(100, (ms / duration) * 100)}%` }}
+      {playable && !mediaError && duration != null && startMs === null && (
+        <div className="mx-4 lg:mx-0">
+          <ReviewTimeline
+            player={element}
+            reviews={list}
+            ms={ms}
+            duration={duration}
+            onSeek={seek}
           />
         </div>
       )}
@@ -583,8 +569,8 @@ function ReviewWorkspace({
       )}
     </div>
   );
-  const notes = (
-    <div className="px-4 lg:px-0">
+  const notes = (showCurrent?: () => void) => (
+    <div className="min-w-0 px-4 lg:px-0">
       {(startMs !== null ||
         kind === 'CHECKIN' ||
         (kind && !playable) ||
@@ -634,7 +620,16 @@ function ReviewWorkspace({
           <ReviewList
             reviews={list}
             activeMs={ms}
-            onSeek={playable && !mediaError && startMs === null ? seek : undefined}
+            duration={duration}
+            onSeek={
+              playable && !mediaError && startMs === null
+                ? (at) => {
+                    showCurrent?.();
+                    seek(at);
+                    requestAnimationFrame(() => element?.scrollIntoView({ block: 'center' }));
+                  }
+                : undefined
+            }
             primaryId={s?.primaryCommentId ?? primaryId}
             onPrimary={
               canReturn && startMs === null
@@ -673,7 +668,7 @@ function ReviewWorkspace({
   );
   return (
     <main
-      className="pb-10"
+      className="pb-10 [overflow-wrap:anywhere]"
       onPlayCapture={(event) => {
         for (const other of event.currentTarget.querySelectorAll<HTMLMediaElement>('video,audio'))
           if (other !== event.target && !other.paused) other.pause();
@@ -698,9 +693,9 @@ function ReviewWorkspace({
           {mediaPanel}
         </ReviewComparison>
       ) : (
-        <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:px-4">
+        <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:px-4">
           {mediaPanel}
-          {notes}
+          {notes()}
         </div>
       )}
     </main>

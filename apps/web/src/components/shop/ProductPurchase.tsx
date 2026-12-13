@@ -51,7 +51,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
 
   return (
     <div>
-      <p className="flex items-baseline gap-2">
+      <p className="flex flex-wrap items-baseline gap-2">
         <Price price={sku?.price ?? product.price} className="font-num text-4xl text-brass-dark" />
         {!sku && product.hasMultiplePrices && (
           <span className="text-sm text-muted">{t('from')}</span>
@@ -60,7 +60,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
       <p className="mt-1 text-xs text-muted">{t('refPrice')}</p>
 
       {product.specs.map((spec) => (
-        <fieldset key={spec.code} className="mt-6">
+        <fieldset key={spec.code} className="mt-6 min-w-0">
           <legend className="mb-2 text-sm font-semibold text-navy">{spec.name}</legend>
           <div className="flex flex-wrap gap-2">
             {spec.values.map((value) => {
@@ -89,7 +89,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
       ))}
 
       {!contactOnly && (
-        <div className="mt-6 flex items-center gap-4">
+        <div className="mt-6 flex flex-wrap items-center gap-4">
           <span className="text-sm font-semibold text-navy">{t('quantity')}</span>
           <div className="flex items-center card">
             <button

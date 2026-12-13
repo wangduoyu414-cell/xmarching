@@ -1,3 +1,4 @@
+import { websiteReader } from '@/i18n/website-reader';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -43,7 +44,15 @@ export default async function SeasonInquirySummaryPage({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={t('title', { year })} en={`Season ${year}`} subtitle={t('sub')} />
+      <PageHeader
+        title={t('title', { year })}
+        en={websiteReader(await getTranslations({ locale })).text(
+          'captions.inquirySummary.title',
+          `Season ${year}`,
+          { year: String(year) },
+        )}
+        subtitle={t('sub')}
+      />
       <div className="container-content py-10 md:py-14">
         <Link
           href={{ pathname: '/season', query: { year } }}

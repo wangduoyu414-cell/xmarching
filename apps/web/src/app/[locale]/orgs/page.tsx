@@ -49,7 +49,12 @@ export default async function OrgsPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={t('orgs')} en="Organizations" subtitle={t('orgsSub')} />
+      <PageHeader
+        title={t('orgs')}
+        captionSlot="orgs.organizations"
+        en="Organizations"
+        subtitle={t('orgsSub')}
+      />
       <div className="container-content py-10 md:py-14">
         {categories.length > 0 && (
           <nav aria-label={t('categories')} className="-mx-1 flex flex-wrap gap-2">

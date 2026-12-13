@@ -11,9 +11,11 @@ import type { ClinicComment, ClinicSubmission } from '@/lib/types';
 export function ClinicSubmissionViewer({
   submission,
   comments,
+  skills,
 }: {
   submission: ClinicSubmission;
   comments: ClinicComment[];
+  skills: Record<string, string>;
 }) {
   const t = useTranslations('clinics');
   const tq = useTranslations('qa');
@@ -31,7 +33,12 @@ export function ClinicSubmissionViewer({
           {submission.questions}
         </p>
         {submission.skillSummary.length > 0 && (
-          <SkillTagChips tags={submission.skillSummary} variant="pill" className="mt-2.5" />
+          <SkillTagChips
+            tags={submission.skillSummary}
+            names={skills}
+            variant="pill"
+            className="mt-2.5"
+          />
         )}
       </div>
 
@@ -45,6 +52,10 @@ export function ClinicSubmissionViewer({
             playVideo: t('playVideo'),
             loadingVideo: t('loadingVideo'),
             videoError: t('videoError'),
+            retryVideo: t('retryVideo'),
+            previous: t('previous'),
+            next: t('next'),
+            skills,
             critiquesTitle: t('critiques'),
             critiquesEmpty: t('critiquesEmpty'),
             verifiedLabel: tq('verified'),

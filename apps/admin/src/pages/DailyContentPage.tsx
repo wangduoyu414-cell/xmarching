@@ -1,11 +1,15 @@
 import { TranslationReadiness } from '../content/TranslationReadiness';
 import { ArticleDraftDialog, ArticleDraftTag } from '../content/ArticleDraftDialog';
 import { EditorVersionNotice } from '../content/EditorVersionNotice';
+import { EditorialActions } from '../content/EditorialActions';
+import { focusEditorialError } from '../content/editorial-errors';
+import { WebsiteDesk } from '../content/WebsiteDesk';
+import { useDailyLeave } from '../content/useDailyLeave';
 import { ApiError } from '@xmarching/api-types';
 import { EventDraftDialog, EventDraftTag } from '../events/EventDraftDialog';
 import { usesEventRevision } from '../events/eventDraft';
 import type { TranslationKind } from '../content/translation-readiness';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageContainer } from '@ant-design/pro-components';
 import { Alert, App, Button, Card, Form, Input, Modal, Select, Space, Table, Tabs } from 'antd';
@@ -13,6 +17,7 @@ import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import { useApiErrorHandler } from '../errors';
+import { useListReturn, useReturnTable, useTableReturn } from '../useListReturn';
 import {
   cleanText,
   openPreview,
@@ -25,7 +30,7 @@ import { ImageUpload, type ImageValue } from '../content/ImageUpload';
 import { request, type Row } from '../management/model';
 import { SocialDesk } from '../management/SocialDesk';
 import { HomeHeroPage } from './HomeHeroPage';
-import { canOpenDailyAbout, dailyAboutEditor, hasArticleRevision } from './dailyContent';
+import { canOpenDailyAbout, dailyAboutEditor, dailyTab, hasArticleRevision } from './dailyContent';
 
 type Kind = 'article' | 'event' | 'product';
 const translationKinds: Record<Kind, TranslationKind> = {
@@ -46,17 +51,42 @@ function ContentList({ kind }: { kind: Kind }) {
     { modal } = App.useApp();
   const { defaultLocale } = useContentLocales();
   const errors = useApiErrorHandler();
-  const [page, setPage] = useState(1),
-    [selected, select] = useState<Row>();
+  const scope = 'daily-content:' + kind;
+  const { page, filters, anchor, owner, setPage, setFilters, rememberRow } = useTableReturn(scope, {
+    q: '',
+    status: undefined as string | undefined,
+  });
+  const [selected, select] = useState<Row>();
   const [revisionId, setRevisionId] = useState<string>();
   const route = resources[kind];
   const q = useQuery({
-    queryKey: ['daily-content', kind, page],
+    queryKey: ['daily-content', kind, page, filters, owner],
     queryFn: () =>
       request<{ items: Row[]; total: number }>('get', route, {
-        query: { page, pageSize: 20, ...(kind === 'article' ? { channel: 'NEWS' } : {}) },
+        query: {
+          page,
+          pageSize: 20,
+          q: filters.q.trim() || undefined,
+          status: filters.status,
+          ...(kind === 'article' ? { channel: 'NEWS' } : {}),
+        },
       }),
   });
+  const returnRef = useReturnTable(owner + scope, anchor, !!q.data && !q.isFetching);
+  const statuses: Record<string, string> = {
+    DRAFT: pick(['草稿', 'Draft']),
+    ...(kind === 'product'
+      ? { ON_SALE: pick(['已上架', 'On sale']), OFF_SALE: pick(['已下架', 'Off sale']) }
+      : {
+          PUBLISHED: pick(['已发布', 'Published']),
+          ...(kind === 'event'
+            ? { ARCHIVED: pick(['已归档', 'Archived']) }
+            : {
+                SCHEDULED: pick(['定时发布', 'Scheduled']),
+                OFFLINE: pick(['已撤回', 'Withdrawn']),
+              }),
+        }),
+  };
   const canWrite = can(kind + ':content') || can(kind + ':write');
   const action = (row: Row, name: 'publish' | 'offline') =>
     modal.confirm({
@@ -107,17 +137,36 @@ function ContentList({ kind }: { kind: Kind }) {
               : 'Edit descriptions here. Changes to published descriptions appear after saving.',
         ])}
       />
-      {kind === 'article' && canWrite && (
-        <Button
-          style={{ marginBottom: 16 }}
-          onClick={() => select({ title: {}, summary: {}, content: {}, coverFileId: null })}
-        >
-          {pick(['新建资讯草稿', 'New news draft'])}
-        </Button>
-      )}
+      <Space wrap style={{ marginBottom: 16 }}>
+        {kind === 'article' && canWrite && (
+          <Button
+            onClick={() => select({ title: {}, summary: {}, content: {}, coverFileId: null })}
+          >
+            {pick(['新建资讯草稿', 'New news draft'])}
+          </Button>
+        )}
+        <Input.Search
+          allowClear
+          defaultValue={filters.q}
+          maxLength={200}
+          placeholder={pick(['搜索标题或名称', 'Search title or name'])}
+          onSearch={(q) => setFilters({ q })}
+        />
+        <Select
+          allowClear
+          style={{ minWidth: 132 }}
+          placeholder={pick(['全部状态', 'All statuses'])}
+          value={filters.status}
+          onChange={(status) => setFilters({ status })}
+          options={Object.entries(statuses).map(([value, label]) => ({ value, label }))}
+        />
+      </Space>
       {q.isError && <Alert type="error" message={q.error.message} />}
       <Table<Row>
+        ref={returnRef}
         rowKey="id"
+        scroll={{ x: 620 }}
+        onRow={(row) => ({ onClickCapture: () => rememberRow(String(row.id)) })}
         loading={q.isFetching}
         dataSource={q.data?.items}
         pagination={{
@@ -136,7 +185,7 @@ function ContentList({ kind }: { kind: Kind }) {
             title: pick(['状态', 'Status']),
             render: (_, row) => (
               <Space wrap>
-                {String(row.status)}
+                {statuses[String(row.status)] ?? String(row.status)}
                 {kind === 'article' && hasArticleRevision(row) && <ArticleDraftTag />}
                 {kind === 'event' && row.hasDraft === true && <EventDraftTag />}
               </Space>
@@ -180,13 +229,28 @@ function ContentList({ kind }: { kind: Kind }) {
                 <Button
                   size="small"
                   onClick={() =>
-                    void openPreview(kind, String(row.id), defaultLocale).catch(errors)
+                    void openPreview(
+                      kind,
+                      String(row.id),
+                      defaultLocale,
+                      kind === 'event' && typeof row.version === 'number'
+                        ? { eventVersion: row.version }
+                        : undefined,
+                    ).catch(errors)
                   }
                 >
                   {kind === 'event' && row.hasDraft
                     ? pick(['预览改稿', 'Preview revision'])
                     : pick(['预览', 'Preview'])}
                 </Button>
+                {kind === 'article' && (canWrite || can('article:publish')) && (
+                  <EditorialActions
+                    kind="article"
+                    id={String(row.id)}
+                    version={Number(row.version)}
+                    onChanged={() => q.refetch()}
+                  />
+                )}
                 {kind === 'article' && can('article:publish') && (
                   <Button
                     size="small"
@@ -217,13 +281,16 @@ function ContentList({ kind }: { kind: Kind }) {
           kind={kind}
           initial={selected}
           close={() => select(undefined)}
-          reloadEvent={async () => {
-            const row = await request<Row>('get', 'events/{id}', {
+          reloadRow={async () => {
+            const row = await request<Row>('get', route + '/{id}', {
               keys: { id: String(selected.id) },
             });
-            if (row.deletedAt || usesEventRevision(row.status)) {
+            const revision =
+              (kind === 'event' && usesEventRevision(row.status)) ||
+              (kind === 'article' && row.status === 'PUBLISHED');
+            if (row.deletedAt || revision || (kind === 'article' && row.status === 'SCHEDULED')) {
               select(undefined);
-              if (!row.deletedAt) setRevisionId(String(row.id));
+              if (!row.deletedAt && revision) setRevisionId(String(row.id));
             } else select(row);
             void q.refetch();
           }}
@@ -243,23 +310,28 @@ function ContentEditor({
   kind,
   initial,
   close,
-  reloadEvent,
+  reloadRow,
 }: {
   kind: Kind;
   initial: Row;
   close: () => void;
-  reloadEvent: () => Promise<void>;
+  reloadRow: () => Promise<void>;
 }) {
   const { pick } = useI18n(),
     { can } = useAuth(),
     { message } = App.useApp(),
     cache = useQueryClient();
   const errors = useApiErrorHandler();
-  const { locales, defaultLocale } = useContentLocales();
-  const [language, setLanguage] = useState(defaultLocale),
+  const { locales, defaultLocale, loading } = useContentLocales();
+  const [selectedLanguage, setLanguage] = useState(''),
     [conflict, setConflict] = useState(false),
     [busy, setBusy] = useState(false),
     [dirty, setDirty] = useState(false);
+  const ready = locales.some((locale) => locale.isDefault);
+  const language = locales.some((locale) => locale.code === selectedLanguage)
+    ? selectedLanguage
+    : defaultLocale;
+  useDailyLeave(dirty, busy);
   const [form] = Form.useForm();
   const currentDraft = Form.useWatch([], form) as Record<string, unknown> | undefined;
   const categories = useQuery({
@@ -269,15 +341,18 @@ function ContentEditor({
       request<{ items: Row[] }>('get', 'article-categories', { query: { page: 1, pageSize: 100 } }),
   });
   const { modal } = App.useApp();
-  const attemptClose = () =>
-    dirty
+  const attemptClose = () => {
+    if (busy) return;
+    return dirty
       ? modal.confirm({
           title: pick(['放弃未保存修改？', 'Discard unsaved changes?']),
           onOk: close,
         })
       : close();
+  };
   const save = async () => {
     if (
+      !ready ||
       busy ||
       conflict ||
       (kind === 'event' &&
@@ -318,9 +393,10 @@ function ContentEditor({
       message.success(pick(['内容已保存', 'Content saved']));
       close();
     } catch (error) {
-      if (kind === 'event' && error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
+      if (kind === 'article' && focusEditorialError(form, error, locales, setLanguage)) return;
+      if (initial.id && error instanceof ApiError && error.code === 'VERSION_CONFLICT') {
         setConflict(true);
-        void cache.invalidateQueries({ queryKey: ['daily-content', 'event'] });
+        void cache.invalidateQueries({ queryKey: ['daily-content', kind] });
       }
       errors(error);
     } finally {
@@ -338,18 +414,31 @@ function ContentEditor({
       }
       onCancel={attemptClose}
       confirmLoading={busy}
-      okButtonProps={{
-        disabled: conflict || (kind === 'event' && !locales.some((locale) => locale.isDefault)),
-      }}
+      okButtonProps={{ disabled: conflict || !ready }}
       onOk={() => form.submit()}
       okText={kind === 'event' ? pick(['保存草稿', 'Save draft']) : pick(['保存', 'Save'])}
     >
-      {conflict && <EditorVersionNotice reload={() => reloadEvent().catch(errors)} />}
+      {conflict && <EditorVersionNotice reload={() => reloadRow().catch(errors)} />}
+      {!ready && !loading && (
+        <Alert
+          type="error"
+          message={pick(['语言清单不可用', 'Languages unavailable'])}
+          action={
+            <Button onClick={() => void cache.invalidateQueries({ queryKey: ['content-locales'] })}>
+              {pick(['重试', 'Retry'])}
+            </Button>
+          }
+        />
+      )}
       <Form
         form={form}
         layout="vertical"
+        disabled={busy}
         onFinish={() => void save()}
-        onFinishFailed={() => setLanguage(defaultLocale)}
+        onFinishFailed={(error) => {
+          if (kind !== 'article' || !focusEditorialError(form, error, locales, setLanguage))
+            setLanguage(defaultLocale);
+        }}
         initialValues={{ ...initial, cover: initial.coverFileId }}
         onValuesChange={() => setDirty(true)}
       >
@@ -372,7 +461,9 @@ function ContentEditor({
         )}
         <Select
           aria-label={pick(['内容语言', 'Content language'])}
-          value={language}
+          loading={loading}
+          disabled={!ready || busy}
+          value={ready ? language : undefined}
           onChange={setLanguage}
           options={locales.map((l) => ({ value: l.code, label: l.name }))}
           style={{ minWidth: 200, marginBottom: 16 }}
@@ -397,7 +488,7 @@ function ContentEditor({
                 }
               >
                 {field === 'content' || field === 'description' ? (
-                  <RichTextEditor minHeight={260} />
+                  <RichTextEditor minHeight={260} disabled={busy || conflict} onBusy={setBusy} />
                 ) : (
                   <Input.TextArea autoSize={{ minRows: 1, maxRows: 5 }} />
                 )}
@@ -407,7 +498,11 @@ function ContentEditor({
         ))}
         {kind !== 'product' && (kind !== 'event' || can('file:content') || can('file:write')) && (
           <Form.Item name="cover" label={pick(['封面', 'Cover'])}>
-            <ImageUpload onBusy={setBusy} />
+            <ImageUpload
+              placement={kind}
+              savedId={(initial.coverFileId as ImageValue | null)?.id ?? null}
+              onBusy={setBusy}
+            />
           </Form.Item>
         )}
         <TranslationReadiness
@@ -421,23 +516,22 @@ function ContentEditor({
         {kind === 'product' && (
           <Form.List name="images">
             {(fields, { add, remove }) => (
-              <Space direction="vertical">
+              <div>
                 {fields.map((field) => (
-                  <Space key={field.key} align="start">
-                    <Form.Item name={field.name}>
-                      <ImageUpload onBusy={setBusy} />
-                    </Form.Item>
-                    <Button
-                      onClick={() => {
+                  <Form.Item key={field.key} name={field.name} className="desk-subrecord">
+                    <ImageUpload
+                      placement={field.name === 0 ? 'product' : 'productDetail'}
+                      savedId={(initial.images as ImageValue[])?.[field.name]?.id ?? null}
+                      onBusy={setBusy}
+                      onRemove={() => {
                         remove(field.name);
                         setDirty(true);
                       }}
-                    >
-                      {pick(['移除', 'Remove'])}
-                    </Button>
-                  </Space>
+                    />
+                  </Form.Item>
                 ))}
                 <Button
+                  disabled={busy}
                   onClick={() => {
                     add(null);
                     setDirty(true);
@@ -445,7 +539,7 @@ function ContentEditor({
                 >
                   {pick(['添加商品图片', 'Add product image'])}
                 </Button>
-              </Space>
+              </div>
             )}
           </Form.List>
         )}
@@ -520,83 +614,97 @@ export function DailyContentPage() {
     { can } = useAuth();
   const [search, setSearch] = useSearchParams();
   const showAbout = canOpenDailyAbout(can);
+  const [lastTab, rememberTab] = useListReturn('daily-content:tab', '');
+  const settings = can('setting:write') || can('setting:content');
+  const website = settings || can('website:publish');
+  const items = [
+    ...(can('article:read')
+      ? [
+          {
+            key: 'article',
+            label: pick(['文章', 'Articles']),
+            children: <ContentList kind="article" />,
+          },
+        ]
+      : []),
+    ...(website
+      ? [
+          {
+            key: 'website',
+            label: pick(['官网图文', 'Website content']),
+            children: <WebsiteDesk />,
+          },
+        ]
+      : []),
+    ...(showAbout
+      ? [
+          {
+            key: 'page',
+            label: pick(['联盟介绍', 'About introduction']),
+            children: (
+              <Card>
+                <Link to={dailyAboutEditor}>
+                  {pick(['打开草稿、预览和版本记录', 'Open draft, preview and version history'])}
+                </Link>
+              </Card>
+            ),
+          },
+        ]
+      : []),
+    ...(can('event:read')
+      ? [
+          {
+            key: 'event',
+            label: pick(['赛事图文', 'Event descriptions']),
+            children: <ContentList kind="event" />,
+          },
+        ]
+      : []),
+    ...(can('product:read')
+      ? [
+          {
+            key: 'product',
+            label: pick(['商品图文', 'Product descriptions']),
+            children: <ContentList kind="product" />,
+          },
+        ]
+      : []),
+    ...(settings
+      ? [
+          {
+            key: 'contact',
+            label: pick(['联系方式', 'Contact']),
+            children: <ContactEditor />,
+          },
+          {
+            key: 'social',
+            label: pick(['官方社媒', 'Social profiles']),
+            children: <SocialDesk />,
+          },
+          {
+            key: 'hero',
+            label: pick(['首页主图', 'Homepage hero']),
+            children: <HomeHeroPage />,
+          },
+        ]
+      : []),
+  ];
+  const requested = search.get('tab');
+  const active = dailyTab(items, requested, lastTab);
+  useEffect(() => {
+    if (requested && requested === active && requested !== lastTab) rememberTab(requested);
+  }, [active, lastTab, requested, rememberTab]);
   return (
     <PageContainer title={pick(['日常内容编辑', 'Daily content editing'])}>
       <Tabs
         destroyOnHidden
-        defaultActiveKey={showAbout && search.get('tab') === 'page' ? 'page' : undefined}
+        activeKey={active}
         onChange={(tab) => {
           const params = new URLSearchParams(search);
-          if (tab === 'page') params.set('tab', 'page');
-          else params.delete('tab');
+          params.set('tab', tab);
           setSearch(params, { replace: true });
         }}
-        items={[
-          ...(can('article:read')
-            ? [
-                {
-                  key: 'article',
-                  label: pick(['文章', 'Articles']),
-                  children: <ContentList kind="article" />,
-                },
-              ]
-            : []),
-          ...(showAbout
-            ? [
-                {
-                  key: 'page',
-                  label: pick(['联盟介绍', 'About introduction']),
-                  children: (
-                    <Card>
-                      <Link to={dailyAboutEditor}>
-                        {pick([
-                          '打开草稿、预览和版本记录',
-                          'Open draft, preview and version history',
-                        ])}
-                      </Link>
-                    </Card>
-                  ),
-                },
-              ]
-            : []),
-          ...(can('event:read')
-            ? [
-                {
-                  key: 'event',
-                  label: pick(['赛事图文', 'Event descriptions']),
-                  children: <ContentList kind="event" />,
-                },
-              ]
-            : []),
-          ...(can('product:read')
-            ? [
-                {
-                  key: 'product',
-                  label: pick(['商品图文', 'Product descriptions']),
-                  children: <ContentList kind="product" />,
-                },
-              ]
-            : []),
-          ...(can('setting:content') || can('setting:write')
-            ? [
-                {
-                  key: 'contact',
-                  label: pick(['联系方式', 'Contact']),
-                  children: <ContactEditor />,
-                },
-                {
-                  key: 'social',
-                  label: pick(['官方社媒', 'Social profiles']),
-                  children: <SocialDesk />,
-                },
-                {
-                  key: 'hero',
-                  label: pick(['首页主图', 'Homepage hero']),
-                  children: <HomeHeroPage />,
-                },
-              ]
-            : []),
-        ]}
+        items={items}
       />
     </PageContainer>
   );

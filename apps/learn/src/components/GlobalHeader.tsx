@@ -28,8 +28,7 @@ const SITE_NAV = [
 
 /**
  * 桌面端全局统一顶栏（≥1024px）：
- * 与官网 SiteHeader 保持 1:1 日场视觉与主导航结构，使“学堂”成为官网自然延伸的工作区，
- * 而不是脱离主站的孤立应用；同时提供统一的登录、个人中心与退出出口。
+ * 保留官网的字标、主导航与登录出口，左侧与学堂固定导航对齐。
  * 字标这一格和左侧栏同宽、同样左边距，竖着对齐；页头连底沿正好 4rem，和侧栏、正文的预留一致（B12）。
  */
 export function GlobalHeader() {
@@ -38,19 +37,25 @@ export function GlobalHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const siteLocale = useSiteLocale();
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
-    const onPointer = (event: MouseEvent) => {
+    const closeOutside = (event: PointerEvent | FocusEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setMenuOpen(false);
+      triggerRef.current?.focus({ preventScroll: true });
     };
-    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
       document.removeEventListener('keydown', onKey);
     };
   }, [menuOpen]);
@@ -65,12 +70,12 @@ export function GlobalHeader() {
   const noticeCount = unread.data?.count ?? 0;
 
   return (
-    <header className="hidden lg:fixed lg:inset-x-0 lg:top-0 lg:z-50 lg:block lg:h-16 lg:border-b lg:border-line lg:bg-paper/95 lg:backdrop-blur lg:supports-[backdrop-filter]:bg-paper/85">
+    <header className="hidden lg:fixed lg:inset-x-0 lg:top-0 lg:z-50 lg:block lg:h-16 lg:border-b lg:border-line lg:bg-white/95 lg:backdrop-blur">
       <div className="flex h-full items-center justify-between gap-4 pr-4 xl:pr-6">
         <a
           href={siteHref('/', siteLocale)}
           aria-label="XMarching 国际行进艺术联盟"
-          className="flex h-full w-56 shrink-0 items-center px-4 xl:w-60"
+          className="flex h-full w-56 shrink-0 items-center px-6 xl:w-60"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- 同一域名下共用官网静态字标 */}
           <img
@@ -78,13 +83,13 @@ export function GlobalHeader() {
             alt="XMarching"
             width={720}
             height={247}
-            className="block h-7 w-auto xl:h-8"
+            className="block h-8 w-auto xl:h-9"
           />
         </a>
 
-        <div className="flex h-full items-center gap-1 xl:gap-2">
-          <nav aria-label="全站主导航" className="h-full">
-            <ul className="flex h-full items-center gap-0.5 xl:gap-1.5">
+        <div className="flex h-full min-w-0 flex-1 items-center justify-end gap-1 xl:gap-2">
+          <nav aria-label="全站主导航" className="mr-auto h-full xl:ml-6">
+            <ul className="flex h-full items-center gap-0.5 xl:gap-3">
               {SITE_NAV.map((item) => (
                 <li key={item.label} className="h-full">
                   {item.active ? (
@@ -96,7 +101,7 @@ export function GlobalHeader() {
                       {item.label}
                       <span
                         aria-hidden="true"
-                        className="absolute bottom-0.5 left-1/2 -ml-[9px] h-[9px] w-[18px] bg-zhu [clip-path:polygon(0_0,100%_50%,0_100%)]"
+                        className="absolute inset-x-2 bottom-0 h-[3px] bg-zhu"
                       />
                     </Link>
                   ) : (
@@ -107,7 +112,7 @@ export function GlobalHeader() {
                       {item.label}
                       <span
                         aria-hidden="true"
-                        className="absolute bottom-0.5 left-1/2 -ml-[9px] h-[9px] w-[18px] bg-zhu opacity-0 transition-opacity [clip-path:polygon(0_0,100%_50%,0_100%)] group-hover:opacity-50"
+                        className="absolute inset-x-2 bottom-0 h-[3px] origin-left scale-x-0 bg-teng transition-transform duration-200 ease-march group-hover:scale-x-100 group-focus-visible:scale-x-100"
                       />
                     </a>
                   )}
@@ -144,9 +149,11 @@ export function GlobalHeader() {
           {me ? (
             <div ref={menuRef} className="relative ml-1">
               <button
+                ref={triggerRef}
                 type="button"
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
+                aria-controls={menuOpen ? 'learn-user-menu' : undefined}
                 onClick={() => setMenuOpen((v) => !v)}
                 className="flex items-center gap-2 rounded-[3px] py-1 pl-1 pr-2 text-sm text-ink transition-colors hover:bg-surface"
               >
@@ -158,7 +165,7 @@ export function GlobalHeader() {
                     ([...me.nickname][0]?.toUpperCase() ?? <UserRound className="size-4" />)
                   )}
                 </span>
-                <span className="max-w-28 truncate font-medium">{me.nickname}</span>
+                <span className="max-w-16 truncate font-medium xl:max-w-28">{me.nickname}</span>
                 <ChevronDown
                   aria-hidden="true"
                   className={clsx(
@@ -170,8 +177,9 @@ export function GlobalHeader() {
 
               {menuOpen && (
                 <div
+                  id="learn-user-menu"
                   role="menu"
-                  className="absolute right-0 top-full mt-2 min-w-52 rounded-[4px] border border-line bg-white p-1 shadow-[0_8px_24px_rgb(26_58_92/12%)]"
+                  className="academy-reveal absolute right-0 top-full mt-2 w-60 rounded-card border border-line border-t-2 border-t-teng bg-white p-1 shadow-lift"
                 >
                   <p className="truncate px-3 py-2 text-xs font-medium text-muted">{me.nickname}</p>
                   <Link
@@ -227,7 +235,7 @@ export function GlobalHeader() {
       {/* 日场码线底沿：藏青段和左侧栏同宽，藤黄段接在后面；压在底边框上，不占高度 */}
       <div
         aria-hidden="true"
-        className="absolute -bottom-px left-0 h-[2px] w-[17rem] bg-[linear-gradient(90deg,var(--color-navy)_calc(100%_-_3rem),var(--color-teng)_calc(100%_-_3rem))] opacity-80 xl:w-[18rem]"
+        className="absolute -bottom-px left-0 h-[3px] w-[17rem] bg-[linear-gradient(90deg,var(--color-navy)_calc(100%_-_3rem),var(--color-teng)_calc(100%_-_3rem))] xl:w-[18rem]"
       />
     </header>
   );
@@ -236,10 +244,7 @@ export function GlobalHeader() {
 function HeaderLogin({ locale }: { locale: string }) {
   const path = loginReturnPath(usePathname(), useSearchParams());
   return (
-    <a
-      href={loginHref(path, locale)}
-      className="ml-2 whitespace-nowrap rounded-[3px] border border-navy px-3.5 py-1.5 text-sm font-medium text-navy transition-colors hover:bg-navy hover:text-white"
-    >
+    <a href={loginHref(path, locale)} className="btn btn-navy btn-sm ml-2 whitespace-nowrap">
       登录
     </a>
   );

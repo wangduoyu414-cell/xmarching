@@ -4,6 +4,7 @@ import { Mic, Square } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { clock } from '@/lib/homework';
 import { recordingCapture } from '@/lib/recording-capture';
+import { useSessionPause } from '@/lib/session';
 
 /** 浏览器能录哪种：iOS 是 mp4，安卓和电脑多是 webm */
 function pickType(): string | undefined {
@@ -33,6 +34,11 @@ export function AudioRecorder({
   const recorder = useRef<MediaRecorder | null>(null);
   const timer = useRef<number | null>(null);
   const [capture] = useState(() => recordingCapture<MediaStream>());
+  useSessionPause(() => {
+    if (state !== 'asking' && state !== 'recording') return;
+    capture.cancel();
+    setState('stopped');
+  });
 
   useEffect(() => {
     capture.mount();

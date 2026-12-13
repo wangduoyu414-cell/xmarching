@@ -5,8 +5,17 @@ import { articleDraftFields, readArticleDraft } from '../src/domain/content/arti
 import { RichText } from '../src/domain/content/rich-text';
 import { Files } from '../src/domain/files/files';
 import { Search } from '../src/domain/search/search';
-import { TRANSLATABLE, textFields } from '../src/domain/content/translation-store';
-import { Article, File as StoredFile } from '../src/generated/prisma/client';
+import {
+  TRANSLATABLE,
+  textFields,
+  TranslationStore,
+} from '../src/domain/content/translation-store';
+import {
+  Article,
+  ArticleVersion,
+  EditorialReview,
+  File as StoredFile,
+} from '../src/generated/prisma/client';
 import { Principal } from '../src/domain/auth/sessions';
 import { Env } from '../src/config/env';
 import { Audit } from '../src/common/audit';
@@ -71,10 +80,42 @@ function fixture() {
       return row;
     }),
   };
+  const versions: ArticleVersion[] = [];
+  const decisions = new Map<string, EditorialReview>();
   const client = {
     article,
+    articleVersion: {
+      createMany: async ({ data }: { data: ArticleVersion[] }) => {
+        for (const item of data)
+          if (
+            !versions.some(
+              (row) => item.version === row.version && item.draftVersion === row.draftVersion,
+            )
+          )
+            versions.unshift(item);
+      },
+      findMany: async () => versions,
+      findFirst: async ({ where }: { where: { id: string; articleId: string } }) =>
+        versions.find((r) => r.id === where.id && r.articleId === where.articleId),
+    },
+    editorialReview: {
+      count: async () => decisions.size,
+      findMany: async () => [...decisions.values()],
+      upsert: async ({ create }: { create: EditorialReview }) =>
+        decisions.set(create.locale, create),
+      deleteMany: async () => decisions.clear(),
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { locale: { in: string[] } };
+        data: Partial<EditorialReview>;
+      }) => {
+        for (const code of where.locale.in) Object.assign(decisions.get(code)!, data);
+      },
+    },
     $queryRaw: jest.fn(),
-    locale: { findMany: async () => locales },
+    locale: { findMany: async () => [...locales, { ...locales[0], code: 'fr', isDefault: false }] },
     articleCategory: { findUnique: async () => category, findUniqueOrThrow: async () => category },
     file: {
       findUnique: async ({ where }: { where: { objectKey: string } }) =>
@@ -397,4 +438,211 @@ test('retains an existing public image across editors, but rechecks readiness be
   media.status = 'READY';
   await f.service.applyDraft('article', { baseVersion: 7, draftVersion: 1 }, publisher, actor);
   expect(f.row().coverFileId).toBe(media.id);
+});
+
+async function command(f: ReturnType<typeof fixture>, locale: string) {
+  const { expectedVersion, draftVersion, languages } = await f.service.editorial('article');
+  return {
+    expectedVersion,
+    draftVersion,
+    locale,
+    token: languages.find((row) => row.locale === locale)!.token,
+  };
+}
+
+test('publishing one approved translation leaves all other fields and shared artwork pending', async () => {
+  const f = fixture(),
+    fields = freshFields();
+  f.row().content = { en: '<p class="archive">Live article</p>' };
+  fields.title.fr = 'Titre';
+  fields.content.fr = '<p>Texte</p>';
+  fields.summary.fr = 'Résumé';
+  fields.seo.title.fr = 'SEO français';
+  fields.seo.description.en = 'Pending metadata';
+  await f.service.saveDraft('article', { baseVersion: 7, draftVersion: 0, fields }, editor, actor);
+  const before = await command(f, 'fr');
+  await expect(
+    f.service.review('article', { ...before, approved: true }, editor, actor),
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(f.service.publishLocale('article', before, publisher, actor)).rejects.toMatchObject({
+    code: 'VALIDATION_FAILED',
+  });
+  await f.service.review('article', { ...before, approved: true }, publisher, actor);
+  await expect(f.service.publishLocale('article', before, publisher, actor)).rejects.toMatchObject({
+    code: 'VERSION_CONFLICT',
+  });
+  await f.service.review(
+    'article',
+    { ...(await command(f, 'en')), approved: false, note: 'Needs changes' },
+    publisher,
+    actor,
+  );
+  await expect(
+    f.service.applyDraft('article', { baseVersion: 7, draftVersion: 1 }, publisher, actor),
+  ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  await f.service.publishLocale('article', await command(f, 'fr'), publisher, actor);
+  expect(f.row()).toMatchObject({
+    title: { en: 'Live title', fr: 'Titre' },
+    content: { en: '<p class="archive">Live article</p>', fr: '<p>Texte</p>' },
+    author: null,
+    tags: [],
+    seo: { title: { fr: 'SEO français' } },
+    version: 8,
+  });
+  expect((await f.service.detail('original-url', 'en')).seo.description).toBe('');
+  const state = await f.service.editorial('article');
+  expect(state.languages.find((l) => l.locale === 'en')).toMatchObject({
+    status: 'REJECTED',
+    note: 'Needs changes',
+  });
+  expect(state.languages.find((l) => l.locale === 'fr')?.status).toBe('LIVE');
+  await f.service.review(
+    'article',
+    { ...(await command(f, 'en')), approved: true },
+    publisher,
+    actor,
+  );
+  await f.service.publishLocale('article', await command(f, 'en'), publisher, actor);
+  expect(f.row()).toMatchObject({
+    title: { en: 'Revised title', fr: 'Titre' },
+    author: 'Editorial',
+    tags: ['revision'],
+  });
+  expect(readArticleDraft(f.row()).fields).toBeNull();
+});
+
+test('editing one language invalidates its prior approval even after undo, without losing the other approval', async () => {
+  const f = fixture(),
+    fields = freshFields();
+  fields.title.fr = 'Titre';
+  fields.content.fr = 'Texte';
+  await f.service.saveDraft('article', { baseVersion: 7, draftVersion: 0, fields }, editor, actor);
+  for (const locale of ['en', 'fr'])
+    await f.service.review(
+      'article',
+      { ...(await command(f, locale)), approved: true },
+      publisher,
+      actor,
+    );
+  const stale = await command(f, 'fr');
+  for (const [draftVersion, title] of [
+    [1, 'Autre'],
+    [2, 'Titre'],
+  ] as const) {
+    await f.service.saveDraft(
+      'article',
+      {
+        baseVersion: 7,
+        draftVersion,
+        fields: { ...fields, title: { ...fields.title, fr: title } },
+      },
+      editor,
+      actor,
+    );
+  }
+  const state = await f.service.editorial('article');
+  expect(state.languages.map((item) => item.status)).toEqual(['APPROVED', 'PENDING']);
+  await expect(f.service.publishLocale('article', stale, publisher, actor)).rejects.toMatchObject({
+    code: 'VERSION_CONFLICT',
+  });
+  await expect(
+    f.service.publishLocale('article', await command(f, 'fr'), publisher, actor),
+  ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+});
+
+test('first publication stages unapproved language, SEO and activity location outside public columns', async () => {
+  const f = fixture();
+  Object.assign(f.row(), {
+    status: 'DRAFT',
+    publishedAt: null,
+    title: { en: 'Live', fr: 'Unreleased' },
+    content: { en: 'Body', fr: 'SECRET' },
+    activity: { location: { en: 'Here', fr: 'Hidden' }, quota: 10 },
+    seo: { title: { fr: 'Private' }, description: {} },
+  });
+  for (const locale of ['fr', 'en'])
+    await f.service.review(
+      'article',
+      { ...(await command(f, locale)), approved: true },
+      publisher,
+      actor,
+    );
+  await expect(
+    f.service.publishLocale('article', await command(f, 'fr'), publisher, actor),
+  ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  await f.service.publishLocale('article', await command(f, 'en'), publisher, actor);
+  expect(f.row().content).toEqual({ en: 'Body' });
+  expect(f.row().seo).toEqual({ title: {}, description: {} });
+  expect(f.row().activity).toEqual({ location: { en: 'Here' }, quota: 10 });
+  expect(readArticleDraft(f.row()).fields?.content.fr).toBe('SECRET');
+  await f.service.publishLocale('article', await command(f, 'fr'), publisher, actor);
+  expect(f.row().activity).toEqual({ location: { en: 'Here', fr: 'Hidden' }, quota: 10 });
+});
+
+test('daily publishers cannot approve or release a restricted learning revision', async () => {
+  const f = fixture();
+  await f.service.saveDraft(
+    'article',
+    { baseVersion: 7, draftVersion: 0, fields: freshFields() },
+    editor,
+    actor,
+  );
+  f.category.channel = 'LEARNING';
+  const input = await command(f, 'en');
+  await expect(
+    f.service.review('article', { ...input, approved: true }, publisher, actor),
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(f.service.publishLocale('article', input, publisher, actor)).rejects.toMatchObject({
+    code: 'FORBIDDEN',
+  });
+});
+
+test('historical snapshots restore as a new revision, bound to the article and both current versions', async () => {
+  const f = fixture();
+  await f.service.saveDraft(
+    'article',
+    { baseVersion: 7, draftVersion: 0, fields: freshFields() },
+    editor,
+    actor,
+  );
+  await f.service.applyDraft('article', { baseVersion: 7, draftVersion: 1 }, publisher, actor);
+  const history = await f.service.versions('article');
+  expect(history.map((row) => row.action)).toEqual(['draft.apply', 'draft.save', 'baseline']);
+  const source = history[2],
+    pair = { expectedVersion: 8, draftVersion: 2 };
+  await expect(
+    f.service.restoreVersion('article', source.id, pair, publisher, actor),
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(
+    f.service.restoreVersion('article', 'foreign', pair, editor, actor),
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await f.service.restoreVersion('article', source.id, pair, editor, actor);
+  await expect(
+    f.service.restoreVersion('article', source.id, pair, editor, actor),
+  ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+  expect(f.row().title).toEqual({ en: 'Revised title' });
+  expect(readArticleDraft(f.row()).fields).toEqual(source.fields);
+  await f.service.applyDraft('article', { baseVersion: 8, draftVersion: 3 }, publisher, actor);
+  expect(articleDraftFields(f.row())).toEqual(source.fields);
+  expect(f.row().slug).toBe('original-url');
+  expect((await f.service.versions('article')).length).toBe(5);
+});
+
+test('automated translation of live text waits in the editorial draft and cannot overwrite a new human translation', async () => {
+  const f = fixture();
+  const store = Object.create(TranslationStore.prototype) as TranslationStore;
+  const translate = () =>
+    store.write(
+      'ARTICLE',
+      'article',
+      f.row(),
+      { title: { en: 'Live title', fr: 'Machine' } },
+      f.client as never,
+    );
+  await translate();
+  expect(f.row().title).toEqual({ en: 'Live title' });
+  expect(readArticleDraft(f.row()).fields?.title.fr).toBe('Machine');
+  const fields = readArticleDraft(f.row()).fields!;
+  fields.title.fr = 'Human';
+  await expect(translate()).rejects.toThrow('CONCURRENT_EDIT');
 });

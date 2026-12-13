@@ -20,7 +20,7 @@ export function SiteHeader({ site }: { site: SiteView }) {
   const items: NavItem[] = [
     { href: '/', label: t('home') },
     { href: '/season', label: t('events') },
-    { href: '/learning', label: t('academy') },
+    { href: '/learning', label: t('aboutAcademy') },
     { href: '/community', label: t('community') },
     { href: '/experts', label: t('experts') },
     { href: '/shop', label: t('shop') },

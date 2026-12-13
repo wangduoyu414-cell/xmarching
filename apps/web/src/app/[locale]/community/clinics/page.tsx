@@ -37,7 +37,12 @@ export default async function ClinicsPage({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={t('title')} en="Clinics" subtitle={t('sub')} />
+      <PageHeader
+        title={t('title')}
+        captionSlot="community_clinics.clinics"
+        en="Clinics"
+        subtitle={t('sub')}
+      />
       <div className="container-content py-10 md:py-14">
         {items.length ? (
           <ul className="grid gap-5 md:grid-cols-2">
@@ -58,7 +63,10 @@ export default async function ClinicsPage({ params }: Props) {
                     </span>
                     <span className="inline-flex items-center gap-1 font-num text-muted">
                       <Calendar className="size-3.5" aria-hidden="true" />
-                      {format.dateTime(new Date(clinic.date), { dateStyle: 'medium' })}
+                      {format.dateTime(new Date(clinic.date), {
+                        dateStyle: 'medium',
+                        timeZone: 'Asia/Shanghai',
+                      })}
                     </span>
                   </div>
                   <h2 className="mt-3 font-serif text-xl font-bold text-navy">

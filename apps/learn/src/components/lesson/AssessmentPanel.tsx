@@ -168,7 +168,7 @@ export function AssessmentPanel({
               setTab('POSE');
             }}
             className={clsx(
-              'inline-flex h-8 items-center gap-1 rounded-[3px] px-2.5 text-xs font-semibold',
+              'inline-flex min-h-11 items-center gap-1 rounded-[3px] px-3 text-sm font-semibold',
               tab === 'POSE' ? 'bg-navy text-white' : 'border border-line bg-white text-muted',
             )}
           >
@@ -185,7 +185,7 @@ export function AssessmentPanel({
               setTab('RHYTHM');
             }}
             className={clsx(
-              'inline-flex h-8 items-center gap-1 rounded-[3px] px-2.5 text-xs font-semibold',
+              'inline-flex min-h-11 items-center gap-1 rounded-[3px] px-3 text-sm font-semibold',
               tab === 'RHYTHM' ? 'bg-navy text-white' : 'border border-line bg-white text-muted',
             )}
           >
@@ -328,6 +328,7 @@ export function AssessmentPanel({
               {...controls}
               key={demo.bpm ?? 80}
               tempo={demo.bpm}
+              practiceBpm={demo.practiceBpm}
               playing={demo.playing}
             />
           )}

@@ -43,6 +43,7 @@ export default async function EventRegisterPage({ params, searchParams }: Props)
     <>
       <PageHeader
         title={editNo ? t('editTitle') : t('title')}
+        captionSlot={editNo ? 'registration.edit' : 'registration.register'}
         en={editNo ? 'Edit registration' : 'Online registration'}
         kicker={longDateRange(event.startAt, event.endAt, event.timezone, locale)}
         subtitle={event.name}

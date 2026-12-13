@@ -1,4 +1,4 @@
-import { seedPublicContent } from './source-content';
+import { seedOfficialArchive } from './official-archive';
 import { demoEnabled, seedDemo } from './demo';
 import { MOCK_RATES } from '../../src/infra/providers';
 import { createRequire } from 'node:module';
@@ -267,7 +267,7 @@ export async function seed(db: PrismaClient) {
       updatedBy: admin.id,
     },
   });
-  if (publicContent) await seedPublicContent(db, admin.id);
+  if (publicContent) await seedOfficialArchive(db, admin.id);
   if (demo) await seedDemo(db, admin.id);
 }
 if (require.main === module) {

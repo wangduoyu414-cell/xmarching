@@ -102,6 +102,18 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     errors.push('ID_ENCRYPTION_KEYS: valid JSON with active 32-byte key required');
   }
   env.NODE_ENV ??= 'development';
+  if (env.LOCAL_LEARN_ORIGIN !== undefined) {
+    const web = URL.canParse(env.WEB_ORIGIN) ? new URL(env.WEB_ORIGIN) : null;
+    if (
+      !['development', 'test'].includes(env.NODE_ENV) ||
+      !web ||
+      !['localhost', '127.0.0.1', '[::1]'].includes(web.hostname) ||
+      env.LOCAL_LEARN_ORIGIN !== `${web.protocol}//${web.hostname}:3081`
+    )
+      errors.push(
+        'LOCAL_LEARN_ORIGIN: use the same loopback host and scheme as WEB_ORIGIN on port 3081 in development or test',
+      );
+  }
   validateOAuth(env, errors);
   validateCompanion(env, errors);
   validateContentSafety(env, errors);

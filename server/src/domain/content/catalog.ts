@@ -61,9 +61,9 @@ const definitions: Record<CatalogType, Definition> = {
     sort: ['sort', 'createdAt', 'publishedAt'],
   },
   LESSON: {
-    fields: ['courseId', 'title', 'summary', 'freePreview', 'sort'],
-    nullable: ['summary'],
-    files: {},
+    fields: ['courseId', 'title', 'summary', 'coverFileId', 'freePreview', 'sort'],
+    nullable: ['summary', 'coverFileId'],
+    files: { coverFileId: 'CONTENT_IMAGE' },
     sort: ['sort', 'createdAt'],
   },
   VOTE_CAMPAIGN: {

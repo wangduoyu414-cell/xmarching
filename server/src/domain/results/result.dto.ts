@@ -17,7 +17,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { TeamRefDto, TeamResultEventDto } from '../review/review.dto';
+import { PublicShowRefDto, TeamRefDto, TeamResultEventDto } from '../review/review.dto';
 import { RESULT_AWARDS } from './result-awards';
 export class ResultCaptionInputDto {
   @ApiProperty() @Matches(/^[A-Za-z0-9_-]{1,30}$/) code!: string;
@@ -156,6 +156,7 @@ export class ResultCaptionDto {
   @ApiProperty() score!: number;
 }
 export class ResultEntryDto {
+  @ApiPropertyOptional({ type: PublicShowRefDto }) show?: PublicShowRefDto;
   @ApiProperty({ type: 'integer' }) place!: number;
   @ApiProperty({ type: TeamRefDto }) team!: TeamRefDto;
   @ApiProperty() totalScore!: number;

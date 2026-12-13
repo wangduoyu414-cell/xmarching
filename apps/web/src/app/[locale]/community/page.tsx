@@ -105,11 +105,14 @@ export default async function CommunityPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <section className="border-b border-line bg-white">
+      <section className="forum-mast">
         <div className="container-content flex flex-wrap items-end justify-between gap-4 py-6">
           <div>
-            <h1 className="font-serif text-3xl font-bold text-navy">{t('title')}</h1>
-            <p className="mt-1 text-sm text-muted">{t('sub')}</p>
+            <h1 className="font-serif text-3xl font-bold [overflow-wrap:anywhere]">
+              <span aria-hidden="true" className="march-flags" />
+              {t('title')}
+            </h1>
+            <p className="mt-2 text-sm [overflow-wrap:anywhere]">{t('sub')}</p>
           </div>
           <div className="flex w-full items-center gap-2 sm:w-auto">
             <form
@@ -125,7 +128,7 @@ export default async function CommunityPage({ params, searchParams }: Props) {
                 type="search"
                 aria-label={t('searchPlaceholder')}
                 placeholder={t('searchPlaceholder')}
-                className="h-11 w-full rounded-[3px] border border-line bg-card pl-9 pr-3 text-sm"
+                className="h-11 w-full rounded-[3px] border border-line bg-card pl-9 pr-3 text-sm text-ink"
               />
             </form>
             {overview.writeEnabled && (
@@ -144,7 +147,7 @@ export default async function CommunityPage({ params, searchParams }: Props) {
 
       <nav
         aria-label={t('filters')}
-        className="sticky top-16 z-20 border-b border-line bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85"
+        className="forum-tabs sticky top-[4.625rem] z-20 border-b border-line bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85"
       >
         <div className="container-content flex items-center gap-2 overflow-x-auto py-3">
           {(['recommended', 'latest'] as const).map((x) => (
@@ -178,7 +181,7 @@ export default async function CommunityPage({ params, searchParams }: Props) {
         </div>
       </nav>
 
-      <div className="container-content py-8">
+      <div className="container-content py-8 [--focus-inset:9.5rem]">
         {/* 手机上内容优先：赛季时钟只留一行，平板以上显示完整时钟 */}
         <div className="md:hidden">
           <SeasonClock overview={overview} today={beijingToday()} variant="line" />

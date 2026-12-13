@@ -10,6 +10,16 @@ import { permissionsForRoles } from '../auth/permissions';
 import { activeRoles } from './identity';
 import { EcosystemPolicies, policyMinor } from './policies';
 export type GraphTx = Prisma.TransactionClient;
+export async function creditPrivacy(tx: GraphTx, ids: string[]) {
+  const hidden = ids.length
+    ? await tx.resumePrivacy.findMany({
+        where: { itemKey: { in: ids.map((id) => 'CREDIT:' + id) }, visibility: { not: 'PUBLIC' } },
+        select: { userId: true, itemKey: true },
+      })
+    : [];
+  const keys = new Set(hidden.map((r) => r.userId + ':' + r.itemKey));
+  return (userId: string | null, id: string) => !userId || !keys.has(userId + ':CREDIT:' + id);
+}
 export type GraphKind = 'people' | 'shows' | 'music' | 'orgs';
 export const graphPermission = (kind: GraphKind) =>
   kind === 'orgs' ? 'ecosystem_organizations' : 'ecosystem_graph';

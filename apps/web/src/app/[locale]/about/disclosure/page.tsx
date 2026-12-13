@@ -52,7 +52,12 @@ export default async function DisclosurePage({ params }: Props) {
 
   return (
     <>
-      <PageHeader title={t('disclosuresPage')} en="Disclosures" subtitle={t('disclosuresSub')} />
+      <PageHeader
+        title={t('disclosuresPage')}
+        captionSlot="about_disclosure.disclosures"
+        en="Disclosures"
+        subtitle={t('disclosuresSub')}
+      />
       <div className="container-content py-10 md:py-14">
         {items.length ? (
           <ul className="max-w-3xl space-y-4">

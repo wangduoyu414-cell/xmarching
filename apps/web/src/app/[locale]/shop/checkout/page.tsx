@@ -21,7 +21,7 @@ export default async function CheckoutPage({ params }: Props) {
   const t = await getTranslations('shop');
   return (
     <>
-      <PageHeader title={t('checkoutTitle')} en="Checkout" />
+      <PageHeader title={t('checkoutTitle')} captionSlot="shop_checkout.checkout" en="Checkout" />
       <div className="container-content py-10 md:py-14">
         <Suspense fallback={<Loading />}>
           <Checkout />

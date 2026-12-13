@@ -3,6 +3,11 @@ type Can = (permission: string) => boolean;
 export const dailyAboutEditor = '/pages/ABOUT_INTRO?from=daily';
 export const dailyAboutTab = '/content/daily?tab=page';
 
+export function dailyTab(items: { key: string }[], requested: string | null, remembered: string) {
+  const key = requested || remembered;
+  return items.find((item) => item.key === key)?.key ?? items[0]?.key;
+}
+
 export function canOpenDailyAbout(can: Can) {
   return (
     can('editor:access') &&

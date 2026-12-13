@@ -41,10 +41,20 @@ export class Previews {
     private readonly publicEvents: PublicEvents,
     private readonly review: PublicReview,
   ) {}
-  async issue(type: PreviewType, id: string, principal: Principal) {
+  async issue(
+    type: PreviewType,
+    id: string,
+    principal: Principal,
+    expected: Partial<EventPreviewVersion> = {},
+  ) {
     const permissions = (await this.admins.me(principal.id)).permissions;
     if (!permissions.includes((type === 'base' ? 'about' : type) + ':read'))
       throw new BizException('FORBIDDEN');
+    if (
+      type !== 'event' &&
+      (expected.eventVersion !== undefined || expected.draftVersion !== undefined)
+    )
+      throw new BizException('VALIDATION_FAILED');
     const row =
       type === 'article'
         ? await this.articles.adminDetail(id)
@@ -53,7 +63,7 @@ export class Previews {
           : type === 'product'
             ? await this.products.detail(id)
             : type === 'event'
-              ? await this.events.previewVersion(id)
+              ? await this.events.previewVersion(id, expected)
               : await this.catalog.detail(
                   type === 'base'
                     ? 'BASE'
@@ -91,7 +101,11 @@ export class Previews {
       if (payload.type !== type || payload.id !== id || !Number.isFinite(payload.exp))
         throw new Error('Invalid preview scope');
       event = payload.event;
-      if (type === 'event' && !event) throw new Error('Missing event preview version');
+      if (
+        type === 'event' &&
+        (!Number.isInteger(event?.eventVersion) || !Number.isInteger(event?.draftVersion))
+      )
+        throw new Error('Missing event preview version');
     } catch {
       throw new BizException('UNAUTHENTICATED');
     }

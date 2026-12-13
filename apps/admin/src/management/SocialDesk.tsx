@@ -299,16 +299,20 @@ export function SocialDesk() {
                   'Discard this draft and load the latest settings?',
                 ])}
                 onConfirm={async () => {
+                  if (locked) return;
+                  setSaving(true);
                   try {
                     const fresh = await read();
                     cache.setQueryData(['desk', 'settings', 'site.social'], fresh);
                     begin(fresh.value as Item[], fresh.version, fresh.imageUrls);
                   } catch (e) {
                     setError((e as Error).message);
+                  } finally {
+                    setSaving(false);
                   }
                 }}
               >
-                <Button>{pick(['加载最新设置', 'Load latest settings'])}</Button>
+                <Button disabled={locked}>{pick(['加载最新设置', 'Load latest settings'])}</Button>
               </Popconfirm>
             )}
             {row && (
@@ -318,9 +322,9 @@ export function SocialDesk() {
                 <Form
                   component="div"
                   layout="vertical"
-                  disabled={saving}
+                  disabled={locked}
                   className="desk-social-form"
-                  key={row.id}
+                  key={`${row.id}:${version}:${locale}`}
                 >
                   <div className="desk-social-summary desk-social-preview">{summary(row)}</div>
                   <div className="desk-social-fields">
@@ -378,6 +382,7 @@ export function SocialDesk() {
                     >
                       <FileInput
                         name="iconFileId"
+                        scope="site.social"
                         value={row.icon}
                         onChange={(v) => update({ icon: (v as ImageValue | null) ?? undefined })}
                       />
@@ -391,6 +396,7 @@ export function SocialDesk() {
                     >
                       <FileInput
                         name="qrFileId"
+                        scope="site.social"
                         value={row.qr}
                         onChange={(v) => update({ qr: (v as ImageValue | null) ?? undefined })}
                       />

@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest';
-import { loginHref, loginReturnPath } from './session';
+import { QueryClient } from '@tanstack/react-query';
+import { expect, it, vi } from 'vitest';
+import { loginHref, loginReturnPath, watchSession } from './session';
 import { teachingScope, teachingTarget } from './teach';
 
 it('顶栏登录保留绑定所需的孩子和一次性码，忽略无关查询', () => {
@@ -13,6 +14,92 @@ it('顶栏登录保留绑定所需的孩子和一次性码，忽略无关查询'
 
 const teamId = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
 const liveId = '01ARZ3NDEKTSV4RRFFQ69G5FAW';
+
+it('同账号保留播放，隐藏标签切号立即锁定，前台核实换号或明确退出才撤回私有状态', () => {
+  const client = new QueryClient();
+  const win = new EventTarget();
+  const doc = Object.assign(new EventTarget(), { visibilityState: 'hidden' });
+  const local = new Map([
+    ['xm_signed_in', '1'],
+    ['xm_session_revision', 'a'],
+  ]);
+  vi.stubGlobal('localStorage', { getItem: (key: string) => local.get(key) });
+  vi.stubGlobal('window', win);
+  vi.stubGlobal('document', doc);
+  const check = vi.spyOn(client, 'fetchQuery').mockResolvedValue(null);
+  const reset = vi.fn();
+  const hold = vi.fn();
+  const me = ['me'];
+  client.setQueryData(me, { id: 'a' });
+  const stop = watchSession(client, reset, hold);
+  try {
+    client.setQueryData(['lesson-play'], 'token');
+    client.setQueryData(me, { id: 'a' });
+    expect(client.getQueryData(['lesson-play'])).toBe('token');
+    local.set('xm_session_revision', 'b');
+    win.dispatchEvent(Object.assign(new Event('storage'), { key: 'xm_session_revision' }));
+    expect(hold).toHaveBeenLastCalledWith('checking');
+    expect(reset).not.toHaveBeenCalled();
+    expect(check).not.toHaveBeenCalled();
+    doc.visibilityState = 'visible';
+    doc.dispatchEvent(new Event('visibilitychange'));
+    expect(check).toHaveBeenCalledWith(expect.objectContaining({ queryKey: me }));
+    client.setQueryData(me, { id: 'b' });
+    expect(reset).toHaveBeenCalledOnce();
+    expect(hold).toHaveBeenLastCalledWith(null);
+    expect(client.getQueryData(['lesson-play'])).toBeUndefined();
+    client.setQueryData(['resume', 'b'], 'private');
+    client.setQueryData(me, { id: 'c' });
+    expect(client.getQueryData(['resume', 'b'])).toBeUndefined();
+    local.clear();
+    win.dispatchEvent(Object.assign(new Event('storage'), { key: null }));
+    expect(client.getQueryData(me)).toBeNull();
+  } finally {
+    stop();
+    client.clear();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('前台核验网络异常时锁定页面但保留编辑器与令牌，同账号恢复或明确退出', async () => {
+  const client = new QueryClient();
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('document', new EventTarget());
+  const owner = { id: 'teacher' };
+  const me = ['me'];
+  client.setQueryData(me, owner);
+  client.setQueryData(['lesson-play'], 'keep');
+  const hold = vi.fn();
+  const reset = vi.fn();
+  const stop = watchSession(client, reset, hold);
+  const fail = () =>
+    client.fetchQuery({
+      queryKey: me,
+      retry: false,
+      queryFn: async () => {
+        throw new Error('network');
+      },
+    });
+  try {
+    await expect(fail()).rejects.toThrow('network');
+    expect(hold).toHaveBeenLastCalledWith('failed');
+    expect(client.getQueryData(me)).toEqual(owner);
+    expect(reset).not.toHaveBeenCalled();
+    client.setQueryData(me, owner);
+    expect(hold).toHaveBeenLastCalledWith(null);
+    expect(reset).not.toHaveBeenCalled();
+    expect(client.getQueryData(['lesson-play'])).toBe('keep');
+    await expect(fail()).rejects.toThrow('network');
+    client.setQueryData(me, null);
+    expect(reset).toHaveBeenCalledOnce();
+    expect(client.getQueryData(['lesson-play'])).toBeUndefined();
+    expect(hold).toHaveBeenLastCalledWith(null);
+  } finally {
+    stop();
+    client.clear();
+    vi.unstubAllGlobals();
+  }
+});
 
 it('个人中心登录后仅返回受支持的任务来源与订单编号', () => {
   const query = new URLSearchParams(`from=web-me&order=${teamId}&token=secret`);

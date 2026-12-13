@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { awaitingMyReply, type HandoffTask } from './handoffs';
-import { closingSoon, latestCard, orgTarget, PERFORMER_TYPES, performerPicks } from './home-today';
+import {
+  closingSoon,
+  latestCard,
+  orgTarget,
+  PERFORMER_TYPES,
+  performerPicks,
+  readyCoursesFirst,
+} from './home-today';
+
+it('先从推荐范围内挑已有课时的课程，再补准备中的课程，不影响原目录', () => {
+  const catalog = [1, 0, 0, 0, 3, 5].map((lessonCount, id) => ({ lessonCount, id }));
+  const picks = readyCoursesFirst(catalog.filter((row) => row.id !== 5)).slice(0, 4);
+  expect(picks.map((row) => row.id)).toEqual([0, 4, 1, 2]);
+  expect(catalog.map((row) => row.id)).toEqual([0, 1, 2, 3, 4, 5]);
+});
 
 const NOW = Date.parse('2026-12-11T04:00:00Z');
 const at = (days: number) => new Date(NOW + days * 86_400_000).toISOString();

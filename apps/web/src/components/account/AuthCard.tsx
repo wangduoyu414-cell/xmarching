@@ -34,7 +34,7 @@ export function AuthCard({
             aria-hidden="true"
             className="hidden flex-col justify-between bg-navy p-8 text-teng lg:flex"
           >
-            <Logo tone="light" className="h-9 self-start" />
+            <Logo position="account" tone="light" className="h-9 self-start" />
             <DrillX animated className="my-auto aspect-square w-full max-w-64 self-center" />
           </div>
         )}
@@ -44,7 +44,7 @@ export function AuthCard({
               className={clsx('flex items-center justify-center gap-3', formation && 'lg:hidden')}
             >
               {formation && <DrillX animated className="size-10 text-navy" />}
-              <Logo />
+              <Logo position="accountMobile" />
             </div>
             <h1 className="mt-4 text-2xl font-bold text-navy">{title}</h1>
             {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}

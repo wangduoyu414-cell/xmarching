@@ -1,3 +1,5 @@
+import { EditorialActions } from '../content/EditorialActions';
+import { focusEditorialError } from '../content/editorial-errors';
 import { EditorVersionNotice } from '../content/EditorVersionNotice';
 import { useEditorSnapshot } from '../content/useEditorSnapshot';
 import { navigationOwner } from '../navigation-memory';
@@ -119,6 +121,7 @@ function PageEditPageWorkspace() {
     if (!page) return;
     const marker = `${page.key}:${page.version}`;
     if (loaded.current === marker) return;
+    if (loaded.current) form.resetFields();
     loaded.current = marker;
     form.setFieldsValue({
       title: page.title,
@@ -156,6 +159,7 @@ function PageEditPageWorkspace() {
     const { data } = await pageQuery.refetch({ throwOnError: true });
     if (!data) return;
     acceptSnapshot(data);
+    form.resetFields();
     form.setFieldsValue({
       title: data.title,
       content: data.content,
@@ -175,7 +179,7 @@ function PageEditPageWorkspace() {
       });
       return;
     }
-    handleError(error, form);
+    if (!focusEditorialError(form, error, locales, setActiveLocale)) handleError(error);
   };
 
   const save = async (): Promise<ContentPage | null> => {
@@ -183,9 +187,7 @@ function PageEditPageWorkspace() {
     try {
       await form.validateFields();
     } catch (failure) {
-      const first = (failure as { errorFields?: { name: (string | number)[] }[] }).errorFields?.[0];
-      const code = first && locales.find((item) => first.name.includes(item.code))?.code;
-      if (code) setActiveLocale(code);
+      focusEditorialError(form, failure, locales, setActiveLocale);
       message.error(t('content.fixErrors'));
       return null;
     }
@@ -375,6 +377,13 @@ function PageEditPageWorkspace() {
                 <Button block disabled={busy} onClick={() => void preview()}>
                   {t('common.preview')}
                 </Button>
+                <EditorialActions
+                  kind="page"
+                  id={key}
+                  version={page.version}
+                  disabled={dirty || busy}
+                  onChanged={() => Promise.all([reloadLatest(), versions.refetch()])}
+                />
                 {canPublish && (
                   <Button type="primary" block disabled={busy} onClick={() => void startPublish()}>
                     {t('pages.publish')}
@@ -452,7 +461,7 @@ function PageEditPageWorkspace() {
             <Typography.Paragraph type="secondary">{t('pages.publishHint')}</Typography.Paragraph>
             <TranslationReadiness kind="PAGE" record={publishSnapshot ?? page} publication />
             <Form.Item name="changeNote" label={t('pages.changeNote')}>
-              <Input.TextArea autoSize={{ minRows: 2 }} maxLength={500} showCount />
+              <Input.TextArea autoSize={{ minRows: 2 }} maxLength={200} showCount />
             </Form.Item>
             {requiresConsent && can('page:publish') && (
               <Form.Item

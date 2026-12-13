@@ -41,7 +41,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const t = await getTranslations({ locale, namespace: 'pages' });
   return {
     title: t('search'),
-    ...shareCard(t('search'), t('searchSub')),
+    ...(await shareCard(locale, t('search'), t('searchSub'))),
     description: t('searchSub'),
     alternates: { languages: alternateLanguages('/search') },
     ...(one(q) ? { robots: { index: false } } : {}),

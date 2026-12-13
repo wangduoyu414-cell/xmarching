@@ -131,6 +131,8 @@ export function parseTimeline(input: unknown): Required<Pick<TimelineData, 'bpm'
     return raw as unknown as TimelineSegment;
   });
   if (previous > MAX_BEATS) throw new TimelineFormatError('时间轴太长');
+  // 口令结束后仍可能有队形行进。补齐到最后一个关键点，留空 id 避免误匹配作业段落。
+  if (lastSet > previous) segments.push({ from: previous, to: lastSet, type: 'exercise' });
   return { bpm, segments };
 }
 
@@ -482,6 +484,52 @@ export function samplePerformerAt(
   }
   const [x, z] = last.pos;
   return { x, z, moving: false, heading: 0, activeClip };
+}
+
+export type SeatPoint = { x: number; z: number; set?: string };
+export type SeatStep = {
+  count: number;
+  start: SeatPoint | null;
+  end: SeatPoint | null;
+  distance: number | null;
+};
+
+/**
+ * 第 n 拍从 n−1 走到 n。只在相邻的两个有效关键点之间插值，不能沿用
+ * 预览采样器在点位缺失时的跨段插值或首尾延伸。席位切换时重新建一次。
+ */
+export function createSeatTrack({ sets, totalBeats }: TimelineV1, performer: TimelinePerformer) {
+  const valid =
+    new Set(sets.map((s) => s.id)).size === sets.length &&
+    sets.every((s, i) => i === 0 || s.count > sets[i - 1].count);
+  const known = (set: TimelineSet) => {
+    const pos = performer.positions[set.id];
+    return (
+      Object.hasOwn(performer.positions, set.id) &&
+      Number.isFinite(pos?.[0]) &&
+      Number.isFinite(pos?.[1])
+    );
+  };
+  const pointAt = (count: number): SeatPoint | null => {
+    if (!valid || !Number.isInteger(count) || count < 0 || count > totalBeats) return null;
+    const i = sets.findIndex((s) => s.count >= count);
+    const right = sets[i];
+    if (!right || right.count > totalBeats || !known(right)) return null;
+    if (right.count === count) {
+      const [x, z] = performer.positions[right.id];
+      return { x, z, set: right.id };
+    }
+    const left = sets[i - 1];
+    if (!left || !known(left)) return null;
+    const { x, z } = samplePerformerAt(performer, [left, right], count);
+    return { x, z };
+  };
+  return (count: number): SeatStep => {
+    const start = pointAt(Math.max(0, count - 1));
+    const end = pointAt(count);
+    const distance = start && end ? Math.hypot(end.x - start.x, end.z - start.z) : null;
+    return { count, start, end, distance };
+  };
 }
 
 /** 按当前拍号读取旁白文本 */

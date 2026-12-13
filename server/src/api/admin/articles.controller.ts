@@ -1,4 +1,11 @@
 import {
+  ArticleVersionDto,
+  EditorialLocaleDto,
+  EditorialReviewDto,
+  EditorialStateDto,
+  EditorialVersionDto,
+} from '../../domain/content/editorial.dto';
+import {
   Body,
   Controller,
   Delete,
@@ -103,6 +110,49 @@ export class AdminArticlesController {
     @Req() req: HttpRequest,
   ) {
     return this.articles.applyDraft(id, input, req.principal!, auditActor(req));
+  }
+
+  @Get(':id/editorial')
+  @RequirePermissions('article:read')
+  @ApiDataResponse(EditorialStateDto)
+  editorial(@Param('id') id: string) {
+    return this.articles.editorial(id);
+  }
+  @Post(':id/editorial/review')
+  @HttpCode(200)
+  @RequirePermissions('article:publish')
+  @ApiDataResponse(EditorialStateDto)
+  review(@Param('id') id: string, @Body() input: EditorialReviewDto, @Req() req: HttpRequest) {
+    return this.articles.review(id, input, req.principal!, auditActor(req));
+  }
+  @Post(':id/editorial/publish')
+  @HttpCode(200)
+  @RequirePermissions('article:publish')
+  @ApiDataResponse(AdminArticleDto)
+  publishLocale(
+    @Param('id') id: string,
+    @Body() input: EditorialLocaleDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.articles.publishLocale(id, input, req.principal!, auditActor(req));
+  }
+  @Get(':id/versions')
+  @RequirePermissions('article:read')
+  @ApiDataResponse(ArticleVersionDto, { array: true })
+  versions(@Param('id') id: string) {
+    return this.articles.versions(id);
+  }
+  @Post(':id/versions/:versionId/restore')
+  @HttpCode(200)
+  @RequireAnyPermissions('article:write', 'article:content')
+  @ApiDataResponse(AdminArticleDto)
+  restoreVersion(
+    @Param('id') id: string,
+    @Param('versionId') versionId: string,
+    @Body() input: EditorialVersionDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.articles.restoreVersion(id, versionId, input, req.principal!, auditActor(req));
   }
   @Post(':id/publish')
   @HttpCode(200)

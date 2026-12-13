@@ -8,7 +8,12 @@ import { resolveText } from '../../common/i18n';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult, parseSort } from '../../common/pagination';
 import { ContentPresentation, availableLocales, localizedInfo } from '../content/presentation';
-import { PublicTeamsQueryDto, PublicWorksQueryDto, StoredVideo } from './review.dto';
+import {
+  PublicShowRefDto,
+  PublicTeamsQueryDto,
+  PublicWorksQueryDto,
+  StoredVideo,
+} from './review.dto';
 import { activeRoles } from '../ecosystem/identity';
 export const campaignPhase = (row: { startAt: Date; endAt: Date }, now = new Date()) =>
   now < row.startAt ? 'NOT_STARTED' : now < row.endAt ? 'ONGOING' : 'ENDED';
@@ -21,6 +26,7 @@ export const publishedWork = (): Prisma.WorkWhereInput => ({
   deletedAt: null,
   publishedAt: { lte: new Date() },
 });
+type ShowLink = Pick<Work, 'id' | 'teamId' | 'seasonId' | 'showId' | 'eventId'>;
 @Injectable()
 export class PublicReview {
   constructor(
@@ -29,13 +35,72 @@ export class PublicReview {
     private readonly providers: Providers,
     private readonly env: Env,
   ) {}
-  async teamRef(row: Team, lang: string, locales: Locale[]) {
+  /** A grant is scoped to an event and team, even when a show appears at several events. */
+  async showRefs(
+    rows: ShowLink[],
+    lang: string,
+    locales: Locale[],
+    publication?: Awaited<ReturnType<typeof resultPublication>>,
+  ) {
+    const refs = new Map<string, PublicShowRefDto>();
+    const db = this.db.client;
+    const candidates = rows.filter((r) => r.showId && r.teamId && r.seasonId);
+    if (
+      !candidates.length ||
+      !(await db.featureFlag.findUnique({ where: { key: 'graph' } }))?.enabled
+    )
+      return refs;
+    const eventIds = [...new Set(candidates.flatMap((r) => (r.eventId ? [r.eventId] : [])))];
+    const mode =
+      publication ?? (eventIds.length ? await resultPublication(db, eventIds) : undefined);
+    const links = candidates.filter((r) => !r.eventId || mode?.(r.eventId, r.teamId!) === null);
+    if (!links.length) return refs;
+    const published = { status: 'PUBLISHED' as const, deletedAt: null, mergedIntoId: null };
+    const [shows, teams, seasons] = await Promise.all([
+      db.show.findMany({
+        where: { ...published, id: { in: [...new Set(links.map((r) => r.showId!))] } },
+        select: { id: true, title: true, teamId: true, seasonId: true, coverFileId: true },
+      }),
+      db.team.findMany({
+        where: { ...published, id: { in: [...new Set(links.map((r) => r.teamId!))] } },
+        select: { id: true },
+      }),
+      db.season.findMany({
+        where: {
+          status: 'PUBLISHED',
+          deletedAt: null,
+          id: { in: [...new Set(links.map((r) => r.seasonId))] },
+        },
+        select: { id: true },
+      }),
+    ]);
+    const teamIds = new Set(teams.map((t) => t.id));
+    const seasonIds = new Set(seasons.map((s) => s.id));
+    const visible = shows.filter((s) => teamIds.has(s.teamId) && seasonIds.has(s.seasonId));
+    const byId = new Map(visible.map((s) => [s.id, s]));
+    const covers = await this.presentation.images(
+      visible.flatMap((s) => (s.coverFileId ? [s.coverFileId] : [])),
+      lang,
+      locales,
+    );
+    for (const link of links) {
+      const show = byId.get(link.showId!);
+      if (!show || show.teamId !== link.teamId || show.seasonId !== link.seasonId) continue;
+      refs.set(link.id, {
+        id: show.id,
+        title: resolveText(show.title, lang, locales).value,
+        cover: (show.coverFileId && covers.get(show.coverFileId)) || null,
+      });
+    }
+    return refs;
+  }
+  async teamRef(row: Team, lang: string, locales: Locale[], nameOnly = false) {
     return {
-      publicProfile: row.status === 'PUBLISHED',
+      publicProfile: !nameOnly && row.status === 'PUBLISHED',
       id: row.id,
       slug: row.slug,
       name: resolveText(row.name, lang, locales).value,
-      logo: await this.presentation.image(row.logoFileId, lang, locales),
+      logo: nameOnly ? null : await this.presentation.image(row.logoFileId, lang, locales),
       countryCode: row.country,
     };
   }
@@ -134,16 +199,27 @@ export class PublicReview {
       this.db.client,
       events.map((e) => e.id),
     );
+    const eventById = new Map(events.map((e) => [e.id, e]));
+    const shows = await this.showRefs(
+      results.flatMap((r) => {
+        const event = eventById.get(r.eventId);
+        return event ? [{ ...r, seasonId: event.seasonId }] : [];
+      }),
+      lang,
+      locales,
+      publication,
+    );
     const resultViews = results
-      .filter((r) => publication(r.eventId, r.teamId) !== 'NONE')
+      .filter((r) => publication(r.eventId, r.teamId) === null)
       .flatMap((r) => {
-        const e = events.find((e) => e.id === r.eventId);
+        const e = eventById.get(r.eventId);
         if (!e) return [];
         const division = (e.divisions as { code: string; name: unknown }[]).find(
           (d) => d.code === r.divisionCode,
         );
         return [
           {
+            ...(shows.has(r.id) ? { show: shows.get(r.id) } : {}),
             event: {
               id: e.id,
               slug: e.slug,
@@ -168,13 +244,17 @@ export class PublicReview {
       foundedYear: row.foundedYear,
       website: row.website,
       socials: row.socials,
-      works: await Promise.all(works.map((w) => this.workCard(w, lang, locales))),
+      works: await this.workCards(works, lang, locales),
       results: resultViews,
       votes,
       availableLocales: availableLocales(row.name),
     };
   }
-  async workCard(row: Work, lang: string, locales: Locale[]) {
+  async workCards(rows: Work[], lang: string, locales: Locale[]) {
+    const shows = await this.showRefs(rows, lang, locales);
+    return Promise.all(rows.map((row) => this.workCard(row, lang, locales, shows.get(row.id))));
+  }
+  async workCard(row: Work, lang: string, locales: Locale[], show?: PublicShowRefDto) {
     const [team, event, season, image] = await Promise.all([
       row.teamId
         ? this.db.client.team.findFirst({
@@ -191,6 +271,7 @@ export class PublicReview {
     ]);
     const video = row.video as unknown as StoredVideo;
     return {
+      ...(show && (!row.eventId || event?.seasonId === season.id) ? { show } : {}),
       id: row.id,
       title: resolveText(row.title, lang, locales).value,
       cover:
@@ -256,19 +337,45 @@ export class PublicReview {
       this.db.client.work.count({ where }),
       this.db.client.locale.findMany(),
     ]);
-    return pageResult(
-      await Promise.all(rows.map((r) => this.workCard(r, lang, locales))),
-      total,
-      q,
-    );
+    return pageResult(await this.workCards(rows, lang, locales), total, q);
+  }
+  async showWorks(
+    ids: string[],
+    show: { id: string; teamId: string; seasonId: string },
+    lang: string,
+    locales: Locale[],
+  ) {
+    if (!ids.length) return [];
+    const rows = await this.db.client.work.findMany({
+      where: {
+        ...publishedWork(),
+        id: { in: ids },
+        showId: show.id,
+        teamId: show.teamId,
+        seasonId: show.seasonId,
+      },
+      orderBy: [{ sort: 'asc' }, { publishedAt: 'desc' }, { id: 'asc' }],
+    });
+    // The parent show has already checked the event grants for this set of works.
+    return Promise.all(rows.map((row) => this.workDetail(row, lang, locales)));
   }
   async work(id: string, lang: string, userId?: string, preview = false) {
     const row = await this.db.client.work.findFirst({
       where: { id, ...(preview ? { deletedAt: null } : publishedWork()) },
     });
     if (!row) throw new BizException('NOT_FOUND');
-    const [locales, like, favorite, items] = await Promise.all([
-      this.db.client.locale.findMany(),
+    const locales = await this.db.client.locale.findMany();
+    const shows = await this.showRefs([row], lang, locales);
+    return this.workDetail(row, lang, locales, userId, shows.get(row.id));
+  }
+  private async workDetail(
+    row: Work,
+    lang: string,
+    locales: Locale[],
+    userId?: string,
+    show?: PublicShowRefDto,
+  ) {
+    const [like, favorite, items] = await Promise.all([
       userId
         ? this.db.client.workLike.findUnique({
             where: { userId_workId: { userId, workId: row.id } },
@@ -286,7 +393,7 @@ export class PublicReview {
       }),
       video = row.video as unknown as StoredVideo;
     return {
-      ...(await this.workCard(row, lang, locales)),
+      ...(await this.workCard(row, lang, locales, show)),
       description: resolveText(row.description, lang, locales).value,
       play:
         video.status === 'READY' && video.provider === this.env.get('VOD_PROVIDER')

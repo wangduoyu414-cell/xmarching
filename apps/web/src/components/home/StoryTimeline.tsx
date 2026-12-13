@@ -1,3 +1,4 @@
+import { websiteReader } from '@/i18n/website-reader';
 import { ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
@@ -51,11 +52,15 @@ function Circle() {
  */
 export function StoryTimeline({ more = true }: { more?: boolean }) {
   const t = useTranslations('home');
+  const about = useTranslations('about');
+  const years = websiteReader(more ? t : about);
+  const story = (key: Parameters<typeof t>[0]) => (more ? t(key) : years.text(key, t(key)));
   return (
     <section className="py-14 md:py-20">
       <Reveal className="container-content">
         <SectionTitle
-          title={t('storyTitle')}
+          title={story('storyTitle')}
+          captionSlot={more ? 'home.our_story' : 'about.our_story'}
           en="Our Story"
           action={
             more && (
@@ -69,24 +74,26 @@ export function StoryTimeline({ more = true }: { more?: boolean }) {
         <ol className="relative grid gap-8 border-l-2 border-dashed border-navy/30 pl-6 md:grid-cols-5 md:gap-6 md:border-l-0 md:border-t-2 md:pl-0 md:pt-8">
           {NODES.map(({ key, label }) => (
             <li key={key} className="relative">
-              <span
-                aria-hidden="true"
-                className="absolute -left-[26px] top-1 flex h-7 items-start md:-top-[60px] md:left-0"
-              >
-                <span className="h-7 w-0.5 bg-navy" />
-                <span className="h-3.5 w-5 animate-[pennant-wave_2.4s_ease-in-out_infinite] bg-accent [clip-path:polygon(0_0,100%_50%,0_100%)]" />
-              </span>
+              <Reveal className="group/year absolute -left-[26px] top-1 h-7 md:-top-[60px] md:left-0">
+                <span aria-hidden="true" className="flex h-7 items-start border-l-2 border-navy">
+                  <span className="h-3.5 w-5 origin-left bg-accent [clip-path:polygon(0_0,100%_50%,0_100%)] motion-safe:group-data-[in]/year:animate-[pennant-wave_1s_ease-in-out_1]" />
+                </span>
+              </Reveal>
               <div className="flex h-10 items-end">
                 {label ? (
-                  <span className="font-num text-3xl leading-none text-brass">{label}</span>
+                  <span className="font-num text-3xl leading-none text-brass">
+                    {years.text('story.' + key + '.year', label)}
+                  </span>
                 ) : (
                   <Circle />
                 )}
               </div>
               <h3 className="mt-3 font-serif text-lg font-bold leading-snug text-navy">
-                {t(`story.${key}.title`)}
+                {story(`story.${key}.title`)}
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{t(`story.${key}.text`)}</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                {story(`story.${key}.text`)}
+              </p>
             </li>
           ))}
         </ol>

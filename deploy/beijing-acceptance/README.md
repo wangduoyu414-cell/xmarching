@@ -83,6 +83,8 @@ curl -fsS -o /dev/null http://127.0.0.1:18314/learn
 
 在专用本机 MySQL 中创建新库，授予仅限该库的权限。已建库时先核对用途与已有内容。
 
+沿用旧版本机展示数据时，可在仓库根目录执行 `node deploy/beijing-acceptance/patch-local-showcase.mjs` 预览差异。脚本使用已构建的服务端和 `.local/qa/qa.env` 中的本机测试连接，只访问 `127.0.0.1:43307/xmarching_showcase`。确认后在命令末尾追加 `--apply`。仅修正仍匹配旧示例值的文案和关联，保留自编内容、原始文件、账号和赛程。
+
 ```sql
 CREATE DATABASE xmarching_showcase CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 ```
@@ -92,6 +94,7 @@ CREATE DATABASE xmarching_showcase CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai
 - `DATABASE_URL` 指向本机展示库。使用专用 Redis 和搜索服务，公私桶分开并预先建好。`NODE_ENV=development`，`SEED_DEMO=false`、`SEED_PUBLIC_CONTENT=false`，`STORAGE_PROVIDER=MOCK`、`VOD_PROVIDER=MOCK`，存储地址指向本机。
 - `SHOWCASE_ADMIN_PASSWORD` 与 `SHOWCASE_MEMBER_PASSWORD` 需在启动进程前注入，至少 16 位、非弱口令且互不相同，另设基础种子的 `ADMIN_BOOTSTRAP_PASSWORD`。不要在命令行明文传递。已有后台管理员默认保留口令，仅明确重置时使用 `--reset-admin-password`，首次登录按提示改密。展示脚本即使保留原密码也会给固定后台账号补授 SUPER_ADMIN。该账号不得交给甲方或用于最小权限验收。
 - `VIDEO_DIR` 指向获准展示的 MP4 目录。文件命名见[导入脚本](populate-showcase.mjs)，重点核对 V08、V11、V15 和 V17。**V15 会生成公开副本，禁止使用真实学生作业。** 准备 FFmpeg 和 ffprobe，缺少文件时对应视频可能不可播放。
+- 单独补图或换片时只更新对应记录，先备份并核对目标版本。不要重跑整库展示脚本。该脚本会初始化其他演示数据及角色，不能用于现有站点的日常更新。
 
 从仓库根目录执行。导入会更新展示用户、内容、功能开关和模拟存储桶策略。已有受控桶策略时核对公开路径后可传 `--keep-bucket-policy`。不得把本机命令直接用于远程库，验收站样本导入另行核准目标、备份和影响范围。
 

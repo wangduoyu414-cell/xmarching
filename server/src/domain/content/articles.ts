@@ -1,3 +1,17 @@
+import { rememberArticle, readSnapshot } from './article-versions';
+import {
+  articleLocation,
+  checkLanguage,
+  clearDecisions,
+  editorialState,
+  invalidField,
+  localizedArticle,
+  mergeLanguage,
+  recordDecision,
+  requireBulkApproval,
+  requireVersion,
+} from './editorial';
+import { EditorialVersionDto, EditorialReviewDto, EditorialLocaleDto } from './editorial.dto';
 import {
   assertEditorFields,
   assertArticleEditable,
@@ -115,6 +129,7 @@ export class Articles implements OnApplicationBootstrap {
     const row = await assertDraftArticle(
       this.db.client,
       await this.db.client.article.findUnique({ where: { id } }),
+      true,
     );
     return this.draftView(row);
   }
@@ -124,7 +139,11 @@ export class Articles implements OnApplicationBootstrap {
     const row = await this.db.client.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
-        const old = await assertDraftArticle(tx, await tx.article.findUnique({ where: { id } }));
+        const old = await assertDraftArticle(
+          tx,
+          await tx.article.findUnique({ where: { id } }),
+          p.permissions.includes('article:write'),
+        );
         const prior = assertDraftVersions(old, input);
         const fields = normalizeDraftFields(input.fields, await tx.locale.findMany(), this.rich);
         await validateDraftFiles(
@@ -138,6 +157,7 @@ export class Articles implements OnApplicationBootstrap {
         const editorialDraft = {
           baseVersion: old.version,
           draftVersion: prior.draftVersion + 1,
+          ...(prior.location ? { location: prior.location } : {}),
           fields,
         };
         const saved = await tx.article.update({
@@ -147,6 +167,7 @@ export class Articles implements OnApplicationBootstrap {
             updatedAt: old.updatedAt,
           },
         });
+        await rememberArticle(tx, old, saved, 'draft.save', actor.adminId);
         await this.audit.write(
           {
             ...actor,
@@ -172,7 +193,11 @@ export class Articles implements OnApplicationBootstrap {
     const row = await this.db.client.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
-        const old = await assertDraftArticle(tx, await tx.article.findUnique({ where: { id } }));
+        const old = await assertDraftArticle(
+          tx,
+          await tx.article.findUnique({ where: { id } }),
+          p.permissions.includes('article:write'),
+        );
         const prior = assertDraftVersions(old, input, true);
         const saved = await tx.article.update({
           where: { id },
@@ -185,6 +210,8 @@ export class Articles implements OnApplicationBootstrap {
             updatedAt: old.updatedAt,
           },
         });
+        await clearDecisions(tx, saved);
+        await rememberArticle(tx, old, saved, 'draft.discard', actor.adminId);
         await this.audit.write(
           {
             ...actor,
@@ -206,8 +233,13 @@ export class Articles implements OnApplicationBootstrap {
     const row = await this.db.client.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
-        const old = await assertDraftArticle(tx, await tx.article.findUnique({ where: { id } }));
+        const old = await assertDraftArticle(
+          tx,
+          await tx.article.findUnique({ where: { id } }),
+          p.permissions.includes('article:write'),
+        );
         const draft = assertDraftVersions(old, input);
+        await requireBulkApproval(tx, old);
         if (!draft.fields) throw new BizException('INVALID_STATE_TRANSITION');
         const locales = await tx.locale.findMany();
         const fields = normalizeDraftFields(draft.fields, locales, this.rich);
@@ -219,9 +251,13 @@ export class Articles implements OnApplicationBootstrap {
           this.files,
           this.rich,
         );
+        const activity =
+          draft.location && old.activity
+            ? { ...(old.activity as Prisma.JsonObject), location: draft.location }
+            : old.activity;
         const meta = manualTranslationMeta(
           texts(old),
-          texts({ ...old, ...fields }),
+          texts({ ...old, ...fields, activity }),
           Object.keys(texts(old)),
           old.translationMeta,
           locales,
@@ -230,6 +266,7 @@ export class Articles implements OnApplicationBootstrap {
           where: { id },
           data: {
             ...fields,
+            ...(draft.location && activity ? { activity } : {}),
             seo: fields.seo as unknown as Prisma.InputJsonValue,
             translationMeta: meta as unknown as Prisma.InputJsonValue,
             editorialDraft: {
@@ -241,6 +278,8 @@ export class Articles implements OnApplicationBootstrap {
             updatedBy: actor.adminId,
           },
         });
+        await clearDecisions(tx, saved);
+        await rememberArticle(tx, old, saved, 'draft.apply', actor.adminId);
         await this.audit.write(
           {
             ...actor,
@@ -259,6 +298,220 @@ export class Articles implements OnApplicationBootstrap {
     );
     await this.changed(row);
     await this.translations.wake();
+    return this.adminView(row);
+  }
+  private async lockedArticle(tx: Prisma.TransactionClient, id: string) {
+    await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
+    const row = await tx.article.findUnique({ where: { id } });
+    if (!row || row.deletedAt) throw new BizException('NOT_FOUND');
+    return row;
+  }
+  async versions(id: string) {
+    const row = await this.db.client.article.findUnique({ where: { id } });
+    if (!row || row.deletedAt) throw new BizException('NOT_FOUND');
+    return (
+      await this.db.client.articleVersion.findMany({
+        where: { articleId: id },
+        orderBy: [{ version: 'desc' }, { draftVersion: 'desc' }],
+      })
+    ).map(readSnapshot);
+  }
+  async editorial(id: string) {
+    return this.db.client.$transaction(async (tx) => {
+      const row = await this.lockedArticle(tx, id);
+      return (await editorialState(tx, row)).state;
+    });
+  }
+  async review(id: string, input: EditorialReviewDto, p: Principal, actor: AuditActor) {
+    if (!p.permissions.includes('article:publish')) throw new BizException('FORBIDDEN');
+    return this.db.client.$transaction(
+      async (tx) => {
+        const row = await this.lockedArticle(tx, id);
+        if (row.status === 'PUBLISHED')
+          await assertDraftArticle(tx, row, p.permissions.includes('article:write'));
+        return recordDecision(tx, row, input, actor, this.audit);
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+  }
+  async restoreVersion(
+    id: string,
+    versionId: string,
+    input: EditorialVersionDto,
+    p: Principal,
+    actor: AuditActor,
+  ) {
+    assertEditorFields(p, 'article', {});
+    const row = await this.db.client.$transaction(
+      async (tx) => {
+        const old = await this.lockedArticle(tx, id);
+        requireVersion(old, input);
+        if (old.status === 'SCHEDULED') throw new BizException('INVALID_STATE_TRANSITION');
+        const draft = readArticleDraft(old);
+        if (draft.fields && draft.baseVersion !== old.version)
+          throw new BizException('VERSION_CONFLICT', 409, { reason: 'DISCARD_DRAFT_FIRST' });
+        if (old.status === 'PUBLISHED')
+          await assertDraftArticle(tx, old, p.permissions.includes('article:write'));
+        const target = await tx.articleVersion.findFirst({
+          where: { id: versionId, articleId: id },
+        });
+        if (!target) throw new BizException('NOT_FOUND');
+        const locales = await tx.locale.findMany();
+        const fields = normalizeDraftFields(readSnapshot(target).fields, locales, this.rich);
+        await validateDraftFiles(
+          tx,
+          p,
+          fields,
+          [articleDraftFields(old), fields],
+          this.files,
+          this.rich,
+        );
+        const live = old.status === 'PUBLISHED';
+        const saved = await tx.article.update({
+          where: { id },
+          data: live
+            ? {
+                editorialDraft: {
+                  baseVersion: old.version,
+                  draftVersion: draft.draftVersion + 1,
+                  fields,
+                } as unknown as Prisma.InputJsonValue,
+                updatedAt: old.updatedAt,
+              }
+            : {
+                ...fields,
+                seo: fields.seo as unknown as Prisma.InputJsonValue,
+                translationMeta: manualTranslationMeta(
+                  texts(old),
+                  texts({ ...old, ...fields }),
+                  Object.keys(texts(old)),
+                  old.translationMeta,
+                  locales,
+                ) as unknown as Prisma.InputJsonValue,
+                version: { increment: 1 },
+                updatedBy: actor.adminId,
+              },
+        });
+        await rememberArticle(
+          tx,
+          old,
+          saved,
+          live ? 'draft.restore' : 'restoreVersion',
+          actor.adminId,
+        );
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'article.version.restore',
+            resourceType: 'articles',
+            resourceId: id,
+            after: {
+              source: versionId,
+              version: saved.version,
+              draftVersion: readArticleDraft(saved).draftVersion,
+            },
+          },
+          tx,
+        );
+        return saved;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    return this.adminView(row);
+  }
+  async publishLocale(id: string, input: EditorialLocaleDto, p: Principal, actor: AuditActor) {
+    if (!p.permissions.includes('article:publish')) throw new BizException('FORBIDDEN');
+    const row = await this.db.client.$transaction(
+      async (tx) => {
+        const old = await this.lockedArticle(tx, id);
+        if (old.status === 'PUBLISHED')
+          await assertDraftArticle(tx, old, p.permissions.includes('article:write'));
+        const review = await editorialState(tx, old);
+        const locale = checkLanguage(review, input, true);
+        const draft = readArticleDraft(old);
+        if (old.status !== 'PUBLISHED' && draft.fields) throw new BizException('VERSION_CONFLICT');
+        const fields = localizedArticle(review.live, review.state.fields, locale);
+        const normalized = normalizeDraftFields(fields, review.locales, this.rich);
+        // Preserve the exact markup of every untouched language, including legacy HTML.
+        normalized.content = mergeLanguage(
+          review.live?.content ?? {},
+          normalized.content,
+          locale.code,
+        );
+        if (!normalized.content[locale.code]?.trim())
+          invalidField('content.' + locale.code, 'Content required');
+        await validateDraftFiles(
+          tx,
+          p,
+          {
+            content: { [locale.code]: normalized.content[locale.code] },
+            coverFileId: locale.isDefault ? normalized.coverFileId : null,
+          },
+          [articleDraftFields(old), review.state.fields],
+          this.files,
+          this.rich,
+        );
+        const activity = old.activity
+          ? {
+              ...(old.activity as Prisma.JsonObject),
+              location: mergeLanguage(
+                review.live ? articleLocation(old) : {},
+                review.state.location,
+                locale.code,
+              ),
+            }
+          : null;
+        const remaining = review.languages.some(
+          (lang) => lang.changed && lang.locale !== locale.code,
+        );
+        const editorialDraft = {
+          baseVersion: old.version + 1,
+          draftVersion: draft.draftVersion + 1,
+          fields: remaining ? review.state.fields : null,
+          ...(remaining && activity ? { location: review.state.location } : {}),
+        };
+        const saved = await tx.article.update({
+          where: { id },
+          data: {
+            ...normalized,
+            seo: normalized.seo as unknown as Prisma.InputJsonValue,
+            ...(activity ? { activity } : {}),
+            translationMeta: manualTranslationMeta(
+              texts(old),
+              texts({ ...old, ...normalized, activity }),
+              Object.keys(texts(old)),
+              old.translationMeta,
+              review.locales,
+            ) as unknown as Prisma.InputJsonValue,
+            editorialDraft: editorialDraft as unknown as Prisma.InputJsonValue,
+            status: 'PUBLISHED',
+            scheduledAt: null,
+            publishedAt: review.live ? old.publishedAt : new Date(),
+            updatedBy: actor.adminId,
+            version: { increment: 1 },
+          },
+        });
+        if (!remaining) await clearDecisions(tx, saved);
+        await rememberArticle(tx, old, saved, 'publish.' + locale.code, actor.adminId);
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'article.locale.publish',
+            resourceType: 'articles',
+            resourceId: id,
+            after: {
+              locale: locale.code,
+              version: saved.version,
+              draftVersion: editorialDraft.draftVersion,
+            },
+          },
+          tx,
+        );
+        return saved;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    await this.changed(row);
     return this.adminView(row);
   }
   async adminList(q: AdminArticleQueryDto) {
@@ -307,17 +560,17 @@ export class Articles implements OnApplicationBootstrap {
     for (const field of ['title', 'summary', 'content'] as const)
       if (input[field] !== undefined) validateLText(input[field], locales, false, field);
     if (input.seo) {
-      validateLText(input.seo.title, locales);
-      validateLText(input.seo.description, locales);
+      validateLText(input.seo.title, locales, false, 'seo.title');
+      validateLText(input.seo.description, locales, false, 'seo.description');
     }
     if (input.activity) {
-      validateLText(input.activity.location, locales);
+      validateLText(input.activity.location, locales, false, 'activity.location');
       await this.prices.validate(input.activity.priceBase, input.activity.priceOverrides);
       if (input.activity.timezone) {
         try {
           new Intl.DateTimeFormat('en', { timeZone: input.activity.timezone }).format();
         } catch {
-          throw new BizException('VALIDATION_FAILED');
+          invalidField('activity.timezone', 'Invalid time zone');
         }
       }
       if (
@@ -325,7 +578,7 @@ export class Articles implements OnApplicationBootstrap {
         input.activity.endAt &&
         new Date(input.activity.startAt) >= new Date(input.activity.endAt)
       )
-        throw new BizException('VALIDATION_FAILED');
+        invalidField('activity.endAt', 'End time must follow start time');
     }
     let row: Article,
       oldRow: Article | null = null;
@@ -341,6 +594,11 @@ export class Articles implements OnApplicationBootstrap {
             assertArticleEditable(old.status, p.permissions);
             if (old.status === 'PUBLISHED' && !p.permissions.includes('article:write'))
               throw new BizException('FORBIDDEN', 403, { reason: 'USE_EDITORIAL_DRAFT' });
+            if (old.status === 'PUBLISHED' && readArticleDraft(old).fields)
+              throw new BizException('VERSION_CONFLICT', 409, {
+                reason: 'PENDING_DRAFT',
+                version: old.version,
+              });
             if (old.version !== (input as ArticlePatchDto).version)
               throw new BizException('VERSION_CONFLICT', 409, { version: old.version });
           }
@@ -385,7 +643,7 @@ export class Articles implements OnApplicationBootstrap {
           for (const [field, value] of Object.entries({ title, content }))
             if (!value[defaultLocale]?.trim())
               throw new BizException('VALIDATION_FAILED', 400, [
-                { field, message: 'Default language text required' },
+                { field: field + '.' + defaultLocale, message: 'Default language text required' },
               ]);
           const oldSeo = (old?.seo ?? {}) as { title?: LText; description?: LText };
           const seo = {
@@ -451,6 +709,7 @@ export class Articles implements OnApplicationBootstrap {
                   createdBy: actor.adminId,
                 },
               });
+          await rememberArticle(tx, old, saved, old ? 'update' : 'create', actor.adminId);
           await this.audit.write(
             {
               ...actor,
@@ -488,6 +747,9 @@ export class Articles implements OnApplicationBootstrap {
         const old = await tx.article.findUnique({ where: { id } });
         if (!old || old.deletedAt) throw new BizException('NOT_FOUND');
         assertContentPublishVersion(principal, 'article', old.version, expectedVersion);
+        if (readArticleDraft(old).fields && old.status === 'PUBLISHED')
+          throw new BizException('INVALID_STATE_TRANSITION');
+        await requireBulkApproval(tx, old);
         const locales = await tx.locale.findMany();
         validateLText(old.title, locales, true, 'title');
         validateLText(old.content, locales, true, 'content');
@@ -501,6 +763,8 @@ export class Articles implements OnApplicationBootstrap {
             updatedBy: actor.adminId,
           },
         });
+        await clearDecisions(tx, saved);
+        await rememberArticle(tx, old, saved, at ? 'schedule' : 'publish', actor.adminId);
         await this.audit.write(
           {
             ...actor,
@@ -545,6 +809,7 @@ export class Articles implements OnApplicationBootstrap {
           where: { id },
           data: { ...data, version: { increment: 1 }, updatedBy: actor.adminId },
         });
+        await rememberArticle(tx, old, saved, action, actor.adminId);
         await this.audit.write(
           {
             ...actor,
@@ -578,6 +843,7 @@ export class Articles implements OnApplicationBootstrap {
               data: { sort: item.sort, version: { increment: 1 }, updatedBy: actor.adminId },
             }),
           );
+          await rememberArticle(tx, row, changed[changed.length - 1], 'sort', actor.adminId);
         }
         await this.audit.write(
           { ...actor, action: 'article.sort', resourceType: 'articles', after: { items } },
@@ -829,6 +1095,7 @@ export class Articles implements OnApplicationBootstrap {
               version: { increment: 1 },
             },
           });
+          await rememberArticle(tx, current, result, 'scheduled', null);
           await this.audit.write(
             {
               adminId: null,

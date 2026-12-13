@@ -9,6 +9,7 @@ import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import { CountryFlag } from '@/components/brand/CountryFlag';
 import { AwardBadge } from '@/components/review/AwardBadge';
+import { ShowLink } from '@/components/review/ShowLink';
 import { ResultsDiscussionPanel } from '@/components/season/EventExtras';
 import type { AppLocale } from '@/i18n/routing';
 import { getEventResults } from '@/lib/api';
@@ -36,20 +37,21 @@ export default async function EventResultsPage({ params }: Props) {
     getEventResults(locale, slug),
   ]);
   if (!results) notFound();
-  const score = (value: number) => format.number(value, { maximumFractionDigits: 2 });
+  const score = (value: number) => format.number(value, { maximumFractionDigits: 3 });
 
   return (
     <>
       <PageHeader
         kicker={format.dateTime(new Date(results.event.startAt), { dateStyle: 'medium' })}
         title={results.event.name}
+        captionSlot="events_slug_results.results"
         en="Results"
         subtitle={t('resultsTitle')}
       />
-      <div className="container-content py-10 md:py-14">
+      <div className="container-content py-10 [overflow-wrap:anywhere] md:py-14">
         <Link
           href={`/events/${results.event.slug}`}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy hover:text-accent"
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy hover:text-accent"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t('backToEvent')}
@@ -79,38 +81,48 @@ export default async function EventResultsPage({ params }: Props) {
         ) : (
           results.divisions.map((division, index) => (
             <section key={division.code ?? `division-${index}`} className="mt-10">
-              <SectionTitle title={division.name} en="Division" />
-              <table className="w-full text-sm">
+              <SectionTitle
+                title={division.name}
+                captionSlot="events_slug_results.division"
+                en="Division"
+              />
+              <table className="w-full table-fixed text-sm">
+                <caption className="sr-only">
+                  {results.event.name} · {division.name}
+                </caption>
                 <thead>
                   <tr className="border-b border-navy/30 text-left text-xs text-muted">
-                    <th className="w-14 py-2 font-normal">{t('place')}</th>
+                    <th className="w-11 py-2 pr-2 font-normal sm:w-20">{t('place')}</th>
                     <th className="py-2 font-normal">{t('team')}</th>
-                    <th className="py-2 text-right font-normal">{t('totalScore')}</th>
+                    <th className="w-20 py-2 text-right font-normal sm:w-28">{t('totalScore')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {division.entries.map((entry) => (
                     <tr key={`${entry.place}-${entry.team.id}`} className="border-b border-line">
-                      <td className="py-3">
+                      <td className="py-3 align-top">
                         <span
-                          className={`grid h-8 w-7 place-items-center font-num text-base ${
+                          className={`grid min-h-11 w-9 place-items-center font-num text-base ${
                             MEDALS[entry.place - 1] ?? 'bg-surface'
                           } text-navy-deep`}
                         >
                           {entry.place}
                         </span>
                       </td>
-                      <td className="py-3">
-                        <span className="flex flex-wrap items-center gap-2">
+                      <td className="py-3 align-top">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <ResultTeamLink
                             team={entry.team}
-                            className="inline-flex items-center gap-2 font-serif font-bold text-navy hover:underline"
+                            className="inline-flex min-h-11 max-w-full items-center gap-2 font-serif font-bold text-navy hover:underline"
                           >
                             <CountryFlag code={entry.team.countryCode} />
                             {entry.team.name}
                           </ResultTeamLink>
                           <AwardBadge award={entry.award} label={entry.awardLabel} />
                         </span>
+                        {entry.team.publicProfile !== false && entry.show && (
+                          <ShowLink show={entry.show} />
+                        )}
                         {entry.captions.length > 0 && (
                           <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                             {entry.captions.map((caption) => (
@@ -122,7 +134,7 @@ export default async function EventResultsPage({ params }: Props) {
                           </span>
                         )}
                       </td>
-                      <td className="py-3 text-right font-num text-xl text-brass-dark">
+                      <td className="py-3 text-right align-top font-num text-lg leading-[2.75rem] tabular-nums text-brass-dark sm:text-xl sm:leading-[2.75rem]">
                         {score(entry.totalScore)}
                       </td>
                     </tr>

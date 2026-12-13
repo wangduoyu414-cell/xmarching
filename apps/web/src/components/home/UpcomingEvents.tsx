@@ -19,10 +19,11 @@ export function UpcomingEvents({
   const t = useTranslations('home');
   if (events.length === 0) return null;
   return (
-    <section className="py-14 md:py-20">
+    <section className="edition-events py-14 md:py-20">
       <Reveal className="container-content">
         <SectionTitle
           title={t(recent ? 'pastEvents' : 'eventsTitle')}
+          captionSlot={recent ? 'home.recent' : 'home.upcoming'}
           en={recent ? 'Season in Review' : 'Upcoming Events'}
           action={
             <Link href="/season" className="link-yard">

@@ -10,6 +10,9 @@ import {
   parseTarget,
   parseTiming,
   pointText,
+  replayPositions,
+  reviewCursor,
+  reviewMarkers,
   seconds,
   secondsToMs,
   targetText,
@@ -79,6 +82,33 @@ describe('作业段落、速度要求与首交定位', () => {
 });
 
 describe('视频和音频片尾的锚点', () => {
+  it('同一秒只定位一次，跳过总评和越界时间，重放仅用有效结束点', () => {
+    const reviews = [
+      {},
+      { anchor: { startMs: -1 } },
+      { anchor: { startMs: 4000, endMs: 5000 } },
+      { anchor: { startMs: 6000 } },
+      { anchor: { startMs: 900, endMs: 899 } },
+      { anchor: { startMs: 900, endMs: 2100 } },
+      { anchor: { startMs: 900, endMs: 1350 } },
+      { anchor: { startMs: 3050, endMs: 5150 } },
+    ];
+    const markers = reviewMarkers(reviews, 5000);
+    expect(markers).toEqual([
+      { startMs: 900, endMs: 2100 },
+      { startMs: 3050 },
+      { startMs: 4000, endMs: 5000 },
+    ]);
+    expect(reviewMarkers(reviews, Infinity)).toEqual([]);
+    expect(reviewCursor(markers, 0).next).toBe(markers[0]);
+    expect(reviewCursor(markers, 3050)).toEqual({
+      previous: markers[0],
+      replay: markers[1],
+      next: markers[2],
+    });
+    expect(reviewCursor(markers, 4130).next).toBeUndefined();
+    expect(reviewCursor([], 0).replay).toBeUndefined();
+  });
   it('保留完整两秒或裁到片尾，精确片尾只存单点，时长未知也只传起点', () => {
     expect(commentWindow(7000, 10000)).toEqual({ startMs: 7000, endMs: 9000 });
     expect(commentWindow(9000, 10000)).toEqual({ startMs: 9000, endMs: 10000 });
@@ -94,6 +124,20 @@ describe('视频和音频片尾的锚点', () => {
 });
 
 describe('同段复核', () => {
+  it('已存的手动与按拍定位都要核对两段时长，缺失手动定位绝不借用主点评秒数', () => {
+    const manual = { mode: 'MANUAL' as const, currentMs: 2700, originalMs: 4400 };
+    const beat = { mode: 'BEAT' as const, currentMs: 2750, firstBeatMs: 750, bpm: 120 };
+    const check = (p: Parameters<typeof replayPositions>[0]) =>
+      replayPositions(p, point, originalTiming, 4600, 3000);
+    expect(check(manual)).toEqual({ originalMs: 4400, currentMs: 2700 });
+    expect(check(beat)).toEqual({ originalMs: 4500, currentMs: 2750 });
+    expect(check({ ...manual, originalMs: undefined })).toBeNull();
+    expect(check({ ...manual, currentMs: 3100 })).toBeNull();
+    expect(check({ ...manual, originalMs: 4601 })).toBeNull();
+    expect(check({ ...beat, bpm: 110 })).toBeNull();
+    expect(check({ ...beat, firstBeatMs: undefined })).toBeNull();
+    expect(replayPositions(beat, point, undefined, 4600, 3000)).toBeNull();
+  });
   it('首交 4.50 秒，重交 2.75 秒。按拍时只上传重交速度与位置', () => {
     expect(comparisonPoints(practice)).toEqual({
       mode: 'BEAT',

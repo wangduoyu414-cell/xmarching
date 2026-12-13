@@ -21,7 +21,7 @@ import { Env } from '../../config/env';
 import { Course, Lesson, Locale, Prisma } from '../../generated/prisma/client';
 import { BizException } from '../../common/errors/biz.exception';
 import { HttpRequest } from '../../common/http';
-import { resolveText } from '../../common/i18n';
+import { requestLocale, resolveText } from '../../common/i18n';
 import { RateLimit } from '../../common/redis-tools';
 import { ContentPresentation, availableLocales, localizedInfo } from '../content/presentation';
 import { StoredVideo } from '../review/review.dto';
@@ -316,7 +316,18 @@ export class Courses {
           where: { userId_lessonId: { userId, lessonId: lesson.id } },
         })
       : null;
+    let cover = null;
+    if (isVideo && lesson.coverFileId) {
+      const locales = await this.db.client.locale.findMany();
+      const lang = requestLocale(
+        locales,
+        typeof req.query.lang === 'string' ? req.query.lang : undefined,
+        req.get('accept-language'),
+      );
+      cover = await this.presentation.image(lesson.coverFileId, lang, locales);
+    }
     return {
+      cover,
       mode: !isVideo ? 'TIMELINE' : encrypted ? 'ALIYUN_PLAYAUTH' : 'HLS',
       hlsUrl: 'hlsUrl' in credential ? credential.hlsUrl : null,
       videoId: encrypted ? video.videoId : null,

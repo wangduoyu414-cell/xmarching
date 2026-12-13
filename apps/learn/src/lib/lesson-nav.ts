@@ -9,6 +9,16 @@ export function lessonOpen(lesson: Pick<LessonItem, 'ready' | 'accessAllowed'>):
   return lesson.ready && lesson.accessAllowed !== false;
 }
 
+export function lessonCounts(lessons: readonly Pick<LessonItem, 'ready' | 'accessAllowed'>[]) {
+  const counts = { open: 0, preparing: 0, locked: 0 };
+  for (const lesson of lessons) {
+    if (!lesson.ready) counts.preparing++;
+    else if (lessonOpen(lesson)) counts.open++;
+    else counts.locked++;
+  }
+  return counts;
+}
+
 /**
  * 当前课时的前后两节。`index` 从 0 数，`total` 是课程里的课时数；
  * 当前课时不在目录里（目录还没取到、课时被移走）时给 null，页面就不显示这一条。

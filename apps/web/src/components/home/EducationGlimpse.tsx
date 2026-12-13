@@ -1,3 +1,4 @@
+import { WebsiteImage } from '@/components/ui/WebsiteImage';
 import { ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
@@ -12,16 +13,17 @@ const PHOTOS = [
 ] as const;
 
 /**
- * 教育一瞥：基地黄铜铭牌 + 操练室、授课、多媒体教室三联画，移入一幅时其余变淡。
+ * 教育一瞥：基地黄铜铭牌 + 操练室、授课、多媒体教室三联画，保留各幅的真实宽高。
  * 文字按基础文案：国内首个行进艺术实训基地、为专业艺术高校组织师资培训。
  */
 export function EducationGlimpse() {
   const t = useTranslations('home');
   return (
-    <section className="bg-surface py-14 md:py-20">
+    <section className="edition-base py-14 md:py-20">
       <Reveal className="container-content">
         <SectionTitle
           title={t('baseTitle')}
+          captionSlot="home.training_base"
           en="Training Base"
           action={
             <Link href="/education" className="link-yard">
@@ -32,8 +34,8 @@ export function EducationGlimpse() {
         />
         <div className="grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:items-center lg:gap-12">
           <div>
-            {/* eslint-disable-next-line @next/next/no-img-element -- 静态照片 */}
-            <img
+            <WebsiteImage
+              slotKey="home.basePlaque"
               src="/brand/base-plaque.jpg"
               alt={t('basePlaqueAlt')}
               width={900}
@@ -44,22 +46,22 @@ export function EducationGlimpse() {
             <p className="mt-6 font-serif text-xl font-bold text-navy">{t('baseLead')}</p>
             <p className="mt-2 text-sm leading-relaxed text-muted">{t('baseText')}</p>
           </div>
-          <ul className="group/photos grid grid-cols-3 gap-2 sm:gap-3">
+          <ul className="base-photos grid grid-cols-2 gap-4 sm:gap-5">
             {PHOTOS.map((photo) => (
               <li
                 key={photo.key}
-                className="transition-opacity duration-300 group-hover/photos:opacity-45 hover:!opacity-100"
+                className="first:col-span-2 sm:first:col-span-1 sm:first:row-span-2 sm:first:self-center"
               >
                 <figure className="m-0">
-                  <div className="aspect-[3/4] overflow-hidden bg-navy/10">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- 静态照片 */}
-                    <img
+                  <div className="overflow-hidden bg-navy/10">
+                    <WebsiteImage
+                      slotKey={'home.' + photo.key}
                       src={photo.src}
                       alt={t(photo.key)}
                       width={photo.width}
                       height={photo.height}
                       loading="lazy"
-                      className="size-full object-cover"
+                      className="h-auto w-full"
                     />
                   </div>
                   <figcaption className="mt-2 flex items-center gap-2 text-xs text-muted sm:text-sm">

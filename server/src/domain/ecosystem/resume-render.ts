@@ -5,6 +5,15 @@ import { comparisonPdf } from './matching-export';
 import { posterText } from './share-poster';
 import { ResumeEntryDto } from './resume.dto';
 import { posterQueue } from './poster-queue';
+export function resumeYearLabel({ year, toYear }: Pick<ResumeEntryDto, 'year' | 'toYear'>) {
+  if (!Number.isInteger(year) || year < 1900 || year > 2200) return '';
+  return toYear != null && Number.isInteger(toYear) && toYear > year && toYear <= 2200
+    ? `${year}–${toYear}`
+    : String(year);
+}
+function entryTitle(item: ResumeEntryDto, title: string) {
+  return [resumeYearLabel(item), title].filter(Boolean).join(' · ');
+}
 export async function renderResume(
   name: string,
   items: ResumeEntryDto[],
@@ -25,7 +34,7 @@ async function render(name: string, items: ResumeEntryDto[], url: string, format
     .slice(0, 10)
     .map(
       (item, i) =>
-        `<text x="70" y="${375 + i * 66}" font-size="27">${item.kind === 'ALUMNI' ? (item.toYear ?? item.year) : item.year} · ${short(item.title, 28)}</text><text x="70" y="${403 + i * 66}" font-size="19">${short(item.source.label, 40)}</text>`,
+        `<text x="70" y="${375 + i * 66}" font-size="27">${entryTitle(item, short(item.title, 28))}</text><text x="70" y="${403 + i * 66}" font-size="19">${short(item.source.label, 40)}</text>`,
     )
     .join(
       '',
@@ -44,7 +53,7 @@ async function render(name: string, items: ResumeEntryDto[], url: string, format
     await comparisonPdf(
       name + ' · 履历来源',
       items.flatMap((item) => [
-        `${item.year} · ${item.title}`,
+        entryTitle(item, item.title),
         item.source.label,
         item.source.path,
         '',

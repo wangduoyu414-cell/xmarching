@@ -43,7 +43,7 @@ export default async function GearPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <PageHeader title={t('title')} en="Gear" subtitle={t('sub')} />
+      <PageHeader title={t('title')} captionSlot="gear.gear" en="Gear" subtitle={t('sub')} />
       <div className="container-content grid gap-10 py-10 md:py-14 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
           {categories.length > 0 && (
@@ -111,7 +111,7 @@ export default async function GearPage({ params, searchParams }: Props) {
         </div>
         {rankings.length > 0 && (
           <aside>
-            <SectionTitle title={t('ranking')} en="Ranking" />
+            <SectionTitle title={t('ranking')} captionSlot="gear.ranking" en="Ranking" />
             <p className="-mt-2 mb-3 text-xs text-muted">{t('rankingSub')}</p>
             <ol className="divide-y divide-line border-y border-line">
               {rankings.map((r) => (

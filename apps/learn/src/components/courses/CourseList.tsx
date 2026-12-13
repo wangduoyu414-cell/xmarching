@@ -1,6 +1,6 @@
 'use client';
 
-import { clsx } from 'clsx';
+import { Drum, Flag, Footprints, LayoutGrid, Route, type LucideIcon } from 'lucide-react';
 import { Suspense, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AppBar } from '@/components/AppBar';
@@ -8,7 +8,15 @@ import { CourseTile } from '@/components/CourseTile';
 import { Empty, ErrorState, Skeleton } from '@/components/States';
 import type { CourseCard } from '@/lib/client';
 import { LEVEL_LABEL, TRACK_TONE, useCourses, useMyLearning } from '@/lib/learn';
+import { readyCoursesFirst } from '@/lib/home-today';
 import { useMe } from '@/lib/session';
+
+const TRACK_ICON: Record<string, LucideIcon> = {
+  MARCHING: Footprints,
+  PERCUSSION: Drum,
+  COLOR_GUARD: Flag,
+  DRILL_DESIGN: Route,
+};
 
 const LEVELS: CourseCard['level'][] = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
 
@@ -42,42 +50,46 @@ function CourseDirectory() {
     return [...map];
   }, [courses.data]);
   const done = new Map(learning.data?.map((item) => [item.course.id, item.completedLessons]));
-  const shown = (courses.data ?? []).filter((course) => !track || course.track.code === track);
+  const shown = readyCoursesFirst(
+    (courses.data ?? []).filter((course) => !track || course.track.code === track),
+  );
 
   return (
-    <main>
+    <main className="pb-12">
       <AppBar title="课程目录" back="/" />
-      <div className="px-4 pt-6">
-        <h2 className="title text-2xl lg:text-3xl">从一节课开始练习</h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          按方向选课，再从适合你的阶段开始。
-        </p>
-      </div>
-      {tracks.length > 1 && (
-        <div role="group" aria-label="按方向筛选" className="flex flex-wrap gap-2 px-4 pt-5 pb-1">
-          {[[null, '全部'] as const, ...tracks].map(([code, name]) => (
-            <button
-              key={code ?? 'all'}
-              type="button"
-              aria-pressed={track === code}
-              onClick={() => setTrack(code)}
-              className={clsx(
-                'min-h-11 shrink-0 rounded-[3px] px-3.5 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy',
-                track === code
-                  ? 'bg-navy text-white'
-                  : 'bg-white text-navy shadow-[inset_0_0_0_1px_var(--color-line-strong)]',
-              )}
-              style={
-                track === code && code
-                  ? { boxShadow: `inset 0 -2px 0 ${TRACK_TONE[code] ?? 'var(--color-teng)'}` }
-                  : undefined
-              }
-            >
-              {name}
-            </button>
-          ))}
+      <div className="mx-4 border-b border-line-strong pb-1 pt-6 lg:flex lg:flex-wrap lg:items-end lg:justify-between lg:gap-x-6 lg:pt-9">
+        <div className="pb-3 lg:pb-5">
+          <h2 className="title text-2xl lg:text-[2rem]">从一节课开始练习</h2>
+          <p className="mt-1 text-sm leading-relaxed text-muted">
+            按方向选课，再从适合你的阶段开始。
+          </p>
         </div>
-      )}
+        {tracks.length > 1 && (
+          <div role="group" aria-label="按方向筛选" className="flex flex-wrap gap-1 lg:gap-2">
+            {[[null, '全部'] as const, ...tracks].map(([code, name]) => {
+              const Icon = (code && TRACK_ICON[code]) || LayoutGrid;
+              return (
+                <button
+                  key={code ?? 'all'}
+                  type="button"
+                  aria-pressed={track === code}
+                  onClick={() => setTrack(code)}
+                  className="group inline-flex min-h-11 min-w-fit flex-1 flex-col items-center justify-center gap-1 rounded-btn px-1 py-2 text-xs font-semibold whitespace-nowrap text-muted transition-colors hover:bg-surface aria-pressed:bg-navy aria-pressed:text-white lg:flex-none lg:flex-row lg:gap-2 lg:px-3 lg:text-sm"
+                >
+                  <Icon
+                    aria-hidden="true"
+                    className="size-[1.125rem] text-[var(--track-tone)] group-aria-pressed:text-teng motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5"
+                    style={{
+                      ['--track-tone' as string]: (code && TRACK_TONE[code]) || 'var(--color-navy)',
+                    }}
+                  />
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
       {courses.isPending ? (
         <Skeleton rows={4} />
       ) : courses.isError ? (
@@ -95,20 +107,31 @@ function CourseDirectory() {
           }
         />
       ) : (
-        LEVELS.map((level) => {
+        LEVELS.map((level, levelIndex) => {
           const list = shown.filter((course) => course.level === level);
           if (!list.length) return null;
           return (
-            <section key={level} className="mt-5 px-4">
-              <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted">
-                <span aria-hidden="true" className="h-3 w-[3px] bg-navy" />
+            <section key={level} className="mt-5 px-4 lg:mt-8">
+              <h2 className="title flex items-center gap-2.5 border-b border-line pb-2 text-lg lg:mb-4 lg:border-0 lg:pb-0 lg:text-[1.375rem]">
+                <span aria-hidden="true" className="flex h-4 items-end gap-[2px]">
+                  {[0, 1, 2].map((i) => (
+                    <span
+                      key={i}
+                      className={i <= levelIndex ? 'w-1 bg-teng-deep' : 'w-1 bg-line-strong'}
+                      style={{ height: 8 + 4 * i }}
+                    />
+                  ))}
+                </span>
                 {LEVEL_LABEL[level]}
-                <span className="font-num text-faint">{list.length}</span>
+                <span className="font-sans text-sm font-medium text-faint">{list.length} 门</span>
               </h2>
-              <ul className="divide-y divide-line border-y border-line lg:grid lg:grid-cols-2 lg:gap-x-8 lg:divide-y-0">
+              <ul
+                key={track}
+                className="academy-reveal divide-y divide-line lg:grid lg:grid-cols-3 lg:gap-x-5 lg:gap-y-8 lg:divide-y-0 xl:gap-x-7"
+              >
                 {list.map((course) => (
-                  <li key={course.id}>
-                    <CourseTile course={course} done={done.get(course.id)} layout="row" />
+                  <li key={course.id} className="min-w-0">
+                    <CourseTile course={course} done={done.get(course.id)} />
                   </li>
                 ))}
               </ul>

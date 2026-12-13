@@ -20,7 +20,7 @@ export function ExpertProfile({
   const t = useTranslations('experts');
   const Heading = headingLevel;
   return (
-    <div className="grid items-center gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12">
+    <div className="expert-feature grid items-center gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12">
       <ExpertPortrait src={expert.photo.url} alt={expert.photo.alt || expert.name} featured />
       <div>
         <p className="text-sm tracking-[0.2em] text-faint">

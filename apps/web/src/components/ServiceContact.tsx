@@ -48,13 +48,15 @@ export function ServiceContact({
         )}
       </ul>
       {item.wechatQr && (
-        // eslint-disable-next-line @next/next/no-img-element -- 二维码来自 CDN
-        <img
-          src={item.wechatQr.url}
-          alt={t('wechatQr')}
-          className="mt-3 size-28 rounded border border-line"
-          loading="lazy"
-        />
+        <a href={item.wechatQr.url} target="_blank" rel="noreferrer" className="mt-3 block w-fit">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 保持原二维码比例，点击可查看原图 */}
+          <img
+            src={item.wechatQr.url}
+            alt={item.wechatQr.alt || t('wechatQr')}
+            className="size-36 rounded border border-line bg-white object-contain p-1"
+            loading="lazy"
+          />
+        </a>
       )}
       <p className="mt-2 text-xs text-muted">{item.workingHours}</p>
     </>

@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: base.name,
     description: base.summary,
     alternates: { languages },
-    ...shareCard(base.name, base.summary, base.cover?.url),
+    ...(await shareCard(locale, base.name, base.summary, base.cover?.url)),
     robots: base.isFallback ? { index: false } : undefined,
   };
 }
@@ -74,7 +74,11 @@ export default async function BasePage({ params }: Props) {
           {base.content && <RichContent html={base.content} />}
           {base.gallery.length > 0 && (
             <Reveal as="section">
-              <SectionTitle title={t('gallery')} en="Gallery" />
+              <SectionTitle
+                title={t('gallery')}
+                captionSlot="about_bases_slug.gallery"
+                en="Gallery"
+              />
               <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
                 {base.gallery.map((photo) => (
                   <li key={photo.id}>

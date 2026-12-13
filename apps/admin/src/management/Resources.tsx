@@ -1,7 +1,8 @@
-import { useListReturn, useReturnRow } from '../useListReturn';
-import { navigationOwner } from '../navigation-memory';
+import { useTableReturn, useReturnRow } from '../useListReturn';
+import { navigationOwner, resourceListScope } from '../navigation-memory';
+import { useLocation } from 'react-router';
 import { TranslationCopy } from './TranslationCopy';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ApiError } from '@xmarching/api-types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -147,6 +148,7 @@ function rebaseEdits(previous: unknown, draft: unknown, current: unknown): unkno
 }
 export function FormSheet({
   title,
+  resource,
   schema,
   initial,
   submit,
@@ -159,6 +161,7 @@ export function FormSheet({
   beforeSubmit,
 }: {
   title: string;
+  resource?: string;
   schema: FieldSchema;
   initial: Row;
   submit: (v: Row, baseline: Row) => Promise<unknown>;
@@ -237,6 +240,7 @@ export function FormSheet({
           <h3>{pick(['服务端最新版本', 'Latest saved version'])}</h3>
           <Descriptions column={1} items={describe(conflict, locale)} />
           <Button
+            disabled={!!uploads}
             onClick={() => {
               setDraft({
                 ...(rebaseEdits(baseline, draft, conflict) as Row),
@@ -273,12 +277,21 @@ export function FormSheet({
             )}
             {fields.length > 0 && (
               <>
-                <LanguageSelect value={language} onChange={setLanguage} />
+                <LanguageSelect
+                  value={language}
+                  onChange={setLanguage}
+                  disabled={resource === 'banners' && !!uploads}
+                />
                 <RecordFields
                   schema={schema}
+                  resource={resource}
+                  baseline={baseline}
+                  uploading={!!uploads || busy}
                   labels={labels}
                   value={draft}
-                  onChange={setDraft}
+                  onChange={(next, field) =>
+                    setDraft((current) => ({ ...current, [field]: next[field] }))
+                  }
                   language={language}
                   omit={omit}
                 />
@@ -373,7 +386,7 @@ function ResourceWorkspace({
   resource,
   keys = {},
   initialFilters,
-  navigationKey,
+  scope,
   initialRecordId,
   extra,
   rowChildren,
@@ -382,7 +395,7 @@ function ResourceWorkspace({
   resource: Resource;
   keys?: Params;
   initialFilters?: Params;
-  navigationKey?: string;
+  scope: string;
   initialRecordId?: string;
   onFiltersChange?: (filters: Params) => void;
   extra?: ReactNode;
@@ -394,25 +407,18 @@ function ResourceWorkspace({
     cache = useQueryClient();
   const { list, detail, columns } = resource,
     query = queryFor(list);
-  const scope = navigationKey ?? list + JSON.stringify(keys);
-  const [context, setContext, owner] = useListReturn(
+  const { page, filters, anchor, owner, setPage, setFilters, rememberRow } = useTableReturn<Params>(
     scope,
-    { page: 1, filters: initialFilters ?? ({} as Params), anchor: undefined as string | undefined },
-    !!navigationKey,
+    initialFilters ?? {},
   );
-  const { page, filters } = context;
-  const setPage = (page: number) => setContext((state) => ({ ...state, page, anchor: undefined }));
-  const setFilters = (filters: Params) => {
-    setContext((state) => ({ ...state, filters, anchor: undefined }));
-    setSheet(null);
-  };
+  // The translation action must also target the restored language on first render.
+  useEffect(() => onFiltersChange?.(filters), [filters, onFiltersChange]);
   const [sheet, updateSheet] = useState<Sheet | null>(
     initialRecordId ? { type: 'detail', row: { id: initialRecordId } } : null,
   );
   const setSheet = (next: Sheet | null) => {
     updateSheet(next);
-    if (next && next.type !== 'create')
-      setContext((state) => ({ ...state, anchor: recordKey(next.row) }));
+    if (next && next.type !== 'create') rememberRow(recordKey(next.row));
   };
   const paged = 'page' in query;
   const params = { ...filters, ...(paged ? { page, pageSize: 20 } : {}) };
@@ -420,11 +426,7 @@ function ResourceWorkspace({
     queryKey: ['desk', list, keys, params, locale, owner],
     queryFn: () => request('get', list, { keys, query: params }),
   });
-  const returnRef = useReturnRow(
-    owner + scope,
-    context.anchor,
-    !!records.data && !records.isFetching,
-  );
+  const returnRef = useReturnRow(owner + scope, anchor, !!records.data && !records.isFetching);
   const keyOf = (r: Row): Params => ({
     id: recordKey(r),
     code: String(r.code ?? ''),
@@ -551,9 +553,8 @@ function ResourceWorkspace({
         keys={resource.filters ?? ['q', 'status', 'enabled', 'deleted']}
         values={filters}
         onChange={(v) => {
-          setPage(1);
           setFilters(v);
-          onFiltersChange?.(v);
+          setSheet(null);
         }}
       />
       {records.isError && (
@@ -642,10 +643,12 @@ function ResourceWorkspace({
       )}
       {sheet && active && editing && (
         <FormSheet
+          key={[list, sheet.type, recordKey(sheet.row)].join(':')}
           title={pick(
             sheet.type === 'create' ? ['新建记录', 'Create record'] : ['编辑记录', 'Edit record'],
           )}
           labels={resource.labels}
+          resource={resource.list}
           schema={fieldsFor(editPath, method)}
           initial={{ ...initialData(fieldsFor(editPath, method), active), version: active.version }}
           latest={
@@ -752,19 +755,17 @@ function ResourceWorkspace({
   );
 }
 
-export function ResourceTable(props: Parameters<typeof ResourceWorkspace>[0]) {
+export function ResourceTable(
+  props: Omit<Parameters<typeof ResourceWorkspace>[0], 'scope'> & { navigationKey?: string },
+) {
   const { me } = useAuth();
-  const scope =
-    navigationOwner(me) +
-    ':' +
-    props.resource.list +
-    ':' +
-    JSON.stringify(props.keys ?? {}) +
-    ':' +
-    (props.navigationKey ?? '') +
-    ':' +
-    (props.initialRecordId ?? '') +
-    ':' +
-    JSON.stringify(props.initialFilters ?? {});
-  return <ResourceWorkspace key={scope} {...props} />;
+  const scope = resourceListScope(
+    useLocation().pathname,
+    props.resource.list,
+    props.keys,
+    props.initialFilters,
+    props.navigationKey,
+  );
+  const key = JSON.stringify([navigationOwner(me), scope, props.initialRecordId]);
+  return <ResourceWorkspace key={key} scope={scope} {...props} />;
 }

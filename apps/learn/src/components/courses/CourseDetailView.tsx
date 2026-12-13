@@ -1,10 +1,13 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
 import { SponsorBadge } from '@xmarching/community-ui';
 import { clsx } from 'clsx';
 import {
   Check,
+  ChevronRight,
+  Clock3,
+  Layers,
+  Play,
   ListChecks,
   Lock,
   PersonStanding,
@@ -18,17 +21,12 @@ import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { PurchasePanel } from './PurchasePanel';
 import { AppBar } from '@/components/AppBar';
+import { CourseMeta, CourseMeter } from '@/components/CourseTile';
 import { ErrorState, Skeleton } from '@/components/States';
-import { api, call, type CourseDetail, type CourseStage, type LessonItem } from '@/lib/client';
-import {
-  ACCESS_LABEL,
-  courseAccess,
-  courseArt,
-  LEVEL_LABEL,
-  minutes,
-  TRACK_TONE,
-} from '@/lib/learn';
-import { lessonOpen } from '@/lib/lesson-nav';
+import type { CourseDetail, CourseStage, LessonItem } from '@/lib/client';
+import { courseArt, minutes } from '@/lib/learn';
+import { lessonCounts, lessonOpen } from '@/lib/lesson-nav';
+import { useCourseDirectory } from '@/lib/use-course-directory';
 import { loginHref, siteHref, useMe } from '@/lib/session';
 
 export const LESSON_KIND: Record<
@@ -45,17 +43,7 @@ export const LESSON_KIND: Record<
 /** 课程详情（09 §4.2）：体系 → 课程 → 阶段 → 课时；阶段按规则解锁，每门课前一两节可以试看 */
 export function CourseDetailView({ slug }: { slug: string }) {
   const { me } = useMe();
-  const course = useQuery({
-    queryKey: ['course', slug],
-    queryFn: () => call(() => api.GET('/api/v1/courses/{slug}', { params: { path: { slug } } })),
-  });
-  const courseId = course.data?.id;
-  const stages = useQuery({
-    queryKey: ['course-stages', courseId],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/courses/{id}/stages', { params: { path: { id: courseId! } } })),
-    enabled: Boolean(courseId && course.data?.learning?.stageIds.length),
-  });
+  const { course, stages, lessons } = useCourseDirectory(slug, me?.id);
 
   if (course.isPending)
     return (
@@ -73,34 +61,73 @@ export function CourseDetailView({ slug }: { slug: string }) {
     );
 
   const data = course.data;
-  const tone = TRACK_TONE[data.track.code] ?? 'var(--color-navy)';
-  const groups = groupLessons(data.lessons, stages.data ?? []);
+  const completed = lessons.filter((lesson) => lesson.ready && lesson.completed).length;
+  const started = lessons.some((lesson) => lesson.completed || lesson.positionSec);
+  const counts = lessonCounts(lessons);
+  const groups = groupLessons(lessons, stages.data ?? []);
   return (
     <main>
       <AppBar title={data.title} back="/courses" />
-      <div className="lg:mt-6 lg:grid lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start lg:gap-6 lg:px-4">
-        <div className="relative aspect-[16/9] overflow-hidden bg-surface lg:aspect-[4/3]">
+      <div className="lg:mx-4 lg:mt-8 lg:grid lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start lg:gap-7 xl:gap-10">
+        <div className="relative overflow-hidden bg-navy-deep lg:rounded-card">
           {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN 或官网静态图 */}
-          <img src={courseArt(data)} alt="" className="size-full object-cover" />
-          <span
-            aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 h-1"
-            style={{ background: tone }}
+          <img
+            src={courseArt(data)}
+            alt=""
+            fetchPriority="high"
+            className="aspect-video w-full object-cover"
           />
+          {data.teacher && (
+            <div className="flex items-center gap-3 border-t-2 border-teng px-4 py-3 text-white lg:px-5 lg:py-4">
+              <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-paper ring-1 ring-white/60 ring-offset-2 ring-offset-navy-deep lg:size-11">
+                {data.teacher.photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- 照片来自 CDN
+                  <img src={data.teacher.photo.url} alt="" className="size-full object-cover" />
+                ) : (
+                  <span className="title text-navy">{[...data.teacher.name][0]}</span>
+                )}
+              </span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <span className="block text-sm font-semibold lg:text-base">
+                  {data.teacher.name}
+                </span>
+                <span className="mt-0.5 block text-xs text-white/80 lg:text-[0.8125rem]">
+                  {data.teacher.title}
+                </span>
+              </span>
+            </div>
+          )}
         </div>
-        <section className="bg-white px-4 pb-5 pt-4 lg:bg-transparent lg:px-0 lg:pt-0">
-          <div className="flex flex-wrap gap-1.5">
-            <span className="tag" style={{ ['--tag' as string]: tone }}>
-              {data.track.name}
-            </span>
-            <span className="tag">{LEVEL_LABEL[data.level]}</span>
-            <span className="tag">{ACCESS_LABEL[courseAccess(data)]}</span>
-            {data.learning?.system && <span className="tag">{data.learning.system}</span>}
-          </div>
-          <h2 className="title mt-2 text-[1.375rem] leading-snug">{data.title}</h2>
-          <p className="mt-1 text-sm text-faint">
-            {[`${data.lessonCount} 课时`, minutes(data.durationSec)].filter(Boolean).join(' · ')}
+        <section className="bg-white px-4 py-5 lg:bg-transparent lg:px-0 lg:py-1">
+          <CourseMeta course={data} detail />
+          <h2 className="title mt-2 text-[1.375rem] leading-snug [overflow-wrap:anywhere] lg:mt-3 lg:text-balance lg:text-[clamp(1.625rem,2.2vw,2rem)]">
+            {data.title}
+          </h2>
+          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums text-muted">
+            {lessons.length ? (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  <Layers aria-hidden="true" className="size-4" />共 {lessons.length} 节
+                </span>
+                <strong className="text-lv-deep">可学 {counts.open} 节</strong>
+                {counts.preparing > 0 && <span>{counts.preparing} 节准备中</span>}
+                {counts.locked > 0 && <span>{counts.locked} 节未解锁</span>}
+                {data.durationSec > 0 && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock3 aria-hidden="true" className="size-4" />
+                    {minutes(data.durationSec)}
+                  </span>
+                )}
+              </>
+            ) : (
+              '课时准备中'
+            )}
           </p>
+          {started && data.lessonCount > 0 && (
+            <div className="mt-4">
+              <CourseMeter done={completed} total={data.lessonCount} />
+            </div>
+          )}
           {data.sponsor && (
             <SponsorBadge
               variant="bar"
@@ -110,59 +137,41 @@ export function CourseDetailView({ slug }: { slug: string }) {
               className="mt-3"
             />
           )}
-          {data.teacher && (
-            <div className="mt-4 flex items-center gap-3">
-              <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-surface ring-2 ring-navy ring-offset-2 ring-offset-white">
-                {data.teacher.photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- 照片来自 CDN
-                  <img src={data.teacher.photo.url} alt="" className="size-full object-cover" />
-                ) : (
-                  <span className="title text-navy">{[...data.teacher.name][0]}</span>
-                )}
-              </span>
-              <span>
-                <span className="block font-semibold">{data.teacher.name}</span>
-                <span className="block text-xs text-muted">{data.teacher.title}</span>
-              </span>
-            </div>
-          )}
-          <AccessAction course={data} />
+          {counts.open + counts.locked > 0 && <AccessAction course={{ ...data, lessons }} />}
           {(data.description || data.summary) && (
-            <p className="mt-5 whitespace-pre-line text-[0.9375rem] leading-relaxed text-muted">
+            <p className="mt-4 whitespace-pre-line border-t border-line pt-3 text-[0.9375rem] leading-relaxed text-muted [overflow-wrap:anywhere] lg:mt-5 lg:pt-4 lg:text-pretty">
               {data.description || data.summary}
             </p>
           )}
         </section>
       </div>
 
-      <section className="mt-3 pb-6">
-        <h2 className="title px-4 pt-3 text-lg">课时目录</h2>
+      <section className="mt-3 pb-8 lg:mt-6">
+        <h2 className="section-flag title mx-4 border-b-2 border-navy pb-3 pt-3 text-xl lg:text-2xl">
+          课时目录
+        </h2>
         {data.lessons.length === 0 && (
           <p className="px-4 py-4 text-sm text-muted">课时正在准备中，可先浏览其他课程。</p>
         )}
         {groups.map((group) => (
           <div key={group.stage?.id ?? 'all'} className="mt-4 px-4">
             {group.stage && (
-              <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted">
-                <span aria-hidden="true" className="h-3 w-[3px] bg-navy" />
+              <h3 className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-muted lg:mb-3 lg:text-base">
+                <span aria-hidden="true" className="h-3.5 w-[3px] bg-teng-deep" />
                 {group.stage.title}
-                {!group.stage.unlocked && (
-                  <span className="inline-flex items-center gap-1 text-xs font-normal text-faint">
-                    <Lock aria-hidden="true" className="size-3" />
-                    学完上一阶段解锁
-                  </span>
-                )}
+                {!group.stage.unlocked &&
+                  group.lessons.some(({ lesson }) => lesson.ready && !lessonOpen(lesson)) && (
+                    <span className="inline-flex items-center gap-1 text-xs font-normal text-faint">
+                      <Lock aria-hidden="true" className="size-3" />
+                      学完上一阶段解锁
+                    </span>
+                  )}
               </h3>
             )}
-            <ol className="card-flat divide-y divide-line">
+            <ol className="divide-y divide-line border-y border-line">
               {group.lessons.map(({ lesson, n }) => (
                 <li key={lesson.id}>
-                  <LessonRow
-                    lesson={lesson}
-                    n={n}
-                    locked={group.stage?.unlocked === false}
-                    slug={data.slug}
-                  />
+                  <LessonRow lesson={lesson} n={n} slug={data.slug} />
                 </li>
               ))}
             </ol>
@@ -186,38 +195,32 @@ function groupLessons(lessons: LessonItem[], stages: CourseStage[]) {
   return groups.filter((group) => group.lessons.length);
 }
 
-function LessonRow({
-  lesson,
-  n,
-  locked,
-  slug,
-}: {
-  lesson: LessonItem;
-  n: number;
-  locked: boolean;
-  slug: string;
-}) {
+function LessonRow({ lesson, n, slug }: { lesson: LessonItem; n: number; slug: string }) {
   const kind = LESSON_KIND[lesson.kind ?? 'VIDEO'];
-  const open = lessonOpen(lesson) && !locked;
+  const open = lessonOpen(lesson);
   const inner = (
     <>
-      <span className="w-6 shrink-0 text-center font-num text-sm text-faint">{n}</span>
+      <span className="w-5 shrink-0 text-center font-num text-sm tabular-nums text-faint lg:w-6 lg:text-base">
+        {String(n).padStart(2, '0')}
+      </span>
       <kind.icon
         aria-hidden="true"
-        className={clsx('size-5 shrink-0', open ? 'text-navy' : 'text-faint')}
+        className={clsx('size-5 shrink-0 lg:size-6', open ? 'text-field' : 'text-faint')}
       />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-5">
         <span
           className={clsx(
-            'line-clamp-2 text-[0.9375rem] leading-snug font-semibold [overflow-wrap:anywhere]',
+            'line-clamp-2 text-[0.9375rem] leading-snug font-semibold [overflow-wrap:anywhere] lg:line-clamp-none lg:text-base lg:underline-offset-4 lg:group-hover:underline lg:group-focus-visible:underline',
             !open && 'text-faint',
           )}
         >
           {lesson.title}
         </span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-faint">
-          {kind.label}
-          {lesson.durationSec ? <span>{minutes(lesson.durationSec)}</span> : null}
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-faint lg:mt-0 lg:grid lg:grid-cols-[5rem_6rem_4.5rem] lg:text-sm lg:tabular-nums lg:text-muted">
+          <span>{kind.label}</span>
+          <span className={lesson.durationSec ? undefined : 'hidden lg:block'}>
+            {minutes(lesson.durationSec)}
+          </span>
           {!lesson.ready ? (
             <span>准备中</span>
           ) : !open ? (
@@ -226,16 +229,22 @@ function LessonRow({
               未解锁
             </span>
           ) : lesson.freePreview ? (
-            <span className="font-semibold text-lv">可试看</span>
+            <span className="font-semibold text-lv-deep">可试看</span>
           ) : null}
         </span>
       </span>
-      {open && lesson.completed && (
+      {open && lesson.completed ? (
         <span
           className="grid size-6 shrink-0 place-items-center rounded-full bg-lv text-white"
           aria-label="已学完"
         >
           <Check aria-hidden="true" className="size-4" />
+        </span>
+      ) : (
+        <span aria-hidden="true" className="hidden size-6 shrink-0 place-items-center lg:grid">
+          {open && (
+            <ChevronRight className="size-5 text-navy motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
+          )}
         </span>
       )}
     </>
@@ -243,12 +252,14 @@ function LessonRow({
   return open ? (
     <Link
       href={`/lessons/${lesson.id}?course=${encodeURIComponent(slug)}`}
-      className="flex min-h-14 items-center gap-3 px-3 py-2.5 active:bg-surface"
+      className="group flex min-h-16 items-center gap-2 bg-white px-2 py-3 shadow-[inset_3px_0_var(--color-lv-deep)] transition-colors hover:bg-lv-soft/60 focus-visible:bg-lv-soft/60 active:bg-lv-soft lg:scroll-mt-32 lg:gap-3 lg:px-4 lg:py-4"
     >
       {inner}
     </Link>
   ) : (
-    <div className="flex min-h-14 items-center gap-3 px-3 py-2.5">{inner}</div>
+    <div className="flex min-h-16 items-center gap-2 px-2 py-3 lg:gap-3 lg:px-4 lg:py-4">
+      {inner}
+    </div>
   );
 }
 
@@ -256,8 +267,7 @@ function LessonRow({
 function AccessAction({ course }: { course: CourseDetail }) {
   const pathname = usePathname();
   const next =
-    course.lessons.find((l) => l.ready && l.accessAllowed !== false && !l.completed) ??
-    course.lessons.find((l) => l.ready && l.accessAllowed !== false);
+    course.lessons.find((l) => lessonOpen(l) && !l.completed) ?? course.lessons.find(lessonOpen);
   const started = course.lessons.some((l) => l.completed || l.positionSec);
   switch (course.accessState) {
     case 'OK':
@@ -266,6 +276,7 @@ function AccessAction({ course }: { course: CourseDetail }) {
           href={`/lessons/${next.id}?course=${encodeURIComponent(course.slug)}`}
           className="btn btn-flag mt-5"
         >
+          <Play aria-hidden="true" className="size-4 fill-current" />
           {started ? '继续学习' : '开始学习'}
         </Link>
       ) : null;

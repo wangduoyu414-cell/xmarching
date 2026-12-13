@@ -149,11 +149,12 @@ export class GraphPublic {
       this.relations.links(r.id),
     ]);
     const rows = await this.db.eventResult.findMany({
-      where: { id: { in: links.resultIds }, published: true },
+      where: { id: { in: links.resultIds }, published: true, teamId: card.teamId, showId: card.id },
     });
     const events = await this.db.event.findMany({
       where: {
         id: { in: rows.map((x) => x.eventId) },
+        seasonId: card.seasonId,
         deletedAt: null,
         status: { in: ['PUBLISHED', 'ARCHIVED'] },
       },
@@ -163,7 +164,7 @@ export class GraphPublic {
       events.map((e) => e.id),
     );
     const results = rows.flatMap((row) => {
-      if (publication(row.eventId, row.teamId) === 'NONE') return [];
+      if (publication(row.eventId, row.teamId) !== null) return [];
       const event = events.find((e) => e.id === row.eventId);
       if (!event) return [];
       const division = (event.divisions as { code: string; name: unknown }[]).find(
@@ -189,7 +190,7 @@ export class GraphPublic {
       ...card,
       credits,
       music: links.music,
-      works: await Promise.all(links.workIds.map((id) => this.review.work(id, lang))),
+      works: await this.review.showWorks(links.workIds, card, lang, locales),
       results,
     };
   }

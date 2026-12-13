@@ -3,15 +3,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { memberDisplayName } from '@xmarching/api-types';
 import { clsx } from 'clsx';
-import { ChevronRight } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronRight, PlayCircle, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { AppBar } from '@/components/AppBar';
+import { CourseMeter } from '@/components/CourseTile';
+import { FieldDiagram } from '@/components/FieldDiagram';
 import { GuardianInvite } from '@/components/me/GuardianInvite';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { MemberTasks } from './MemberTasks';
-import { api, call, errorText, idempotencyKey, type Persona } from '@/lib/client';
+import { api, call, errorText, idempotencyKey, type MyCourse, type Persona } from '@/lib/client';
+import { clock } from '@/lib/homework';
 import { isAvailable, useFeatures } from '@/lib/features';
-import { PERSONA_LABEL, primaryPersona, useMyLearning, usePersonas } from '@/lib/learn';
+import { courseArt, PERSONA_LABEL, primaryPersona, useMyLearning, usePersonas } from '@/lib/learn';
 import {
   ME_GROUPS,
   ME_LINKS,
@@ -26,6 +29,11 @@ import { canManage, useScopes, workScopes } from '@/lib/teach';
 
 /** “我的”里各入口对应的平台功能开关（E2-F）：没开放或外部服务没接通时隐藏入口；没列到的保持原样 */
 const FEATURE_BY_ME_KEY: Partial<Record<MeLinkKey, string>> = {
+  resume: 'graph',
+  credits: 'graph',
+  checkin: 'learning',
+  annual: 'yearbook',
+  participation: 'season',
   companion: 'companion',
   live: 'live',
   opportunities: 'matching',
@@ -109,10 +117,12 @@ export function MeView() {
   const identity = (inside: boolean) => (
     <section className={inside ? 'mt-5' : 'mt-5 px-4'}>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className={inside ? 'text-sm font-semibold text-muted' : 'title text-[1.0625rem]'}>
-          身份
-        </h2>
-        <Link href="/start" className="text-sm font-semibold text-navy">
+        <h2 className={inside ? 'text-sm font-semibold text-muted' : 'title text-lg'}>身份</h2>
+        <Link
+          href="/start"
+          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-navy hover:text-qing"
+        >
+          <Plus className="size-4" aria-hidden="true" />
           添加身份
         </Link>
       </div>
@@ -132,12 +142,13 @@ export function MeView() {
                     disabled={current || switchTo.isPending}
                     onClick={() => switchTo.mutate(persona)}
                     className={clsx(
-                      'h-10 rounded-[3px] px-3.5 text-sm font-semibold',
+                      'inline-flex min-h-11 items-center gap-1.5 rounded-btn px-3.5 text-sm font-semibold transition-colors',
                       current
                         ? 'bg-navy text-white shadow-[inset_0_-2px_0_var(--color-teng)]'
-                        : 'bg-white text-navy shadow-[inset_0_0_0_1px_var(--color-line-strong)]',
+                        : 'bg-white text-navy shadow-[inset_0_0_0_1px_var(--color-line-strong)] hover:bg-surface',
                     )}
                   >
+                    {current && <Check className="size-4 text-teng" aria-hidden="true" />}
                     {PERSONA_LABEL[persona.persona]}
                     {persona.status === 'VERIFIED' && (
                       <span className="ml-1 text-xs opacity-80">已认证</span>
@@ -169,38 +180,41 @@ export function MeView() {
   ].filter((x): x is MeLink => x !== null);
   const workbench = workbenchLinks.length > 0 && (
     <section className="mt-6 px-4">
-      <h2 className="title mb-2 text-[1.0625rem]">工作台入口</h2>
+      <h2 className="section-flag title mb-3 text-lg">工作台入口</h2>
       <LinkList links={workbenchLinks} />
     </section>
   );
 
   const learningSection = learningOn && (
     <section className="mt-6 px-4">
-      <h2 className="title mb-2 text-[1.0625rem]">我的学习</h2>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className="section-flag title text-lg">我的学习</h2>
+        {!me.isMinor && isAvailable(features.data, 'graph') && (
+          <Link
+            href={ME_LINKS.resume.href}
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-navy"
+          >
+            成长时间线
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </Link>
+        )}
+      </div>
       {learning.isPending ? (
         <Skeleton rows={1} />
       ) : learning.isError ? (
         <ErrorState error={learning.error} retry={() => void learning.refetch()} />
       ) : learning.data?.length ? (
-        <ul className="card-flat divide-y divide-line">
-          {learning.data.map((item) => (
-            <li key={item.course.id}>
-              <Link
-                href={`/courses/${item.course.slug}`}
-                className="flex items-center gap-3 px-4 py-3"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{item.course.title}</span>
-                  <span className="block text-xs text-faint">
-                    学完 {item.completedLessons}/{item.course.lessonCount} 课时 · 上次看到“
-                    {item.lastLessonTitle}”
-                  </span>
-                </span>
-                <ChevronRight aria-hidden="true" className="size-5 text-faint" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="border-y border-line-strong">
+          <CourseProgress items={learning.data.slice(0, 3)} />
+          {learning.data.length > 3 && (
+            <details className="border-t border-line">
+              <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">
+                其他 {learning.data.length - 3} 门课程
+              </summary>
+              <CourseProgress items={learning.data.slice(3)} />
+            </details>
+          )}
+        </div>
       ) : (
         <p className="card-flat px-4 py-4 text-sm text-muted">
           还没有学习记录。
@@ -214,8 +228,8 @@ export function MeView() {
 
   const account = (
     <section className="mt-6 px-4">
-      <h2 className="title mb-2 text-[1.0625rem]">账号与官网</h2>
-      <ul className="card-flat divide-y divide-line">
+      <h2 className="title mb-2 text-lg">账号与官网</h2>
+      <ul className="divide-y divide-line border-y border-line-strong">
         {[
           ['资料与头像', siteHref('/me/profile', siteLocale)],
           ['报名记录', siteHref('/me/registrations', siteLocale)],
@@ -226,10 +240,10 @@ export function MeView() {
           <li key={href}>
             <a
               href={href}
-              className="flex min-h-12 items-center justify-between px-4 text-[0.9375rem]"
+              className="flex min-h-12 items-center justify-between px-2 text-[0.9375rem] transition-colors hover:bg-white focus-visible:bg-white"
             >
               {label}
-              <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+              <ArrowUpRight aria-hidden="true" className="size-4 text-faint" />
             </a>
           </li>
         ))}
@@ -238,7 +252,7 @@ export function MeView() {
         type="button"
         onClick={() => logout.mutate()}
         disabled={logout.isPending}
-        className="mt-6 h-12 w-full rounded-[3px] bg-white text-[0.9375rem] font-semibold text-zhu shadow-[inset_0_0_0_1px_var(--color-line)]"
+        className="mt-6 h-12 w-full rounded-btn bg-white text-[0.9375rem] font-semibold text-zhu shadow-card transition-colors hover:bg-zhu-soft"
       >
         退出登录
       </button>
@@ -246,10 +260,11 @@ export function MeView() {
   );
 
   return (
-    <main>
+    <main className="pb-10">
       <AppBar title="我的" />
-      <section className="flex items-center gap-4 bg-white px-4 py-5">
-        <span className="grid size-16 shrink-0 place-items-center overflow-hidden rounded-full bg-surface ring-2 ring-navy ring-offset-2 ring-offset-white">
+      <section className="relative isolate flex items-center gap-4 overflow-hidden border-b-[3px] border-teng bg-navy-deep px-5 py-6 text-white lg:mx-4 lg:mt-6 lg:gap-6 lg:px-8 lg:py-8">
+        <FieldDiagram className="pointer-events-none absolute -right-10 -z-10 w-48 opacity-35 lg:right-0 lg:w-72 lg:opacity-75" />
+        <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-paper ring-2 ring-teng ring-offset-2 ring-offset-navy-deep lg:size-16">
           {me.avatar ? (
             // eslint-disable-next-line @next/next/no-img-element -- 头像来自 CDN
             <img src={me.avatar.url} alt="" className="size-full object-cover" />
@@ -257,10 +272,10 @@ export function MeView() {
             <span className="title text-2xl text-navy">{[...displayName][0]}</span>
           )}
         </span>
-        <span className="min-w-0">
-          <span className="title block truncate text-xl">{displayName}</span>
+        <span className="min-w-0 lg:max-w-[55%]">
+          <span className="title block truncate text-xl lg:text-2xl">{displayName}</span>
           {primary && (
-            <span className="mt-1 inline-block text-sm text-muted">
+            <span className="mt-1 inline-block text-sm text-white/80">
               主身份：{PERSONA_LABEL[primary.persona]}
             </span>
           )}
@@ -272,7 +287,7 @@ export function MeView() {
           {workbench}
           {learningSection}
           <section className="mt-6 px-4">
-            <h2 className="title mb-2 text-[1.0625rem]">常用</h2>
+            <h2 className="title mb-2 text-lg">常用</h2>
             <LinkList links={linksFor(MINOR_COMMON)} />
           </section>
           {guardian}
@@ -282,7 +297,8 @@ export function MeView() {
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">更多成长档案</span>
                 <span className="mt-0.5 block text-xs text-faint">
-                  履历、认证与学时、伴学、身份和其他设置
+                  {isAvailable(features.data, 'graph') && '成长时间线、'}
+                  认证与学时、伴学、身份和其他设置
                 </span>
               </span>
               <ChevronRight
@@ -316,7 +332,7 @@ export function MeView() {
             if (!links.length) return null;
             return (
               <section key={g.title} className="mt-6 px-4">
-                <h2 className="title mb-2 text-[1.0625rem]">{g.title}</h2>
+                <h2 className="title mb-2 text-lg">{g.title}</h2>
                 <LinkList links={links} />
               </section>
             );
@@ -329,20 +345,74 @@ export function MeView() {
   );
 }
 
+function CourseProgress({ items }: { items: MyCourse[] }) {
+  return (
+    <ul className="divide-y divide-line [overflow-wrap:anywhere]">
+      {items.map(({ course, completedLessons, lastLessonId, lastLessonTitle, lastPositionSec }) => {
+        const total = course.lessonCount;
+        const complete = total > 0 && completedLessons >= total;
+        return (
+          <li key={course.id} className="py-3">
+            <Link
+              href={`/courses/${course.slug}`}
+              className="group flex min-h-11 items-center gap-3 font-semibold hover:text-qing"
+            >
+              <span className="aspect-[4/3] w-[26%] max-w-28 shrink-0 overflow-hidden rounded-btn bg-surface">
+                {/* eslint-disable-next-line @next/next/no-img-element -- 课程封面来自 CDN */}
+                <img
+                  src={courseArt(course)}
+                  alt=""
+                  loading="lazy"
+                  className="size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
+                />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="mb-1.5 block leading-snug">{course.title}</span>
+                {total > 0 ? (
+                  <CourseMeter done={completedLessons} total={total} />
+                ) : (
+                  <span className="text-xs font-normal text-faint">课时准备中</span>
+                )}
+              </span>
+              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
+            </Link>
+            {total > 0 && lastLessonId && (
+              <Link
+                href={`/lessons/${encodeURIComponent(lastLessonId)}?course=${encodeURIComponent(course.slug)}`}
+                className="mt-2 flex min-h-11 items-center gap-2 rounded-btn bg-white px-2 py-2 text-sm text-navy transition-colors hover:bg-surface"
+              >
+                <PlayCircle aria-hidden="true" className="size-4 shrink-0 text-lv-deep" />
+                <span className="shrink-0 font-semibold">{complete ? '回看' : '继续'}</span>
+                <span className="min-w-0 flex-1">{lastLessonTitle || '上次的课时'}</span>
+                {lastPositionSec > 0 && (
+                  <span className="shrink-0 font-num">{clock(lastPositionSec * 1000)}</span>
+                )}
+              </Link>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function LinkList({ links }: { links: MeLink[] }) {
   return (
-    <ul className="card-flat divide-y divide-line">
+    <ul className="divide-y divide-line border-y border-line-strong">
       {links.map((link) => (
         <li key={link.href}>
           <Link
             href={link.href}
-            className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5 text-[0.9375rem]"
+            className="group flex min-h-12 items-center justify-between gap-3 px-2 py-2.5 text-[0.9375rem] transition-colors hover:bg-white focus-visible:bg-white"
           >
             <span className="min-w-0">
               <span className="block">{link.label}</span>
               {link.hint && <span className="mt-0.5 block text-xs text-faint">{link.hint}</span>}
             </span>
-            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
+            <ChevronRight
+              aria-hidden="true"
+              className="size-4 shrink-0 text-faint motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5"
+            />
           </Link>
         </li>
       ))}

@@ -1,3 +1,6 @@
+import { ArticleDraftDialog } from '../content/ArticleDraftDialog';
+import { EditorialActions } from '../content/EditorialActions';
+import { focusEditorialError } from '../content/editorial-errors';
 import { EditorVersionNotice } from '../content/EditorVersionNotice';
 import { useEditorSnapshot } from '../content/useEditorSnapshot';
 import { navigationOwner } from '../navigation-memory';
@@ -157,7 +160,7 @@ export function ArticleEditPage() {
 }
 function ArticleEditPageWorkspace() {
   const { id } = useParams();
-  const { t } = useI18n();
+  const { t, pick } = useI18n();
   const { can, me } = useAuth();
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
@@ -175,6 +178,8 @@ function ArticleEditPageWorkspace() {
     setDirtyState(value);
   }, []);
   const [busy, setBusy] = useState(false);
+  const [seoOpen, setSeoOpen] = useState<string | undefined>();
+  const [revisionOpen, setRevisionOpen] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [scheduleAt, setScheduleAt] = useState<Dayjs | null>(null);
   const hasWrite = can('article:write');
@@ -191,7 +196,9 @@ function ArticleEditPageWorkspace() {
   });
   const [article, acceptSnapshot] = useEditorSnapshot(editorScope, articleQuery.data, dirty);
   const canWrite =
-    hasWrite && (canPublish || !['PUBLISHED', 'SCHEDULED'].includes(article?.status ?? ''));
+    !article?.hasDraft &&
+    hasWrite &&
+    (canPublish || !['PUBLISHED', 'SCHEDULED'].includes(article?.status ?? ''));
 
   const seasons = useQuery({
     queryKey: ['seasons', 'all'],
@@ -211,6 +218,7 @@ function ArticleEditPageWorkspace() {
     if (!article) return;
     const key = `${article.id}:${article.version}`;
     if (loaded.current === key) return;
+    if (loaded.current) form.resetFields();
     loaded.current = key;
     form.setFieldsValue(toForm(article));
     setDirty(false);
@@ -252,6 +260,7 @@ function ArticleEditPageWorkspace() {
     const { data } = await articleQuery.refetch({ throwOnError: true });
     if (!data) return;
     acceptSnapshot(data);
+    form.resetFields();
     form.setFieldsValue(toForm(data));
     setDirty(false);
   };
@@ -266,7 +275,7 @@ function ArticleEditPageWorkspace() {
       });
       return;
     }
-    handleError(error, form);
+    if (!focusEditorialError(form, error, locales, setActiveLocale, setSeoOpen)) handleError(error);
   };
 
   /** 校验并保存；校验不通过时切到出错的语言。返回保存后的文章，失败返回 null */
@@ -274,9 +283,7 @@ function ArticleEditPageWorkspace() {
     try {
       await form.validateFields();
     } catch (failure) {
-      const first = (failure as { errorFields?: { name: (string | number)[] }[] }).errorFields?.[0];
-      const code = first && locales.find((item) => first.name.includes(item.code))?.code;
-      if (code) setActiveLocale(code);
+      focusEditorialError(form, failure, locales, setActiveLocale, setSeoOpen);
       message.error(t('content.fixErrors'));
       return null;
     }
@@ -437,8 +444,20 @@ function ArticleEditPageWorkspace() {
         <Alert
           type="info"
           showIcon
-          message={t('content.offline')}
-          description="此文章已发布或等待定时发布，请由发布人员撤回后再修改。"
+          message={
+            article?.hasDraft ? pick(['另有待审改稿', 'Pending revision']) : t('content.offline')
+          }
+          description={
+            article?.hasDraft
+              ? pick([
+                  '请打开改稿，核对待审版本后继续编辑。',
+                  'Open the revision to review or continue editing.',
+                ])
+              : pick([
+                  '此文章已发布或等待定时发布，请由发布人员撤回后再修改。',
+                  'Ask a publisher to withdraw this live or scheduled article before editing.',
+                ])
+          }
           style={{ marginBottom: 16 }}
         />
       )}
@@ -499,10 +518,13 @@ function ArticleEditPageWorkspace() {
                     </Form.Item>
                   )}
                   <Collapse
+                    activeKey={seoOpen === item.code ? ['seo'] : []}
+                    onChange={(keys) => setSeoOpen(keys.length ? item.code : undefined)}
                     ghost
                     items={[
                       {
                         key: 'seo',
+                        forceRender: true,
                         label: t('articles.seo'),
                         children: (
                           <>
@@ -562,6 +584,31 @@ function ArticleEditPageWorkspace() {
                     >
                       {t('common.preview')}
                     </Button>
+                    {article && (
+                      <EditorialActions
+                        kind="article"
+                        id={article.id}
+                        version={article.version}
+                        disabled={dirty || busy}
+                        onChanged={reloadLatest}
+                      />
+                    )}
+                    {article && status === 'PUBLISHED' && (
+                      <Button block disabled={dirty || busy} onClick={() => setRevisionOpen(true)}>
+                        {article.hasDraft
+                          ? pick(['打开待审改稿', 'Open revision'])
+                          : pick(['另存改稿', 'Edit revision'])}
+                      </Button>
+                    )}
+                    {article && revisionOpen && (
+                      <ArticleDraftDialog
+                        id={article.id}
+                        close={() => {
+                          setRevisionOpen(false);
+                          void reloadLatest();
+                        }}
+                      />
+                    )}
                     {canPublish && canGoLive && (
                       <Space.Compact block>
                         <Button block disabled={busy} onClick={() => void publish()}>
@@ -624,7 +671,12 @@ function ArticleEditPageWorkspace() {
                   <Input addonBefore="/learning/" />
                 </Form.Item>
                 <Form.Item name="cover" label={t('articles.cover')}>
-                  <ImageUpload hint={t('articles.coverHint')} />
+                  <ImageUpload
+                    placement="article"
+                    savedId={article?.coverFileId?.id ?? null}
+                    hint={t('articles.coverHint')}
+                    onBusy={setBusy}
+                  />
                 </Form.Item>
                 <Form.Item name="tags" label={t('articles.tags')} extra={t('articles.tagsHint')}>
                   <Select mode="tags" open={false} tokenSeparators={[',', '，']} />

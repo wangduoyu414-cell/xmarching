@@ -1,24 +1,14 @@
+import { EditorialActions } from './EditorialActions';
+import { focusEditorialError } from './editorial-errors';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Alert,
-  App,
-  Button,
-  Form,
-  Image,
-  Input,
-  Modal,
-  Select,
-  Space,
-  Tag,
-  Typography,
-} from 'antd';
+import { Alert, App, Button, Form, Input, Modal, Select, Space, Tag, Typography } from 'antd';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import { useApiErrorHandler } from '../errors';
 import { request } from '../management/model';
 import { revisionText, openPreview, useContentLocales, type LText } from './content';
-import { ImageUpload, type ImageValue } from './ImageUpload';
+import { ImageUpload, PlacementPreview, type ImageValue } from './ImageUpload';
 import { RichTextEditor } from './LazyRichTextEditor';
 import { TranslationReadiness } from './TranslationReadiness';
 import {
@@ -114,9 +104,9 @@ function DraftEditor({
   };
   const save = async () => {
     if (!languagesReady) return;
-    const values = await form.validateFields();
     setBusy(true);
     try {
+      const values = await form.validateFields();
       const data = await request<DraftView>('put', 'articles/{id}/editorial-draft', {
         keys: { id },
         body: {
@@ -126,6 +116,16 @@ function DraftEditor({
             title: revisionText(initial.fields.title, values.title, locales),
             summary: revisionText(initial.fields.summary, values.summary, locales),
             content: revisionText(initial.fields.content, values.content, locales),
+            seo: {
+              title: revisionText(initial.fields.seo.title, values.seoTitle, locales),
+              description: revisionText(
+                initial.fields.seo.description,
+                values.seoDescription,
+                locales,
+              ),
+            },
+            author: values.author?.trim() || null,
+            tags: values.tags ?? [],
             coverFileId: (values.cover as ImageValue | null)?.id ?? null,
           },
         },
@@ -135,7 +135,7 @@ function DraftEditor({
         pick(['改稿已保存，上线版本未变', 'Revision saved. Live article is unchanged.']),
       );
     } catch (error) {
-      errors(error);
+      if (!focusEditorialError(form, error, locales, setLanguage)) errors(error);
     } finally {
       setBusy(false);
     }
@@ -199,7 +199,7 @@ function DraftEditor({
     <Modal
       open
       width={960}
-      title={pick(['已发布资讯改稿', 'Revise published news'])}
+      title={pick(['已发布文章改稿', 'Revise published article'])}
       onCancel={attemptClose}
       footer={
         <Space wrap>
@@ -207,6 +207,17 @@ function DraftEditor({
           <Button disabled={busy} onClick={reload}>
             {pick(['重新读取', 'Reload'])}
           </Button>
+          <EditorialActions
+            kind="article"
+            id={id}
+            version={initial.articleVersion}
+            draftVersion={initial.draftVersion}
+            disabled={dirty || busy}
+            onChanged={async () => {
+              await cache.invalidateQueries({ queryKey: ['daily-content', 'article'] });
+              await cache.invalidateQueries({ queryKey: ['article-editorial-draft', id] });
+            }}
+          />
           {canEdit && initial.hasDraft && (
             <Button disabled={busy} danger onClick={discard}>
               {pick(['放弃改稿', 'Discard revision'])}
@@ -304,7 +315,7 @@ function DraftEditor({
           <Button onClick={() => setPreview(false)}>
             {pick(['返回编辑', 'Return to editing'])}
           </Button>
-          {initial.cover?.url && <Image width={240} src={initial.cover.url} />}
+          {initial.cover && <PlacementPreview placement="article" value={initial.cover} />}
           <Typography.Paragraph>
             {pick(['署名', 'Author'])}: {initial.fields.author ?? '—'} · {pick(['标签', 'Tags'])}:{' '}
             {initial.fields.tags.join(', ')}
@@ -333,7 +344,12 @@ function DraftEditor({
           form={form}
           layout="vertical"
           disabled={!canEdit || stale}
-          initialValues={{ ...initial.fields, cover: initial.cover }}
+          initialValues={{
+            ...initial.fields,
+            cover: initial.cover,
+            seoTitle: initial.fields.seo.title,
+            seoDescription: initial.fields.seo.description,
+          }}
           onValuesChange={() => {
             setDirty(true);
             setPreview(false);
@@ -371,13 +387,32 @@ function DraftEditor({
                   )}
                 </Form.Item>
               ))}
+              <Form.Item name={['seoTitle', locale.code]} label={pick(['搜索标题', 'SEO title'])}>
+                <Input maxLength={80} />
+              </Form.Item>
+              <Form.Item
+                name={['seoDescription', locale.code]}
+                label={pick(['搜索摘要', 'SEO description'])}
+              >
+                <Input.TextArea autoSize maxLength={200} />
+              </Form.Item>
             </div>
           ))}
+          <Form.Item name="author" label={pick(['署名', 'Author'])}>
+            <Input maxLength={50} />
+          </Form.Item>
+          <Form.Item name="tags" label={pick(['标签', 'Tags'])}>
+            <Select mode="tags" open={false} tokenSeparators={[',', '，']} />
+          </Form.Item>
           <Form.Item name="cover" label={pick(['封面', 'Cover'])}>
             {canEdit && !stale ? (
-              <ImageUpload onBusy={setBusy} />
-            ) : initial.cover?.url ? (
-              <Image width={240} src={initial.cover.url} />
+              <ImageUpload
+                placement="article"
+                savedId={initial.cover?.id ?? null}
+                onBusy={setBusy}
+              />
+            ) : initial.cover ? (
+              <PlacementPreview placement="article" value={initial.cover} />
             ) : (
               <span>—</span>
             )}

@@ -471,6 +471,12 @@ async function main() {
       const name = relPath.split('/').pop();
       const id = scId(`img:${purpose}:${name}`);
       const objectKey = `${purpose.toLowerCase()}/showcase/v2/${name}`;
+      const existing = await db.file.findUnique({ where: { id } });
+      if (existing) {
+        if (existing.objectKey !== objectKey || existing.bucket !== 'PUBLIC' || existing.status !== 'READY')
+          throw new Error('请核对展示图片状态 ' + name);
+        return id;
+      }
       const mime = name.endsWith('.webp')
         ? 'image/webp'
         : name.endsWith('.png')
@@ -489,16 +495,7 @@ async function main() {
 
       await db.file.upsert({
         where: { id },
-        update: {
-          objectKey,
-          mime,
-          size: bytes.length,
-          width: dim.width ?? 1536,
-          height: dim.height ?? 1024,
-          alt: ltext(zhAlt, enAlt),
-          status: 'READY',
-          readyAt: nowDate,
-        },
+        update: {},
         create: {
           id,
           bucket: 'PUBLIC',
@@ -524,8 +521,10 @@ async function main() {
       const full = join(VIDEO_DIR, filename);
       if (!existsSync(full)) return null;
       const bytes = await readFile(full);
-      const videoId = scId(`vod:${vodKey}`);
-      durations.set(videoId,await probeDuration(full));
+      const hash = createHash('sha256').update(bytes).digest('hex');
+      const videoId = scId(`vod:${vodKey}:${hash}`);
+      const durationSec = await probeDuration(full);
+      durations.set(videoId, durationSec);
       const objectKey = `showcase-videos/${videoId}.mp4`;
       await providers.s3.send(
         new PutObjectCommand({
@@ -533,6 +532,7 @@ async function main() {
           Key: objectKey,
           Body: bytes,
           ContentType: 'video/mp4',
+          Metadata: { 'duration-sec': String(durationSec) },
           CacheControl: 'public, max-age=604800',
         }),
       );
@@ -974,38 +974,29 @@ async function main() {
     }
 
     // Expert & Person records
-    let expert = await db.expert.findFirst({ where: { status: 'PUBLISHED', deletedAt: null } });
-    if (!expert) {
-      expert = await db.expert.upsert({
-        where: { id: scId('expert:chief-director') },
-        update: {
-          photoFileId: img.courseConducting,
-          status: 'PUBLISHED',
-          deletedAt: null,
-        },
-        create: {
-          id: scId('expert:chief-director'),
-          name: ltext('陈明远 · 国际行进艺术指导', 'Mingyuan Chen · International Marching Director'),
-          title: ltext('联盟艺术委员会首席指导 / 国际赛事评委', 'Chief Artistic Advisor & International Judge'),
-          bio: ltext(
-            '深耕行进管乐与打击乐教学二十余年，多次执导全国及亚洲行进艺术锦标赛示范团并担任 DCI 交流团带队导师。',
-            'Over 20 years directing championship marching ensembles and international adjudication clinics.',
-          ),
-          photoFileId: img.courseConducting,
-          country: 'CN',
-          city: ltext('北京 / 天津', 'Beijing / Tianjin'),
-          specialties: ['CONDUCTING', 'PERCUSSION', 'DRILL'],
-          featured: true,
-          status: 'PUBLISHED',
-          createdBy: adminUser.id,
-        },
-      });
-    } else if (img.courseConducting && !expert.photoFileId) {
-      await db.expert.update({
-        where: { id: expert.id },
-        data: { photoFileId: img.courseConducting },
-      });
-    }
+    // Never attribute sample lessons to a real expert or use a course still as their portrait.
+    const expert = await db.expert.upsert({
+      where: { id: scId('expert:chief-director') },
+      update: {},
+      create: {
+        id: scId('expert:chief-director'),
+        name: ltext('陈明远 · 国际行进艺术指导', 'Mingyuan Chen · International Marching Director'),
+        title: ltext('联盟艺术委员会首席指导 / 国际赛事评委', 'Chief Artistic Advisor & International Judge'),
+        bio: ltext(
+          '深耕行进管乐与打击乐教学二十余年，多次执导全国及亚洲行进艺术锦标赛示范团并担任 DCI 交流团带队导师。',
+          'Over 20 years directing championship marching ensembles and international adjudication clinics.',
+        ),
+        photoFileId: img.courseConducting,
+        country: 'CN',
+        city: ltext('北京 / 天津', 'Beijing / Tianjin'),
+        specialties: ['CONDUCTING', 'PERCUSSION', 'DRILL'],
+        featured: true,
+        status: 'PUBLISHED',
+        createdBy: adminUser.id,
+      },
+    });
+    if (expert.deletedAt || expert.status !== 'PUBLISHED')
+      throw new Error('展示教师已下线或删除，请先核对课程归属。');
 
     const adminPerson = await db.person.upsert({
       where: { userId: primaryUser.id },
@@ -1026,76 +1017,24 @@ async function main() {
     // -------------------------------------------------------------------------
     // 5. Banners, Events, Articles, Bases, Products, Gear (Photographic WebPs)
     // -------------------------------------------------------------------------
-    const banners = [
-      {
-        id: scId('banner:season-2026'),
-        title: ltext('2026 津宝国际行进艺术冬季室内锦标赛开放报名', '2026 Jinbao Winter Indoor Marching Championship'),
-        subtitle: ltext('室内打击乐 · 现代旗舞 · 行进管乐三大组别，赛场直击', 'Indoor Percussion · Winter Guard · Marching Winds'),
-        image: img.bannerChamp,
-        link: '/season',
-        sort: 1,
-      },
-      {
-        id: scId('banner:academy-camp'),
-        title: ltext('XMarching 在线学堂 × 暑期大师实训营', 'XMarching Academy & Master Rehearsal Camp'),
-        subtitle: ltext('真拍示范视频、3D 队形跟练与名师逐拍点评一站打通', 'Real-footage lessons, 3D drill lab, and beat-anchored critiques'),
-        image: img.bannerCamp,
-        link: '/learn',
-        sort: 2,
-      },
-    ];
-    for (const b of banners) {
-      if (!b.image) continue;
-      await db.banner.upsert({
-        where: { id: b.id },
-        update: {
-          position: 'HOME_HERO',
-          title: b.title,
-          subtitle: b.subtitle,
-          imagePc: ltext(b.image, b.image),
-          imageMobile: ltext(b.image, b.image),
-          linkType: 'URL',
-          linkTarget: b.link,
-          openInNewTab: false,
-          enabled: true,
-          sort: b.sort,
-          deletedAt: null,
-        },
-        create: {
-          id: b.id,
-          position: 'HOME_HERO',
-          title: b.title,
-          subtitle: b.subtitle,
-          imagePc: ltext(b.image, b.image),
-          imageMobile: ltext(b.image, b.image),
-          linkType: 'URL',
-          linkTarget: b.link,
-          openInNewTab: false,
-          enabled: true,
-          sort: b.sort,
-          createdBy: adminUser.id,
-        },
-      });
-    }
-
     const winterEventSlug = 'jinbao-winter-indoor-championship-2026';
+    const winterStart = now + 5 * 86_400_000;
+    const winterDetails = {
+      name: ltext(
+        '2026 津宝国际行进艺术冬季室内锦标赛',
+        '2026 Jinbao International Winter Indoor Marching Championship',
+      ),
+      summary: ltext(
+        '面向全国大中小学与社会乐团，设室内行进打击乐、室内旗舞与校园管乐队列展演三个组别。',
+        'Featuring Indoor Marching Percussion, Winter Guard, and Winds Ensemble divisions.',
+      ),
+      coverFileId: img.gymCover ?? img.fieldCover ?? null,
+    };
     const winterEvent = await db.event.upsert({
       where: { slug: winterEventSlug },
       update: {
         seasonId: season.id,
-        name: ltext(
-          '2026 津宝国际行进艺术冬季室内锦标赛',
-          '2026 Jinbao International Winter Indoor Marching Championship',
-        ),
-        summary: ltext(
-          '涵盖室内行进打击乐（WGI 赛制）、室内旗舞与校园管乐队列展演三大组别，面向全国大中小学与社会乐团开放报名。',
-          'Featuring Indoor Marching Percussion, Winter Guard, and Winds Ensemble divisions.',
-        ),
-        coverFileId: img.fieldCover ?? img.gymCover ?? null,
-        startAt: new Date(now + 5 * 86_400_000),
-        endAt: new Date(now + 7 * 86_400_000),
-        registrationOpensAt: new Date(now - 14 * 86_400_000),
-        registrationClosesAt: new Date(now + 3 * 86_400_000),
+        ...winterDetails,
         featured: true,
         status: 'PUBLISHED',
         publishedAt: nowDate,
@@ -1105,21 +1044,16 @@ async function main() {
         id: scId('event:' + winterEventSlug),
         slug: winterEventSlug,
         seasonId: season.id,
-        name: ltext(
-          '2026 津宝国际行进艺术冬季室内锦标赛',
-          '2026 Jinbao International Winter Indoor Marching Championship',
-        ),
-        summary: ltext(
-          '涵盖室内行进打击乐（WGI 赛制）、室内旗舞与校园管乐队列展演三大组别，面向全国大中小学与社会乐团开放报名。',
-          'Featuring Indoor Marching Percussion, Winter Guard, and Winds Ensemble divisions.',
-        ),
+        ...winterDetails,
+        // 只在新建样例时安排赛程，重跑时保留既有报名窗口和比赛日期。
+        startAt: new Date(winterStart),
+        endAt: new Date(winterStart + 2 * 86_400_000),
+        registrationOpensAt: new Date(winterStart - 4 * 86_400_000),
+        registrationClosesAt: new Date(winterStart - 2 * 86_400_000),
         description: ltext(
           '<p>本赛事于天津宝坻体育馆举行，采用国际标准室内赛场声学评估与双机位全景/近景录制，为参赛团队提供赛后完整评委语音点评与展演归档。</p>',
           '<p>Hosted at Tianjin Baodi Gymnasium with dual-angle recording and full adjudication feedback.</p>',
         ),
-        coverFileId: img.fieldCover ?? img.gymCover ?? null,
-        startAt: new Date(now + 5 * 86_400_000),
-        endAt: new Date(now + 7 * 86_400_000),
         timezone: 'Asia/Shanghai',
         country: 'CN',
         city: ltext('天津 · 宝坻', 'Tianjin · Baodi'),
@@ -1135,7 +1069,10 @@ async function main() {
         registrationMode: 'ONLINE',
         allianceRole: 'CO_ORGANIZER',
         allowInvitationLetter: true,
-        notes: ltext('参赛队伍请于开赛前 7 日提交完整演职员名单与乐器托运清单。', 'Submit roster 7 days prior.'),
+        notes: ltext(
+          '参赛队伍请于报名截止前提交完整演职员名单与乐器托运清单。',
+          'Submit the complete roster and instrument shipping list before registration closes.',
+        ),
         featured: true,
         status: 'PUBLISHED',
         publishedAt: nowDate,
@@ -1144,8 +1081,66 @@ async function main() {
       },
     });
 
+    const banners = [
+      {
+        id: scId('banner:season-2026'),
+        title: winterEvent.name,
+        subtitle: ltext('室内打击乐 · 现代旗舞 · 行进管乐三大组别，赛场直击', 'Indoor Percussion · Winter Guard · Marching Winds'),
+        image: img.bannerChamp,
+        linkType: 'EVENT',
+        link: winterEvent.id,
+        sort: 1,
+      },
+      {
+        id: scId('banner:academy-camp'),
+        title: ltext('XMarching 在线学堂 × 暑期大师实训营', 'XMarching Academy & Master Rehearsal Camp'),
+        subtitle: ltext('真拍示范视频、3D 队形跟练与名师逐拍点评一站打通', 'Real-footage lessons, 3D drill lab, and beat-anchored critiques'),
+        image: img.bannerCamp,
+        linkType: 'URL',
+        link: '/learn',
+        sort: 2,
+      },
+    ];
+    for (const b of banners) {
+      if (!b.image) continue;
+      await db.banner.upsert({
+        where: { id: b.id },
+        update: {
+          position: 'HOME_HERO',
+          title: b.title,
+          subtitle: b.subtitle,
+          imagePc: ltext(b.image, b.image),
+          imageMobile: ltext(b.image, b.image),
+          linkType: b.linkType,
+          linkTarget: b.link,
+          openInNewTab: false,
+          enabled: true,
+          sort: b.sort,
+          deletedAt: null,
+        },
+        create: {
+          id: b.id,
+          position: 'HOME_HERO',
+          title: b.title,
+          subtitle: b.subtitle,
+          imagePc: ltext(b.image, b.image),
+          imageMobile: ltext(b.image, b.image),
+          linkType: b.linkType,
+          linkTarget: b.link,
+          openInNewTab: false,
+          enabled: true,
+          sort: b.sort,
+          createdBy: adminUser.id,
+        },
+      });
+    }
+
     // Update existing articles without covers to use realistic photographic covers
-    const existingArticles = await db.article.findMany({ where: { deletedAt: null }, orderBy: { createdAt: 'asc' } });
+    const existingArticles = await db.article.findMany({
+      where: { deletedAt: null, coverFileId: null },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, version: true },
+    });
     const articlePool = [
       img.fieldCover,
       img.hallCover,
@@ -1157,9 +1152,9 @@ async function main() {
     for (const [i, art] of existingArticles.entries()) {
       const coverId = articlePool[i % articlePool.length];
       if (coverId) {
-        await db.article.update({
-          where: { id: art.id },
-          data: { coverFileId: coverId },
+        await db.article.updateMany({
+          where: { id: art.id, version: art.version, deletedAt: null, coverFileId: null },
+          data: { coverFileId: coverId, version: { increment: 1 } },
         });
       }
     }
@@ -1285,20 +1280,27 @@ async function main() {
     const merchItems = [
       ['season-2026-track-jacket', '2026 赛季行进训练防风夹克', '2026 Season Rehearsal Track Jacket', 32900, img.merchApparel],
       ['marching-rehearsal-kit', '行进乐手随行训练装备包（含节拍卡与护具）', 'Marching Rehearsal Kit & Instrument Cradle', 19800, img.merchKit],
-      ['season-2026-enamel-pins', '2026 赛季声部徽章纪念礼盒', '2026 Section Enamel Pin Collector Set', 9800, img.awardsCover ?? img.merchApparel],
+      // 暂无礼盒实物图，保留后来补录的商品图片。
+      ['season-2026-enamel-pins', '2026 赛季声部徽章纪念礼盒', '2026 Section Enamel Pin Collector Set', 9800, null],
     ];
     // 与 server/prisma/seed/demo.ts 一致：规格值带 code，SKU 用 { SIZE: code } 与 'SIZE=code'
     const productSpecs = [
       { code: 'SIZE', name: ltext('规格', 'Size'), values: [{ code: 'STD', name: ltext('标准款', 'Standard') }] },
     ];
     for (const [slug, zh, en, priceCents, coverId] of merchItems) {
+      if (slug === 'season-2026-enamel-pins' && img.awardsCover) {
+        await db.product.updateMany({
+          where: { id: scId('prod:' + slug), slug, images: { equals: [img.awardsCover] } },
+          data: { images: [] },
+        });
+      }
       const prod = await db.product.upsert({
         where: { slug },
         update: {
           name: ltext(zh, en),
           specs: productSpecs,
           badges: ['NEW'],
-          images: coverId ? [coverId] : [],
+          ...(coverId ? { images: [coverId] } : {}),
           minPriceBase: priceCents,
           status: 'ON_SALE',
           deletedAt: null,
@@ -1399,7 +1401,7 @@ async function main() {
       {
         key: 'season-promo',
         vod: vod.V01,
-        cover: img.bannerChamp ?? img.fieldCover,
+        cover: img.awardsCover ?? img.gymCover,
         zh: '《2026 国际行进艺术赛季》官方宣传片',
         en: '2026 International Marching Arts Season Official Trailer',
         desc: '从晨光入场到终场定拍，浓缩 2026 赛季全场高光时刻与赛事导览。',
@@ -1447,7 +1449,7 @@ async function main() {
       {
         key: 'clinic-drumline',
         vod: vod.V14,
-        cover: img.coursePercussion,
+        cover: img.gearTenors ?? img.coursePercussion,
         zh: '看片会素材：《打击乐八拍横向蟹行步合练实录》',
         en: 'Clinic Video: Battery 8-Count Crab Step Rehearsal',
         desc: '提交供打击乐导师点评的横向蟹行步起槌一致性实拍片段。',
@@ -1497,23 +1499,7 @@ async function main() {
 
       await db.work.upsert({
         where: { id: workId },
-        update: {
-          title: ltext(w.zh, w.en),
-          description: ltext(w.desc, w.en),
-          seasonId: season.id,
-          eventId: winterEvent.id,
-          teamId: team.id,
-          showId,
-          coverFileId: w.cover,
-          video: videoObj,
-          featured: w.featured,
-          likeCount: w.likes,
-          viewCount: w.views,
-          status: 'PUBLISHED',
-          publishedAt: nowDate,
-          sort: idx + 1,
-          deletedAt: null,
-        },
+        update: {},
         create: {
           id: workId,
           title: ltext(w.zh, w.en),
@@ -1534,6 +1520,12 @@ async function main() {
           createdBy: adminUser.id,
         },
       });
+      if (w.vod) {
+        await db.work.updateMany({
+          where: { id: workId, version: 0, deletedAt: null, video: { equals: { status: 'EMPTY' } } },
+          data: { video: videoObj, version: { increment: 1 } },
+        });
+      }
       workMap[w.key] = workId;
       stats.worksSeeded++;
     }
@@ -1597,7 +1589,7 @@ async function main() {
         level: 'BEGINNER',
         zh: '8 步 5 码滑步与行进铜管稳定核心课',
         en: '8-to-5 Glide Step & Marching Brass Stability',
-        summaryZh: '从脚跟落地滚转、重心水平锁定到 10° 仰角持号呼吸配合，配真拍教学示范视频。',
+        summaryZh: '从脚跟落地滚转、重心水平锁定到 10° 仰角持号呼吸配合。',
         summaryEn: 'Master heel-to-toe roll steps, upper-body isolation, and steady 10-degree horn carriage.',
         cover: img.courseBrass,
         lessons: [
@@ -1712,18 +1704,7 @@ async function main() {
       const stId = scId('stage:' + c.slug);
       const course = await db.course.upsert({
         where: { slug: c.slug },
-        update: {
-          title: ltext(c.zh, c.en),
-          summary: ltext(c.summaryZh, c.summaryEn),
-          access: 'LOGIN',
-          learnAccess: 'FREE',
-          status: 'PUBLISHED',
-          publishedAt: nowDate,
-          coverFileId: c.cover,
-          teacherId: expert.id,
-          sort: idx + 1,
-          deletedAt: null,
-        },
+        update: {},
         create: {
           id: cId,
           slug: c.slug,
@@ -1743,11 +1724,13 @@ async function main() {
           createdBy: adminUser.id,
         },
       });
+      if (course.id !== cId || course.deletedAt || course.status !== 'PUBLISHED')
+        throw new Error('请核对展示课程归属及发布状态 ' + c.slug);
       createdCourseIds.push(course.id);
 
-      await db.courseStage.upsert({
+      const stage = await db.courseStage.upsert({
         where: { id: stId },
-        update: { courseId: course.id, title: '核心技法与视频实训', unlockRule: 'OPEN' },
+        update: {},
         create: {
           id: stId,
           courseId: course.id,
@@ -1757,6 +1740,7 @@ async function main() {
         },
       });
 
+      if (stage.courseId !== course.id) throw new Error('展示章节归属不一致 ' + c.slug);
       for (const [lIdx, l] of c.lessons.entries()) {
         const lId = scId('lesson:' + l.key);
         const videoPayload = l.vod
@@ -1764,19 +1748,7 @@ async function main() {
           : { status: 'EMPTY' };
         await db.lesson.upsert({
           where: { id: lId },
-          update: {
-            courseId: course.id,
-            stageId: stId,
-            title: ltext(l.zh, l.en),
-            summary: ltext(c.summaryZh, c.summaryEn),
-            durationSec: videoPayload.durationSec ?? null,
-            freePreview: true,
-            tips: l.tips,
-            mistakes: l.mistakes,
-            video: videoPayload,
-            sort: lIdx + 1,
-            deletedAt: null,
-          },
+          update: {},
           create: {
             id: lId,
             courseId: course.id,
@@ -1793,6 +1765,16 @@ async function main() {
             createdBy: adminUser.id,
           },
         });
+        // Only fill untouched placeholders. Edited titles, trial settings and media stay intact.
+        if (l.vod) {
+          await db.lesson.updateMany({
+            where: {
+              id: lId, courseId: cId, stageId: stId, kind: 'VIDEO',
+              deletedAt: null, version: 0, video: { equals: { status: 'EMPTY' } },
+            },
+            data: { video: videoPayload, durationSec: videoPayload.durationSec, version: { increment: 1 } },
+          });
+        }
         lessonIdMap[l.key] = lId;
         stats.lessonsSeeded++;
       }
@@ -1805,7 +1787,7 @@ async function main() {
       where: { slug: labCourseSlug },
       update: {
         title: ltext('3D 互动跟练实验室：八拍步法与队列变换', '3D Interactive Drill & Movement Lab'),
-        coverFileId: img.doorAcademy ?? img.fieldCover,
+        coverFileId: img.fieldCover ?? img.doorAcademy,
         access: 'LOGIN',
         learnAccess: 'FREE',
         status: 'PUBLISHED',
@@ -1826,7 +1808,7 @@ async function main() {
           '结合三维场地图、节拍器与多机位视角，帮助队员在家也能直观理解队列坐标与拍点对齐。',
           'Practice drill coordinates and beat timing with interactive 3D playback.',
         ),
-        coverFileId: img.doorAcademy ?? img.fieldCover,
+        coverFileId: img.fieldCover ?? img.doorAcademy,
         teacherId: expert.id,
         access: 'LOGIN',
         learnAccess: 'FREE',
@@ -2344,15 +2326,9 @@ async function main() {
     // 11. Live Sessions (V17 REPLAY_READY + Upcoming SCHEDULED Masterclass)
     // -------------------------------------------------------------------------
     const replayLiveId = scId('live:masterclass-replay-v17');
-    const replayLessonId = vod.V17 ? lessonIdMap['live-replay-v17'] ?? null : null;
     await db.liveSession.upsert({
       where: { id: replayLiveId },
-      update: {
-        title: '大师公开课 · 统一全团起拍与呼吸合奏',
-        status: replayLessonId ? 'REPLAY_READY' : 'ENDED',
-        replayLessonId,
-        replayVideoId: vod.V17 ?? null,
-      },
+      update: {},
       create: {
         id: replayLiveId,
         title: '大师公开课 · 统一全团起拍与呼吸合奏',
@@ -2365,18 +2341,34 @@ async function main() {
         endAt: new Date(now - 3 * 86_400_000 + 3600_000),
         startedAt: new Date(now - 3 * 86_400_000),
         endedAt: new Date(now - 3 * 86_400_000 + 3600_000),
-        status: replayLessonId ? 'REPLAY_READY' : 'ENDED',
-        replayLessonId,
-        replayVideoId: vod.V17 ?? null,
+        status: 'ENDED',
         presentation: { kind: 'NONE', positionSeconds: 0, playing: false },
         quizzes: [],
         createdBy: primaryUser.id,
       },
     });
-    if (replayLessonId) {
-      await db.lesson.update({
-        where: { id: replayLessonId },
-        data: { liveSessionId: replayLiveId },
+    if (vod.V17) {
+      // Attach only a matching demo lesson to a still-empty replay, atomically.
+      await db.$transaction(async (tx) => {
+        const replay = await tx.lesson.findUnique({ where: { id: lessonIdMap['live-replay-v17'] } });
+        if (
+          !replay || replay.deletedAt || replay.liveSessionId || replay.kind !== 'VIDEO' ||
+          replay.courseId !== createdCourseIds[3] || replay.video?.videoId !== vod.V17 ||
+          replay.video?.status !== 'READY' || replay.video?.provider !== vodProvider
+        ) return;
+        const linked = await tx.liveSession.updateMany({
+          where: {
+            id: replayLiveId, version: 1, status: 'ENDED', courseId: replay.courseId,
+            replayLessonId: null, replayVideoId: null,
+          },
+          data: { status: 'REPLAY_READY', replayLessonId: replay.id, replayVideoId: vod.V17, version: { increment: 1 } },
+        });
+        if (linked.count) {
+          await tx.lesson.update({
+            where: { id: replay.id, version: replay.version, deletedAt: null, liveSessionId: null },
+            data: { liveSessionId: replayLiveId, version: { increment: 1 } },
+          });
+        }
       });
     }
 

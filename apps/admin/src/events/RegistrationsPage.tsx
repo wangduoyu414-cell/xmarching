@@ -42,6 +42,7 @@ function RegistrationWorkspace() {
     navigate = useNavigate();
   const origin = location.state as { source?: string; owner?: string } | null;
   const fromInbox = origin?.source === 'inbox' && origin.owner === navigationOwner(me);
+  const fromEvents = origin?.source === 'events' && origin.owner === navigationOwner(me);
   const [params, setParams] = useSearchParams(),
     eventId = params.get('eventId') ?? undefined;
   const scope = `registrations:${eventId ?? 'all'}:${params.get('status') ?? ''}`;
@@ -181,6 +182,11 @@ function RegistrationWorkspace() {
           <Space>
             {fromInbox && (
               <Button onClick={() => navigate(-1)}>{pick(['返回待办', 'Back to inbox'])}</Button>
+            )}
+            {fromEvents && (
+              <Button onClick={() => navigate(-1)}>
+                {pick(['返回赛事列表', 'Back to events'])}
+              </Button>
             )}
             {can('registration:export') && (
               <Button loading={exporting} onClick={() => void download()}>

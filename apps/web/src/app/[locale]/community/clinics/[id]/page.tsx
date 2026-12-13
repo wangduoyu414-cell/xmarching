@@ -1,7 +1,7 @@
-import { SponsorBadge, type SponsorInfo } from '@xmarching/community-ui';
+import { clinicSkillLabel, SponsorBadge, type SponsorInfo } from '@xmarching/community-ui';
 import { ArrowLeft, Calendar, Clapperboard, Radio } from 'lucide-react';
 import type { Metadata } from 'next';
-import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
+import { getFormatter, getMessages, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { EmptyState } from '@/components/brand/EmptyState';
 import { ClinicSubmissionViewer } from '@/components/community/ClinicSubmissionViewer';
@@ -34,12 +34,13 @@ export default async function ClinicDetailPage({ params, searchParams }: Props) 
   const { locale, id } = await params;
   const { skillTag } = await searchParams;
   setRequestLocale(locale);
-  const [t, ts, format, clinic, allSubmissions] = await Promise.all([
+  const [t, ts, format, clinic, allSubmissions, messages] = await Promise.all([
     getTranslations('clinics'),
     getTranslations('sponsor'),
     getFormatter(),
     getClinic(locale, id),
     getClinicSubmissions(locale, id),
+    getMessages(),
   ]);
   if (!clinic) notFound();
 
@@ -65,7 +66,9 @@ export default async function ClinicDetailPage({ params, searchParams }: Props) 
     <>
       <PageHeader
         title={clinic.title}
+        captionSlot="community_clinics_id.clinic"
         en="Clinic"
+        tone="field"
         kicker={
           <span className="inline-flex flex-wrap items-center gap-2">
             {clinic.mode === 'LIVE' ? (
@@ -78,7 +81,12 @@ export default async function ClinicDetailPage({ params, searchParams }: Props) 
             <span>{t(`status.${clinic.status}`)}</span>
             <span>·</span>
             <Calendar className="size-3.5" aria-hidden="true" />
-            <span>{format.dateTime(new Date(clinic.date), { dateStyle: 'medium' })}</span>
+            <time dateTime={clinic.date}>
+              {format.dateTime(new Date(clinic.date), {
+                dateStyle: 'medium',
+                timeZone: 'Asia/Shanghai',
+              })}
+            </time>
           </span>
         }
       />
@@ -119,7 +127,9 @@ export default async function ClinicDetailPage({ params, searchParams }: Props) 
           <nav aria-label={t('allSkills')} className="mt-6 flex flex-wrap gap-2">
             <Link
               href={`/community/clinics/${clinic.id}`}
-              className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+              scroll={false}
+              aria-current={!skillTag ? 'page' : undefined}
+              className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-sm font-semibold ${
                 !skillTag
                   ? 'border-navy bg-navy text-white'
                   : 'border-line bg-card text-muted hover:border-navy'
@@ -134,13 +144,15 @@ export default async function ClinicDetailPage({ params, searchParams }: Props) 
                   pathname: `/community/clinics/${clinic.id}`,
                   query: { skillTag: code },
                 }}
-                className={`rounded-full border px-3 py-1 font-num text-xs font-semibold ${
+                scroll={false}
+                aria-current={skillTag === code ? 'page' : undefined}
+                className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-sm font-semibold tabular-nums ${
                   skillTag === code
                     ? 'border-navy bg-navy text-white'
                     : 'border-line bg-card text-muted hover:border-navy'
                 }`}
               >
-                {code} ({count})
+                {clinicSkillLabel(code, messages.clinics.skills)} ({count})
               </Link>
             ))}
           </nav>
@@ -153,6 +165,7 @@ export default async function ClinicDetailPage({ params, searchParams }: Props) 
               <ClinicSubmissionViewer
                 key={sub.id}
                 submission={sub}
+                skills={messages.clinics.skills}
                 comments={commentMap.get(sub.id) ?? []}
               />
             ))

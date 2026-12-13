@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!org) return {};
   return {
     title: org.name,
-    ...shareCard(org.name, org.intro || undefined, org.logo?.url),
+    ...(await shareCard(locale, org.name, org.intro || undefined, org.logo?.url)),
     alternates: { languages: alternateLanguages(`/orgs/${slug}`) },
   };
 }
@@ -84,7 +84,7 @@ export default async function OrgPage({ params }: Props) {
         <div className="min-w-0 space-y-12">
           {org.intro && (
             <section>
-              <SectionTitle title={t('about')} en="About" />
+              <SectionTitle title={t('about')} captionSlot="orgs_slug.about" en="About" />
               <p className="whitespace-pre-line leading-relaxed text-ink">{org.intro}</p>
             </section>
           )}

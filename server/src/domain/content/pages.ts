@@ -1,3 +1,16 @@
+import {
+  checkLanguage,
+  clearDecisions,
+  editorialState,
+  invalidateDecisions,
+  mergeLanguage,
+  invalidField,
+  recordDecision,
+  requireBulkApproval,
+  requireVersion,
+} from './editorial';
+import { EditorialReviewDto, EditorialPagePublishDto, EditorialVersionDto } from './editorial.dto';
+import { assertPageScope } from './editor-policy';
 import { assertContentPublishVersion } from './editor-policy';
 import { Principal } from '../auth/sessions';
 import { Translations } from './translations';
@@ -50,6 +63,74 @@ export class Pages {
     ]);
     return pageResult(await Promise.all(rows.map((r) => this.adminView(r))), total, q);
   }
+  async editorial(key: string) {
+    return this.db.client.$transaction(async (tx) => {
+      const row = await tx.page.findUnique({ where: { key } });
+      if (!row) throw new BizException('NOT_FOUND');
+      return (await editorialState(tx, row)).state;
+    });
+  }
+  async review(key: string, input: EditorialReviewDto, p: Principal, actor: AuditActor) {
+    assertPageScope(p, key, 'publish');
+    return this.db.client.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT \`key\` FROM pages WHERE \`key\`=${key} FOR UPDATE`;
+        const row = await tx.page.findUnique({ where: { key } });
+        if (!row) throw new BizException('NOT_FOUND');
+        return recordDecision(tx, row, input, actor, this.audit);
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+  }
+  async restoreVersion(
+    key: string,
+    versionId: string,
+    input: EditorialVersionDto,
+    p: Principal,
+    actor: AuditActor,
+  ) {
+    assertPageScope(p, key, 'write');
+    const row = await this.db.client.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT \`key\` FROM pages WHERE \`key\`=${key} FOR UPDATE`;
+        const old = await tx.page.findUnique({ where: { key } });
+        if (!old) throw new BizException('NOT_FOUND');
+        requireVersion(old, input);
+        const target = await tx.pageVersion.findFirst({
+          where: { id: versionId, pageKey: key, versionNo: { lte: old.currentVersion } },
+        });
+        if (!target) throw new BizException('NOT_FOUND');
+        const locales = await tx.locale.findMany();
+        validateLText(target.title, locales, true, 'title');
+        const content = this.rich.localized(target.content as LText);
+        validateLText(content, locales, true, 'content');
+        const saved = await tx.page.update({
+          where: { key },
+          data: {
+            title: target.title,
+            content,
+            translationMeta: target.translationMeta ?? Prisma.DbNull,
+            version: { increment: 1 },
+            updatedBy: actor.adminId,
+          },
+        });
+        await invalidateDecisions(tx, saved);
+        await this.audit.write(
+          {
+            ...actor,
+            action: 'page.version.restore',
+            resourceType: 'pages',
+            resourceId: key,
+            after: { source: versionId, version: saved.version },
+          },
+          tx,
+        );
+        return saved;
+      },
+      { isolationLevel: 'ReadCommitted' },
+    );
+    return this.adminView(row);
+  }
   async update(key: string, input: PagePatchDto, actor: AuditActor) {
     const locales = await this.db.client.locale.findMany();
     for (const field of ['title', 'content'] as const)
@@ -76,7 +157,10 @@ export class Pages {
         for (const [field, value] of Object.entries({ title, content }))
           if (!value[locales.find((l) => l.isDefault)!.code]?.trim())
             throw new BizException('VALIDATION_FAILED', 400, [
-              { field, message: 'Default language text required' },
+              {
+                field: field + '.' + locales.find((l) => l.isDefault)!.code,
+                message: 'Default language text required',
+              },
             ]);
         const meta = manualTranslationMeta(
           { title: old.title, content: old.content },
@@ -95,6 +179,7 @@ export class Pages {
             version: { increment: 1 },
           },
         });
+        await invalidateDecisions(tx, saved);
         await this.audit.write(
           {
             ...actor,
@@ -113,7 +198,16 @@ export class Pages {
     await this.changed(key);
     return this.adminView(row);
   }
-  async publish(key: string, input: PagePublishDto, actor: AuditActor, principal: Principal) {
+  async publish(
+    key: string,
+    input: PagePublishDto | EditorialPagePublishDto,
+    actor: AuditActor,
+    principal: Principal,
+  ) {
+    assertPageScope(principal, key, 'publish');
+    if (input.requireReconsent && !principal.permissions.includes('page:publish'))
+      throw new BizException('FORBIDDEN');
+    const selected = 'locale' in input ? input : null;
     const row = await this.db.client.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT \`key\` FROM pages WHERE \`key\`=${key} FOR UPDATE`;
@@ -123,6 +217,24 @@ export class Pages {
         const locales = await tx.locale.findMany();
         validateLText(old.title, locales, true, 'title');
         validateLText(old.content, locales, true, 'content');
+        let title = old.title,
+          content = old.content,
+          translationMeta = old.translationMeta;
+        let remaining = false;
+        if (selected) {
+          const review = await editorialState(tx, old);
+          const { code } = checkLanguage(review, selected, true);
+          title = mergeLanguage(review.live?.title ?? {}, title, code);
+          const clean = this.rich.localized({ [code]: content[code] });
+          if (!clean[code]?.trim()) invalidField('content.' + code, 'Content required');
+          content = mergeLanguage(review.live?.content ?? {}, clean, code);
+          const meta = { ...(review.prior?.translationMeta as Prisma.JsonObject) };
+          const language = (old.translationMeta as Prisma.JsonObject | null)?.[code];
+          if (language) meta[code] = language;
+          else delete meta[code];
+          translationMeta = meta;
+          remaining = review.languages.some((l) => l.changed && l.locale !== code);
+        } else await requireBulkApproval(tx, old);
         const now = new Date(),
           version = old.currentVersion + 1;
         await tx.pageVersion.create({
@@ -130,9 +242,9 @@ export class Pages {
             id: ulid(),
             pageKey: key,
             versionNo: version,
-            title: old.title as Prisma.InputJsonValue,
-            translationMeta: old.translationMeta ?? Prisma.DbNull,
-            content: this.rich.localized(old.content as LText),
+            title,
+            translationMeta: translationMeta ?? Prisma.DbNull,
+            content: selected ? content : this.rich.localized(content),
             changeNote: input.changeNote,
             requireReconsent: input.requireReconsent,
             publishedAt: now,
@@ -151,15 +263,20 @@ export class Pages {
         await this.audit.write(
           {
             ...actor,
-            action: 'page.publish',
+            action: selected ? 'page.locale.publish' : 'page.publish',
             resourceType: 'pages',
             resourceId: key,
             before: { currentVersion: old.currentVersion },
-            after: { currentVersion: version, requireReconsent: input.requireReconsent },
+            after: {
+              currentVersion: version,
+              requireReconsent: input.requireReconsent,
+              locale: selected?.locale,
+            },
           },
           tx,
         );
-        await this.translations.prepareAuto(tx, 'PAGE', key, actor);
+        if (!remaining) await clearDecisions(tx, saved);
+        if (!selected) await this.translations.prepareAuto(tx, 'PAGE', key, actor);
         return saved;
       },
       { isolationLevel: 'ReadCommitted' },
