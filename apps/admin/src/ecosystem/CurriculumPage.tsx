@@ -1,493 +1,529 @@
-import { payload } from '../management/Fields';
 import { PageContainer } from '@ant-design/pro-components';
-import {
-  Alert,
-  App,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Input,
-  Row as GridRow,
-  Select,
-  Slider,
-  Space,
-  Tabs,
-  Typography,
-} from 'antd';
-import { useMemo, useRef, useState } from 'react';
+import { ArrowDownOutlined, ArrowUpOutlined, PlusOutlined, ReadOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError } from '@xmarching/api-types';
+import { Alert, App, Button, Drawer, Empty, Select, Space, Spin, Tag } from 'antd';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../auth';
+import { useDailyLeave } from '../content/useDailyLeave';
+import type { DialogStatus } from '../content/useDialogLeave';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
-import { FormSheet, ResourceTable } from '../management/Resources';
-import { display, fieldsFor, isRow, request, rowsOf, type Row } from '../management/model';
-import { Timeline3DPreview } from './Timeline3DPreview';
+import { display, isRow, request, rowsOf, type Row } from '../management/model';
+import { moveLesson, nextLessonSort, outlineSummary, timeLabel } from './course-workshop-model';
+import { WorkshopForm, type WorkshopAction } from './WorkshopForm';
+import { CourseStages, CourseSkills } from './WorkshopSettings';
+import { LessonWorkspace } from './LessonWorkspace';
+import './curriculum.css';
 
-const source = (r?: Row) =>
-  JSON.stringify(
-    { format: 'XM_TIMELINE_V1', cues: r?.cues ?? [], ...(r?.data ? { data: r.data } : {}) },
-    null,
-    2,
-  );
-function TimelineEditor({
-  lessonId,
-  row,
-  changed,
-}: {
-  lessonId: string;
-  row?: Row;
-  changed: () => Promise<void>;
-}) {
-  const { pick, locale } = useI18n(),
-    { can } = useAuth(),
-    { message } = App.useApp(),
-    error = useApiErrorHandler();
-  const [edit, setEdit] = useState<{ text: string; version: unknown }>(),
-    [busy, setBusy] = useState(false),
-    [second, setSecond] = useState(0);
-  const upload = useRef<HTMLInputElement>(null);
-  const savedText = useMemo(() => source(row), [row]);
-  const text = edit?.text ?? savedText;
-  const conflict = !!edit && edit.version !== row?.version;
-  const setText = (value: string) =>
-    setEdit(
-      value === savedText
-        ? undefined
-        : { text: value, version: edit ? edit.version : row?.version },
-    );
-  const parsed = useMemo(() => {
-    try {
-      const v: unknown = JSON.parse(text);
-      return isRow(v) ? v : undefined;
-    } catch {
-      return undefined;
-    }
-  }, [text]);
-  const cues = rowsOf(parsed?.cues),
-    data = isRow(parsed?.data) ? parsed.data : undefined;
-  const segments = rowsOf(data?.segments),
-    bpm = Number(data?.bpm ?? 60);
-  const max = Math.max(
-    1,
-    Number(row?.durationSec ?? 0),
-    ...cues.map((c) => (Number(c.atMs) + Number(c.durationMs ?? 0)) / 1000),
-    ...segments.map((s) => (Number(s.to) * 60) / bpm),
-  );
-  const active = [
-    ...cues.filter(
-      (c) =>
-        second * 1000 >= Number(c.atMs) &&
-        second * 1000 <= Number(c.atMs) + Number(c.durationMs ?? 1000),
-    ),
-    ...segments.filter(
-      (s) => (second * bpm) / 60 >= Number(s.from) && (second * bpm) / 60 < Number(s.to),
-    ),
-  ];
-  async function run(publish = false) {
-    setBusy(true);
-    try {
-      if (publish && row)
-        await request('post', 'timelines/{id}/publish', {
-          keys: { id: String(row.id) },
-          body: { version: row.version },
-          idempotencyKey: crypto.randomUUID(),
-        });
-      else {
-        if (!parsed) throw new Error(pick(['请输入有效的 JSON', 'Enter valid JSON']));
-        await request(row ? 'patch' : 'post', row ? 'timelines/{id}' : 'timelines', {
-          keys: row ? { id: String(row.id) } : {},
-          body: {
-            ...parsed,
-            lessonId,
-            ...(row ? { version: row.version, data: parsed.data ?? null } : {}),
-          },
-          idempotencyKey: crypto.randomUUID(),
-        });
-      }
-      message.success(pick(['已保存', 'Saved']));
-      await changed();
-      setEdit(undefined);
-    } catch (e) {
-      error(e);
-      if (
-        e instanceof ApiError &&
-        (e.code === 'VERSION_CONFLICT' || (!row && e.code === 'INVALID_STATE_TRANSITION'))
-      )
-        await changed();
-    } finally {
-      setBusy(false);
-    }
+async function directory(resource: 'lessons' | 'course-stages', courseId: string) {
+  const items: Row[] = [];
+  for (let page = 1; ; page++) {
+    const data = await request<Row>('get', resource, {
+      query: {
+        page,
+        pageSize: 100,
+        ...(resource === 'lessons' ? { courseId, sort: 'sort,createdAt' } : { targetId: courseId }),
+      },
+    });
+    const rows = rowsOf(data);
+    items.push(...rows);
+    if (!rows.length || items.length >= Number(data.total) || rows.length < 100) return items;
   }
-  return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Alert
-        type="info"
-        showIcon
-        message={pick([
-          '先保存草稿，再预览和审核。学员会继续使用已发布版本，直到新稿审核发布。',
-          'Save a draft, then preview and review it. Learners keep the published version until you approve and publish the draft.',
-        ])}
-      />
-      {conflict && (
-        <Alert
-          type="warning"
-          showIcon
-          message={pick([
-            '服务器已有新版本。下方保留了你的编辑，请先复制要保留的内容，再加载最新版核对。',
-            'A newer version is available. Copy any edits you want to keep before loading the latest version.',
-          ])}
-          action={
-            <Button onClick={() => setEdit(undefined)}>
-              {pick(['放弃本地改动并加载最新版', 'Discard edits and reload'])}
-            </Button>
-          }
-        />
-      )}
-      <Descriptions
-        items={[
-          {
-            key: 'state',
-            label: pick(['状态', 'Status']),
-            children: display(row?.status ?? 'DRAFT', locale),
-          },
-          {
-            key: 'version',
-            label: pick(['服务器版本', 'Saved version']),
-            children: String(row?.version ?? '—'),
-          },
-          {
-            key: 'publishedVersion',
-            label: pick(['学员可见版本', 'Published version']),
-            children: String(row?.publishedVersion ?? pick(['尚未发布', 'Unpublished'])),
-          },
-          {
-            key: 'duration',
-            label: pick(['时长（秒）', 'Duration (seconds)']),
-            children: String(row?.durationSec ?? '—'),
-          },
-        ]}
-      />
-      {can('ecosystem_learning:write') && (
-        <Space wrap>
-          <Button disabled={busy} onClick={() => upload.current?.click()}>
-            {pick(['导入 JSON 文件', 'Import JSON'])}
-          </Button>
-          <input
-            hidden
-            ref={upload}
-            type="file"
-            accept=".json,application/json"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (!f) return;
-              try {
-                if (f.size > 1024 * 1024)
-                  throw new Error(pick(['文件不能超过 1 MiB', 'File must not exceed 1 MiB']));
-                const v = JSON.parse(await f.text());
-                setText(source(isRow(v) && ('cues' in v || 'data' in v) ? v : { data: v }));
-              } catch (err) {
-                error(err);
-              }
-            }}
-          />
-          <Button
-            type="primary"
-            loading={busy}
-            disabled={!parsed || conflict}
-            onClick={() => void run()}
-          >
-            {pick(['保存草稿', 'Save draft'])}
-          </Button>
-          <Button
-            loading={busy}
-            disabled={!row || !!edit || row.status === 'PUBLISHED'}
-            onClick={() => void run(true)}
-          >
-            {pick(['审核并发布', 'Approve and publish'])}
-          </Button>
-        </Space>
-      )}
-      <GridRow gutter={[16, 16]}>
-        <Col xs={24} lg={12}>
-          <Input.TextArea
-            aria-label={pick(['时间轴 JSON', 'Timeline JSON'])}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            readOnly={busy || !can('ecosystem_learning:write')}
-            autoSize={{ minRows: 10, maxRows: 24 }}
-            spellCheck={false}
-          />
-          {!parsed && <Alert type="error" message={pick(['JSON 格式有误', 'Invalid JSON'])} />}
-        </Col>
-        <Col xs={24} lg={12}>
-          <Timeline3DPreview text={text} />
-        </Col>
-      </GridRow>
-      <Card size="small" title={pick(['按拍预览', 'Count preview'])}>
-        <Typography.Text>
-          {pick(['当前秒 / 拍：', 'Seconds / count: '])}
-          {second.toFixed(1)} / {((second * bpm) / 60).toFixed(1)}
-        </Typography.Text>
-        <Slider
-          min={0}
-          max={Number.isFinite(max) ? max : 1}
-          step={0.1}
-          value={second}
-          onChange={setSecond}
-        />
-        {active.length ? (
-          active.map((v, i) => (
-            <div key={i}>{display(v.label ?? v.cue ?? v.id ?? v.kind ?? v.type, locale)}</div>
-          ))
-        ) : (
-          <Typography.Text type="secondary">
-            {pick(['此时没有提示或动作片段', 'No cue or movement segment at this time'])}
-          </Typography.Text>
-        )}
-      </Card>
-    </Space>
-  );
 }
-function Workshop({ courseId }: { courseId: string }) {
+
+type Dialog = WorkshopAction | 'stages' | 'skills';
+export function CurriculumPage() {
   const { pick, locale } = useI18n(),
     { can } = useAuth(),
-    cache = useQueryClient();
-  const [config, setConfig] = useState(false),
-    [lessonConfig, setLessonConfig] = useState(false),
-    [lessonId, setLessonId] = useState<string>(),
-    [lessonSearch, setLessonSearch] = useState('');
+    { modal, message } = App.useApp(),
+    error = useApiErrorHandler();
+  const cache = useQueryClient();
+  const [params] = useSearchParams();
+  const [search, setSearch] = useState('');
+  const [mode, setMode] = useState<'edit' | 'preview'>('edit');
+  const [expanded, setExpanded] = useState(false);
+  const [dialog, setDialog] = useState<Dialog>();
+  const [dialogState, setDialogState] = useState<DialogStatus>('idle');
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [updating, setUpdating] = useState(false);
+  const busy = saving || updating || dialogState === 'busy';
+  const leave = useDailyLeave(dirty || dialogState === 'dirty', busy);
+  const read = can('course:read'),
+    write = can('course:write'),
+    teach = can('ecosystem_learning:write');
+  const loadList = (q: string) => request<Row>('get', 'courses', { query: { q, pageSize: 100 } });
+  const courses = useQuery({
+    queryKey: ['desk', 'curriculum-courses', ''],
+    enabled: read,
+    queryFn: () => loadList(''),
+  });
+  const results = useQuery({
+    queryKey: ['desk', 'curriculum-courses', search],
+    enabled: read && !!search,
+    queryFn: () => loadList(search),
+  });
+  const [local, setLocal] = useState<{
+    origin: string;
+    courseId: string;
+    lessonId?: string;
+    snapshot?: Row;
+  }>();
+  const selection = local?.origin === params.toString() ? local : undefined;
+  const courseId =
+    selection?.courseId ?? params.get('courseId') ?? String(rowsOf(courses.data)[0]?.id ?? '');
+  const current = useQuery({
+    queryKey: ['desk', 'curriculum', courseId],
+    enabled: read && !!courseId,
+    queryFn: () => request<Row>('get', 'courses/{id}', { keys: { id: courseId } }),
+  });
+  const course = current.data;
+  const config = isRow(course?.learning) ? course.learning : undefined;
+  const lessons = useQuery({
+    queryKey: ['desk', 'curriculum-lessons', courseId],
+    enabled: read && !!courseId,
+    queryFn: () => directory('lessons', courseId),
+  });
+  const stages = useQuery({
+    queryKey: ['desk', 'curriculum-stages', courseId],
+    enabled: read && !!config,
+    queryFn: () => directory('course-stages', courseId),
+  });
+  const items = lessons.data ?? [];
+  const selectedId = selection ? selection.lessonId : params.get('lessonId');
+  const index = selectedId ? items.findIndex((row) => row.id === selectedId) : 0;
+  const unavailable = !!selectedId && !!lessons.data && index === -1;
+  // A background refetch can remove the current lesson while an editor is still open.
+  const keepSnapshot = dirty || saving || dialog === 'lesson' || dialog === 'guidance';
+  const lesson = items[index] ?? (unavailable && keepSnapshot ? selection?.snapshot : undefined);
+  // Pin the first selection before children render so reordering cannot move an open editor.
+  if (lesson && selection?.snapshot !== lesson) {
+    setLocal({
+      origin: params.toString(),
+      courseId,
+      lessonId: String(lesson.id),
+      snapshot: lesson,
+    });
+  }
+  const stageOf = (row: Row) => stages.data?.find((stage) => stage.id === row.stageId);
+  const preview = mode === 'preview';
+  const summary = outlineSummary(items);
+  const published = course?.status === 'PUBLISHED';
   const changed = async () => {
     await cache.invalidateQueries({ queryKey: ['desk'] });
   };
-  const course = useQuery({
-    queryKey: ['desk', 'curriculum', courseId],
-    queryFn: () => request<Row>('get', 'courses/{id}/learn-config', { keys: { id: courseId } }),
-  });
-  const lessons = useQuery({
-    queryKey: ['desk', 'curriculum-lessons', courseId, lessonSearch],
-    queryFn: () =>
-      request('get', 'lessons', { query: { courseId, q: lessonSearch, pageSize: 100 } }),
-  });
-  const lesson = rowsOf(lessons.data).find((r) => r.id === lessonId);
-  const timelines = useQuery({
-    queryKey: ['desk', 'curriculum-timeline', lessonId],
-    enabled: !!lessonId,
-    queryFn: () => request('get', 'timelines', { query: { targetId: lessonId, pageSize: 1 } }),
-  });
-  const timeline = rowsOf(timelines.data)[0];
+  const choose = (id: string, lessonId?: string) => {
+    if (id === courseId && (!lessonId || lessonId === lesson?.id)) {
+      setExpanded(false);
+      return;
+    }
+    leave(() => {
+      if (id !== courseId) setMode('edit');
+      setExpanded(false);
+      setLocal({ origin: params.toString(), courseId: id, lessonId });
+      setDirty(false);
+      setSearch('');
+    });
+  };
+  const saveForm = async (row: Row) => {
+    await changed();
+    if (dialog === 'newLesson' || dialog === 'newCourse') {
+      setLocal({
+        origin: params.toString(),
+        courseId: dialog === 'newCourse' ? String(row.id) : courseId,
+        lessonId: dialog === 'newLesson' ? String(row.id) : undefined,
+      });
+      setMode('edit');
+      setExpanded(false);
+    }
+  };
+  const update = async (fn: () => Promise<unknown>) => {
+    setUpdating(true);
+    try {
+      await fn();
+      await changed();
+      message.success(pick(['已更新', 'Updated']));
+    } catch (e) {
+      error(e);
+      await changed();
+    } finally {
+      setUpdating(false);
+    }
+  };
+  function reorder(offset: -1 | 1) {
+    const changes = moveLesson(items, index, offset);
+    if (!changes.length || changes.length > 200 || changes.some((item) => item.sort > 2147483647)) {
+      message.warning(
+        pick([
+          '本次涉及的课时过多，请在在线课程中分批调整排序。',
+          'Change sort values in smaller groups in Online courses.',
+        ]),
+      );
+      return;
+    }
+    setLocal({ origin: params.toString(), courseId, lessonId: String(lesson.id) });
+    void update(() => request('put', 'lessons/sort', { body: { items: changes } }));
+  }
+  function publish() {
+    modal.confirm({
+      title: pick(
+        published
+          ? ['确认下架课程？', 'Take this course offline?']
+          : ['确认上架课程？', 'Publish this course?'],
+      ),
+      content: (
+        <>
+          <strong>{display(course?.title, locale)}</strong>
+          {published ? (
+            <p>
+              {pick([
+                '学员暂时无法继续学习此课程。',
+                'Learners will lose access until it is republished.',
+              ])}
+            </p>
+          ) : (
+            <p>
+              {pick([
+                `可学习 ${summary.ready} 节，未就绪 ${summary.missing} 节。仅已发布的时间轴对学员生效。`,
+                `${summary.ready} playable, ${summary.missing} not ready. Only published timelines are included.`,
+              ])}
+            </p>
+          )}
+        </>
+      ),
+      okButtonProps: { danger: published },
+      onOk: () =>
+        update(() =>
+          request('post', published ? 'courses/{id}/offline' : 'courses/{id}/publish', {
+            keys: { id: courseId },
+          }),
+        ),
+    });
+  }
+  const list = search ? results : courses;
+  const errors = [courses, current, lessons, stages, ...(search ? [results] : [])].filter(
+    (q) => q.isError,
+  );
+  const choice = rowsOf(list.data);
+  if (course && !choice.some((c) => c.id === courseId)) choice.unshift(course);
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      {course.isError && <Alert type="error" message={course.error.message} />}
-      <Space wrap>
-        <Typography.Text>
-          {pick(['课程体系：', 'System: '])}
-          {display(course.data?.system, locale)} ·{' '}
-          {course.data?.access === 'PAID'
-            ? pick(['付费开通', 'Paid access'])
-            : display(course.data?.access, locale)}
-        </Typography.Text>
-        {can('ecosystem_learning:write') && (
-          <Button disabled={!course.data} onClick={() => setConfig(true)}>
-            {pick(['设置课程体系与开通方式', 'Configure curriculum and access'])}
-          </Button>
-        )}
-      </Space>
-      <Tabs
-        items={[
-          {
-            key: 'stages',
-            label: pick(['课程阶段', 'Stages']),
-            children: (
-              <ResourceTable
-                key={courseId}
-                resource={{
-                  list: 'course-stages',
-                  detail: 'course-stages/{id}',
-                  columns: ['title', 'sort', 'unlockRule'],
-                  write: 'ecosystem_learning:write',
-                  idempotent: true,
-                  filters: [],
-                  createPreset: () => ({ courseId, sort: 0, unlockRule: 'OPEN' }),
-                  actions: [
-                    {
-                      title: ['为学员解锁', 'Unlock for a learner'],
-                      route: 'course-stages/{id}/unlock',
-                      method: 'post',
-                      permission: 'ecosystem_learning:write',
-                      idempotent: true,
-                      fields: ['userId', 'reason'],
-                    },
-                  ],
-                }}
-                initialFilters={{ targetId: courseId }}
-              />
-            ),
-          },
-          {
-            key: 'timeline',
-            label: pick(['课时与时间轴', 'Lessons and timeline']),
-            children: (
-              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <Select
-                  style={{ minWidth: 280 }}
-                  showSearch
-                  filterOption={false}
-                  aria-label={pick(['课时', 'Lesson'])}
-                  placeholder={pick(['选择课时', 'Choose a lesson'])}
-                  value={lessonId}
-                  onChange={setLessonId}
-                  onSearch={setLessonSearch}
-                  loading={lessons.isFetching}
-                  options={rowsOf(lessons.data).map((r) => ({
-                    value: String(r.id),
-                    label: display(r.title, locale),
-                  }))}
-                />
-                {lessons.isError && <Alert type="error" message={lessons.error.message} />}
-                {lesson && (
-                  <Space>
-                    <Typography.Text>{display(lesson.kind, locale)}</Typography.Text>
-                    {can('ecosystem_learning:write') && (
-                      <Button onClick={() => setLessonConfig(true)}>
-                        {pick(['课时配置与要领', 'Lesson settings and tips'])}
+    <PageContainer className="event-desk" title={pick(['课程工坊', 'Curriculum workshop'])}>
+      {!read ? (
+        <Alert
+          showIcon
+          type="warning"
+          message={pick([
+            '课程工坊还需要在线课程的读取权限',
+            'Course read permission is also required',
+          ])}
+        />
+      ) : (
+        <div className={'cw' + (preview && lesson ? ' cw-in-preview' : '')}>
+          <div className="cw-top">
+            <Select
+              className="cw-select"
+              showSearch
+              filterOption={false}
+              placeholder={pick(['选择课程', 'Choose a course'])}
+              aria-label={pick(['课程', 'Course'])}
+              loading={list.isFetching}
+              disabled={busy}
+              value={courseId || undefined}
+              onChange={(id) => choose(id)}
+              onSearch={setSearch}
+              onBlur={() => setSearch('')}
+              options={choice.map((c) => ({
+                value: String(c.id),
+                label: display(c.title, locale),
+              }))}
+            />
+            <Space wrap>
+              {preview && !lesson && (
+                <Button onClick={() => setMode('edit')}>
+                  {pick(['返回编辑', 'Back to editor'])}
+                </Button>
+              )}
+              {!preview && write && (
+                <Button
+                  icon={<PlusOutlined />}
+                  disabled={busy || dirty}
+                  onClick={() => setDialog('newCourse')}
+                >
+                  {pick(['新建课程', 'New course'])}
+                </Button>
+              )}
+              {!preview && (
+                <Button onClick={() => setDialog('skills')}>{pick(['技能树', 'Skills'])}</Button>
+              )}
+              <Link to="/learning/courses">{pick(['全部课程', 'All courses'])}</Link>
+            </Space>
+          </div>
+          {errors.map((entry, i) => (
+            <Alert
+              key={i}
+              type="error"
+              showIcon
+              message={entry.error?.message}
+              action={
+                <Button onClick={() => void entry.refetch()}>{pick(['重试', 'Retry'])}</Button>
+              }
+            />
+          ))}
+          {!courseId && !courses.isPending && !courses.isError && (
+            <Empty
+              description={pick(['还没有课程，请先新建课程。', 'Create a course to get started.'])}
+            />
+          )}
+          {(courses.isPending || (courseId && (current.isPending || lessons.isPending))) && (
+            <Spin />
+          )}
+          {course && (
+            <div className="cw-main">
+              <div className="cw-banner">
+                <div>
+                  <Space wrap size={[4, 4]}>
+                    <Tag color={published ? 'success' : undefined}>
+                      {display(course.status, locale)}
+                    </Tag>
+                    <strong>
+                      {config?.access === 'PAID'
+                        ? pick(['付费开通', 'Paid access'])
+                        : display(config?.access ?? course.access, locale)}
+                    </strong>
+                    <span>
+                      {pick([
+                        `· ${summary.ready}/${items.length} 课时就绪`,
+                        `· ${summary.ready}/${items.length} lessons ready`,
+                      ])}
+                    </span>
+                    {summary.duration > 0 && <span> · {timeLabel(summary.duration)}</span>}
+                  </Space>
+                  {preview && <p>{display(course.title, locale)}</p>}
+                </div>
+                {!preview && (
+                  <Space wrap size={[8, 8]}>
+                    {write && (
+                      <Button disabled={busy} onClick={() => setDialog('course')}>
+                        {pick(['课程资料', 'Course details'])}
+                      </Button>
+                    )}
+                    {teach && (
+                      <Button disabled={busy} onClick={() => setDialog('configure')}>
+                        {pick(['开通方式与技能', 'Access and skills'])}
+                      </Button>
+                    )}
+                    {config && (
+                      <Button onClick={() => setDialog('stages')}>
+                        {pick(['阶段管理', 'Stages'])}
+                      </Button>
+                    )}
+                    {write && (
+                      <Button
+                        type={published ? 'default' : 'primary'}
+                        disabled={
+                          busy || dirty || lessons.isError || (!published && !summary.ready)
+                        }
+                        onClick={publish}
+                      >
+                        {pick(
+                          published ? ['下架课程', 'Take offline'] : ['上架课程', 'Publish course'],
+                        )}
                       </Button>
                     )}
                   </Space>
                 )}
-                {timelines.isError && <Alert type="error" message={timelines.error.message} />}
-                {lessonId && timelines.data !== undefined && (
-                  <TimelineEditor
-                    key={lessonId}
-                    lessonId={lessonId}
-                    row={timeline}
-                    changed={changed}
-                  />
+              </div>
+              {!preview &&
+                !!items.length &&
+                (!summary.ready || !!summary.missing || !!summary.unguided) && (
+                  <div className="cw-note">
+                    {summary.missing > 0 && (
+                      <span>
+                        {pick([
+                          `${summary.missing} 节待补充视频或发布互动内容。至少一节就绪后可上架。`,
+                          `${summary.missing} lessons need a video or published interaction. One playable lesson is required.`,
+                        ])}
+                      </span>
+                    )}
+                    {summary.unguided > 0 && (
+                      <span>
+                        {pick([
+                          `${summary.unguided} 节可补充动作要领或常见错误。`,
+                          `${summary.unguided} lessons could use tips or common mistakes.`,
+                        ])}
+                      </span>
+                    )}
+                    {summary.missing > 0 && (
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={() => choose(courseId, String(items.find((r) => !r.ready)?.id))}
+                      >
+                        {pick(['定位未就绪课时', 'Find unready lesson'])}
+                      </Button>
+                    )}
+                  </div>
                 )}
-              </Space>
-            ),
-          },
-        ]}
-      />
-      {config && course.data && (
-        <FormSheet
-          title={pick(['课程体系与开通方式', 'Curriculum and access'])}
-          schema={fieldsFor('courses/{id}/learn-config', 'put')}
-          initial={course.data}
-          close={() => setConfig(false)}
-          submit={async (body) => {
-            await request('put', 'courses/{id}/learn-config', {
-              keys: { id: courseId },
-              body: {
-                ...payload(fieldsFor('courses/{id}/learn-config', 'put'), body),
-                version: course.data.version,
-              },
-              idempotencyKey: crypto.randomUUID(),
-            });
-            await changed();
-          }}
-        />
+              <div className="cw-body">
+                <nav
+                  className={'cw-outline' + (expanded ? ' cw-expanded' : '')}
+                  aria-label={pick(['课时目录', 'Lessons'])}
+                >
+                  <div className="cw-heading">
+                    <strong className="cw-outline-title">
+                      <ReadOutlined /> {pick(['课时目录', 'Lessons'])}
+                    </strong>
+                    <Button
+                      className="cw-outline-toggle"
+                      type="text"
+                      icon={<ReadOutlined />}
+                      aria-expanded={expanded}
+                      aria-controls="cw-directory"
+                      onClick={() => setExpanded(!expanded)}
+                    >
+                      {expanded ? pick(['收起目录', 'Collapse']) : pick(['课时目录', 'Lessons'])}
+                      {index >= 0 && items.length > 0
+                        ? ' · ' + (index + 1) + '/' + items.length
+                        : ''}
+                    </Button>
+                    {!preview && write && (
+                      <Button
+                        size="small"
+                        type="primary"
+                        disabled={busy || dirty || !lessons.data}
+                        icon={<PlusOutlined />}
+                        onClick={() => setDialog('newLesson')}
+                      >
+                        {pick(['新增课时', 'Add lesson'])}
+                      </Button>
+                    )}
+                  </div>
+                  <ol id="cw-directory">
+                    {items.map((row, i) => {
+                      const stage = stageOf(row);
+                      return (
+                        <li key={String(row.id)}>
+                          {stage && (i === 0 || row.stageId !== items[i - 1].stageId) && (
+                            <div className="cw-stage">{display(stage.title, locale)}</div>
+                          )}
+                          <button
+                            className="cw-item"
+                            type="button"
+                            aria-current={row.id === lesson?.id ? 'step' : undefined}
+                            onClick={() => choose(courseId, String(row.id))}
+                            disabled={busy}
+                          >
+                            <span>{String(i + 1).padStart(2, '0')}</span>
+                            <span>
+                              <strong>{display(row.title, locale)}</strong>
+                              <small>
+                                {row.kind === 'VIDEO'
+                                  ? pick(['视频', 'Video'])
+                                  : display(row.kind, locale)}{' '}
+                                ·{' '}
+                                {row.ready
+                                  ? timeLabel(row.durationSec)
+                                  : pick(['未就绪', 'Not ready'])}
+                              </small>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  {!preview && write && items.length > 1 && !unavailable && (
+                    <div className="cw-sort">
+                      <Button
+                        disabled={busy || dirty || index === 0}
+                        icon={<ArrowUpOutlined />}
+                        onClick={() => reorder(-1)}
+                      >
+                        {pick(['上移', 'Move up'])}
+                      </Button>
+                      <Button
+                        disabled={busy || dirty || index === items.length - 1}
+                        icon={<ArrowDownOutlined />}
+                        onClick={() => reorder(1)}
+                      >
+                        {pick(['下移', 'Move down'])}
+                      </Button>
+                    </div>
+                  )}
+                </nav>
+                <div className="cw-content">
+                  {unavailable && (
+                    <Alert
+                      type="warning"
+                      message={pick([
+                        '此课时已不在当前目录，请保留编辑内容并核对最新目录。',
+                        'The lesson is no longer listed. Keep your edits and check the directory.',
+                      ])}
+                    />
+                  )}
+                  {lesson ? (
+                    <LessonWorkspace
+                      key={String(lesson.id)}
+                      lesson={lesson}
+                      course={course}
+                      stage={stageOf(lesson)}
+                      preview={preview}
+                      setPreview={(v) => setMode(v ? 'preview' : 'edit')}
+                      busy={busy}
+                      onDirtyChange={setDirty}
+                      onBusyChange={setSaving}
+                      refresh={changed}
+                      edit={() => setDialog(write ? 'lesson' : 'guidance')}
+                      configure={() => setDialog('configure')}
+                    />
+                  ) : (
+                    !unavailable &&
+                    lessons.data && (
+                      <Empty
+                        description={pick([
+                          '从第一节课开始。添加课时后，可以上传视频或制作互动内容。',
+                          'Add a lesson to upload a video or create interactions.',
+                        ])}
+                      >
+                        {!config && teach && (
+                          <Button onClick={() => setDialog('configure')}>
+                            {pick(['先设置开通方式', 'Set access first'])}
+                          </Button>
+                        )}
+                      </Empty>
+                    )
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+          {dialog === 'skills' || dialog === 'stages' ? (
+            <Drawer
+              open
+              width="min(820px,100vw)"
+              title={
+                dialog === 'skills' ? pick(['技能树', 'Skills']) : pick(['阶段管理', 'Stages'])
+              }
+              onClose={() => setDialog(undefined)}
+            >
+              {dialog === 'skills' ? <CourseSkills /> : <CourseStages courseId={courseId} />}
+            </Drawer>
+          ) : (
+            dialog && (
+              <WorkshopForm
+                action={dialog}
+                course={course}
+                lesson={lesson}
+                teaching={!!config && teach}
+                sort={nextLessonSort(items)}
+                onState={setDialogState}
+                saved={saveForm}
+                close={() => setDialog(undefined)}
+              />
+            )
+          )}
+        </div>
       )}
-      {lessonConfig && lesson && (
-        <FormSheet
-          title={pick(['课时配置与要领', 'Lesson settings and tips'])}
-          schema={fieldsFor('lessons/{id}/learn-config', 'put')}
-          initial={lesson}
-          close={() => setLessonConfig(false)}
-          submit={async (body) => {
-            await request('put', 'lessons/{id}/learn-config', {
-              keys: { id: lessonId! },
-              body: {
-                ...payload(fieldsFor('lessons/{id}/learn-config', 'put'), body),
-                version: lesson.version,
-              },
-              idempotencyKey: crypto.randomUUID(),
-            });
-            await changed();
-          }}
-        />
-      )}
-    </Space>
-  );
-}
-export function CurriculumPage() {
-  const { pick, locale } = useI18n(),
-    { can } = useAuth();
-  const [courseId, setCourseId] = useState<string>(),
-    [q, setQ] = useState('');
-  const courses = useQuery({
-    queryKey: ['desk', 'curriculum-courses', q],
-    enabled: can('course:read'),
-    queryFn: () => request('get', 'courses', { query: { q, pageSize: 100 } }),
-  });
-  return (
-    <PageContainer title={pick(['课程工坊', 'Curriculum workshop'])}>
-      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-        <Alert
-          type="info"
-          showIcon
-          message={pick([
-            '课程和课时的标题、视频及上架仍在“在线课程”管理；在这里设置阶段、时间轴和技能。新学堂开关默认关闭。',
-            'Manage titles, videos and course publication in Online courses. Configure stages, timelines and skills here. Learning starts disabled.',
-          ])}
-        />
-        <Tabs
-          items={[
-            {
-              key: 'courses',
-              label: pick(['课程工坊', 'Workshop']),
-              children: !can('course:read') ? (
-                <Alert
-                  type="warning"
-                  message={pick([
-                    '此工作台还需要在线课程的读取权限',
-                    'Course read permission is also required',
-                  ])}
-                />
-              ) : (
-                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                  <Select
-                    style={{ minWidth: 320 }}
-                    showSearch
-                    filterOption={false}
-                    aria-label={pick(['课程', 'Course'])}
-                    placeholder={pick(['选择课程', 'Choose a course'])}
-                    value={courseId}
-                    onSearch={setQ}
-                    onChange={setCourseId}
-                    loading={courses.isFetching}
-                    options={rowsOf(courses.data).map((r) => ({
-                      value: String(r.id),
-                      label: display(r.title, locale),
-                    }))}
-                  />
-                  {courses.isError && <Alert type="error" message={courses.error.message} />}
-                  {courseId && <Workshop key={courseId} courseId={courseId} />}
-                </Space>
-              ),
-            },
-            {
-              key: 'skills',
-              label: pick(['技能树', 'Skills']),
-              children: (
-                <ResourceTable
-                  resource={{
-                    list: 'skill-nodes',
-                    detail: 'skill-nodes/{id}',
-                    columns: ['code', 'name', 'level', 'sectionCode', 'prerequisites'],
-                    write: 'ecosystem_learning:write',
-                    idempotent: true,
-                    filters: ['q', 'category'],
-                    createPreset: () => ({ level: 'L1', prerequisites: [] }),
-                  }}
-                />
-              ),
-            },
-          ]}
-        />
-      </Space>
     </PageContainer>
   );
 }

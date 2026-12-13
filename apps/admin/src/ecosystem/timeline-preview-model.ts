@@ -1,4 +1,4 @@
-import { parseTimelineV1, type TimelineV1 } from '@xmarching/timeline';
+import { parseTimelineV1, stageModeOf as resolveStage, type TimelineV1 } from '@xmarching/timeline';
 
 export type TimelinePreviewParse =
   { ok: true; timeline: TimelineV1 } | { ok: false; error: string };
@@ -74,7 +74,6 @@ export function parseTimelinePreview(text: string, locale = 'zh-CN'): TimelinePr
   }
 }
 
-/** 有队员点位时用多人队形场地，没有时用单人示范员舞台（与学堂播放器同一取舍）。 */
-export function stageModeOf(timeline: TimelineV1): 'drill' | 'avatar' {
-  return timeline.performers.length > 0 ? 'drill' : 'avatar';
+export function stageModeOf(timeline: TimelineV1, kind?: unknown): 'drill' | 'avatar' {
+  return resolveStage(kind, timeline.performers.length);
 }

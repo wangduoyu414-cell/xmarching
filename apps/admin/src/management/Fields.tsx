@@ -69,7 +69,7 @@ export const optionSources: Record<string, string> = {
   liveSessionId: 'live-sessions',
   assistantIds: 'live-assignees',
   specialties: 'expert-specialties',
-  track: 'expert-specialties',
+  track: 'course-tracks',
   teacherId: 'experts',
   courseId: 'courses',
   packageId: 'learn-packages',
@@ -78,7 +78,7 @@ export const optionSources: Record<string, string> = {
   campId: 'camps',
   headTeacherId: 'camp-heads',
   skillNodeIds: 'skill-nodes',
-  sectionCode: 'expert-specialties',
+  sectionCode: 'active-specialties',
   country: 'countries',
   defaultCurrency: 'currencies',
   currency: 'currencies',
@@ -163,11 +163,19 @@ export function ReferenceSelect({
   const { locale } = useI18n();
   const [search, setSearch] = useState(''),
     [page, setPage] = useState(1);
-  const publicList = resource === 'countries' || resource === 'currencies';
+  const publicList = ['countries', 'currencies', 'course-tracks', 'active-specialties'].includes(
+    resource,
+  );
   const paged = !publicList && 'page' in queryFor(resource);
   const q = useQuery({
     queryKey: ['desk-options', resource, locale, publicList ? '' : search, page, fixedQuery],
     queryFn: async () => {
+      if (resource === 'course-tracks' || resource === 'active-specialties') {
+        const options = await call(() =>
+          client.GET('/api/v1/expert-specialties', { params: { query: { lang: locale } } }),
+        );
+        return resource === 'course-tracks' ? options.filter((row) => row.track) : options;
+      }
       if (resource === 'countries')
         return call(() => client.GET('/api/v1/countries', { params: { query: { lang: locale } } }));
       if (resource === 'currencies')
@@ -187,9 +195,7 @@ export function ReferenceSelect({
   const options = rows.map((r) => ({
     value: String(
       (code ? r.code : null) ??
-        (resource === 'countries' || resource === 'currencies' || resource === 'expert-specialties'
-          ? r.code
-          : null) ??
+        (publicList || resource === 'expert-specialties' ? r.code : null) ??
         recordKey(r),
     ),
     label: display(
@@ -667,6 +673,7 @@ export function Field({
   const onRichUpload = useContext(UploadActivity);
   const { locales } = useContentLocales();
   const exchangeRates = useExchangeRates();
+  if (name === 'teacherId' && resource === 'courses' && !can('expert:read')) return null;
   if (!exchangeRates && ['priceOverrides', 'defaultCurrency', 'fxSnapshotDays'].includes(name))
     return null;
   let control;

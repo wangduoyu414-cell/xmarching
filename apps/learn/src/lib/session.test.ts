@@ -129,6 +129,22 @@ it('作业通知的提交和点评编号仅成对回跳', () => {
   expect(loginReturnPath(path, new URLSearchParams(pair + '&commentId=bad'))).toBe(path);
 });
 
+it('点评回跳仅随作业保留，布置作业回跳仅随课时保留段落和拍号', () => {
+  const path = '/lessons/' + liveId;
+  const pair = 'homework=' + teamId + '&comment=' + liveId;
+  expect(loginReturnPath(path, new URLSearchParams(pair + '&startMs=400'))).toBe(path + '?' + pair);
+  expect(loginReturnPath(path, new URLSearchParams('comment=' + liveId))).toBe(path);
+  const form = '/teach/homework/new';
+  const source = 'course=steps&lesson=' + liveId;
+  expect(loginReturnPath(form, new URLSearchParams(source + '&set=A&count=4'))).toBe(
+    form + '?' + source + '&set=A&count=4',
+  );
+  expect(loginReturnPath(form, new URLSearchParams(source + '&set=A&count=0'))).toBe(
+    form + '?' + source,
+  );
+  expect(loginReturnPath(form, new URLSearchParams('set=A&count=4'))).toBe(form);
+});
+
 it('工作台页内与页头共用受限的团、营、直播登录回跳', () => {
   const path = loginReturnPath(
     '/teach',

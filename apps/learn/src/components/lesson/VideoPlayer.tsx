@@ -1,5 +1,6 @@
 'use client';
 
+import { activeTextCueAt, nextQuizCue } from '@xmarching/timeline';
 import { clsx } from 'clsx';
 import {
   FlipHorizontal2,
@@ -19,6 +20,13 @@ import { mountAliyunPlayer, type AliyunSource } from '@/lib/aliyun-player';
 import { nativeHls } from '@/lib/hls';
 import { lessonPoster, type LessonCovers } from '@/lib/lesson-poster';
 import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  CueMarkers,
+  InteractionPanel,
+  useLessonInteractions,
+  type LessonInteractions,
+  type ReportLesson,
+} from './LessonInteractions';
 import { VideoCaptions } from './VideoCaptions';
 import { usePlayerFullscreen } from './usePlayerFullscreen';
 import { playerKey } from './player-key';
@@ -46,6 +54,7 @@ export function VideoPlayer({
   watermark,
   resumeAt,
   onProgress,
+  cues,
   onDemo,
   onRetry,
   retrying,
@@ -55,7 +64,8 @@ export function VideoPlayer({
   intro: VideoIntro;
   watermark: string;
   resumeAt: number;
-  onProgress: (positionSec: number) => void;
+  onProgress: ReportLesson;
+  cues?: LessonInteractions;
   onDemo?: DemoListener;
   onRetry?: (positionSec: number) => void;
   retrying?: boolean;
@@ -119,6 +129,13 @@ export function VideoPlayer({
   const completed = ready && time >= duration && !playing;
   const action = playing ? '暂停' : completed ? '重播' : '播放';
   const preview = !revealed && !failed;
+  const practice = useLessonInteractions(cues, time * 1000, duration * 1000, onProgress);
+  const { report, due, quizCues, solved, textCues } = practice;
+  const nextQuestionMs = nextQuizCue(quizCues, Infinity, solved)?.atMs;
+  // Both the SDK and the native video use the media clock, including speed changes and seeks.
+  useEffect(() => {
+    if (playing && due) video.current?.pause();
+  }, [playing, due]);
 
   useEffect(() => {
     if (failed) return;
@@ -171,7 +188,7 @@ export function VideoPlayer({
   // A-B 短循环、反复拖动与慢放都不能延后服务端对单设备令牌和学习权益的核对。
   const heartbeat = useEffectEvent(() => {
     const el = video.current;
-    if (el && !el.paused && !el.ended && el.readyState) onProgress(el.currentTime);
+    if (el && !el.paused && !el.ended && el.readyState) report(el.currentTime);
   });
   useEffect(() => {
     if (!encrypted || disabled) return;
@@ -188,19 +205,39 @@ export function VideoPlayer({
     return () => window.clearInterval(timer);
   }, [disabled]);
 
-  // timeupdate 在慢速设备上间隔较长。仅在播放已设终点的片段时逐帧核对边界。
+  // timeupdate 可能跨过短提示或循环终点。逐帧核对原片时间，只在提示切换或有题时更新 UI。
   useEffect(() => {
     const el = video.current;
-    if (!el || !playing || failed || loop?.b == null) return;
-    const end = loop.b;
+    if (!el || !playing || failed) return;
+    if (loop?.b == null && nextQuestionMs == null && !textCues.length) return;
+    let hint = activeTextCueAt(textCues, Math.round(el.currentTime * 1000));
     let frame = 0;
     const tick = () => {
-      if (!el.paused && !el.seeking && el.currentTime >= end) el.currentTime = loop.a;
+      if (!el.paused && !el.seeking) {
+        const ms = Math.round(el.currentTime * 1000);
+        if (
+          nextQuestionMs != null &&
+          ms >= nextQuestionMs &&
+          (loop?.b == null || nextQuestionMs <= loop.b * 1000)
+        ) {
+          setTime(el.currentTime);
+          el.pause();
+          return;
+        }
+        if (loop?.b != null && el.currentTime >= loop.b) el.currentTime = loop.a;
+        else {
+          const next = activeTextCueAt(textCues, ms);
+          if (next !== hint) {
+            hint = next;
+            setTime(el.currentTime);
+          }
+        }
+      }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, failed, loop]);
+  }, [playing, failed, loop, nextQuestionMs, textCues]);
 
   function play(el: HTMLVideoElement) {
     setNotice('');
@@ -212,12 +249,14 @@ export function VideoPlayer({
   const toggle = () => {
     const el = video.current;
     if (!el || disabled) return;
+    practice.clearFeedback();
     if (el.paused) play(el);
     else el.pause();
   };
   const seek = (seconds: number) => {
     const el = video.current;
     if (!el || !ready) return;
+    practice.clearFeedback();
     const next = Math.max(0, Math.min(duration, seconds));
     if (loop?.b != null && (next < loop.a || next >= loop.b)) setLoop(null);
     setRevealed(true);
@@ -315,14 +354,18 @@ export function VideoPlayer({
           onTimeUpdateCapture={({ target: el }) => {
             if (!(el instanceof HTMLVideoElement)) return;
             if (el.seeking || el.ended) return;
-            if (loop?.b != null && el.currentTime >= loop.b) {
+            if (
+              loop?.b != null &&
+              el.currentTime >= loop.b &&
+              (nextQuestionMs == null || nextQuestionMs > loop.b * 1000)
+            ) {
               el.currentTime = loop.a;
               return;
             }
             setTime(el.currentTime);
             if (!encrypted && !el.paused && el.currentTime - last.current >= 15) {
               last.current = el.currentTime;
-              onProgress(el.currentTime);
+              report(el.currentTime);
             }
           }}
           onSeekedCapture={({ target: el }) => {
@@ -344,18 +387,19 @@ export function VideoPlayer({
             setWaiting(false);
             if (!el.ended && el.readyState && !failed) {
               last.current = el.currentTime;
-              onProgress(el.currentTime);
+              report(el.currentTime);
             }
           }}
           onEndedCapture={({ target: el }) => {
             if (!(el instanceof HTMLVideoElement)) return;
-            if (loop?.b != null) {
+            if (loop?.b != null && (nextQuestionMs == null || nextQuestionMs > loop.b * 1000)) {
               el.currentTime = loop.a;
               play(el);
             } else {
               setTime(el.currentTime);
               setPlaying(false);
-              onProgress(el.currentTime);
+              // 服务端按向上取整的原片秒数判断完成，4.2 秒的短片需报 5 秒。
+              report(Math.ceil(el.currentTime));
             }
           }}
           onRateChangeCapture={({ target: el }) => {
@@ -537,6 +581,7 @@ export function VideoPlayer({
           aria-valuetext={fmtSec(time) + ' / ' + fmtSec(duration)}
           onChange={(e) => seek(Number(e.target.value))}
         >
+          {ready && <CueMarkers practice={practice} />}
           {loop && ready && (
             <span
               className={ui.loop}
@@ -656,6 +701,19 @@ export function VideoPlayer({
           </p>
         )}
       </div>
+      {!failed && (
+        <InteractionPanel
+          practice={practice}
+          disabled={!ready}
+          onSeek={(ms) => {
+            video.current?.pause();
+            seek(ms / 1000);
+          }}
+          onResume={() => {
+            if (video.current) play(video.current);
+          }}
+        />
+      )}
     </div>
   );
 }

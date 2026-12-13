@@ -118,6 +118,12 @@ export const resources: Record<string, Resource> = {
       true,
     ),
     filters: ['q', 'track', 'level', 'status', 'deleted'],
+    labels: { access: ['开通方式', 'Access'] },
+    presentation: (r) =>
+      isRow(r.learning)
+        ? { ...r, access: r.learning.access === 'PAID' ? 'COURSE_PAID' : r.learning.access }
+        : r,
+    omitEdit: (r) => (isRow(r.learning) ? ['access'] : []),
   },
   '/learning/enrollments': {
     list: 'enrollments',

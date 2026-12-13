@@ -17,14 +17,25 @@ import { activeRoles, EcosystemIdentity } from '../ecosystem/identity';
 import {
   HomeworkGradeInputDto,
   HomeworkInputDto,
+  HomeworkPracticeTargetDto,
   HomeworkPatchDto,
   HomeworkSubmissionInputDto,
   HomeworkTimingDto,
 } from '../ecosystem/learning.dto';
-import { HomeworkRecordingAccess, userKey } from './homework-recording-access';
+import { HomeworkRecordingAccess, homeworkLearners, userKey } from './homework-recording-access';
 import { schoolNotice, schoolRecord } from '../ecosystem/school-access';
 import { Files } from '../files/files';
-import { beijingDay } from './checkin-rules';
+import { curriculumAccess } from './curriculum-access';
+import { lessonSeconds } from './lesson-interactions';
+import {
+  checkInEvidence,
+  homeworkLesson,
+  lessonSegments,
+  matchesSegment,
+  scopeCanStudy,
+  targetAvailable,
+  type TargetSnapshot,
+} from './homework-lesson';
 import {
   homeworkAlignment,
   homeworkAnchor,
@@ -37,6 +48,8 @@ import { PlanAnchorDto, PlanVersionDto } from '../ecosystem/shared.dto';
 import {
   HomeworkConfirmOfflineInputDto,
   HomeworkQueryDto,
+  HomeworkLessonQueryDto,
+  HomeworkLessonOptionsDto,
   HomeworkReturnInputDto,
   HomeworkRecheckInputDto,
   HomeworkFollowUpInputDto,
@@ -78,6 +91,10 @@ const submissionView = (
   ...(showReview && s.followUp ? { followUp: s.followUp } : {}),
   ...(showReview && s.recheckedAt ? { recheckedAt: s.recheckedAt.toISOString() } : {}),
   ...(showReview && s.resolvedAt ? { resolvedAt: s.resolvedAt.toISOString() } : {}),
+  ...(showReview && s.lessonPassedAt ? { lessonPassedAt: s.lessonPassedAt.toISOString() } : {}),
+  ...(showReview && s.lessonTimelineVersion != null
+    ? { lessonTimelineVersion: s.lessonTimelineVersion }
+    : {}),
   version: s.version,
   status: s.status,
   mediaStatus: s.retainUntil <= new Date() ? 'EXPIRED' : s.mediaStatus,
@@ -173,16 +190,21 @@ export class HomeworkService implements OnApplicationBootstrap {
   private async activeStudents(
     tx: GraphTx,
     h: Pick<Homework, 'scopeType' | 'scopeId' | 'sectionCode'>,
+    history = false,
   ) {
     const members =
       h.scopeType === 'CAMP'
         ? await tx.campEnrollment.findMany({
-            where: { campId: h.scopeId, status: { in: ['ENROLLED', 'COMPLETED'] } },
+            where: {
+              campId: h.scopeId,
+              status: history ? { in: ['ENROLLED', 'COMPLETED'] } : 'ENROLLED',
+            },
             select: { userId: true },
           })
         : await tx.teamMember.findMany({
             where: {
               ...currentMemberWhere(''),
+              ...(history ? {} : { role: { in: homeworkLearners } }),
               userId: { not: null },
               teamId: h.scopeId,
               ...(h.scopeType === 'SECTION' ? { sectionCode: h.sectionCode } : {}),
@@ -238,24 +260,18 @@ export class HomeworkService implements OnApplicationBootstrap {
     };
   }
 
-  private async view(tx: GraphTx, h: Homework, userId?: string, lang = 'zh-CN') {
+  private async view(tx: GraphTx, h: Homework, userId?: string, lang = 'zh-CN', detail = false) {
     const team =
       h.scopeType === 'CAMP' ? null : await tx.team.findUnique({ where: { id: h.scopeId } });
     const camp = h.scopeType === 'CAMP' ? await this.access.camp(tx, h.scopeId) : null;
     const locales = await tx.locale.findMany();
-    const lesson = h.lessonId
-      ? await tx.lesson.findFirst({ where: { id: h.lessonId, deletedAt: null } })
+    const linked = h.lessonId
+      ? await homeworkLesson(tx, h.lessonId, this.env.get('VOD_PROVIDER'))
       : null;
-    const course = lesson
-      ? await tx.course.findFirst({
-          where: {
-            id: lesson.courseId,
-            deletedAt: null,
-            status: 'PUBLISHED',
-            publishedAt: { lte: new Date() },
-          },
-        })
-      : null;
+    const allowed =
+      detail && linked && userId
+        ? (await curriculumAccess(tx, linked.course, userId, linked.lesson)) === 'OK'
+        : undefined;
     const s = userId
       ? await tx.homeworkSubmission.findFirst({
           where: { homeworkId: h.id, userId },
@@ -267,13 +283,24 @@ export class HomeworkService implements OnApplicationBootstrap {
         ? await this.recording.expiredAttempt(tx, h.id, userId)
         : null;
     const latest = expired && (!s || expired.attempt > s.attempt) ? expired : s;
+    const evidence =
+      detail && userId && h.kind === 'CHECKIN' && (!latest || latest.status === 'RETURNED')
+        ? await checkInEvidence(tx, h, userId, latest, allowed ? linked?.lesson : undefined)
+        : undefined;
     return {
       ...schoolRecord(h),
       requiresRecordingConsent: h.requiresRecordingConsent,
       ...(userId && h.requiresRecordingConsent
         ? { recordingConsent: (await this.recording.recordingChoice(tx, h, userId)).status }
         : {}),
-      ...(h.practiceTarget ? { practiceTarget: h.practiceTarget } : {}),
+      ...(evidence?.check ? { eligibleCheckIn: evidence.check } : {}),
+      ...(h.practiceTarget
+        ? {
+            practiceTarget: homeworkTarget(
+              h.practiceTarget as unknown as HomeworkPracticeTargetDto,
+            ),
+          }
+        : {}),
       scopeType: h.scopeType,
       scopeId: h.scopeId,
       ...(h.sectionCode ? { sectionCode: h.sectionCode } : {}),
@@ -285,14 +312,24 @@ export class HomeworkService implements OnApplicationBootstrap {
       createdBy: h.createdBy,
       status: h.status,
       ...(team ? { teamId: team.id, teamName: resolveText(team.name, lang, locales).value } : {}),
-      lesson:
-        lesson && course
-          ? {
-              id: lesson.id,
-              title: resolveText(lesson.title, lang, locales).value,
-              courseSlug: course.slug,
-            }
-          : null,
+      lesson: linked
+        ? {
+            id: linked.lesson.id,
+            title: resolveText(linked.lesson.title, lang, locales).value,
+            courseSlug: linked.course.slug,
+            accessAllowed: allowed,
+            ...(evidence?.proof ? { passedAt: evidence.proof.lessonPassedAt.toISOString() } : {}),
+            ...(allowed && h.practiceTarget
+              ? {
+                  targetAvailable: targetAvailable(
+                    await lessonSegments(tx, linked.lesson),
+                    h.practiceTarget as unknown as HomeworkPracticeTargetDto,
+                    h.createdAt,
+                  ),
+                }
+              : {}),
+          }
+        : null,
       ...(camp ? { campId: camp.id, campTitle: camp.title } : {}),
       ...(latest
         ? {
@@ -341,7 +378,9 @@ export class HomeworkService implements OnApplicationBootstrap {
         ],
       };
     }
-    const members = await tx.teamMember.findMany({ where: currentMemberWhere(p.id) });
+    const members = await tx.teamMember.findMany({
+      where: { ...currentMemberWhere(p.id), role: { in: homeworkLearners } },
+    });
     const scopes: Prisma.HomeworkWhereInput[] = [];
     for (const m of members) {
       const h = { scopeType: 'TEAM', scopeId: m.teamId } as Homework;
@@ -368,6 +407,7 @@ export class HomeworkService implements OnApplicationBootstrap {
       if (q.teamId && q.campId) throw new BizException('VALIDATION_FAILED');
       const where: Prisma.HomeworkWhereInput = {
         AND: [await this.where(tx, p, managed)],
+        ...(q.lessonId ? { lessonId: q.lessonId } : {}),
         status: q.status,
         ...(q.teamId ? { scopeType: { in: ['TEAM', 'SECTION'] }, scopeId: q.teamId } : {}),
         ...(q.campId ? { scopeType: 'CAMP', scopeId: q.campId } : {}),
@@ -401,7 +441,7 @@ export class HomeworkService implements OnApplicationBootstrap {
         p.typ === 'admin' ||
         (manages && (h.kind === 'CHECKIN' || (rules.enabled && rules.viewers !== 'PRIVATE')));
       return {
-        ...(await this.view(tx, h, p.typ === 'user' ? p.id : undefined, lang)),
+        ...(await this.view(tx, h, p.typ === 'user' ? p.id : undefined, lang, true)),
         retentionDays: rules.retentionDays,
         viewers: rules.viewers,
         mediaEnabled: rules.enabled,
@@ -411,7 +451,67 @@ export class HomeworkService implements OnApplicationBootstrap {
       };
     });
   }
-  private async validate(tx: GraphTx, input: HomeworkInputDto, requireFuture = true) {
+  private async options(
+    tx: GraphTx,
+    p: Principal,
+    input: HomeworkLessonQueryDto,
+  ): Promise<HomeworkLessonOptionsDto & { snapshot?: TargetSnapshot }> {
+    const linked = await homeworkLesson(tx, input.lessonId, this.env.get('VOD_PROVIDER'));
+    if (!linked) return { state: 'UNAVAILABLE', segments: [] };
+    const { course, lesson } = linked;
+    if (input.kind === 'CHECKIN' && !(Number(lessonSeconds(lesson)) > 0))
+      return { state: 'UNAVAILABLE', segments: [] };
+    if (p.typ === 'user' && (await curriculumAccess(tx, course, p.id, lesson)) !== 'OK')
+      return { state: 'LOCKED', segments: [] };
+    const students = await this.activeStudents(tx, {
+      ...input,
+      sectionCode: input.sectionCode ?? null,
+    });
+    if (!students.length) return { state: 'EMPTY_SCOPE', segments: [] };
+    if (
+      !(await scopeCanStudy(
+        tx,
+        course,
+        lesson,
+        input,
+        students.map((s) => s.id),
+      ))
+    )
+      return { state: 'SCOPE_LOCKED', segments: [] };
+    return { state: 'OK', ...(await lessonSegments(tx, lesson)) };
+  }
+
+  async lessonOptions(p: Principal, query: HomeworkLessonQueryDto) {
+    return this.run(p, false, async (tx) => {
+      await this.requireTeacher(tx, p, query);
+      await this.validateSection(tx, query);
+      const { state, segments } = await this.options(tx, p, query);
+      return { state, segments };
+    });
+  }
+
+  private async validateSection(
+    tx: GraphTx,
+    input: Pick<HomeworkInputDto, 'scopeType' | 'sectionCode'>,
+  ) {
+    if (input.scopeType === 'SECTION') {
+      if (
+        !input.sectionCode ||
+        !(await tx.expertSpecialty.count({
+          where: { code: input.sectionCode, enabled: true, track: true },
+        }))
+      )
+        throw new BizException('VALIDATION_FAILED');
+    } else if (input.sectionCode) throw new BizException('VALIDATION_FAILED');
+  }
+
+  private async validate(
+    tx: GraphTx,
+    p: Principal,
+    input: HomeworkInputDto,
+    requireFuture = true,
+    checkLesson = true,
+  ) {
     if (
       (input.kind === 'CHECKIN' && input.requiresRecordingConsent) ||
       !input.title.trim() ||
@@ -424,30 +524,30 @@ export class HomeworkService implements OnApplicationBootstrap {
       new Date(input.dueAt) > (await this.access.camp(tx, input.scopeId)).endAt
     )
       throw new BizException('VALIDATION_FAILED');
-    if (input.scopeType === 'SECTION') {
-      if (
-        !input.sectionCode ||
-        !(await tx.expertSpecialty.count({
-          where: { code: input.sectionCode, enabled: true, track: true },
-        }))
-      )
-        throw new BizException('VALIDATION_FAILED');
-    } else if (input.sectionCode) throw new BizException('VALIDATION_FAILED');
-    if (
-      input.lessonId &&
-      !(await tx.lesson.count({ where: { id: input.lessonId, deletedAt: null } }))
-    )
-      throw new BizException('NOT_FOUND');
+    await this.validateSection(tx, input);
+    if (!checkLesson || input.lessonId == null) return;
+    const options = await this.options(tx, p, { ...input, lessonId: input.lessonId });
+    if (options.state === 'UNAVAILABLE') throw new BizException('NOT_FOUND');
+    if (options.state !== 'OK')
+      throw new BizException('VALIDATION_FAILED', 400, {
+        field: 'lessonId',
+        reason: options.state,
+      });
+    const target = homeworkTarget(input.practiceTarget);
+    if (target && !matchesSegment(options.segments, target))
+      throw new BizException('VALIDATION_FAILED', 400, { field: 'practiceTarget' });
+    return options.snapshot;
   }
   async create(p: Principal, input: HomeworkInputDto, actor: AuditActor) {
     return this.run(p, true, async (tx) => {
       await this.requireTeacher(tx, p, input);
-      await this.validate(tx, input);
+      const snapshot = await this.validate(tx, p, input);
+      const target = homeworkTarget(input.practiceTarget);
       const h = await tx.homework.create({
         data: {
           ...input,
           requiresRecordingConsent: input.requiresRecordingConsent ?? false,
-          practiceTarget: homeworkTarget(input.practiceTarget),
+          practiceTarget: target ? { ...target, ...snapshot } : undefined,
           title: input.title.trim(),
           instructions: input.instructions.trim(),
           id: ulid(),
@@ -478,10 +578,16 @@ export class HomeworkService implements OnApplicationBootstrap {
         dueAt: input.dueAt ?? old.dueAt.toISOString(),
       } as HomeworkInputDto;
       await this.requireTeacher(tx, p, merged);
-      await this.validate(
+      const snapshot = await this.validate(
         tx,
+        p,
         merged,
         input.dueAt !== undefined || (input.status === 'OPEN' && old.status !== 'OPEN'),
+        // Unavailable content must not prevent closing an existing assignment.
+        (input.status ?? old.status) === 'OPEN' ||
+          ['scopeType', 'scopeId', 'sectionCode', 'lessonId', 'practiceTarget'].some(
+            (field) => input[field as keyof HomeworkPatchDto] !== undefined,
+          ),
       );
       // This field cannot be switched off after assignment to bypass the family decision.
       if (
@@ -489,14 +595,17 @@ export class HomeworkService implements OnApplicationBootstrap {
         input.requiresRecordingConsent !== old.requiresRecordingConsent
       )
         throw new BizException('INVALID_STATE_TRANSITION');
-      const practiceTarget = homeworkTarget(input.practiceTarget);
+      const targetChanged =
+        input.practiceTarget !== undefined ||
+        (input.lessonId !== undefined && input.lessonId !== old.lessonId);
+      const target = homeworkTarget(merged.practiceTarget);
+      const practiceTarget = target ? { ...target, ...snapshot } : undefined;
       if (
         ((await tx.homeworkSubmission.count({ where: { homeworkId: id } })) ||
           (await tx.homeworkExpiredAttempt.count({ where: { homeworkId: id } })) ||
           (old.requiresRecordingConsent &&
             (await tx.homeworkOfflineDemo.count({ where: { homeworkId: id } })))) &&
-        ((input.practiceTarget !== undefined &&
-          !isDeepStrictEqual(practiceTarget ?? null, old.practiceTarget)) ||
+        ((targetChanged && !isDeepStrictEqual(practiceTarget ?? null, old.practiceTarget)) ||
           ['scopeType', 'scopeId', 'sectionCode', 'kind', 'lessonId'].some(
             (key) =>
               input[key as keyof HomeworkPatchDto] !== undefined &&
@@ -511,8 +620,7 @@ export class HomeworkService implements OnApplicationBootstrap {
         where: { id },
         data: {
           ...patch,
-          practiceTarget:
-            input.practiceTarget === undefined ? undefined : (practiceTarget ?? Prisma.DbNull),
+          practiceTarget: !targetChanged ? undefined : (practiceTarget ?? Prisma.DbNull),
           ...(input.dueAt ? { dueAt: new Date(input.dueAt), remindedAt: null } : {}),
           version: { increment: 1 },
         },
@@ -540,6 +648,7 @@ export class HomeworkService implements OnApplicationBootstrap {
       const h = await this.recording.submissionAccess(tx, p, requestedId);
       // Database lookups can match case variants. Attempt hashes and bindings need the stored ID.
       const id = h.id;
+      const linkedCheckIn = h.kind === 'CHECKIN' && !!h.lessonId;
       const prior = await tx.homeworkSubmission.findFirst({
         where: { homeworkId: id, userId: p.id },
         orderBy: { attempt: 'desc' },
@@ -549,7 +658,7 @@ export class HomeworkService implements OnApplicationBootstrap {
       if (expired && (!prior || expired.attempt > prior.attempt)) {
         if (expired.status !== 'RETURNED' || expired.attempt !== 1)
           throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'ALREADY_SUBMITTED' });
-        if (expired.sourceKey === sourceKey(id, input))
+        if (!linkedCheckIn && expired.sourceKey === sourceKey(id, input))
           throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'SAME_AS_RETURNED' });
       }
       const sameSource =
@@ -558,12 +667,13 @@ export class HomeworkService implements OnApplicationBootstrap {
         (prior.checkInId ?? undefined) === input.checkInId;
       const replay =
         prior &&
+        prior.status !== 'RETURNED' &&
         sameSource &&
         !prior.recordingRevokedAt &&
         prior.retainUntil > new Date() &&
         (prior.note ?? '') === (input.note?.trim() ?? '');
       if (prior) {
-        if (prior.status === 'RETURNED' && sameSource)
+        if (!linkedCheckIn && prior.status === 'RETURNED' && sameSource)
           throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'SAME_AS_RETURNED' });
         if (!replay && (prior.status !== 'RETURNED' || prior.attempt >= 2))
           throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'ALREADY_SUBMITTED' });
@@ -573,19 +683,32 @@ export class HomeworkService implements OnApplicationBootstrap {
       const recordingConsentId =
         h.kind === 'CHECKIN' ? null : await this.recording.requireRecording(tx, h, p.id, rules);
       if (prior && replay) return submissionView(prior, undefined, h);
+      let proof: Awaited<ReturnType<typeof checkInEvidence>>['proof'];
       if (h.kind === 'CHECKIN') {
         if (input.fileId || !input.checkInId) throw new BizException('VALIDATION_FAILED');
-        const check = await tx.checkIn.findFirst({
-          where: {
-            id: input.checkInId,
-            userId: p.id,
-            ...(h.scopeType === 'CAMP' ? { campId: h.scopeId } : { teamId: h.scopeId }),
-            ...(h.sectionCode ? { sectionCode: h.sectionCode } : {}),
-            ...(h.lessonId ? { lessonId: h.lessonId } : {}),
-            date: { gte: beijingDay(h.createdAt), lte: beijingDay() },
-          },
-        });
-        if (!check || check.id !== input.checkInId) throw new BizException('NOT_FOUND');
+        const linked = h.lessonId
+          ? await homeworkLesson(tx, h.lessonId, this.env.get('VOD_PROVIDER'))
+          : null;
+        if (
+          h.lessonId &&
+          (!linked || (await curriculumAccess(tx, linked.course, p.id, linked.lesson)) !== 'OK')
+        )
+          throw new BizException('FORBIDDEN');
+        const result = await checkInEvidence(
+          tx,
+          h,
+          p.id,
+          prior ?? expired,
+          linked?.lesson,
+          input.checkInId,
+        );
+        proof = result.proof;
+        if (linkedCheckIn && !proof)
+          throw new BizException('INVALID_STATE_TRANSITION', 422, {
+            reason: 'LESSON_COMPLETION_REQUIRED',
+          });
+        if (!result.check || result.check.id !== input.checkInId)
+          throw new BizException('NOT_FOUND');
       } else {
         if (!input.fileId || input.checkInId) throw new BizException('VALIDATION_FAILED');
         await tx.$queryRaw`SELECT id FROM files WHERE id=${input.fileId} FOR UPDATE`;
@@ -618,6 +741,7 @@ export class HomeworkService implements OnApplicationBootstrap {
             : {}),
           fileId: input.fileId,
           checkInId: input.checkInId,
+          ...proof,
           note: input.note?.trim(),
           retainUntil: homeworkExpiry(now, rules.retentionDays),
           submittedAt: now,
@@ -719,7 +843,9 @@ export class HomeworkService implements OnApplicationBootstrap {
           else {
             const r = checkIn ? null : await this.recording.rules(tx, h);
             const students =
-              !r || (r.enabled && r.viewers !== 'PRIVATE') ? await this.activeStudents(tx, h) : [];
+              !r || (r.enabled && r.viewers !== 'PRIVATE')
+                ? await this.activeStudents(tx, h, true)
+                : [];
             scopes.set(key, { homeworkIds: [], students: students.map((u) => u.id) });
           }
         }
@@ -948,6 +1074,8 @@ export class HomeworkService implements OnApplicationBootstrap {
       if (s.version !== input.version) throw new BizException('VERSION_CONFLICT');
       if (s.outcome || !['SUBMITTED', 'GRADED'].includes(s.status))
         throw new BizException('INVALID_STATE_TRANSITION');
+      if (!input.feedback.trim())
+        throw new BizException('VALIDATION_FAILED', 400, { field: 'feedback' });
       if (input.alignment && (!previous || h.kind === 'CHECKIN'))
         throw new BizException('VALIDATION_FAILED', 400, { field: 'alignment' });
       const alignment =
@@ -970,7 +1098,7 @@ export class HomeworkService implements OnApplicationBootstrap {
           gradedBy: p.id,
           feedback: input.feedback.trim(),
           outcome: input.outcome,
-          grade: input.grade ?? undefined,
+          grade: input.outcome === 'UNDETERMINED' ? null : (input.grade ?? undefined),
           recheckedAt: new Date(),
           followUp,
           alignment,
@@ -1053,6 +1181,14 @@ export class HomeworkService implements OnApplicationBootstrap {
         id,
         { version: s.version, followUp: s.followUp },
         { version: row.version, followUp: row.followUp },
+      );
+      await schoolNotice(
+        tx,
+        s.userId,
+        'homework_feedback',
+        '作业跟进已完成',
+        '老师已完成本次作业的跟进，请查看复核结果。',
+        submissionLink(h, s),
       );
       return submissionView(row, undefined, h);
     });
@@ -1331,6 +1467,7 @@ export class HomeworkService implements OnApplicationBootstrap {
                   attempt: s.attempt,
                   status: s.status,
                   sourceKey: sourceKey(parent[0].id, s),
+                  returnedAt: s.status === 'RETURNED' ? s.updatedAt : null,
                   recordingConsentId: s.recordingConsentId,
                   recordingRevokedAt: s.recordingRevokedAt,
                 },
@@ -1403,6 +1540,7 @@ export class HomeworkService implements OnApplicationBootstrap {
               : await tx.teamMember.findMany({
                   where: {
                     teamId: current.scopeId,
+                    role: { in: homeworkLearners },
                     status: 'CONFIRMED',
                     graduatedAt: null,
                     ...(current.sectionCode ? { sectionCode: current.sectionCode } : {}),

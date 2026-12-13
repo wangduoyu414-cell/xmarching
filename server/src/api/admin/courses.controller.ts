@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   Patch,
@@ -29,6 +30,9 @@ import {
   CoursePatchDto,
   LessonInputDto,
   LessonPatchDto,
+  WorkshopLessonInputDto,
+  WorkshopLessonPatchDto,
+  LessonVideoPreviewDto,
 } from '../../domain/courses/course.dto';
 
 @ApiTags('Course administration')
@@ -151,6 +155,29 @@ export class AdminLessonsController {
   @ApiDataResponse(AdminLessonDto)
   restore(@Param('id') id: string, @Req() req: HttpRequest) {
     return this.catalog.action('LESSON', id, 'restore', req.principal!, auditActor(req));
+  }
+  @Post('workshop')
+  @RequirePermissions('course:write', 'ecosystem_learning:write')
+  @ApiDataResponse(AdminLessonDto, { status: 201 })
+  createInWorkshop(@Body() input: WorkshopLessonInputDto, @Req() req: HttpRequest) {
+    return this.catalog.save('LESSON', input, req.principal!, auditActor(req), undefined, input);
+  }
+  @Patch(':id/workshop')
+  @RequirePermissions('course:write', 'ecosystem_learning:write')
+  @ApiDataResponse(AdminLessonDto)
+  editInWorkshop(
+    @Param('id') id: string,
+    @Body() input: WorkshopLessonPatchDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.catalog.save('LESSON', input, req.principal!, auditActor(req), id, input);
+  }
+  @Get(':id/video/preview')
+  @Header('Cache-Control', 'private, no-store')
+  @RequirePermissions('course:write', 'ecosystem_learning:read')
+  @ApiDataResponse(LessonVideoPreviewDto)
+  previewVideo(@Param('id') id: string) {
+    return this.videos.previewLesson(id);
   }
   @Post(':id/video/upload-auth')
   @HttpCode(200)

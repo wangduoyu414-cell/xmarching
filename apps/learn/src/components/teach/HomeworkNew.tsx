@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -8,10 +9,16 @@ import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { HOMEWORK_KIND } from '@/lib/homework';
-import { useCourses } from '@/lib/learn';
+import { useCourseDirectory } from '@/lib/use-course-directory';
+import {
+  assignmentBlock,
+  segmentFields,
+  segmentTarget,
+  type LessonPreset,
+} from '@/lib/homework-lesson';
 import { useMe } from '@/lib/session';
 import { collectPages } from '@/lib/homework-pages';
-import { emptyTarget, parseTarget, targetText } from '@/lib/review-timing';
+import { emptyTarget, targetText } from '@/lib/review-timing';
 import {
   canAssign,
   requireTeachingAccount,
@@ -38,7 +45,7 @@ const KIND_HINT: Record<Kind, string> = {
  * 布置作业（WP2.11“老师布置：选课时、类型、截止日期”）：乐团可以布置给全团或一个声部，学习营布置给全营。
  * 截止时间按北京时间。
  */
-export function HomeworkNew({ initial }: { initial?: string }) {
+export function HomeworkNew({ initial, preset }: { initial?: string; preset?: LessonPreset }) {
   const { me, loading } = useMe();
   const router = useRouter();
   const scopes = useScopes(me, 'teaching');
@@ -55,27 +62,50 @@ export function HomeworkNew({ initial }: { initial?: string }) {
         <AppBar title="布置作业" back="/teach" />
         <TeachingChoices
           scopes={usable}
-          onPick={(s) => router.replace('/teach/homework/new' + teachQuery(s, 'daily'))}
+          onPick={(s) => {
+            const query = new URLSearchParams(teachQuery(s, 'daily'));
+            if (preset) for (const [name, value] of Object.entries(preset)) query.set(name, value);
+            router.replace('/teach/homework/new?' + query);
+          }}
         />
       </main>
     );
-  return <HomeworkForm key={`${me.id}:${initial}`} userId={me.id} scope={scope} />;
+  return (
+    <HomeworkForm
+      key={JSON.stringify([me.id, initial, preset])}
+      userId={me.id}
+      scope={scope}
+      preset={preset}
+    />
+  );
 }
 
-function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
+function HomeworkForm({
+  userId,
+  scope,
+  preset,
+}: {
+  userId: string;
+  scope: WorkScope;
+  preset?: LessonPreset;
+}) {
   const router = useRouter();
   const key = useRef(idempotencyKey());
   const [kind, setKind] = useState<Kind>('VIDEO');
   const [requiresRecordingConsent, setRequiresRecordingConsent] = useState(true);
   const [section, setSection] = useState('');
-  const [title, setTitle] = useState('');
-  const [instructions, setInstructions] = useState('');
-  const [targetFields, setTargetFields] = useState(emptyTarget);
-  const [specify, setSpecify] = useState(false);
+  const [customTitle, setTitle] = useState<string>();
+  const [customInstructions, setInstructions] = useState<string>();
+  const [draft, setTargetFields] = useState<typeof emptyTarget>();
+  const [specify, setSpecify] = useState(Boolean(preset?.set));
   const needsTarget = specify && kind !== 'CHECKIN';
-  const target = needsTarget ? parseTarget(targetFields) : null;
-  const [courseSlug, setCourseSlug] = useState('');
-  const [lessonId, setLessonId] = useState('');
+  const [courseSlug, setCourseSlug] = useState(preset?.course ?? '');
+  const [lessonId, setLessonId] = useState(preset?.lesson ?? '');
+  const selectLesson = (value: string) => {
+    setLessonId(value);
+    setTargetFields(emptyTarget);
+    setSpecify(false);
+  };
   const [due, setDue] = useState(() => beijingInputAfter(7));
 
   const members = useQuery({
@@ -103,13 +133,73 @@ function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
         .map((m) => [m.sectionCode!, m.sectionName || m.sectionCode!]),
     ),
   ];
-  const courses = useCourses();
-  const course = useQuery({
-    queryKey: ['course', courseSlug],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/courses/{slug}', { params: { path: { slug: courseSlug } } })),
-    enabled: Boolean(courseSlug),
+  const courses = useQuery({
+    queryKey: ['homework-courses', userId],
+    queryFn: ({ signal }) =>
+      collectPages(
+        (page) =>
+          call(() =>
+            api.GET('/api/v1/courses', {
+              params: { query: { page, pageSize: 100 } },
+              signal,
+            }),
+          ),
+        signal,
+      ),
   });
+  const { course, lessons } = useCourseDirectory(courseSlug, userId);
+  const lesson = course.isSuccess && lessons.find((l) => l.id === lessonId);
+  const audience = {
+    scopeId: scope.id,
+    ...(scope.type === 'TEAM' && section
+      ? { scopeType: 'SECTION' as const, sectionCode: section }
+      : { scopeType: scope.type }),
+  };
+  const options = useQuery({
+    queryKey: ['homework-lesson', userId, audience, lessonId, kind],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/manage/homework/lesson-options', {
+          params: { query: { ...audience, lessonId, kind } },
+          signal,
+          cache: 'no-store',
+        }),
+      ),
+    enabled: Boolean(lesson && lesson.ready && lesson.accessAllowed),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+  });
+  const usable =
+    lesson &&
+    lesson.ready &&
+    lesson.accessAllowed &&
+    options.isSuccess &&
+    options.data.state === 'OK';
+  const segments = usable && options.data ? options.data.segments : [];
+  const preselected = segments.find((s) => s.id === preset?.set);
+  const targetFields =
+    draft ?? (preselected ? segmentFields(preselected, preset?.count) : emptyTarget);
+  const target = needsTarget ? segmentTarget(targetFields, lessonId ? segments : undefined) : null;
+  // Keep lesson defaults live until the teacher starts writing. Never overwrite their edits.
+  const title = customTitle ?? (lesson ? lesson.title.slice(0, 200) : '');
+  const instructions =
+    customInstructions ??
+    (!lesson
+      ? ''
+      : kind === 'CHECKIN'
+        ? '学完本课，完成随堂练习后，用本课的学习进度打卡并提交。'
+        : (target ? '按指定拍号跟练，注意重点拍的落点。' : '跟随课时示范练习一遍。') +
+          (kind === 'VIDEO' ? '请录下完整动作，保持全身入镜。' : '请录下完整练习，保持节拍清晰。'));
+  const blocked =
+    courseSlug && lessonId && !usable
+      ? !lesson || !lesson.ready
+        ? assignmentBlock.UNAVAILABLE
+        : !lesson.accessAllowed
+          ? assignmentBlock.LOCKED
+          : options.isSuccess && options.data.state !== 'OK'
+            ? assignmentBlock[options.data.state]
+            : ''
+      : '';
 
   const create = useMutation({
     mutationFn: async () => {
@@ -118,10 +208,7 @@ function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
         api.POST('/api/v1/homework', {
           params: { header: { 'Idempotency-Key': key.current } },
           body: {
-            scopeId: scope.id,
-            ...(scope.type === 'TEAM' && section
-              ? { scopeType: 'SECTION' as const, sectionCode: section }
-              : { scopeType: scope.type }),
+            ...audience,
             kind,
             ...(kind !== 'CHECKIN' ? { requiresRecordingConsent } : {}),
             title: title.trim(),
@@ -133,6 +220,12 @@ function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
         }),
       );
     },
+    onError: (error) => {
+      if (error instanceof ApiError && [400, 403, 404].includes(error.status) && lessonId) {
+        void course.refetch();
+        if (lesson && lesson.ready && lesson.accessAllowed) void options.refetch();
+      }
+    },
     // created=1：详情页顶部提示已布置，并给“发到班级群”
     onSuccess: (homework) => router.replace(`/teach/homework/${homework.id}?created=1`),
   });
@@ -140,8 +233,21 @@ function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
     Boolean(title.trim()) &&
     Boolean(instructions.trim()) &&
     due > beijingNowInput() &&
+    (!courseSlug || (usable && !options.isFetching)) &&
     (!section || sections.some(([code]) => code === section)) &&
     (!needsTarget || Boolean(target));
+  const errorInfo =
+    create.error instanceof ApiError
+      ? (create.error.details as { field?: string; reason?: string } | undefined)
+      : undefined;
+  const assignmentError =
+    errorInfo?.field === 'practiceTarget'
+      ? '课时段落或拍号已变更，请重新选择练习段落。'
+      : errorInfo?.field === 'lessonId' &&
+          errorInfo.reason &&
+          Object.hasOwn(assignmentBlock, errorInfo.reason)
+        ? assignmentBlock[errorInfo.reason as keyof typeof assignmentBlock]
+        : null;
 
   return (
     <main className="pb-10">
@@ -150,7 +256,7 @@ function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
         {scope.type === 'CAMP' ? '学习营' : '乐团'} · {scope.name}
       </p>
       <form
-        className="mx-4 mt-4 max-w-2xl space-y-5"
+        className="mx-4 mt-4 max-w-3xl space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
           if (valid && !create.isPending) create.mutate();
@@ -218,6 +324,75 @@ function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
           </label>
         )}
 
+        <fieldset className="card-flat min-w-0 space-y-3 px-4 py-3">
+          <legend className="text-sm font-semibold">跟练课时（可选）</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="min-w-0 text-sm font-semibold">
+              课程
+              <select
+                value={courseSlug}
+                onChange={(event) => {
+                  setCourseSlug(event.target.value);
+                  selectLesson('');
+                }}
+                className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 text-base font-normal"
+              >
+                <option value="">不关联课时</option>
+                {courseSlug && !courses.data?.items.some((c) => c.slug === courseSlug) && (
+                  <option value={courseSlug}>{course.data?.title ?? '已选课程'}</option>
+                )}
+                {courses.data?.items.map((c) => (
+                  <option key={c.id} value={c.slug} disabled={!c.lessonCount}>
+                    {c.title}
+                    {!c.lessonCount && ' · 暂无课时'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="min-w-0 text-sm font-semibold">
+              课时
+              <select
+                value={lessonId}
+                onChange={(event) => selectLesson(event.target.value)}
+                disabled={!courseSlug || !course.isSuccess}
+                className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 text-base font-normal disabled:opacity-50"
+              >
+                <option value="">{courseSlug ? '选一节课' : '先选课程'}</option>
+                {lessons.map((l) => (
+                  <option key={l.id} value={l.id} disabled={!l.ready || !l.accessAllowed}>
+                    {l.title}
+                    {!l.ready ? ' · 未就绪' : !l.accessAllowed ? ' · 未解锁' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {courses.isError && (
+            <ErrorState error={courses.error} retry={() => void courses.refetch()} />
+          )}
+          {courseSlug && (
+            <div aria-live="polite" className="text-sm text-muted">
+              {course.isError ? (
+                <ErrorState error={course.error} retry={() => void course.refetch()} />
+              ) : course.isPending || options.isFetching ? (
+                '正在核对课时和学员权限…'
+              ) : options.isError && lesson && lesson.ready && lesson.accessAllowed ? (
+                <ErrorState error={options.error} retry={() => void options.refetch()} />
+              ) : blocked ? (
+                <span className="text-zhu">{blocked}</span>
+              ) : !lessonId ? (
+                '请选一节已解锁的课时，或取消关联。'
+              ) : kind === 'CHECKIN' ? (
+                '学员需用这节课的学习进度打卡。'
+              ) : !segments.length ? (
+                '本课时没有可定位的段落。可在要求里写明练习位置。'
+              ) : (
+                '可从下方选择段落，学员能直接跟练指定拍。'
+              )}
+            </div>
+          )}
+        </fieldset>
+
         <label className="block text-sm font-semibold">
           标题
           <input
@@ -242,8 +417,8 @@ function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
           />
         </label>
 
-        {kind !== 'CHECKIN' && (
-          <fieldset className="card-flat space-y-3 px-4 py-3">
+        {kind !== 'CHECKIN' && (!courseSlug || segments.length > 0 || specify) && (
+          <fieldset className="card-flat min-w-0 space-y-3 px-4 py-3">
             <label className="flex min-h-9 items-center gap-2 text-sm font-semibold">
               <input
                 type="checkbox"
@@ -257,15 +432,33 @@ function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
               <>
                 <label className="block text-sm font-semibold">
                   段落
-                  <input
-                    value={targetFields.set}
-                    maxLength={200}
-                    placeholder="例如 第 2 段 · 第 3 个八拍"
-                    onChange={(event) =>
-                      setTargetFields({ ...targetFields, set: event.target.value })
-                    }
-                    className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 text-base font-normal"
-                  />
+                  {lessonId ? (
+                    <select
+                      value={targetFields.set}
+                      onChange={(event) => {
+                        const segment = segments.find((s) => s.id === event.target.value);
+                        setTargetFields(segment ? segmentFields(segment) : emptyTarget);
+                      }}
+                      className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 text-base font-normal"
+                    >
+                      <option value="">选择练习段落</option>
+                      {segments.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.id} · {s.counts} 拍 · {s.bpm} BPM
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      value={targetFields.set}
+                      maxLength={200}
+                      placeholder="例如 第 2 段 · 第 3 个八拍"
+                      onChange={(event) =>
+                        setTargetFields({ ...targetFields, set: event.target.value })
+                      }
+                      className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 text-base font-normal"
+                    />
+                  )}
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   {(
@@ -299,50 +492,13 @@ function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
                 <p className="break-words text-sm text-muted">
                   {target
                     ? targetText(target)
-                    : '填好段落和拍号，重点拍要在起始拍与结束拍之间。速度可留空或填 20–300 BPM。'}
+                    : lessonId
+                      ? '请选择有效段落。拍号从段内第 1 拍开始，重点拍须在练习范围内，结束拍不得超过段长。'
+                      : '填好段落和拍号，重点拍要在起始拍与结束拍之间。速度可留空或填 20–300 BPM。'}
                 </p>
               </>
             )}
           </fieldset>
-        )}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm font-semibold">
-            对应课程（可以不选）
-            <select
-              value={courseSlug}
-              onChange={(event) => {
-                setCourseSlug(event.target.value);
-                setLessonId('');
-              }}
-              className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 text-base font-normal"
-            >
-              <option value="">不关联课时</option>
-              {(courses.data ?? []).map((c) => (
-                <option key={c.id} value={c.slug}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm font-semibold">
-            课时
-            <select
-              value={lessonId}
-              onChange={(event) => setLessonId(event.target.value)}
-              disabled={!courseSlug || !course.data}
-              className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 text-base font-normal disabled:opacity-50"
-            >
-              <option value="">{courseSlug ? '选一节课' : '先选课程'}</option>
-              {(course.data?.lessons ?? []).map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.title}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        {kind === 'CHECKIN' && lessonId && (
-          <p className="-mt-2 text-sm text-muted">选了课时，学生要学完这节课的打卡才算数。</p>
         )}
 
         <label className="block text-sm font-semibold">
@@ -353,13 +509,16 @@ function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
             onChange={(event) => setDue(event.target.value)}
             className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-base font-normal sm:w-72"
           />
+          {due <= beijingNowInput() && (
+            <span className="mt-1 block text-sm text-zhu">请选择之后的截止时间。</span>
+          )}
         </label>
 
         {create.isError && (
           <p className="text-sm text-zhu">
             {create.error instanceof TeachingAccountChanged
               ? create.error.message
-              : errorText(create.error)}
+              : (assignmentError ?? errorText(create.error))}
           </p>
         )}
         <button

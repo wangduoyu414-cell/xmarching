@@ -8,6 +8,7 @@ import { TaskReturn } from '@/components/me/TaskReturn';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, type Me } from '@/lib/client';
 import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
+import { practiceHref } from '@/lib/homework-lesson';
 import { targetText } from '@/lib/review-timing';
 import { useMe } from '@/lib/session';
 import { SubmissionView } from './SubmissionView';
@@ -44,8 +45,16 @@ function HomeworkWorkspace({
     queryFn: ({ signal }) =>
       call(() => api.GET('/api/v1/homework/{id}', { params: { path: { id } }, signal })),
     refetchOnWindowFocus: 'always',
+    refetchOnMount: 'always',
     refetchInterval: ({ state }) =>
-      ['PENDING', 'APPROVED'].includes(state.data?.recordingConsent ?? '') ? 5000 : false,
+      ['PENDING', 'APPROVED'].includes(state.data?.recordingConsent ?? '')
+        ? 5000
+        : state.data?.kind === 'CHECKIN' &&
+            state.data.status === 'OPEN' &&
+            Date.parse(state.data.dueAt) > Date.now() &&
+            (!state.data.submissionStatus || state.data.submissionStatus === 'RETURNED')
+          ? 30_000
+          : false,
   });
 
   const body = () => {
@@ -54,6 +63,7 @@ function HomeworkWorkspace({
       return <ErrorState error={homework.error} retry={() => void homework.refetch()} />;
     const h = homework.data;
     const from = h.campTitle ?? localText(h.teamName);
+    const practice = practiceHref(h);
     return (
       <>
         <section className="px-4 pt-4">
@@ -74,16 +84,29 @@ function HomeworkWorkspace({
           )}
           {h.lesson && (
             <Link
-              href={`/lessons/${h.lesson.id}?course=${encodeURIComponent(h.lesson.courseSlug)}&homework=${encodeURIComponent(h.id)}`}
+              href={practice ?? '/courses/' + encodeURIComponent(h.lesson.courseSlug)}
               className="card-flat mt-4 flex items-center gap-3 px-4 py-3"
             >
               <PlayCircle aria-hidden="true" className="size-6 shrink-0 text-navy" />
               <span className="min-w-0 flex-1">
-                <span className="block text-xs font-semibold text-faint">先看这节课</span>
+                <span className="block text-xs font-semibold text-faint">
+                  {!practice
+                    ? '课时未解锁，查看课程权限'
+                    : h.lesson.targetAvailable === false
+                      ? '原段落已变更，请向老师核对。仍可打开课时'
+                      : h.practiceTarget
+                        ? '跟练重点第 ' + h.practiceTarget.targetCount + ' 拍'
+                        : '去课时跟练'}
+                </span>
                 <span className="block truncate font-semibold">{h.lesson.title}</span>
               </span>
               <ChevronRight aria-hidden="true" className="size-5 text-faint" />
             </Link>
+          )}
+          {h.lessonId && !h.lesson && (
+            <p className="mt-3 text-sm text-zhu">
+              关联课时已下线或尚未就绪，请联系老师核对练习要求。
+            </p>
           )}
         </section>
         {h.submissionExpired ? (

@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { api, call, idempotencyKey } from '@/lib/client';
+import { requireTeachingAccount, teachingError } from '@/lib/teach';
 import type { Submission } from '@/lib/homework';
 
 export function ScoreInput({
@@ -38,8 +39,9 @@ export function FollowUpAction({
   const [score, setScore] = useState('');
   const inPerson = submission.followUp === 'IN_PERSON';
   const resolve = useMutation({
-    mutationFn: () =>
-      call(() =>
+    mutationFn: async () => {
+      await requireTeachingAccount(actorId);
+      return call(() =>
         api.POST('/api/v1/homework-submissions/{id}/resolve-follow-up', {
           params: { path: { id: submission.id }, header: { 'Idempotency-Key': idempotencyKey() } },
           body: {
@@ -47,7 +49,8 @@ export function FollowUpAction({
             ...(inPerson && score ? { grade: Number(score) } : {}),
           },
         }),
-      ),
+      );
+    },
     onSuccess: (record) => {
       queryClient.setQueryData(['submission', submission.id, actorId], {
         ...submission,
@@ -85,7 +88,7 @@ export function FollowUpAction({
       {inPerson && <ScoreInput score={score} onChange={setScore} />}
       {resolve.isError && (
         <p role="alert" className="mt-2 text-sm text-zhu">
-          {errorText(resolve.error)}
+          {teachingError(resolve.error)}
         </p>
       )}
       <div className="mt-3 flex flex-wrap justify-end gap-2">

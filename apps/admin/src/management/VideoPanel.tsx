@@ -14,11 +14,13 @@ export function VideoPanel({
   work,
   base = 'works',
   permission = 'work:write',
+  onPending,
 }: {
   work: Row;
   /** 'works' for performance videos, 'lessons' for course videos */
   base?: 'works' | 'lessons';
   permission?: string;
+  onPending?: (pending: boolean) => void;
 }) {
   const { pick } = useI18n(),
     { can } = useAuth(),
@@ -38,6 +40,7 @@ export function VideoPanel({
     video = isRow(work.video) ? work.video : {};
   async function upload(file: File, replace: boolean) {
     setPending(true);
+    onPending?.(true);
     setProgress(0);
     setStatus('');
     try {
@@ -132,6 +135,7 @@ export function VideoPanel({
       message.error((e as Error).message);
     } finally {
       setPending(false);
+      onPending?.(false);
       await cache.invalidateQueries({ queryKey: ['desk'] });
     }
   }
@@ -149,7 +153,13 @@ export function VideoPanel({
           if (!f) return;
           if (replace && video.videoId)
             modal.confirm({
-              title: pick(['替换此作品现有视频？', 'Replace the existing video?']),
+              title:
+                base === 'lessons'
+                  ? pick([
+                      '替换当前课时视频？转码期间将暂停播放。',
+                      'Replace this lesson video? Playback will pause during transcoding.',
+                    ])
+                  : pick(['替换此作品现有视频？', 'Replace the existing video?']),
               content: f.name,
               onOk: () => upload(f, true),
             });

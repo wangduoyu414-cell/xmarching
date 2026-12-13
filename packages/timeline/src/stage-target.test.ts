@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { createSeatTrack, parseTimeline, parseTimelineV1 } from './index';
 import { pickSeat, topCameraFrame } from './stage-target';
 
-it('fits the top view below the camera buttons and keeps the existing phone framing', () => {
+it('fits the full field and the performers below the camera controls at both widths', () => {
   const field = { width: 24, depth: 16, unit: 'm' };
   for (const [width, height] of [
     [686, 407],
@@ -17,7 +17,21 @@ it('fits the top view below the camera buttons and keeps the existing phone fram
     expect(field.width * scale).toBeLessThanOrEqual(width - 71);
     expect(distance).toBeLessThan(field.width * 1.45);
   }
-  expect(topCameraFrame(field, 390, 352, 45)).toEqual({ distance: 24 * 1.45, targetZ: 0 });
+  for (const [width, height] of [
+    [320, 352],
+    [360, 416],
+    [300, 416],
+    [390, 352],
+  ]) {
+    for (const depth of [16, 24]) {
+      const { distance, targetZ } = topCameraFrame({ ...field, depth }, width, height, 45);
+      const scale = height / (2 * (distance - 2.2) * Math.tan(Math.PI / 8));
+      const center = height / 2 - targetZ * scale;
+      expect(field.width * scale).toBeLessThanOrEqual(width - 36);
+      expect(center - (depth / 2) * scale).toBeGreaterThanOrEqual(68);
+      expect(center + (depth / 2) * scale).toBeLessThanOrEqual(height - 24);
+    }
+  }
 });
 
 it('anchors both beat ends, including short steps, turns, holds and the last beat', () => {

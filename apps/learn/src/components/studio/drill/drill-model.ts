@@ -3,7 +3,7 @@
  * 只动 `sets`、`tracks.performers` 的点位与 `segments` 的总长度，其余字段（动作、旁白等）原样保留。
  * 坐标：米，原点场地中心，x 向右、y 指向看台；2D 俯视图里看台在下方，所以 y 越大屏幕上越靠下。
  */
-import type { TimelineField } from '@xmarching/timeline';
+import { stageColor, stageRole, type TimelineField } from '@xmarching/timeline';
 import type { MarketItem } from '@/lib/market';
 
 export type RawTimeline = Record<string, unknown>;
@@ -28,15 +28,9 @@ export {
 /** 新增 set 默认的本段拍数 */
 export const NEW_SET_BEATS = 16;
 
-/** 声部色：与 3D 舞台一致（打击乐朱红、铜管藤黄、旗舞石青，其余石绿） */
-export const SECTION_COLORS: Record<string, string> = {
-  PERCUSSION: '#d6402e',
-  BRASS: '#c48a16',
-  GUARD: '#2f64b5',
-};
-
+/** 俯视图与训练场使用同一份声部色表，也识别历史课件的声部别名。 */
 export function sectionColor(section: string): string {
-  return SECTION_COLORS[section] ?? '#2e8b57';
+  return '#' + stageColor(stageRole(section)).toString(16).padStart(6, '0');
 }
 
 function clone<T>(value: T): T {

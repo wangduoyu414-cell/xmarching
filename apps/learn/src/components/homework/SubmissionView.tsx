@@ -1,12 +1,15 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
+import { useEffect } from 'react';
 import { ErrorState, Skeleton } from '@/components/States';
 import { ReviewList, ReviewPlayer } from '@/components/review/ReviewPlayer';
 import { api, call, type Me } from '@/lib/client';
 import { dayLabel, useRecentCheckIns } from '@/lib/checkin';
 import { type Homework, isPastDue, recordingAllowed, SUBMISSION_STATUS } from '@/lib/homework';
 import { submissionReviews } from '@/lib/homework-pages';
+import { practiceHref, practiceReviews } from '@/lib/homework-lesson';
 import { followUpLabels, notificationMatches, outcomeLabels } from '@/lib/review-timing';
 
 const PROCESSING = ['PENDING', 'IMPORTING', 'UNKNOWN', 'TRANSCODING'];
@@ -37,6 +40,7 @@ export function SubmissionView({
   notice?: { submissionId?: string; commentId?: string };
 }) {
   const recent = useRecentCheckIns(me);
+  const client = useQueryClient();
   const submission = useQuery({
     queryKey: ['submission', id, me.id],
     queryFn: ({ signal }) =>
@@ -44,12 +48,17 @@ export function SubmissionView({
         api.GET('/api/v1/homework-submissions/{id}', { params: { path: { id } }, signal }),
       ),
     // 录像在转码时每 20 秒看一次
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
     refetchInterval: (query) =>
       PROCESSING.includes(query.state.data?.mediaStatus ?? '')
         ? 20_000
         : query.state.data?.mediaStatus === 'READY'
           ? 5000
-          : false,
+          : query.state.data?.status === 'SUBMITTED' ||
+              ['SECTION', 'IN_PERSON'].includes(query.state.data?.followUp ?? '')
+            ? 30_000
+            : false,
   });
   const ready = submission.data?.mediaStatus === 'READY';
   const media = useQuery({
@@ -65,7 +74,18 @@ export function SubmissionView({
     queryKey: ['submission-reviews', id, me.id],
     queryFn: ({ signal }) => submissionReviews(id, signal),
     enabled: Boolean(submission.data && !submission.isError),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchInterval: submission.data?.status === 'SUBMITTED' ? 30_000 : false,
   });
+  // A teacher can return a recording while the student is watching it. Refresh the
+  // parent assignment as well, otherwise its submission form remains hidden.
+  const currentStatus = submission.isSuccess ? submission.data.status : undefined;
+  useEffect(() => {
+    if (!currentStatus || currentStatus === homework.submissionStatus) return;
+    void client.invalidateQueries({ queryKey: ['homework', homework.id, me.id] });
+    void client.invalidateQueries({ queryKey: ['submission-reviews', id, me.id] });
+  }, [client, currentStatus, homework.submissionStatus, homework.id, me.id, id]);
 
   if (submission.isPending) return <Skeleton rows={2} />;
   if (submission.isError)
@@ -74,6 +94,11 @@ export function SubmissionView({
   const checkInDay = recent.data?.items.find((c) => c.id === s.checkInId)?.date;
   const list = reviews.isSuccess ? reviews.data.items : [];
   const matched = notificationMatches(s, notice);
+  const points = practiceReviews(homework, list);
+  const primary = points.find((p) => p.id === s.primaryCommentId);
+  const byCount = new Map(points.map((point) => [point.count, point]));
+  if (primary) byCount.delete(primary.count);
+  const replay = primary ? [primary, ...byCount.values()] : [...byCount.values()];
   const haveMedia = ready && !media.isError && Boolean(media.data?.url || media.data?.hlsUrl);
   const canRetry =
     s.status === 'RETURNED' &&
@@ -115,13 +140,25 @@ export function SubmissionView({
             </p>
             {s.feedback && <p className="mt-1 leading-relaxed">{s.feedback}</p>}
             {s.followUp && <p className="mt-2 text-sm text-navy">{followUpLabels[s.followUp]}</p>}
+            {s.followUp && s.followUp !== 'DONE' && (
+              <p className="mt-1 text-sm text-muted">
+                {s.followUp === 'SECTION'
+                  ? '请按反馈练习，等老师安排分排。'
+                  : '请和老师约时间当面核对。'}
+                无需再提交。
+              </p>
+            )}
           </div>
         )}
       </div>
 
       {homework.kind === 'CHECKIN' ? (
         <p className="mx-4 mt-3 text-sm text-muted">
-          {checkInDay ? `交的是 ${dayLabel(checkInDay)} 的打卡。` : '交的是一次打卡记录。'}
+          {s.lessonPassedAt
+            ? TIME.format(new Date(s.lessonPassedAt)) + ' 完成了指定课时。'
+            : checkInDay
+              ? `交的是 ${dayLabel(checkInDay)} 的打卡。`
+              : '交的是一次打卡记录。'}
         </p>
       ) : PROCESSING.includes(s.mediaStatus) ? (
         <div className="card-flat mx-4 mt-3 px-4 py-4 text-sm text-muted">
@@ -165,7 +202,25 @@ export function SubmissionView({
         !list.some((row) => row.id === s.primaryCommentId) && (
           <p className="mx-4 mt-3 text-sm text-muted">主点评暂时不可用，请参考老师的退回说明。</p>
         )}
-      {canRetry && homework.kind !== 'CHECKIN' && recordingAllowed(homework) && (
+      {replay.length > 0 && (
+        <div className="card-flat mx-4 mt-4 px-4 py-3">
+          <h3 className="break-words text-sm font-semibold">
+            回到「{homework.practiceTarget?.set}」练习
+          </h3>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {replay.map((point) => (
+              <Link
+                key={point.id}
+                className="btn btn-ghost"
+                href={practiceHref(homework, point.id)!}
+              >
+                {point === primary ? '先改' : '再练'}第 {point.count} 拍
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+      {canRetry && (homework.kind === 'CHECKIN' || recordingAllowed(homework)) && (
         <div className="mx-4 mt-4">
           <a href="#submit-practice" className="btn btn-ghost">
             练好后重交

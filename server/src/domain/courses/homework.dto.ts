@@ -30,7 +30,33 @@ export class HomeworkConfirmOfflineInputDto extends PlanVersionDto {
   userId!: string;
 }
 
+export class HomeworkLessonQueryDto {
+  @ApiPropertyOptional({ enum: ['VIDEO', 'AUDIO', 'CHECKIN'] })
+  @IsOptional()
+  @IsIn(['VIDEO', 'AUDIO', 'CHECKIN'])
+  kind?: string;
+  @ApiProperty({ enum: ['TEAM', 'SECTION', 'CAMP'] })
+  @IsIn(['TEAM', 'SECTION', 'CAMP'])
+  scopeType!: 'TEAM' | 'SECTION' | 'CAMP';
+  @ApiProperty() @IsString() @MaxLength(64) scopeId!: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sectionCode?: string;
+  @ApiProperty() @IsString() @MaxLength(64) lessonId!: string;
+}
+
+export class HomeworkSegmentDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() counts!: number;
+  @ApiProperty() bpm!: number;
+}
+
+const LESSON_STATES = ['OK', 'UNAVAILABLE', 'LOCKED', 'EMPTY_SCOPE', 'SCOPE_LOCKED'] as const;
+export class HomeworkLessonOptionsDto {
+  @ApiProperty({ enum: [...LESSON_STATES] }) state!: (typeof LESSON_STATES)[number];
+  @ApiProperty({ type: [HomeworkSegmentDto] }) segments!: HomeworkSegmentDto[];
+}
+
 export class HomeworkQueryDto extends PaginationDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) lessonId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(26) campId?: string;
   @ApiPropertyOptional({ enum: ['OPEN', 'CLOSED'] })
   @IsOptional()

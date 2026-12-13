@@ -69,6 +69,8 @@ export interface Resource {
   filters?: string[];
   /** Values filled into a new record, for example the parent course of a lesson. */
   createPreset?: (filters: Params) => Row;
+  presentation?: (row: Row) => Row;
+  omitEdit?: (row: Row) => string[];
 }
 export function Money({ amount, currency = 'CNY' }: { amount: number; currency?: string }) {
   const { locale } = useI18n();
@@ -160,6 +162,9 @@ export function FormSheet({
   keepResult = false,
   latest,
   beforeSubmit,
+  hideLanguage,
+  initialLanguage = 'zh-CN',
+  onEditState,
 }: {
   title: string;
   resource?: string;
@@ -173,9 +178,13 @@ export function FormSheet({
   keepResult?: boolean;
   latest?: () => Promise<Row>;
   beforeSubmit?: (draft: Row) => Promise<boolean>;
+  hideLanguage?: boolean;
+  initialLanguage?: string;
+  onEditState?: (state: 'dirty' | 'busy' | 'idle') => void;
 }) {
   const { locale, pick } = useI18n(),
     { message } = App.useApp();
+  const { modal } = App.useApp();
   const [baseline, setBaseline] = useState(initial);
   const [conflict, setConflict] = useState<Row | null>(null);
   const [uploads, setUploads] = useState(0);
@@ -184,13 +193,29 @@ export function FormSheet({
     [],
   );
   const [draft, setDraft] = useState(initial),
-    [language, setLanguage] = useState('zh-CN'),
+    [language, setLanguage] = useState(initialLanguage),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [result, setResult] = useState<unknown>();
   const fields = Object.keys(schema.properties ?? {}).filter(
     (k) => k !== 'version' && !omit?.includes(k),
   );
+  const edited = !!onEditState && JSON.stringify(draft) !== JSON.stringify(baseline);
+  const editingState = busy || uploads ? 'busy' : edited ? 'dirty' : 'idle';
+  useEffect(() => {
+    onEditState?.(editingState);
+    return () => onEditState?.('idle');
+  }, [editingState, onEditState]);
+  function cancel() {
+    if (busy || uploads) return;
+    if (!edited) return close();
+    modal.confirm({
+      title: pick(['放弃未保存的修改？', 'Discard unsaved edits?']),
+      okText: pick(['放弃修改', 'Discard']),
+      cancelText: pick(['继续编辑', 'Keep editing']),
+      onOk: close,
+    });
+  }
   async function save() {
     if (busy || uploads > 0) return;
     setBusy(true);
@@ -219,12 +244,10 @@ export function FormSheet({
       open
       width="min(620px, 100vw)"
       title={title}
-      onClose={() => {
-        if (!busy && !uploads) close();
-      }}
+      onClose={cancel}
       footer={
         <Space>
-          <Button onClick={close} disabled={busy || !!uploads}>
+          <Button onClick={cancel} disabled={busy || !!uploads}>
             {pick(['关闭', 'Close'])}
           </Button>
           {result === undefined && (
@@ -267,7 +290,7 @@ export function FormSheet({
         />
       ) : (
         <UploadActivity.Provider value={busyUpload}>
-          <Form layout="vertical" component="div">
+          <Form layout="vertical" component="div" disabled={busy}>
             {children}
             {schema.properties?.reviewed && (
               <TranslationCopy
@@ -278,11 +301,13 @@ export function FormSheet({
             )}
             {fields.length > 0 && (
               <>
-                <LanguageSelect
-                  value={language}
-                  onChange={setLanguage}
-                  disabled={resource === 'banners' && !!uploads}
-                />
+                {!hideLanguage && (
+                  <LanguageSelect
+                    value={language}
+                    onChange={setLanguage}
+                    disabled={resource === 'banners' && !!uploads}
+                  />
+                )}
                 <RecordFields
                   schema={schema}
                   resource={resource}
@@ -391,6 +416,7 @@ function ResourceWorkspace({
   initialRecordId,
   extra,
   rowChildren,
+  rowAction,
   onFiltersChange,
 }: {
   resource: Resource;
@@ -401,6 +427,7 @@ function ResourceWorkspace({
   onFiltersChange?: (filters: Params) => void;
   extra?: ReactNode;
   rowChildren?: (row: Row) => ReactNode;
+  rowAction?: (row: Row) => ReactNode;
 }) {
   const { locale, pick } = useI18n(),
     { can, me } = useAuth(),
@@ -497,6 +524,7 @@ function ResourceWorkspace({
       });
     return (
       <Space wrap size={[8, 2]}>
+        {!row.deletedAt && rowAction?.(row)}
         <Button type="link" size="small" onClick={() => editOrView(row, 'detail')}>
           {pick(['详情', 'Details'])}
         </Button>
@@ -605,7 +633,7 @@ function ResourceWorkspace({
                     {k.endsWith('Base') && typeof row[k] === 'number' ? (
                       <Money amount={row[k]} />
                     ) : (
-                      display(row[k], locale)
+                      display((resource.presentation?.(row) ?? row)[k], locale)
                     )}
                   </span>
                 ),
@@ -644,7 +672,7 @@ function ResourceWorkspace({
             bordered
             size="small"
             column={1}
-            items={describe(active, locale, resource.labels)}
+            items={describe(resource.presentation?.(active) ?? active, locale, resource.labels)}
           />
         </Drawer>
       )}
@@ -657,6 +685,7 @@ function ResourceWorkspace({
           labels={resource.labels}
           resource={resource.list}
           schema={fieldsFor(editPath, method)}
+          omit={resource.omitEdit?.(active)}
           initial={{ ...initialData(fieldsFor(editPath, method), active), version: active.version }}
           latest={
             sheet.type === 'edit' && detail && supports(detail, 'get')

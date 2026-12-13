@@ -10,6 +10,7 @@ import { schoolNotice } from '../ecosystem/school-access';
 
 type RecordingRules = { enabled: boolean; viewers: string; retentionDays: number };
 export const userKey = (homeworkId: string, userId: string) => sha256(homeworkId + ':' + userId);
+export const homeworkLearners = ['MEMBER', 'SECTION_LEADER', 'LEADER'];
 
 @Injectable()
 export class HomeworkRecordingAccess {
@@ -36,7 +37,7 @@ export class HomeworkRecordingAccess {
     if (h.scopeType === 'CAMP') return this.access.campAllowed(tx, p, h.scopeId);
     return this.access.teamAllowed(tx, p, h.scopeId);
   }
-  async member(tx: GraphTx, userId: string, h: Homework) {
+  async member(tx: GraphTx, userId: string, h: Homework, submitting = false) {
     if (h.scopeType === 'CAMP') return this.access.campMember(tx, userId, h.scopeId);
     const team = await this.access.team(tx, h.scopeId);
     if (
@@ -47,6 +48,7 @@ export class HomeworkRecordingAccess {
     return !!(await tx.teamMember.count({
       where: {
         ...currentMemberWhere(userId),
+        ...(submitting ? { role: { in: homeworkLearners } } : {}),
         teamId: h.scopeId,
         ...(h.scopeType === 'SECTION' ? { sectionCode: h.sectionCode } : {}),
       },
@@ -170,7 +172,7 @@ export class HomeworkRecordingAccess {
     if (
       !h.requiresRecordingConsent ||
       h.kind === 'CHECKIN' ||
-      !(await this.member(tx, childUserId, h)) ||
+      !(await this.member(tx, childUserId, h, true)) ||
       (h.scopeType === 'CAMP' && !(await this.access.campMember(tx, childUserId, h.scopeId, true)))
     )
       throw new BizException('NOT_FOUND');
@@ -235,7 +237,8 @@ export class HomeworkRecordingAccess {
     if (p.typ === 'user') await tx.$queryRaw`SELECT id FROM users WHERE id=${p.id} FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM homework WHERE id=${id} FOR UPDATE`;
     const h = await this.row(tx, id);
-    if (p.typ !== 'user' || !(await this.member(tx, p.id, h))) throw new BizException('FORBIDDEN');
+    if (p.typ !== 'user' || !(await this.member(tx, p.id, h, true)))
+      throw new BizException('FORBIDDEN');
     if (h.scopeType === 'CAMP' && !(await this.access.campMember(tx, p.id, h.scopeId, true)))
       throw new BizException('FORBIDDEN');
     if (h.status !== 'OPEN' || h.dueAt <= new Date())

@@ -235,6 +235,25 @@ export function loginReturnPath(path: string, query: Pick<URLSearchParams, 'get'
       if ((team.length && camp.length) || !value || !id.test(value)) kept.set('team', '');
       else kept.set(key, value);
     }
+    if (path === '/teach/homework/new') {
+      const course = one('course');
+      const lesson = one('lesson');
+      if (course && /^[a-z0-9][a-z0-9_-]{0,199}$/i.test(course) && lesson && id.test(lesson)) {
+        kept.set('course', course);
+        kept.set('lesson', lesson);
+        const set = one('set');
+        const count = one('count');
+        if (
+          set &&
+          /^[\p{L}\p{N} ._-]{1,200}$/u.test(set) &&
+          count &&
+          /^[1-9]\d{0,4}$/.test(count)
+        ) {
+          kept.set('set', set);
+          kept.set('count', count);
+        }
+      }
+    }
     if (path === '/teach') {
       const tab = one('tab');
       if (TEACH_TAB_KEYS.some((key) => key === tab)) kept.set('tab', tab!);
@@ -251,7 +270,11 @@ export function loginReturnPath(path: string, query: Pick<URLSearchParams, 'get'
     const course = one('course');
     if (course && /^[a-z0-9][a-z0-9_-]{0,199}$/i.test(course)) kept.set('course', course);
     const homework = one('homework');
-    if (homework && id.test(homework)) kept.set('homework', homework);
+    if (homework && id.test(homework)) {
+      kept.set('homework', homework);
+      const comment = one('comment');
+      if (comment && id.test(comment)) kept.set('comment', comment);
+    }
   }
   const keys: Record<string, string[]> = {
     '/children/bind': ['child', 'code'],

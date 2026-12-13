@@ -176,6 +176,8 @@ const SECTION_NAME: Record<string, string> = {
   GUARD: '旗舞',
   COLOR_GUARD: '旗舞',
   CONDUCTOR: '指挥',
+  CONDUCTING: '指挥',
+  MARCHER: '基础步法',
   DRUM_MAJOR: '指挥',
   PIT: '前场打击乐',
   FRONT_ENSEMBLE: '前场打击乐',

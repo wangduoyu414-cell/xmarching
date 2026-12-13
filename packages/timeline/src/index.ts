@@ -4,6 +4,18 @@
  * 学堂的拍点播放器、以后的 3D 示范员和队形播放器都按这份列表走。
  */
 
+import { isUniformColor } from './stage-role';
+export {
+  isUniformColor,
+  uniformHex,
+  STAGE_ROLES,
+  stageAvatar,
+  stageColor,
+  stageLabel,
+  stageRole,
+  type StageRole,
+} from './stage-role';
+
 export interface TimelineSegment {
   /** 起始拍（含），从 0 数 */
   from: number;
@@ -25,6 +37,7 @@ export interface TimelineData {
   lesson?: string;
   bpm?: number;
   avatar?: string;
+  uniformColor?: string;
   segments?: TimelineSegment[];
 }
 
@@ -32,6 +45,10 @@ export interface Beat {
   /** 全课第几拍，从 0 数 */
   index: number;
   segment: number;
+  move?: string;
+  stance?: string;
+  phaseRange?: [number, number];
+  segmentStart?: number;
   type: string;
   /** 这一段的口令或动作名 */
   title: string;
@@ -205,6 +222,9 @@ export function expandBeats(input: unknown, locale = 'zh-CN'): BeatSheet {
           index,
           segment: s,
           type: segment.type,
+          ...(segment.id ? { move: segment.id, segmentStart: segment.from } : {}),
+          ...(segment.stance ? { stance: segment.stance } : {}),
+          ...(phase ? { phaseRange: segment.count_breakdown?.[phase] } : {}),
           title,
           count,
           counts: step.counts,
@@ -246,6 +266,7 @@ export interface TimelineActionClip {
 export interface TimelinePerformer {
   id: string;
   section: string;
+  uniformColor?: string;
   positions: Record<string, [number, number]>;
   actions: TimelineActionClip[];
 }
@@ -264,6 +285,22 @@ export interface TimelineCueRaw {
   payload?: { key: string; value: string }[];
 }
 
+export function stageModeOf(kind: unknown, performerCount: number): 'drill' | 'avatar' {
+  return kind === 'DRILL_3D' || (kind !== 'AVATAR_3D' && performerCount > 1) ? 'drill' : 'avatar';
+}
+
+export function isVideoLesson(kind: unknown): kind is 'VIDEO' | 'LIVE_REPLAY' {
+  return kind === 'VIDEO' || kind === 'LIVE_REPLAY';
+}
+
+export interface TimelineTextCue {
+  id: string;
+  atMs: number;
+  durationMs: number;
+  label: string;
+  text: string;
+}
+
 export interface TimelineQuizCue {
   id: string;
   atMs: number;
@@ -279,12 +316,14 @@ export interface TimelineV1 {
   bpm: number;
   meter: string;
   avatar: string;
+  uniformColor?: string;
   field: TimelineField;
   sets: TimelineSet[];
   performers: TimelinePerformer[];
   narration: TimelineNarration[];
   sheet: BeatSheet;
   quizCues: TimelineQuizCue[];
+  textCues: TimelineTextCue[];
   totalBeats: number;
 }
 
@@ -294,52 +333,91 @@ export interface PerformerSample {
   moving: boolean;
   heading: number;
   activeClip: string;
+  clipStart?: number;
+}
+
+function readCues(cues: unknown, kind: 'QUIZ' | 'TEXT') {
+  if (!Array.isArray(cues)) return [];
+  return cues
+    .flatMap((raw, idx) => {
+      if (!isRecord(raw) || raw.kind !== kind) return [];
+      const atMs = int(raw.atMs ?? 0);
+      const durationMs = int(raw.durationMs ?? 0);
+      if (atMs === null || atMs < 0 || durationMs === null || durationMs < 0) return [];
+      const kv = new Map<string, string>();
+      if (Array.isArray(raw.payload)) {
+        for (const entry of raw.payload) {
+          if (isRecord(entry) && typeof entry.key === 'string' && typeof entry.value === 'string') {
+            kv.set(entry.key, entry.value);
+          }
+        }
+      }
+      const label = typeof raw.label === 'string' ? raw.label.trim() : '';
+      return [{ id: kind.toLowerCase() + '-' + idx, atMs, durationMs, label, kv }];
+    })
+    .sort((a, b) => a.atMs - b.atMs);
+}
+
+export function parseTextCues(cues: unknown): TimelineTextCue[] {
+  return readCues(cues, 'TEXT').flatMap(({ kv, ...cue }) => {
+    const text = kv.get('text')?.trim() || cue.label;
+    return text ? [{ ...cue, text }] : [];
+  });
+}
+
+/** 同时有效时优先显示最近的提示。没有明确时长的点提示保留 4 秒。 */
+export function activeTextCueAt(cues: readonly TimelineTextCue[], positionMs: number) {
+  for (let i = cues.length - 1; i >= 0; i--) {
+    const cue = cues[i];
+    if (cue.atMs <= positionMs && positionMs < cue.atMs + (cue.durationMs || 4000)) return cue;
+  }
+}
+
+/** 拖动、续播或稀疏的 timeupdate 都按顺序补题。同一毫秒可以布置多题。 */
+export function nextQuizCue(
+  cues: readonly TimelineQuizCue[],
+  positionMs: number,
+  answered: ReadonlySet<string>,
+) {
+  return cues.find((cue) => cue.atMs <= positionMs && !answered.has(cue.id));
 }
 
 /** 解析后端 cues 数组中的 kind=QUIZ 练习自测题（答案公开，不用于证书考试） */
 export function parseQuizCues(cues: unknown): TimelineQuizCue[] {
-  if (!Array.isArray(cues)) return [];
-  const out: TimelineQuizCue[] = [];
-  cues.forEach((raw, idx) => {
-    if (!isRecord(raw) || raw.kind !== 'QUIZ') return;
-    const kv = new Map<string, string>();
-    if (Array.isArray(raw.payload)) {
-      for (const entry of raw.payload) {
-        if (isRecord(entry) && typeof entry.key === 'string' && typeof entry.value === 'string') {
-          kv.set(entry.key, entry.value);
-        }
-      }
-    }
+  return readCues(cues, 'QUIZ').flatMap(({ kv, ...cue }) => {
     const question = kv.get('question')?.trim();
-    if (!question) return;
-    let options: string[] = [];
-    const optRaw = kv.get('options');
-    if (optRaw) {
-      try {
-        const parsed: unknown = JSON.parse(optRaw);
-        if (Array.isArray(parsed)) {
-          options = parsed.map((o) => String(o));
-        }
-      } catch {
-        options = optRaw
-          .split(/[|,]/)
-          .map((s) => s.trim())
-          .filter(Boolean);
-      }
+    if (!question) return [];
+    const optRaw = kv.get('options') ?? '';
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(optRaw);
+    } catch {
+      parsed = optRaw.split(/[|,]/);
     }
-    const correctIndex = Number.parseInt(kv.get('correctIndex') ?? '0', 10);
-    out.push({
-      id: `quiz-${idx}`,
-      atMs: typeof raw.atMs === 'number' ? raw.atMs : 0,
-      durationMs: typeof raw.durationMs === 'number' ? raw.durationMs : 0,
-      label: typeof raw.label === 'string' ? raw.label : '随堂自测',
-      question,
-      options,
-      correctIndex: Number.isFinite(correctIndex) ? correctIndex : 0,
-      explanation: kv.get('explanation') ?? '',
-    });
+    if (!Array.isArray(parsed) || parsed.length < 2 || parsed.length > 200) return [];
+    const options = parsed.map((opt) => (typeof opt === 'string' ? opt.trim() : ''));
+    if (options.includes('') || new Set(options).size !== options.length) return [];
+    const index = kv.get('correctIndex')?.trim() ?? '0';
+    const correctIndex = Number(index);
+    if (!/^\d+$/.test(index) || correctIndex >= options.length) return [];
+    return [
+      {
+        ...cue,
+        label: cue.label || '随堂自测',
+        question,
+        options,
+        correctIndex,
+        explanation: kv.get('explanation')?.trim() ?? '',
+      },
+    ];
   });
-  return out;
+}
+
+function readUniform(item: Record<string, unknown>) {
+  if (item.uniformColor === undefined) return {};
+  if (!isUniformColor(item.uniformColor))
+    throw new TimelineFormatError('制服主色应使用 #RRGGBB 格式');
+  return { uniformColor: item.uniformColor };
 }
 
 /**
@@ -400,6 +478,7 @@ export function parseTimelineV1(input: unknown, cues?: unknown, locale = 'zh-CN'
           return {
             id: p.id as string,
             section: typeof p.section === 'string' ? p.section : 'PERCUSSION',
+            ...readUniform(p),
             positions,
             actions,
           };
@@ -424,14 +503,21 @@ export function parseTimelineV1(input: unknown, cues?: unknown, locale = 'zh-CN'
 
   return {
     bpm: sheet.bpm,
+    ...readUniform(raw),
     meter: typeof raw.meter === 'string' ? raw.meter : '4/4',
-    avatar: typeof raw.avatar === 'string' ? raw.avatar : 'drummer-01',
+    avatar:
+      typeof raw.avatar === 'string' && raw.avatar.trim()
+        ? raw.avatar
+        : performers.length === 1
+          ? performers[0].section
+          : 'drummer-01',
     field,
     sets,
     performers,
     narration,
     sheet,
     quizCues: parseQuizCues(cues),
+    textCues: parseTextCues(cues),
     totalBeats: sheet.beats.length,
   };
 }
@@ -442,15 +528,27 @@ export function samplePerformerAt(
   sets: TimelineSet[],
   beat: number,
 ): PerformerSample {
-  const activeClip =
-    performer.actions.find((a) => beat >= a.from && beat < a.to)?.clip ??
-    performer.actions.at(-1)?.clip ??
-    'march_in_place';
+  return createPerformerSampler(performer, sets)(beat);
+}
 
+/** Build once for continuous playback. Sparse imported paths skip missing sets. */
+export function createPerformerSampler(performer: TimelinePerformer, sets: TimelineSet[]) {
   const keyframes = sets
     .map((s) => ({ count: s.count, pos: performer.positions[s.id] }))
     .filter((k): k is { count: number; pos: [number, number] } => Boolean(k.pos));
+  return (beat: number): PerformerSample => {
+    const action = performer.actions.find((a) => beat >= a.from && beat < a.to);
+    const sample = sampleKeyframes(keyframes, beat, action?.clip ?? 'march_in_place');
+    if (action) sample.clipStart = action.from;
+    return sample;
+  };
+}
 
+function sampleKeyframes(
+  keyframes: { count: number; pos: [number, number] }[],
+  beat: number,
+  activeClip: string,
+): PerformerSample {
   if (keyframes.length === 0) {
     return { x: 0, z: 0, moving: false, heading: 0, activeClip };
   }
@@ -464,26 +562,27 @@ export function samplePerformerAt(
     return { x, z, moving: false, heading: 0, activeClip };
   }
 
-  for (let i = 0; i < keyframes.length - 1; i += 1) {
-    const a = keyframes[i]!;
-    const b = keyframes[i + 1]!;
-    if (beat >= a.count && beat <= b.count) {
-      const span = Math.max(1e-6, b.count - a.count);
-      const u = (beat - a.count) / span;
-      const dx = b.pos[0] - a.pos[0];
-      const dz = b.pos[1] - a.pos[1];
-      const dist = Math.hypot(dx, dz);
-      return {
-        x: a.pos[0] + dx * u,
-        z: a.pos[1] + dz * u,
-        moving: dist > 0.05,
-        heading: dist > 0.05 ? Math.atan2(dx, dz) : 0,
-        activeClip,
-      };
-    }
+  let low = 0,
+    high = keyframes.length - 1;
+  while (low + 1 < high) {
+    const mid = (low + high) >> 1;
+    if (keyframes[mid].count < beat) low = mid;
+    else high = mid;
   }
-  const [x, z] = last.pos;
-  return { x, z, moving: false, heading: 0, activeClip };
+  const a = keyframes[low]!,
+    b = keyframes[high]!;
+  const span = Math.max(1e-6, b.count - a.count);
+  const u = (beat - a.count) / span;
+  const dx = b.pos[0] - a.pos[0];
+  const dz = b.pos[1] - a.pos[1];
+  const dist = Math.hypot(dx, dz);
+  return {
+    x: a.pos[0] + dx * u,
+    z: a.pos[1] + dz * u,
+    moving: dist > 0.05,
+    heading: dist > 0.05 ? Math.atan2(dx, dz) : 0,
+    activeClip,
+  };
 }
 
 export type SeatPoint = { x: number; z: number; set?: string };

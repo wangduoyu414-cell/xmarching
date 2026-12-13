@@ -83,6 +83,7 @@ export function money(amount: number, currency: string, locale: AdminLocale, exp
 }
 export function display(value: unknown, lang: AdminLocale): string {
   if (value == null || value === '') return '—';
+  if (value === 'COURSE_PAID') return lang === 'en' ? 'Paid access' : '付费开通';
   if (Array.isArray(value)) return value.map((v) => display(v, lang)).join('、') || '—';
   if (isRow(value)) {
     for (const key of [

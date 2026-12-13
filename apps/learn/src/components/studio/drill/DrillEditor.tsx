@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConfirm } from '@xmarching/community-ui';
 import {
+  STAGE_ROLES,
   CsvFormatError,
   csvToTimeline,
   parseTimelineV1,
@@ -1490,9 +1491,7 @@ function EditorInner({ userId }: { userId: string }) {
                         }
                         className="h-9 rounded-[3px] bg-surface px-2 text-sm text-ink"
                       >
-                        {[
-                          ...new Set([...sections, 'PERCUSSION', 'BRASS', 'GUARD', 'WOODWIND']),
-                        ].map((s) => (
+                        {[...new Set([...sections, ...STAGE_ROLES])].map((s) => (
                           <option key={s} value={s}>
                             {sectionLabel(s)}（{s}）
                           </option>
@@ -1667,7 +1666,7 @@ function AddPerformer({
           onChange={(e) => setSection(e.target.value)}
           className="h-9 rounded-[3px] bg-surface px-2 text-sm text-ink"
         >
-          {['PERCUSSION', 'BRASS', 'GUARD', 'WOODWIND'].map((s) => (
+          {STAGE_ROLES.map((s) => (
             <option key={s} value={s}>
               {sectionLabel(s)}（{s}）
             </option>

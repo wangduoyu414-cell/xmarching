@@ -12,6 +12,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  Min,
 } from 'class-validator';
 import { PaginationDto } from '../../common/pagination';
 export class TranslationFieldMetaDto {
@@ -95,6 +96,11 @@ export class AdminContentDto {
 }
 
 export class ContentSortItemDto {
+  @ApiPropertyOptional({ type: 'integer', minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  version?: number;
   @ApiProperty() @IsString() @Length(1, 64) id!: string;
   @ApiProperty({ type: 'integer' }) @IsInt() sort!: number;
 }

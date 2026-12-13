@@ -1,3 +1,4 @@
+import { answeredPublishedQuestions, hasQuestions, lessonSeconds } from './lesson-interactions';
 import { CatalogMetadata, courseCatalogReady } from './catalog-readiness';
 import { beijingDay } from './checkin-rules';
 import { CheckIns } from './checkins';
@@ -6,6 +7,8 @@ import {
   curriculumAccess,
   learningVisibility,
   lessonReady,
+  publishedCourse,
+  readyLessonIds,
   recordSkillProgress,
 } from './curriculum-access';
 import { lockConfiguration } from '../site/configuration';
@@ -30,11 +33,7 @@ import { COURSE_LEVELS, CourseQueryDto, LessonProgressInputDto } from './course.
 /** One live playback per account: a new play credential replaces the previous device's. */
 const COMPLETE_RATIO = 0.9;
 
-export const publishedCourse = (): Prisma.CourseWhereInput => ({
-  status: 'PUBLISHED',
-  deletedAt: null,
-  publishedAt: { lte: new Date() },
-});
+export { publishedCourse } from './curriculum-access';
 
 /**
  * 在线学习：课程按“方向 × 级别”组织（行进、旗舞、打击乐、编导 × 初/中/高级）。
@@ -67,6 +66,7 @@ export class Courses {
     lang: string,
     locales: Locale[],
     catalog?: ReadonlyMap<string, CatalogMetadata>,
+    directory?: { lessons: Lesson[]; readyIds: ReadonlySet<string> },
   ) {
     const [track, teacher, lessons, cover] = await Promise.all([
       this.db.client.expertSpecialty.findUnique({ where: { code: row.track } }),
@@ -75,11 +75,14 @@ export class Courses {
             where: { id: row.teacherId, deletedAt: null, status: 'PUBLISHED' },
           })
         : null,
-      this.db.client.lesson.findMany({ where: { courseId: row.id, deletedAt: null } }),
+      directory?.lessons ??
+        this.db.client.lesson.findMany({ where: { courseId: row.id, deletedAt: null } }),
       this.presentation.image(row.coverFileId, lang, locales),
     ]);
-    const states = await Promise.all(lessons.map((l) => this.ready(l)));
-    const ready = lessons.filter((_l, i) => states[i]);
+    const readyIds =
+      directory?.readyIds ??
+      (await readyLessonIds(this.db.client, lessons, this.env.get('VOD_PROVIDER')));
+    const ready = lessons.filter((l) => readyIds.has(l.id));
     return {
       id: row.id,
       slug: row.slug,
@@ -109,10 +112,7 @@ export class Courses {
           }
         : {}),
       lessonCount: ready.length,
-      durationSec: ready.reduce(
-        (n, l) => n + (l.durationSec ?? (l.video as unknown as StoredVideo).durationSec ?? 0),
-        0,
-      ),
+      durationSec: ready.reduce((n, l) => n + (lessonSeconds(l) ?? 0), 0),
       ...localizedInfo(row.title, lang, locales),
     };
   }
@@ -188,21 +188,23 @@ export class Courses {
       this.db.client.locale.findMany(),
       this.db.client.lesson.findMany({
         where: { courseId: row.id, deletedAt: null },
-        orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }],
+        orderBy: [{ sort: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
       }),
       userId ? this.db.client.lessonProgress.findMany({ where: { userId, courseId: row.id } }) : [],
     ]);
+    const readyIds = await readyLessonIds(this.db.client, lessons, this.env.get('VOD_PROVIDER'));
+    const byLesson = new Map(progress.map((p) => [p.lessonId, p]));
     return {
-      ...(await this.card(row, lang, locales)),
+      ...(await this.card(row, lang, locales, undefined, { lessons, readyIds })),
       description: resolveText(row.description, lang, locales).value,
       lessons: await Promise.all(
         lessons.map(async (l) => {
-          const mine = progress.find((p) => p.lessonId === l.id);
+          const mine = byLesson.get(l.id);
           return {
             id: l.id,
             title: resolveText(l.title, lang, locales).value,
             summary: resolveText(l.summary, lang, locales).value,
-            durationSec: l.durationSec ?? (l.video as unknown as StoredVideo)?.durationSec ?? null,
+            durationSec: lessonSeconds(l),
             ...(row.learnAccess
               ? {
                   kind: l.kind,
@@ -212,7 +214,7 @@ export class Courses {
                 }
               : {}),
             freePreview: l.freePreview,
-            ready: await this.ready(l),
+            ready: readyIds.has(l.id),
             positionSec: mine?.positionSec ?? null,
             completed: mine?.completed ?? false,
           };
@@ -358,12 +360,25 @@ export class Courses {
       await lockConfiguration(tx);
       await lockAccount(tx, userId, { active: true, sessionId: req.principal!.sessionId });
       const { lesson } = await this.currentPlayback(lessonId, userId, input.playToken, tx);
-      const stored = lesson.durationSec ?? (lesson.video as unknown as StoredVideo)?.durationSec;
+      const stored = lessonSeconds(lesson);
       const duration = stored ?? input.durationSec ?? null;
       const position = duration ? Math.min(input.positionSec, duration) : input.positionSec;
-      const done = !!duration && position >= duration * COMPLETE_RATIO;
+      let done = !!duration && position >= duration * COMPLETE_RATIO;
+      let passedTimelineVersion: number | null = null;
+      let requiresQuiz = false;
+      if (lesson.timelineId) {
+        // The published revision remains authoritative even while the workshop holds a newer draft.
+        const published = await tx.lessonTimeline.findFirst({
+          where: { id: lesson.timelineId, lessonId, status: 'PUBLISHED' },
+          select: { version: true, cues: true },
+        });
+        requiresQuiz = !!published && hasQuestions(published);
+        done = done && !!published && answeredPublishedQuestions(published, input);
+        passedTimelineVersion = published?.version ?? null;
+      }
       const key = { userId_lessonId: { userId, lessonId: lesson.id } };
       const old = await tx.lessonProgress.findUnique({ where: key });
+      const evidence = done && stored ? { passedAt: new Date(), passedTimelineVersion } : {};
       const saved = await tx.lessonProgress.upsert({
         where: key,
         create: {
@@ -373,11 +388,13 @@ export class Courses {
           positionSec: position,
           durationSec: duration,
           completed: done,
+          ...evidence,
         },
         update: {
           positionSec: position,
           durationSec: duration,
           completed: done || !!old?.completed,
+          ...evidence,
         },
       });
       if (saved.completed && !old?.completed && stored && (await analyticsEnabled(tx)))
@@ -394,12 +411,13 @@ export class Courses {
       if (
         done &&
         stored &&
-        (!old?.completed ||
-          beijingDay(old.updatedAt) !== beijingDay() ||
+        (!old?.passedAt ||
+          old.passedTimelineVersion !== passedTimelineVersion ||
+          beijingDay(old.passedAt) !== beijingDay() ||
           position > old.positionSec)
       )
         await this.checkIns.onLessonCompleted(tx, userId, lessonId);
-      return { positionSec: saved.positionSec, completed: saved.completed };
+      return { positionSec: saved.positionSec, completed: requiresQuiz ? done : saved.completed };
     });
   }
   async mine(userId: string, lang: string) {

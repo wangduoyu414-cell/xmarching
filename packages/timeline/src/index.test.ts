@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeNarrationAt,
+  activeTextCueAt,
+  isVideoLesson,
+  nextQuizCue,
+  parseTextCues,
+  stageModeOf,
   beatMs,
   expandBeats,
   parseQuizCues,
@@ -9,6 +14,77 @@ import {
   samplePerformerAt,
   TimelineFormatError,
 } from './index';
+
+describe('课时打点', () => {
+  const question = (atMs: number, options = '合|分', correctIndex?: string) => ({
+    kind: 'QUIZ',
+    atMs,
+    payload: [
+      { key: 'question', value: '第一拍？' },
+      { key: 'options', value: options },
+      ...(correctIndex === undefined ? [] : [{ key: 'correctIndex', value: correctIndex }]),
+    ],
+  });
+
+  it('视频和回放共用时钟，明确的舞台类型优先于人数', () => {
+    expect(['VIDEO', 'LIVE_REPLAY', 'QUIZ', undefined].map(isVideoLesson)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(stageModeOf('AVATAR_3D', 4)).toBe('avatar');
+    expect(stageModeOf('DRILL_3D', 1)).toBe('drill');
+    expect(stageModeOf('QUIZ', 2)).toBe('drill');
+    expect(stageModeOf(undefined, 1)).toBe('avatar');
+  });
+  it('提示按原片的毫秒数展示，默认 4 秒，短提示结束后可恢复长提示', () => {
+    const cues = parseTextCues([
+      {
+        kind: 'TEXT',
+        atMs: 1500,
+        durationMs: 500,
+        label: '队形',
+        payload: [{ key: 'text', value: '保持间距' }],
+      },
+      { kind: 'TEXT', atMs: 500, label: '收肩' },
+      { kind: 'TEXT', atMs: 500, label: '  ' },
+      { kind: 'VIDEO', label: '片头' },
+    ]);
+    expect(cues).toHaveLength(2);
+    expect(activeTextCueAt(cues, 499)).toBeUndefined();
+    expect(activeTextCueAt(cues, 500)?.text).toBe('收肩');
+    expect(activeTextCueAt(cues, 1500)?.text).toBe('保持间距');
+    expect(activeTextCueAt(cues, 2000)?.text).toBe('收肩');
+    expect(activeTextCueAt(cues, 4500)).toBeUndefined();
+  });
+  it('跳播、片首和同刻多题都先处理更早的未答题', () => {
+    const cues = parseQuizCues([question(3000), question(0), question(3000, '合,分', '1')]);
+    const answered = new Set<string>();
+    expect(nextQuizCue(cues, 0, answered)?.id).toBe('quiz-1');
+    expect(nextQuizCue(cues, 9000, answered)?.id).toBe('quiz-1');
+    answered.add('quiz-1');
+    expect(nextQuizCue(cues, 2999, answered)).toBeUndefined();
+    expect(nextQuizCue(cues, 3000, answered)?.id).toBe('quiz-0');
+    answered.add('quiz-0');
+    expect(nextQuizCue(cues, 3000, answered)?.correctIndex).toBe(1);
+    answered.add('quiz-2');
+    expect(nextQuizCue(cues, 9000, answered)).toBeUndefined();
+  });
+  it('忽略空选项、无效选项和越界答案，旧题缺省取第一个选项', () => {
+    expect(parseQuizCues([question(0)])[0]?.correctIndex).toBe(0);
+    expect(
+      parseQuizCues([
+        question(-1),
+        question(0, 'A'),
+        question(0, 'A| A'),
+        question(0, 'A|'),
+        question(0, '["A",null]'),
+        ...['-1', '2', '1.2', '0x1', ''].map((index) => question(0, '甲|乙', index)),
+      ]),
+    ).toEqual([]);
+  });
+});
 
 // 与后端演示课“关节活动开头”同一份拍点表
 const joints = {

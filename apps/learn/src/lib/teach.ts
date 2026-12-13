@@ -4,7 +4,7 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import type { ResponseData } from '@xmarching/api-types';
-import { api, call, type Me } from './client';
+import { api, call, errorText, type Me } from './client';
 
 export type ScopeRole = ResponseData<'/api/v1/me/scopes', 'get'>[number];
 export type TeamAttendance = ResponseData<'/api/v1/teams/{id}/attendance', 'get'>;
@@ -104,6 +104,10 @@ export function teachingTargetFromQuery(query: Pick<URLSearchParams, 'getAll'>) 
 }
 
 export class TeachingAccountChanged extends Error {}
+
+export function teachingError(error: unknown) {
+  return error instanceof TeachingAccountChanged ? error.message : errorText(error);
+}
 
 export async function requireTeachingAccount(userId: string) {
   const current = await call(() => api.GET('/api/v1/me', { cache: 'no-store' }));

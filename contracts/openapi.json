@@ -74696,6 +74696,14 @@
             }
           },
           {
+            "name": "lessonId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "campId",
             "required": false,
             "in": "query",
@@ -74867,6 +74875,14 @@
             }
           },
           {
+            "name": "lessonId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "campId",
             "required": false,
             "in": "query",
@@ -74998,6 +75014,170 @@
           }
         },
         "summary": "GET /api/v1/manage/homework",
+        "tags": [
+          "Plan · learning · public"
+        ],
+        "x-implementation": "implemented"
+      }
+    },
+    "/api/v1/manage/homework/lesson-options": {
+      "get": {
+        "operationId": "PlanLearningPublicController_getHomeworkLessonOptions",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "VIDEO",
+                "AUDIO",
+                "CHECKIN"
+              ]
+            }
+          },
+          {
+            "name": "scopeType",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "TEAM",
+                "SECTION",
+                "CAMP"
+              ]
+            }
+          },
+          {
+            "name": "scopeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sectionCode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lessonId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeworkLessonOptionsDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "GET /api/v1/manage/homework/lesson-options",
         "tags": [
           "Plan · learning · public"
         ],
@@ -79587,6 +79767,14 @@
           },
           {
             "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lessonId",
             "required": false,
             "in": "query",
             "schema": {
@@ -204481,6 +204669,442 @@
         ]
       }
     },
+    "/api/admin/v1/lessons/workshop": {
+      "post": {
+        "operationId": "AdminLessonsController_createInWorkshop",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkshopLessonInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLessonDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Course administration"
+        ]
+      }
+    },
+    "/api/admin/v1/lessons/{id}/workshop": {
+      "patch": {
+        "operationId": "AdminLessonsController_editInWorkshop",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Requested-With",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "xmarching-admin"
+              ]
+            }
+          },
+          {
+            "in": "header",
+            "name": "Origin",
+            "required": false,
+            "description": "Required for Cookie requests; Referer is accepted. Bearer requests are exempt.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkshopLessonPatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLessonDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Course administration"
+        ]
+      }
+    },
+    "/api/admin/v1/lessons/{id}/video/preview": {
+      "get": {
+        "operationId": "AdminLessonsController_previewVideo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonVideoPreviewDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Course administration"
+        ]
+      }
+    },
     "/api/admin/v1/lessons/{id}/video/upload-auth": {
       "post": {
         "operationId": "AdminLessonsController_upload",
@@ -262929,6 +263553,22 @@
           "data"
         ]
       },
+      "HomeworkCheckInDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "id",
+          "date"
+        ]
+      },
       "HomeworkOfflineStudentDto": {
         "type": "object",
         "properties": {
@@ -263001,6 +263641,16 @@
       "HomeworkLessonDto": {
         "type": "object",
         "properties": {
+          "passedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accessAllowed": {
+            "type": "boolean"
+          },
+          "targetAvailable": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -263037,6 +263687,9 @@
             "type": "string",
             "maxLength": 200,
             "format": "date-time"
+          },
+          "eligibleCheckIn": {
+            "$ref": "#/components/schemas/HomeworkCheckInDto"
           },
           "requiresRecordingConsent": {
             "type": "boolean"
@@ -263800,6 +264453,13 @@
       "HomeworkSubmissionDto": {
         "type": "object",
         "properties": {
+          "lessonPassedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lessonTimelineVersion": {
+            "type": "integer"
+          },
           "scopeType": {
             "type": "string",
             "enum": [
@@ -264389,6 +265049,13 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "uniformColor": {
+                    "type": "string",
+                    "minLength": 7,
+                    "maxLength": 7,
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "单人示范员的制服主色（#RRGGBB），省略时使用角色默认色。"
+                  },
                   "xmarchingLicense": {
                     "type": "object",
                     "properties": {
@@ -264687,6 +265354,13 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 200
+                            },
+                            "uniformColor": {
+                              "type": "string",
+                              "minLength": 7,
+                              "maxLength": 7,
+                              "pattern": "^#[0-9A-Fa-f]{6}$",
+                              "description": "当前队形席位的制服主色（#RRGGBB），省略时使用该席位的角色默认色。"
                             },
                             "positions": {
                               "type": "object",
@@ -265459,6 +266133,66 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/HomeworkDtoPageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "HomeworkSegmentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "number"
+          },
+          "bpm": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "counts",
+          "bpm"
+        ]
+      },
+      "HomeworkLessonOptionsDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "UNAVAILABLE",
+              "LOCKED",
+              "EMPTY_SCOPE",
+              "SCOPE_LOCKED"
+            ]
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeworkSegmentDto"
+            }
+          }
+        },
+        "required": [
+          "state",
+          "segments"
+        ]
+      },
+      "HomeworkLessonOptionsDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HomeworkLessonOptionsDto"
               }
             ]
           }
@@ -267229,6 +267963,13 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "uniformColor": {
+                    "type": "string",
+                    "minLength": 7,
+                    "maxLength": 7,
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "单人示范员的制服主色（#RRGGBB），省略时使用角色默认色。"
+                  },
                   "xmarchingLicense": {
                     "type": "object",
                     "properties": {
@@ -267527,6 +268268,13 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 200
+                            },
+                            "uniformColor": {
+                              "type": "string",
+                              "minLength": 7,
+                              "maxLength": 7,
+                              "pattern": "^#[0-9A-Fa-f]{6}$",
+                              "description": "当前队形席位的制服主色（#RRGGBB），省略时使用该席位的角色默认色。"
                             },
                             "positions": {
                               "type": "object",
@@ -268104,6 +268852,13 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "uniformColor": {
+                    "type": "string",
+                    "minLength": 7,
+                    "maxLength": 7,
+                    "pattern": "^#[0-9A-Fa-f]{6}$",
+                    "description": "单人示范员的制服主色（#RRGGBB），省略时使用角色默认色。"
+                  },
                   "xmarchingLicense": {
                     "type": "object",
                     "properties": {
@@ -268402,6 +269157,13 @@
                               "type": "string",
                               "minLength": 1,
                               "maxLength": 200
+                            },
+                            "uniformColor": {
+                              "type": "string",
+                              "minLength": 7,
+                              "maxLength": 7,
+                              "pattern": "^#[0-9A-Fa-f]{6}$",
+                              "description": "当前队形席位的制服主色（#RRGGBB），省略时使用该席位的角色默认色。"
                             },
                             "positions": {
                               "type": "object",
@@ -286210,6 +286972,10 @@
       "ContentSortItemDto": {
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
           "id": {
             "type": "string"
           },
@@ -296888,6 +297654,21 @@
       "LessonProgressInputDto": {
         "type": "object",
         "properties": {
+          "timelineVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "本次练习使用的已发布时间轴版本"
+          },
+          "quizAnswers": {
+            "type": "array",
+            "maxItems": 200,
+            "items": {
+              "type": "integer",
+              "minimum": -1,
+              "maximum": 199
+            },
+            "description": "已发布单选题按时间轴次序填写选项下标，未答为 -1。随堂自测不作为考试成绩。"
+          },
           "playToken": {
             "type": "string"
           },
@@ -298232,6 +299013,10 @@
             "type": "string",
             "nullable": true
           },
+          "ready": {
+            "type": "boolean",
+            "description": "当前视频或已发布时间轴可用，未计入用户权限"
+          },
           "coverFileId": {
             "nullable": true,
             "type": "object",
@@ -298317,6 +299102,7 @@
           "translationStatus",
           "createdByName",
           "updatedByName",
+          "ready",
           "coverFileId",
           "tips",
           "mistakes",
@@ -298468,6 +299254,196 @@
         },
         "required": [
           "version"
+        ]
+      },
+      "WorkshopLessonInputDto": {
+        "type": "object",
+        "properties": {
+          "sort": {
+            "type": "integer",
+            "default": 0
+          },
+          "courseId": {
+            "type": "string"
+          },
+          "coverFileId": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "freePreview": {
+            "type": "boolean",
+            "default": false,
+            "description": "试看：登录用户无需满足课程权限即可观看这一节"
+          },
+          "tips": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mistakes": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "VIDEO",
+              "AVATAR_3D",
+              "DRILL_3D",
+              "LIVE_REPLAY",
+              "QUIZ"
+            ]
+          },
+          "stageId": {
+            "type": "string",
+            "nullable": true
+          },
+          "durationSec": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400,
+            "nullable": true
+          }
+        },
+        "required": [
+          "courseId",
+          "title",
+          "kind"
+        ]
+      },
+      "WorkshopLessonPatchDto": {
+        "type": "object",
+        "properties": {
+          "sort": {
+            "type": "integer",
+            "default": 0
+          },
+          "courseId": {
+            "type": "string"
+          },
+          "coverFileId": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "freePreview": {
+            "type": "boolean",
+            "default": false,
+            "description": "试看：登录用户无需满足课程权限即可观看这一节"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "tips": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mistakes": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "VIDEO",
+              "AVATAR_3D",
+              "DRILL_3D",
+              "LIVE_REPLAY",
+              "QUIZ"
+            ]
+          },
+          "stageId": {
+            "type": "string",
+            "nullable": true
+          },
+          "durationSec": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400,
+            "nullable": true
+          }
+        },
+        "required": [
+          "version",
+          "kind"
+        ]
+      },
+      "LessonVideoPreviewDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "SIGNED",
+              "PRIVATE"
+            ]
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt",
+          "mode"
+        ]
+      },
+      "LessonVideoPreviewDtoResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LessonVideoPreviewDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "SeasonQuarterDto": {

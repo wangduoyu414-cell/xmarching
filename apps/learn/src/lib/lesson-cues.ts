@@ -1,6 +1,99 @@
-import { parseTimeline, type TimelineV1 } from '@xmarching/timeline';
+import { parseTimeline, type TimelineQuizCue, type TimelineV1 } from '@xmarching/timeline';
 import { ApiError } from '@xmarching/api-types';
 import type { PracticeTarget } from './review-timing';
+
+/** Only checked choices count. Keep the server's published order, including unanswered slots. */
+export function checkedAnswers(cues: readonly TimelineQuizCue[], checked: Record<string, number>) {
+  const answers = cues.map((cue) => checked[cue.id] ?? -1);
+  const solved = new Set(
+    cues.filter((q, index) => answers[index] === q.correctIndex).map((q) => q.id),
+  );
+  return { answers, solved };
+}
+
+/** The final video frame may be slightly shorter than the rounded lesson duration. */
+export function cueClock(positionMs: number, durationMs: number) {
+  return durationMs > 0 && positionMs >= durationMs ? Infinity : Math.round(positionMs);
+}
+
+/** Only lessons without a media clock finish by answering the final question. */
+export function answerPosition(
+  positionMs: number,
+  durationMs: number,
+  quizOnly: boolean,
+  allCorrect: boolean,
+) {
+  if (quizOnly) return allCorrect ? Math.ceil(durationMs / 1000) : 0;
+  return positionMs >= durationMs ? Math.ceil(durationMs / 1000) : positionMs / 1000;
+}
+
+/** A revision can change while the learner stays on the same page. For video the media duration wins. */
+export function playbackRevision(
+  usesTimeline: boolean,
+  lessonSeconds: number,
+  published?: { durationSec: number; version: number },
+) {
+  const durationSec = usesTimeline
+    ? published?.durationSec || lessonSeconds
+    : lessonSeconds || published?.durationSec || 0;
+  return { durationSec, timelineVersion: published?.version };
+}
+
+/** A successful HTTP response with completed=false is expected before the end or with wrong answers. */
+export function completionExpected(
+  request: { positionSec: number; durationSec?: number; quizAnswers?: number[] },
+  quizzes: readonly TimelineQuizCue[],
+) {
+  const { positionSec, durationSec, quizAnswers } = request;
+  return (
+    !!durationSec &&
+    positionSec >= durationSec &&
+    quizzes.every((q, index) => quizAnswers?.[index] === q.correctIndex)
+  );
+}
+
+/** Never fall back to the original assignment when the server invalidates its target. */
+export function lessonPracticeTarget(
+  task: {
+    lesson: { targetAvailable?: boolean; accessAllowed?: boolean } | null;
+    practiceTarget?: PracticeTarget;
+  } | null,
+  point?: { set?: string; count?: number },
+) {
+  const unavailable = task?.lesson?.targetAvailable === false;
+  const original =
+    task?.lesson && !unavailable && task.lesson.accessAllowed !== false
+      ? task.practiceTarget
+      : undefined;
+  const reviewTarget = reviewedTarget(point, original);
+  return { unavailable, target: reviewTarget ?? original, reviewTarget };
+}
+
+/** A comment can only refer to a beat in this exact assignment, never to the upload's media time. */
+export function reviewedTarget(
+  point: { set?: string; count?: number } | undefined,
+  target?: PracticeTarget,
+): PracticeTarget | null {
+  const count = point?.count;
+  if (!point?.set?.trim() || count == null || !Number.isInteger(count) || count < 1) return null;
+  if (!target || target.set !== point.set || count < target.fromCount || count > target.toCount)
+    return null;
+  return { ...target, targetCount: count };
+}
+
+export function assignmentAtBeat(data: unknown, beat: number) {
+  if (!Number.isInteger(beat) || beat < 0) return null;
+  try {
+    const { segments } = parseTimeline(data);
+    const segment = segments.find((s) => s.from <= beat && beat < s.to);
+    const id = segment?.id;
+    if (!segment || !id || id.trim() !== id || segments.filter((s) => s.id === id).length !== 1)
+      return null;
+    return { set: id, count: beat - segment.from + 1 };
+  } catch {
+    return null;
+  }
+}
 
 type TimelineReceipt = {
   id: string;

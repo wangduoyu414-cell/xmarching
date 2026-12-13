@@ -326,6 +326,7 @@ describe('curriculum, reviewed timelines and learning progress', () => {
     const readTimeline = async () =>
       (await http(users[0], 'get', `lessons/${lessonIds[0]}/timeline`).expect(200)).body.data;
     const published = await readTimeline();
+    expect(published.data).toEqual(data);
     const draft = (
       await http(admin, 'patch', `timelines/${old.id}`, {
         version: old.version,
@@ -347,13 +348,32 @@ describe('curriculum, reviewed timelines and learning progress', () => {
       409,
     );
     await http(admin, 'post', `timelines/${old.id}/publish`, { version: old.version }).expect(409);
+    const uniforms = {
+      ...data,
+      sets: [{ id: 'A', count: 0 }],
+      uniformColor: '#19aBe0',
+      tracks: {
+        performers: [
+          { id: 'P1', positions: { A: [0, 0] } },
+          { id: 'P2', positions: { A: [1, 0] }, uniformColor: '#C05E28' },
+        ],
+      },
+    };
+    await http(admin, 'patch', `timelines/${old.id}`, {
+      version: draft.version,
+      data: { ...uniforms, uniformColor: '#123' },
+    }).expect(400);
     const revised = (
       await http(admin, 'patch', `timelines/${old.id}`, {
         version: draft.version,
-        data,
+        data: uniforms,
       }).expect(200)
     ).body.data;
     expect(revised.cues).toEqual(draft.cues);
+    expect(revised.data).toEqual(uniforms);
+    expect((await http(admin, 'get', `timelines/${old.id}`).expect(200)).body.data.data).toEqual(
+      uniforms,
+    );
     expect(await readTimeline()).toEqual(published);
     const approved = (
       await http(admin, 'post', `timelines/${old.id}/publish`, { version: revised.version }).expect(
@@ -365,7 +385,9 @@ describe('curriculum, reviewed timelines and learning progress', () => {
       version: revised.version + 1,
       checksum: revised.checksum,
       cues: draft.cues,
+      data: uniforms,
     });
+    expect(approved.data).toEqual(uniforms);
     expect(approved.publishedVersion).toBe(approved.version);
     expect(
       (await db.client.lessonTimeline.findUniqueOrThrow({ where: { id: old.id } })).draft,
@@ -548,6 +570,130 @@ describe('curriculum, reviewed timelines and learning progress', () => {
       completion: 100,
     }).expect(422);
   });
+  test('workshop saves atomically, previews without attendance and verifies the currently published quiz', async () => {
+    await access('FREE');
+    const lesson = (
+      await http(admin, 'post', 'lessons/workshop', {
+        courseId,
+        kind: 'VIDEO',
+        title: { 'zh-CN': '片段试播' },
+        tips: [' 放松 '],
+        mistakes: ['抢拍'],
+        stageId: stageIds[0],
+      }).expect(201)
+    ).body.data;
+    lessonIds.push(lesson.id);
+    expect(lesson).toMatchObject({ ready: false, tips: ['放松'] });
+    const id = lesson.id;
+    const url = 'lessons/' + id;
+    await http(admin, 'patch', url + '/workshop', {
+      version: lesson.version,
+      kind: 'VIDEO',
+      title: { 'zh-CN': '不应保存' },
+      stageId: ulid(),
+    }).expect(400);
+    expect((await http(admin, 'get', url).expect(200)).body.data.title['zh-CN']).toBe('片段试播');
+    const saved = (
+      await http(admin, 'patch', url + '/workshop', {
+        version: lesson.version,
+        kind: 'VIDEO',
+        title: { 'zh-CN': '节奏要领' },
+        tips: ['第一拍迈左脚'],
+      }).expect(200)
+    ).body.data;
+    await http(admin, 'patch', url + '/workshop', { version: lesson.version, kind: 'QUIZ' }).expect(
+      409,
+    );
+    expect(saved).toMatchObject({ kind: 'VIDEO', stageId: stageIds[0], tips: ['第一拍迈左脚'] });
+    const detached = (
+      await http(admin, 'patch', url + '/workshop', {
+        version: saved.version,
+        kind: 'VIDEO',
+        stageId: null,
+      }).expect(200)
+    ).body.data;
+    expect(detached.stageId).toBeNull();
+    await db.client.lesson.update({
+      where: { id },
+      data: {
+        video: {
+          provider: 'MOCK',
+          status: 'READY',
+          videoId: ulid(),
+          durationSec: 95,
+          uploadStartedAt: new Date().toISOString(),
+        },
+      },
+    });
+    const preview = await http(admin, 'get', url + '/video/preview').expect(200);
+    expect(preview.body.data).not.toHaveProperty('playToken');
+    expect(preview.body.data.mode).toBe('SIGNED');
+    expect(await db.client.lessonProgress.count({ where: { lessonId: id } })).toBe(0);
+    const cue = {
+      atMs: 2000,
+      kind: 'QUIZ',
+      payload: [
+        { key: 'question', value: '第一拍迈哪只脚？' },
+        { key: 'options', value: '["左","右"]' },
+        { key: 'correctIndex', value: '0' },
+      ],
+    };
+    const draft = (
+      await http(admin, 'post', 'timelines', {
+        lessonId: id,
+        format: 'XM_TIMELINE_V1',
+        cues: [cue],
+      }).expect(200)
+    ).body.data;
+    const path = 'timelines/' + draft.id;
+    await http(users[2], 'get', url + '/timeline').expect(404);
+    const first = (
+      await http(admin, 'post', path + '/publish', { version: draft.version }).expect(200)
+    ).body.data;
+    expect(first.durationSec).toBe(95);
+    expect((await http(users[2], 'get', url).expect(200)).body.data.durationSec).toBe(95);
+    const { playToken } = (await http(users[2], 'post', url + '/play', {}).expect(200)).body.data;
+    const finish = async (timelineVersion: number, answer: number) =>
+      (
+        await http(users[2], 'post', url + '/progress', {
+          positionSec: 95,
+          playToken,
+          timelineVersion,
+          quizAnswers: [answer],
+        }).expect(200)
+      ).body.data.completed;
+    expect(await finish(first.version, 1)).toBe(false);
+    await http(users[2], 'post', 'check-ins', {
+      lessonId: id,
+      method: 'VIDEO',
+      completion: 100,
+    }).expect(422);
+    expect(await finish(first.version, 0)).toBe(true);
+    const edit = (
+      await http(admin, 'patch', path, {
+        version: first.version,
+        cues: [{ ...cue, atMs: 4500 }],
+      }).expect(200)
+    ).body.data;
+    expect((await http(users[2], 'get', url + '/timeline').expect(200)).body.data.version).toBe(
+      first.version,
+    );
+    const latest = (
+      await http(admin, 'post', path + '/publish', { version: edit.version }).expect(200)
+    ).body.data;
+    expect(await finish(first.version, 0)).toBe(false);
+    await http(users[2], 'post', 'check-ins', {
+      lessonId: id,
+      method: 'VIDEO',
+      completion: 100,
+    }).expect(422);
+    expect(await finish(latest.version, 0)).toBe(true);
+    const progress = await db.client.lessonProgress.findUniqueOrThrow({
+      where: { userId_lessonId: { userId: users[2], lessonId: id } },
+    });
+    expect(progress.passedTimelineVersion).toBe(latest.version);
+    expect(progress.passedAt).toBeInstanceOf(Date);
+  });
   test('legacy lesson editing cannot move a paid video into a legacy free-to-login course', async () => {
     await access('PAID');
     const l = (
@@ -563,6 +709,11 @@ describe('curriculum, reviewed timelines and learning progress', () => {
       data: { permissions: ['course:read', 'course:write'] },
     });
     try {
+      await http(admin, 'patch', `lessons/${l.id}/workshop`, {
+        version: l.version,
+        kind: 'QUIZ',
+      }).expect(403);
+      await http(admin, 'get', `lessons/${l.id}/video/preview`).expect(403);
       await http(admin, 'patch', `lessons/${l.id}`, {
         courseId: legacyId,
         version: l.version,

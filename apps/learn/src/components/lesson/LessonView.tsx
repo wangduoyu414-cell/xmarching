@@ -1,7 +1,14 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { parseTimelineV1, TimelineFormatError } from '@xmarching/timeline';
+import type { components } from '@xmarching/api-types';
+import {
+  isVideoLesson,
+  parseTimelineV1,
+  parseQuizCues,
+  parseTextCues,
+  TimelineFormatError,
+} from '@xmarching/timeline';
 import { clsx } from 'clsx';
 import {
   Bot,
@@ -35,7 +42,9 @@ import {
   type LessonPlay,
 } from '@/lib/client';
 import { useFeatureAvailable } from '@/lib/features';
-import { isPastDue, recordingAllowed } from '@/lib/homework';
+import { isPastDue, recordingAllowed, type Homework } from '@/lib/homework';
+import { actionableTasks, collectPages, submissionReviews, taskLabel } from '@/lib/homework-pages';
+import { useScopes, canAssign, workScopes } from '@/lib/teach';
 import { targetText, type PracticeTarget } from '@/lib/review-timing';
 import { minutes } from '@/lib/learn';
 import { lessonCounts, lessonOpen, neighborLessons } from '@/lib/lesson-nav';
@@ -44,7 +53,16 @@ import { SessionPaused, useMe } from '@/lib/session';
 import { useCourseDirectory } from '@/lib/use-course-directory';
 import { AssessmentPanel } from './AssessmentPanel';
 import { VideoPlayer, type VideoIntro } from './VideoPlayer';
-import { lessonCueContext, lessonTargetBeat, playbackDenial } from '@/lib/lesson-cues';
+import { CueLesson, type LessonInteractions, type ReportLesson } from './LessonInteractions';
+import {
+  assignmentAtBeat,
+  completionExpected,
+  lessonCueContext,
+  lessonPracticeTarget,
+  lessonTargetBeat,
+  playbackDenial,
+  playbackRevision,
+} from '@/lib/lesson-cues';
 
 const Timeline3DPlayer = dynamic(
   () => import('./Timeline3DPlayer').then((m) => m.Timeline3DPlayer),
@@ -60,10 +78,12 @@ export function LessonView({
   id,
   courseSlug,
   homeworkId,
+  commentId,
 }: {
   id: string;
   courseSlug?: string;
   homeworkId?: string;
+  commentId?: string;
 }) {
   const { me, loading } = useMe();
   const [demo, setDemo] = useState<PracticeDemo>({ playing: false });
@@ -75,8 +95,31 @@ export function LessonView({
         api.GET('/api/v1/homework/{id}', { params: { path: { id: homeworkId! } }, signal }),
       ),
     enabled: Boolean(me && homeworkId && /^[a-z0-9_-]{1,26}$/i.test(homeworkId)),
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
-  const task = me && homework.isSuccess && homework.data.lesson?.id === id ? homework.data : null;
+  const task =
+    me &&
+    homework.isSuccess &&
+    homework.isFetchedAfterMount &&
+    homework.data.id === homeworkId &&
+    homework.data.lesson?.id === id
+      ? homework.data
+      : null;
+  const submissionId = task?.submissionId;
+  const reviews = useQuery({
+    queryKey: ['submission-reviews', submissionId, me?.id],
+    queryFn: ({ signal }) => submissionReviews(submissionId!, signal),
+    enabled: Boolean(submissionId && commentId && /^[a-z0-9_-]{1,64}$/i.test(commentId)),
+    staleTime: 0,
+    retry: false,
+    refetchOnMount: 'always',
+  });
+  const review =
+    commentId && submissionId && reviews.isSuccess && reviews.isFetchedAfterMount
+      ? reviews.data.items.find((row) => row.id === commentId)
+      : undefined;
+  const { target, reviewTarget, unavailable } = lessonPracticeTarget(task, review?.anchor);
   const record =
     task &&
     task.kind !== 'CHECKIN' &&
@@ -84,6 +127,9 @@ export function LessonView({
     task.status === 'OPEN' &&
     !isPastDue(task.dueAt) &&
     (!task.submissionStatus || task.submissionStatus === 'RETURNED');
+  const scopes = useScopes(me, 'teaching');
+  const mayAssign =
+    me && scopes.isSuccess && scopes.isFetchedAfterMount && workScopes(scopes.data).some(canAssign);
   const lesson = useQuery({
     queryKey: ['lesson', id, me?.id],
     queryFn: ({ signal }) =>
@@ -148,7 +194,10 @@ export function LessonView({
           lesson={data}
           courseCover={course.data?.id === data.courseId ? course.data.cover?.url : undefined}
           onDemo={setDemo}
-          target={task?.practiceTarget}
+          target={target}
+          reviewTarget={Boolean(reviewTarget)}
+          assignment={task ? { id: task.id, record: !!record, title: task.title } : undefined}
+          mayAssign={!!mayAssign}
           mirrorHost={setContainer}
         />
       </div>
@@ -162,7 +211,8 @@ export function LessonView({
   const hasSidebar = tocLessons.length > 0 && Boolean(slug);
   const nav = neighborLessons(tocLessons, id);
   const videoNav =
-    shown?.kind === 'VIDEO' &&
+    shown &&
+    isVideoLesson(shown.kind) &&
     shown.accessAllowed &&
     course.data?.id === shown.courseId &&
     item &&
@@ -192,9 +242,31 @@ export function LessonView({
       />
       {task && (
         <div className="mx-4 my-3 flex flex-wrap items-center justify-between gap-2 rounded-[4px] bg-surface px-3 py-2 text-sm">
-          <p className="min-w-0 font-semibold text-navy [overflow-wrap:anywhere]">
-            老师要求 · {task.practiceTarget ? targetText(task.practiceTarget) : task.title}
-          </p>
+          <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <p className="font-semibold text-navy">
+              老师要求 · {task.practiceTarget ? targetText(task.practiceTarget) : task.title}
+            </p>
+            {review && (
+              <p className="mt-1 text-muted">
+                老师点评
+                {reviewTarget
+                  ? ' · ' + reviewTarget.set + ' 第 ' + reviewTarget.targetCount + ' 拍'
+                  : ''}{' '}
+                · {review.body}
+              </p>
+            )}
+            {unavailable ? (
+              <p role="status" className="mt-1 text-sm text-zhu">
+                课件已更新，原作业拍点已失效。请联系老师确认新版练习位置。
+              </p>
+            ) : (
+              commentId &&
+              !reviewTarget &&
+              !reviews.isFetching && (
+                <p className="mt-1 text-xs text-muted">无法核实点评拍号，请按作业要求练习。</p>
+              )
+            )}
+          </div>
           <Link
             href={'/homework/' + task.id + (record ? '#submit-practice' : '')}
             className="btn btn-ghost btn-sm"
@@ -235,11 +307,14 @@ export function LessonView({
               </h2>
               {(shown.kind === 'DRILL_3D' || shown.kind === 'AVATAR_3D') && (
                 <p className="mt-2 text-sm text-muted">
-                  3D 小人只演示节拍、步伐和站位。乐器、旗舞和指挥的技术动作请看真人视频课时。
+                  跟着示范看节拍、步伐和队形。演奏、旗舞与指挥的技术细节请对照真人视频。
                 </p>
               )}
               {shown.summary && (
                 <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{shown.summary}</p>
+              )}
+              {me && !task && shown.accessAllowed && item?.ready !== false && (
+                <RelatedHomework actorId={me.id} lessonId={shown.id} />
               )}
               {nav && slug && <LessonNav nav={nav} slug={slug} />}
               <Guidance tips={shown.tips} mistakes={shown.mistakes} />
@@ -272,6 +347,67 @@ export function LessonView({
         )}
       </div>
     </main>
+  );
+}
+
+function RelatedHomework({ actorId, lessonId }: { actorId: string; lessonId: string }) {
+  const tasks = useQuery({
+    queryKey: ['my-homework', 'lesson', actorId, lessonId],
+    queryFn: ({ signal }) =>
+      collectPages((page) => {
+        const query = { lessonId, status: 'OPEN' as const, pageSize: 100, page };
+        return call(() => api.GET('/api/v1/me/homework', { params: { query }, signal }));
+      }, signal),
+    retry: false,
+  });
+  if (!tasks.isSuccess) return null;
+  const related = actionableTasks(tasks.data.items.filter((task) => task.lesson?.id === lessonId));
+  if (!related.length) return null;
+  return (
+    <section
+      aria-label="本课作业"
+      className="mt-4 divide-y divide-line rounded-btn bg-surface px-3"
+    >
+      {related.map((task) => (
+        <Link
+          key={task.id}
+          href={'/homework/' + encodeURIComponent(task.id)}
+          className="flex min-h-12 items-center gap-2 py-2 text-sm text-navy"
+        >
+          <span className="shrink-0 font-semibold">本课作业</span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{task.title}</span>
+          <span className="text-xs text-muted">
+            {taskLabel(task.submissionStatus, task.recordingConsent)}
+          </span>
+          <ChevronRight className="size-4 shrink-0" aria-hidden />
+        </Link>
+      ))}
+    </section>
+  );
+}
+
+function AssignLesson({ lesson, data, beat }: { lesson: Lesson; data?: unknown; beat?: number }) {
+  const params = new URLSearchParams({ course: lesson.course.slug, lesson: lesson.id });
+  const point = useMemo(() => (beat != null ? assignmentAtBeat(data, beat) : null), [data, beat]);
+  if (point) {
+    params.set('set', point.set);
+    params.set('count', String(point.count));
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+      {point && (
+        <p className="min-w-0 text-muted [overflow-wrap:anywhere]">
+          {point.set} · 段内第 {point.count} 拍
+        </p>
+      )}
+      <Link
+        prefetch={false}
+        className="btn btn-ghost btn-sm ml-auto"
+        href={'/teach/homework/new?' + params.toString()}
+      >
+        {point ? '按当前拍布置作业' : '用本课布置作业'}
+      </Link>
+    </div>
   );
 }
 
@@ -662,12 +798,18 @@ function Playback({
   courseCover,
   onDemo,
   target,
+  reviewTarget,
+  assignment,
+  mayAssign,
   mirrorHost,
 }: {
   lesson: Lesson;
   courseCover?: string;
   onDemo: DemoListener;
   target?: PracticeTarget;
+  reviewTarget: boolean;
+  assignment?: Pick<Homework, 'id' | 'title'> & { record: boolean };
+  mayAssign: boolean;
   mirrorHost: (node: HTMLDivElement | null) => void;
 }) {
   const queryClient = useQueryClient();
@@ -702,24 +844,38 @@ function Playback({
       entry: 'COURSE',
     });
   }, [me, play.isSuccess, lesson.id]);
-  const usesTimeline =
-    play.data?.mode === 'TIMELINE' ||
-    lesson.kind === 'AVATAR_3D' ||
-    lesson.kind === 'DRILL_3D' ||
-    (lesson.kind === 'QUIZ' && Boolean(lesson.timelineId));
+  const usesTimeline = play.data?.mode === 'TIMELINE' || !isVideoLesson(lesson.kind);
   const timeline = useQuery({
     queryKey: ['lesson-timeline', lesson.id, me?.id, lesson.timelineId, play.data?.playToken],
-    queryFn: ({ signal }) =>
-      call(() =>
+    queryFn: async ({ signal, queryKey }) => {
+      const receipt = await call(() =>
         api.GET('/api/v1/lessons/{id}/timeline', { params: { path: { id: lesson.id } }, signal }),
-      ),
+      );
+      const prior = queryClient.getQueryData<components['schemas']['LessonTimelineDto']>(queryKey);
+      if (
+        receipt.status === 'PUBLISHED' &&
+        receipt.lessonId === lesson.id &&
+        receipt.id === lesson.timelineId &&
+        (prior
+          ? prior.version !== receipt.version
+          : usesTimeline && receipt.durationSec !== lesson.durationSec)
+      ) {
+        // Refresh metadata only. A revised assignment must be checked before the new stage can seek.
+        void queryClient.invalidateQueries({
+          queryKey: ['lesson', lesson.id, me?.id],
+          exact: true,
+        });
+        if (assignment) {
+          await queryClient.invalidateQueries({
+            queryKey: ['homework', assignment.id, me?.id],
+            exact: true,
+          });
+        }
+      }
+      return receipt;
+    },
     enabled:
-      !paused &&
-      play.isSuccess &&
-      !blocked &&
-      lesson.accessAllowed &&
-      usesTimeline &&
-      Boolean(lesson.timelineId),
+      !paused && play.isSuccess && !blocked && lesson.accessAllowed && Boolean(lesson.timelineId),
     // Reuse the existing authoritative read to detect withdrawal; do not renew play tokens.
     refetchInterval: 5000,
     refetchOnWindowFocus: 'always',
@@ -727,8 +883,37 @@ function Playback({
     gcTime: 0,
     retry: false,
   });
+  const cueContext = lessonCueContext({
+    lessonId: lesson.id,
+    timelineId: lesson.timelineId,
+    actorId: me?.id,
+    accessAllowed: lesson.accessAllowed,
+    playSucceeded: play.isSuccess,
+    timelineSucceeded: timeline.isSuccess,
+    receipt: timeline.data,
+  });
+  const interactions = useMemo(
+    () =>
+      timeline.data && cueContext && (!usesTimeline || !timeline.data.data)
+        ? {
+            quizCues: parseQuizCues(timeline.data.cues),
+            textCues: parseTextCues(timeline.data.cues),
+          }
+        : undefined,
+    [timeline.data, cueContext, usesTimeline],
+  );
+  const { durationSec, timelineVersion } = playbackRevision(
+    usesTimeline,
+    lesson.durationSec,
+    cueContext ? timeline.data : undefined,
+  );
   const progress = useMutation({
-    mutationFn: (body: { playToken: string; positionSec: number; durationSec?: number }) =>
+    // A pause and a quick answer can race. Keep this lesson's progress writes ordered.
+    scope:
+      timelineVersion != null
+        ? { id: 'lesson-progress:' + lesson.id + ':' + (me?.id ?? '') }
+        : undefined,
+    mutationFn: (body: components['schemas']['LessonProgressInputDto']) =>
       call(() =>
         api.POST('/api/v1/lessons/{id}/progress', {
           params: { path: { id: lesson.id } },
@@ -740,15 +925,16 @@ function Playback({
       if (message && queryClient.getQueryData<LessonPlay>(playKey)?.playToken === playToken)
         setDenied({ token: playToken, message });
     },
-    onSuccess: (result, { playToken }) => {
+    onSuccess: (result, { playToken, timelineVersion: submittedVersion }) => {
       if (queryClient.getQueryData<LessonPlay>(playKey)?.playToken !== playToken) return;
+      if (submittedVersion !== timelineVersion) return;
       void queryClient.invalidateQueries({ queryKey: ['my-learning'] });
       void queryClient.invalidateQueries({ queryKey: ['course'] });
       if (result.completed) stamped.check();
     },
   });
   const report = useCallback(
-    (positionSec: number) => {
+    (positionSec: number, quizAnswers?: number[]) => {
       if (paused || !play.data || blocked) return;
       if (!play.data.progressTracked) {
         // 匿名试看没有进度接口权限。只读课时复核下架与撤权，不自动重领或写进度。
@@ -775,22 +961,24 @@ function Playback({
       progress.mutate({
         playToken: play.data.playToken,
         positionSec: Math.max(0, Math.round(positionSec)),
-        ...(lesson.durationSec ? { durationSec: lesson.durationSec } : {}),
+        ...(timelineVersion != null ? { timelineVersion } : {}),
+        ...(quizAnswers?.length && timelineVersion != null ? { quizAnswers } : {}),
+        ...(durationSec ? { durationSec } : {}),
       });
     },
     // progress.mutate 是稳定的引用
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [play.data, lesson.durationSec, lesson.id, me?.id, queryClient, blocked, paused],
+    [play.data, durationSec, lesson.id, me?.id, queryClient, blocked, paused, timelineVersion],
   );
   const parsedTimeline = useMemo(() => {
-    if (!timeline.data?.data) return null;
+    if (!usesTimeline || !timeline.data?.data) return null;
     try {
       return parseTimelineV1(timeline.data.data, timeline.data.cues);
     } catch (error) {
       if (error instanceof TimelineFormatError) return error;
       throw error;
     }
-  }, [timeline.data]);
+  }, [timeline.data, usesTimeline]);
 
   if (play.isPending) return <Skeleton rows={2} />;
   if (play.isError) return <ErrorState error={play.error} retry={() => void play.refetch()} />;
@@ -809,11 +997,117 @@ function Playback({
         </button>
       </div>
     );
-  if (usesTimeline) {
-    if (!lesson.timelineId) return <Empty art="paused" title="拍点表还在准备中" />;
+  if (lesson.timelineId) {
     if (timeline.isPending) return <Skeleton rows={2} />;
     if (timeline.isError)
       return <ErrorState error={timeline.error} retry={() => void timeline.refetch()} />;
+    if (!cueContext)
+      return <Empty art="paused" title="当前时间轴暂不可用" body="请返回课程目录核对课时。" />;
+  }
+  const currentRequest =
+    progress.variables?.playToken === play.data.playToken &&
+    progress.variables.timelineVersion === timelineVersion
+      ? progress.variables
+      : null;
+  const completed = currentRequest && progress.isSuccess && progress.data.completed;
+  const quizzes =
+    interactions?.quizCues ??
+    (parsedTimeline && !(parsedTimeline instanceof TimelineFormatError)
+      ? parsedTimeline.quizCues
+      : []);
+  const retryProgress =
+    currentRequest &&
+    !completed &&
+    !progress.isPending &&
+    ((progress.isError && currentRequest.quizAnswers?.length) ||
+      completionExpected(currentRequest, quizzes))
+      ? currentRequest
+      : null;
+  const resync = async () => {
+    if (!retryProgress || paused) return;
+    if (timelineVersion != null) {
+      const fresh = await timeline.refetch();
+      if (
+        !fresh.isSuccess ||
+        fresh.data.id !== lesson.timelineId ||
+        fresh.data.lessonId !== lesson.id ||
+        fresh.data.status !== 'PUBLISHED' ||
+        fresh.data.version !== timelineVersion
+      )
+        return;
+    }
+    if (queryClient.getQueryData<LessonPlay>(playKey)?.playToken === retryProgress.playToken)
+      progress.mutate(retryProgress);
+  };
+  const afterPractice = (
+    <>
+      {retryProgress && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-2 px-4 pt-3 text-sm text-muted"
+        >
+          {progress.isError ? '学习进度未同步。' : '本课尚未确认完成，请重新同步。'}
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            disabled={paused || timeline.isFetching}
+            onClick={() => void resync()}
+          >
+            重新同步
+          </button>
+        </div>
+      )}
+      {completed && !assignment && !!progress.variables?.quizAnswers?.length && (
+        <p
+          role="status"
+          className="flex items-center gap-1 px-4 pt-3 text-sm font-semibold text-lv-deep"
+        >
+          <CircleCheck className="size-4" aria-hidden /> 已完成本课
+        </p>
+      )}
+      {completed && assignment && (
+        <div
+          role="status"
+          className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-btn bg-surface px-3 py-2 text-sm lg:mx-0"
+        >
+          <p className="min-w-0 font-semibold text-lv-deep [overflow-wrap:anywhere]">
+            已完成本课 · {assignment.title}
+          </p>
+          <Link
+            className="btn btn-flag"
+            href={
+              '/homework/' +
+              encodeURIComponent(assignment.id) +
+              (assignment.record ? '#submit-practice' : '')
+            }
+          >
+            {assignment.record ? '回作业录制' : '回到作业'}
+          </Link>
+        </div>
+      )}
+      {stamped.drop}
+    </>
+  );
+  if (usesTimeline) {
+    if (!lesson.timelineId || !cueContext || !timeline.data)
+      return <Empty art="paused" title="拍点表还在准备中" />;
+    if (
+      !timeline.data.data &&
+      interactions &&
+      (interactions.quizCues.length || interactions.textCues.length)
+    )
+      return (
+        <>
+          <CueLesson
+            key={cueContext + play.data.playToken}
+            cues={interactions}
+            durationSec={durationSec}
+            onProgress={report}
+          />
+          {mayAssign && <AssignLesson lesson={lesson} />}
+          {afterPractice}
+        </>
+      );
     if (!parsedTimeline || parsedTimeline instanceof TimelineFormatError)
       return (
         <Empty
@@ -828,17 +1122,6 @@ function Playback({
       );
     const mode =
       lesson.kind === 'DRILL_3D' ? 'DRILL_3D' : lesson.kind === 'QUIZ' ? 'QUIZ' : 'AVATAR_3D';
-    const cueContext = lessonCueContext({
-      lessonId: lesson.id,
-      timelineId: lesson.timelineId,
-      actorId: me?.id,
-      accessAllowed: lesson.accessAllowed,
-      playSucceeded: play.isSuccess,
-      timelineSucceeded: timeline.isSuccess,
-      receipt: timeline.data,
-    });
-    if (!cueContext)
-      return <Empty art="paused" title="当前拍点表暂不可用" body="请返回课程目录核对课时。" />;
     const targetBeat = target ? lessonTargetBeat(timeline.data.data, target) : undefined;
     return (
       <div className="scroll-mt-16 lg:scroll-mt-[7.5rem]">
@@ -847,19 +1130,27 @@ function Playback({
           key={JSON.stringify([cueContext, play.data.playToken, targetBeat])}
           cueContext={lesson.kind === 'DRILL_3D' ? cueContext : undefined}
           targetBeat={targetBeat}
+          reviewTarget={reviewTarget}
+          assignmentLink={
+            mayAssign
+              ? (beat) => <AssignLesson beat={beat} lesson={lesson} data={timeline.data?.data} />
+              : undefined
+          }
           resumeAt={play.data.resumeAt}
           timeline={parsedTimeline}
           mode={mode}
           onProgress={report}
           onDemo={onDemo}
         />
-        {stamped.drop}
+        {afterPractice}
       </div>
     );
   }
   return (
     <>
       <VideoStage
+        key={cueContext}
+        cues={interactions}
         play={play.data}
         intro={{
           lessonCover: play.data.cover?.url,
@@ -881,7 +1172,8 @@ function Playback({
           视频没有已核实的拍点。请对照老师要求，用时间条设置循环。
         </p>
       )}
-      {stamped.drop}
+      {mayAssign && <AssignLesson lesson={lesson} />}
+      {afterPractice}
     </>
   );
 }
@@ -915,6 +1207,7 @@ function useStampOnComplete(me: ReturnType<typeof useMe>['me'], lessonId: string
 }
 
 function VideoStage({
+  cues,
   play,
   intro,
   mirrorHost,
@@ -924,9 +1217,10 @@ function VideoStage({
   retrying,
 }: {
   play: LessonPlay;
+  cues?: LessonInteractions;
   intro: VideoIntro;
   mirrorHost: (node: HTMLDivElement | null) => void;
-  onProgress: (sec: number) => void;
+  onProgress: ReportLesson;
   onDemo: DemoListener;
   onRetry: () => void;
   retrying: boolean;
@@ -938,6 +1232,7 @@ function VideoStage({
   return (
     <VideoPlayer
       key={play.playToken}
+      cues={cues}
       intro={intro}
       mirrorHost={mirrorHost}
       src={src}

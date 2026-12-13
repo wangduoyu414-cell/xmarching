@@ -6,6 +6,10 @@ import {
   createSeatTrack,
   dirLabel,
   phaseLabel,
+  stageModeOf,
+  stageRole,
+  stageLabel,
+  nextQuizCue,
   type TimelineV1,
 } from '@xmarching/timeline';
 import type {
@@ -15,17 +19,7 @@ import type {
   DrillStageController,
 } from '@xmarching/timeline/stage3d';
 import { clsx } from 'clsx';
-import {
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  HelpCircle,
-  Pause,
-  Play,
-  RotateCcw,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import {
   useCallback,
   useContext,
@@ -40,6 +34,12 @@ import { practiceTempo, type DemoListener } from '@/lib/practice';
 import { lessonCueSeats, lessonCuePage, lessonStartBeat } from '@/lib/lesson-cues';
 import { LessonCueSheet, SeatMotion, SeatPicker, seatText } from './LessonCueSheet';
 import { presentationSeconds } from '@/lib/live-presentation';
+import {
+  CueMarkers,
+  InteractionPanel,
+  useLessonInteractions,
+  type ReportLesson,
+} from './LessonInteractions';
 import { BeatPlayer } from './BeatPlayer';
 import { playerKey } from './player-key';
 import { PlayerRange } from './PlayerRange';
@@ -108,20 +108,24 @@ export function Timeline3DPlayer({
   externalPlaying,
   cueContext,
   targetBeat,
+  reviewTarget,
   resumeAt,
+  assignmentLink,
 }: {
   timeline: TimelineV1;
   mode: 'AVATAR_3D' | 'DRILL_3D' | 'QUIZ';
-  onProgress: (positionSec: number) => void;
+  onProgress: ReportLesson;
   externalSec?: number;
   externalAt?: number;
   onDemo?: DemoListener;
   externalPlaying?: boolean;
   cueContext?: string;
   targetBeat?: number | null;
+  reviewTarget?: boolean;
   resumeAt?: number;
+  assignmentLink?: (beat: number) => React.ReactNode;
 }) {
-  const isDrill = mode === 'DRILL_3D' || (mode !== 'AVATAR_3D' && timeline.performers.length > 1);
+  const isDrill = stageModeOf(mode, timeline.performers.length) === 'drill';
   const stageRef = useRef<HTMLDivElement | null>(null);
   const avatarCtrl = useRef<AvatarStageController | null>(null);
   const drillCtrl = useRef<DrillStageController | null>(null);
@@ -167,8 +171,6 @@ export function Timeline3DPlayer({
       drillCtrl.current?.setCamera('stands');
     }
   };
-  const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [checkedQuiz, setCheckedQuiz] = useState<Record<string, boolean>>({});
   const click = useMetronome(playing && metro && externalSec == null);
 
   const total = Math.max(1, timeline.totalBeats);
@@ -178,6 +180,14 @@ export function Timeline3DPlayer({
 
   const isLiveSynced = externalSec != null;
   const shownBeat = beat;
+  const durationMs = secAt(total) * 1000;
+  const practice = useLessonInteractions(
+    isLiveSynced ? undefined : timeline,
+    secAt(beat) * 1000,
+    durationMs,
+    onProgress,
+  );
+  const { report, solved, quizCues } = practice;
   const activePlaying =
     !sessionPaused && (isLiveSynced ? Boolean(externalPlaying) && beat < total : playing);
 
@@ -254,6 +264,10 @@ export function Timeline3DPlayer({
     const el = stageRef.current;
     if (!el || webglFailed) return;
     let cancelled = false;
+    const lost = () => {
+      if (!cancelled) setWebglFailed(true);
+    };
+    el.addEventListener('webglcontextlost', lost, true);
     void import('@xmarching/timeline/stage3d')
       .then((mod) => {
         if (cancelled || !el) return;
@@ -278,6 +292,7 @@ export function Timeline3DPlayer({
       });
     return () => {
       cancelled = true;
+      el.removeEventListener('webglcontextlost', lost, true);
       avatarCtrl.current?.dispose();
       avatarCtrl.current = null;
       drillCtrl.current?.dispose();
@@ -296,6 +311,20 @@ export function Timeline3DPlayer({
       last = now;
       const beatsPerSec = (timeline.bpm * (speed / 100)) / 60;
       const next = beatRef.current + dt * beatsPerSec;
+      const question = nextQuizCue(quizCues, next >= total ? Infinity : secAt(next) * 1000, solved);
+      if (question) {
+        const stop = Math.min(
+          total,
+          Math.max(beatRef.current, (question.atMs * timeline.bpm) / 60000),
+        );
+        beatRef.current = stop;
+        setBeat(stop);
+        avatarCtrl.current?.setBeat(stop);
+        drillCtrl.current?.setBeat(stop);
+        setPlaying(false);
+        report(secAt(stop));
+        return;
+      }
       if (next >= total) {
         beatRef.current = total;
         setBeat(total);
@@ -303,7 +332,7 @@ export function Timeline3DPlayer({
         avatarCtrl.current?.setBeat(total);
         drillCtrl.current?.setBeat(total);
         // 自然播完与服务端时间轴秒数一致，避免短课的不足一秒丢掉完成进度。
-        onProgress(Math.ceil(secAt(total)));
+        report(Math.ceil(secAt(total)));
         return;
       }
       beatRef.current = next;
@@ -316,7 +345,7 @@ export function Timeline3DPlayer({
         lastBeatIndex.current = bIdx;
         const beatObj = timeline.sheet.beats[Math.min(bIdx, timeline.sheet.beats.length - 1)];
         if (metro) click((beatObj?.count ?? 1) === 1);
-        if (bIdx > 0 && bIdx % 8 === 0) onProgress(secAt(bIdx));
+        if (bIdx > 0 && bIdx % 8 === 0) report(secAt(bIdx));
       }
       if (beatChanged || now - lastUiSync >= 90) {
         lastUiSync = now;
@@ -335,11 +364,14 @@ export function Timeline3DPlayer({
     total,
     metro,
     click,
-    onProgress,
+    report,
+    solved,
+    quizCues,
     secAt,
   ]);
 
   const seekBeat = (val: number) => {
+    practice.clearFeedback();
     const clamped = Math.max(0, Math.min(total, val));
     beatRef.current = clamped;
     lastBeatIndex.current = Math.floor(clamped);
@@ -349,10 +381,11 @@ export function Timeline3DPlayer({
   };
 
   const togglePlay = () => {
+    practice.clearFeedback();
     if (playing) {
       setPlaying(false);
       setBeat(beatRef.current);
-      onProgress(secAt(beatRef.current));
+      report(secAt(beatRef.current));
       return;
     }
     if (beatRef.current >= total) seekBeat(0);
@@ -545,6 +578,7 @@ export function Timeline3DPlayer({
                 : '第 ' + count + ' 拍，共 ' + total + ' 拍'
             }
           >
+            <CueMarkers practice={practice} />
             <div
               className="absolute inset-x-0 top-2.5 h-2 border-r border-teng/70"
               style={{
@@ -627,6 +661,7 @@ export function Timeline3DPlayer({
         <div className="flex items-center justify-between gap-2 border-b border-line bg-linear-to-r from-[#f8f6ed] to-white px-4 py-2 text-sm [overflow-wrap:anywhere]">
           <div>
             <p className="border-l-[3px] border-teng pl-3 font-semibold text-navy">
+              {!isDrill && stageLabel(stageRole(timeline.avatar)) + ' · '}
               {currentBeat?.title || (isDrill ? '队形行进' : '基本功跟练')}
               {actionLine ? ' · ' + actionLine : ''}
             </p>
@@ -657,6 +692,17 @@ export function Timeline3DPlayer({
             </div>
           )}
         </div>
+        {!isLiveSynced && (
+          <InteractionPanel
+            practice={practice}
+            labelAt={(ms) =>
+              '第 ' + Math.min(total, Math.floor((ms * timeline.bpm) / 60000) + 1) + ' 拍'
+            }
+            onSeek={(ms) => seekPaused((ms * timeline.bpm) / 60000)}
+            onResume={togglePlay}
+          />
+        )}
+        {!isLiveSynced && assignmentLink?.(currentIdx)}
         {track && (
           <SeatMotion
             track={track}
@@ -676,7 +722,7 @@ export function Timeline3DPlayer({
                 className="btn btn-ghost"
                 onClick={() => seekPaused(targetBeat)}
               >
-                定位作业重点 · 全课第 {targetBeat + 1} 拍
+                {reviewTarget ? '定位老师点评' : '定位作业重点'} · 全课第 {targetBeat + 1} 拍
               </button>
             )}
           </div>
@@ -688,7 +734,11 @@ export function Timeline3DPlayer({
               : avatarCam === 'mirror'
                 ? '切换其他视角后可拖动旋转。'
                 : '拖动画面可旋转视角。'}
-            场地 {timeline.field.width} × {timeline.field.depth} {timeline.field.unit}
+            {isDrill && (
+              <>
+                场地 {timeline.field.width} × {timeline.field.depth} {timeline.field.unit}
+              </>
+            )}
           </p>
         )}
         {seats.length > 0 && <SeatPicker seats={seats} seat={seat} onSelect={selectSeat} />}
@@ -723,97 +773,6 @@ export function Timeline3DPlayer({
           onSeek={seekPaused}
         />
       )}
-      {timeline.quizCues.length > 0 && (
-        <QuizSection
-          cues={timeline.quizCues}
-          answers={answers}
-          checked={checkedQuiz}
-          onSelect={(id, idx) => setAnswers((prev) => ({ ...prev, [id]: idx }))}
-          onCheck={(id) => {
-            setCheckedQuiz((prev) => ({ ...prev, [id]: true }));
-            onProgress(secAt(total));
-          }}
-        />
-      )}
     </div>
-  );
-}
-
-function QuizSection({
-  cues,
-  answers,
-  checked,
-  onSelect,
-  onCheck,
-}: {
-  cues: TimelineV1['quizCues'];
-  answers: Record<string, number>;
-  checked: Record<string, boolean>;
-  onSelect: (id: string, idx: number) => void;
-  onCheck: (id: string) => void;
-}) {
-  return (
-    <section className="card space-y-4 p-4 text-sm">
-      <div className="flex items-center gap-2">
-        <HelpCircle aria-hidden="true" className="size-4 text-navy" />
-        <h3 className="title text-base text-navy">预备拍与随堂自测</h3>
-      </div>
-      <p className="text-xs text-muted">
-        以下为答案公开的随堂练习题，帮助确认节奏与动作要领，不用于证书考试。
-      </p>
-      {cues.map((q) => {
-        const picked = answers[q.id];
-        const done = Boolean(checked[q.id]);
-        const correct = picked === q.correctIndex;
-        return (
-          <div key={q.id} className="rounded-[3px] border border-line bg-surface/50 p-3.5">
-            <p className="font-semibold text-ink">{q.question}</p>
-            <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-              {q.options.map((opt, idx) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => onSelect(q.id, idx)}
-                  className={clsx(
-                    'rounded-[3px] border px-3 py-2 text-left text-sm transition-colors',
-                    picked === idx
-                      ? 'border-navy bg-navy font-semibold text-white'
-                      : 'border-line bg-white text-ink hover:border-navy',
-                  )}
-                >
-                  {String.fromCharCode(65 + idx)}. {opt}
-                </button>
-              ))}
-            </div>
-            <div className="mt-3 flex items-center gap-3">
-              <button
-                type="button"
-                disabled={picked === undefined}
-                onClick={() => onCheck(q.id)}
-                className="btn btn-flag btn-sm disabled:opacity-50"
-              >
-                核对答案
-              </button>
-              {done && (
-                <span
-                  className={clsx(
-                    'inline-flex items-center gap-1 text-xs font-semibold',
-                    correct ? 'text-lv-deep' : 'text-zhu',
-                  )}
-                >
-                  <CheckCircle2 aria-hidden="true" className="size-4" />
-                  {correct ? '回答正确' : `正确答案：${String.fromCharCode(65 + q.correctIndex)}`}
-                </span>
-              )}
-            </div>
-            {done && q.explanation && (
-              <p className="mt-2 rounded-[3px] bg-white px-3 py-2 text-xs leading-relaxed text-muted">
-                {q.explanation}
-              </p>
-            )}
-          </div>
-        );
-      })}
-    </section>
   );
 }

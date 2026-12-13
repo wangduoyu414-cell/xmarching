@@ -8,7 +8,7 @@ function playback(kind = 'VIDEO', coverFileId: string | null = 'image', access =
     kind,
     timelineId: 'timeline',
     coverFileId,
-    video: { status: 'READY', provider: 'MOCK' },
+    video: { status: 'READY', provider: 'MOCK', videoId: 'mock-lesson' },
   };
   const file = jest.fn().mockResolvedValue({
     id: 'image',
@@ -20,7 +20,7 @@ function playback(kind = 'VIDEO', coverFileId: string | null = 'image', access =
   const tx = {
     $executeRaw: jest.fn(),
     lesson: { findFirst: async () => lesson },
-    lessonTimeline: { count: async () => 1 },
+    lessonTimeline: { findMany: async () => [{ id: 'timeline', lessonId: lesson.id }] },
     course: { findFirst: async () => ({ id: 'course', access }) },
     locale: { findMany: async () => [{ code: 'en', enabled: true, isDefault: true }] },
     file: { findFirst: file },

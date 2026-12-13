@@ -7,13 +7,16 @@ export function topCameraFrame(
   height: number,
   fov: number,
 ) {
-  const span = Math.max(field.width, field.depth);
-  if (width < 540) return { distance: span * 1.45, targetZ: 0 };
-  const top = 84,
-    bottom = 32,
-    side = 36;
-  const scale = Math.min((width - 2 * side) / field.width, (height - top - bottom) / field.depth);
-  const distance = height / (2 * scale * Math.tan((fov * Math.PI) / 360));
+  const compact = width < 540;
+  const top = compact ? 68 : 84,
+    bottom = compact ? 24 : 32,
+    side = compact ? 18 : 36;
+  const scale = Math.min(
+    Math.max(1, width - 2 * side) / field.width,
+    Math.max(1, height - top - bottom) / field.depth,
+  );
+  // The top of a plume is closer to a perspective camera than its seat on the ground.
+  const distance = 2.25 + height / (2 * scale * Math.tan((fov * Math.PI) / 360));
   return { distance: Math.max(5, distance), targetZ: (bottom - top) / (2 * scale) };
 }
 

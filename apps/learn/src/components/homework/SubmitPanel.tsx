@@ -1,12 +1,13 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { Camera, FolderOpen } from 'lucide-react';
 import Link from 'next/link';
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
-import { beijingToday, dayLabel, useRecentCheckIns } from '@/lib/checkin';
+import { checkInErrorText, dayLabel } from '@/lib/checkin';
+import { canSyncLesson, practiceHref } from '@/lib/homework-lesson';
 import {
   baseType,
   type Homework,
@@ -36,6 +37,10 @@ function submitError(error: unknown): string {
   if (error instanceof UploadError) return '上传断了，网络好一点再交一次。';
   if (error instanceof SameAsReturned) return '重交要用一次新的练习，和上次一样的交不了。';
   if (error instanceof ApiError) {
+    const reason = (error.details as { reason?: string } | undefined)?.reason;
+    if (reason === 'LESSON_COMPLETION_REQUIRED')
+      return '请先学完这节课，并答对随堂题，再回来提交。';
+    if (reason === 'SAME_AS_RETURNED') return '请用新一次练习重交。';
     if (error.code === 'FILE_TYPE_NOT_ALLOWED' || error.code === 'VALIDATION_FAILED')
       return '这种文件格式交不了，换一个录像或录音再试。';
     if (error.status === 409) return '这份作业已经交过了。';
@@ -441,54 +446,48 @@ function MediaSubmit({ homework, again, me }: { homework: Homework; again: boole
 
 /** 打卡作业：用布置之后、符合要求的一条打卡来交 */
 function CheckInSubmit({ me, homework, again }: { me: Me; homework: Homework; again: boolean }) {
-  const recent = useRecentCheckIns(me);
   const submit = useSubmit(homework, me);
-  // 重交时，被退回的那次打卡不能再用（和 SubmissionView 共用缓存，不会多发请求）
-  const previous = useQuery({
-    queryKey: ['submission', homework.submissionId, me.id],
-    queryFn: ({ signal }) =>
-      call(() =>
-        api.GET('/api/v1/homework-submissions/{id}', {
-          params: { path: { id: homework.submissionId! } },
-          signal,
+  const match = homework.eligibleCheckIn;
+  const canSync = canSyncLesson(homework);
+  const lesson = practiceHref(homework);
+  const client = useQueryClient();
+  // Automatic check-ins can belong to a different team or self-study. The VIDEO
+  // method always calculates completion from the signed-in learner's saved progress.
+  const sync = useMutation({
+    mutationFn: async () => {
+      await submit.assertSession();
+      const row = await call(() =>
+        api.POST('/api/v1/check-ins', {
+          params: { header: { 'Idempotency-Key': idempotencyKey() } },
+          body: {
+            ...(homework.scopeType === 'CAMP'
+              ? { campId: homework.scopeId }
+              : { teamId: homework.scopeId }),
+            lessonId: homework.lessonId,
+            method: 'VIDEO',
+            completion: 0,
+          },
         }),
-      ),
-    enabled: again && Boolean(homework.submissionId),
+      );
+      await submit.assertSession();
+      return row;
+    },
+    onSuccess: () => {
+      for (const key of ['check-ins', 'stamps', 'wall', 'attendance'])
+        void client.invalidateQueries({ queryKey: [key] });
+      return client.invalidateQueries({ queryKey: ['homework', homework.id, me.id] });
+    },
   });
-  const used = again ? previous.data?.checkInId : undefined;
-  const since = beijingToday(+new Date(homework.createdAt));
-  const match = (recent.data?.items ?? []).find(
-    (c) =>
-      c.id !== used &&
-      c.date >= since &&
-      (homework.scopeType === 'CAMP'
-        ? c.campId === homework.scopeId
-        : c.teamId === homework.teamId) &&
-      (!homework.sectionCode || c.sectionCode === homework.sectionCode) &&
-      (!homework.lessonId || c.lessonId === homework.lessonId),
-  );
   if (submit.isSuccess) return <Receipt homeworkId={homework.id} submissionId={submit.data.id} />;
   return (
-    <section className="mx-4 mt-5">
+    <section id="submit-practice" className="mx-4 mt-5 scroll-mt-20">
       <div className="card px-4 py-5">
         <h2 className="title text-[1.0625rem]">{again ? '重交作业' : '交作业'}</h2>
-        {recent.isPending || (again && homework.submissionId && previous.isPending) ? (
-          <div className="mt-3 h-12 animate-pulse rounded-[4px] bg-surface" />
-        ) : recent.isError || previous.isError ? (
-          <button
-            type="button"
-            className="mt-3 h-10 text-sm font-semibold text-navy underline"
-            onClick={() => {
-              void recent.refetch();
-              if (previous.isError) void previous.refetch();
-            }}
-          >
-            打卡记录无法读取，重试
-          </button>
-        ) : match ? (
+        {match ? (
           <>
             <p className="mt-1 text-sm text-muted">
-              你在 {dayLabel(match.date)} 打过卡，用这次打卡交作业。
+              {homework.lessonId ? '已核实指定课时的完成记录和' : '已找到'} {dayLabel(match.date)}{' '}
+              的打卡。
             </p>
             {submit.isError && <p className="mt-3 text-sm text-zhu">{submitError(submit.error)}</p>}
             <button
@@ -503,23 +502,48 @@ function CheckInSubmit({ me, homework, again }: { me: Me; homework: Homework; ag
         ) : (
           <>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              {again ? '重交要用一次新的打卡。' : ''}
-              {homework.lessonId
-                ? '先学完下面这节课，学完会自动打卡，再回来交。'
-                : '先去练习打卡，再回来交。'}
+              {again &&
+                (homework.lessonId ? '退回后需要重新完成这节课。' : '请用退回后的新打卡重交。')}
+              {!homework.lessonId
+                ? '先去练习打卡，再回来交。'
+                : !lesson
+                  ? '暂时不能学习指定课时，请向老师核对。'
+                  : canSync
+                    ? '今天已完成指定课时。请为本次作业所在的乐团或学习营打卡。'
+                    : '学完指定课时并完成随堂练习后，即可用当天的打卡提交。'}
             </p>
-            <Link
-              href={
-                homework.lesson
-                  ? `/lessons/${homework.lesson.id}?course=${encodeURIComponent(homework.lesson.courseSlug)}&homework=${encodeURIComponent(homework.id)}`
-                  : homework.scopeType === 'CAMP'
-                    ? `/checkin?camp=${homework.scopeId}`
-                    : `/checkin?team=${homework.teamId ?? homework.scopeId}`
-              }
-              className="btn btn-flag mt-4"
-            >
-              {homework.lessonId ? '去学这节课' : '去打卡'}
-            </Link>
+            {sync.isError && (
+              <p role="alert" className="mt-2 text-sm text-zhu">
+                {sync.error instanceof SessionChanged
+                  ? submitError(sync.error)
+                  : checkInErrorText(sync.error)}
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {(!homework.lessonId || lesson) && (
+                <Link
+                  href={
+                    lesson ??
+                    (homework.scopeType === 'CAMP'
+                      ? `/checkin?camp=${homework.scopeId}`
+                      : `/checkin?team=${homework.teamId ?? homework.scopeId}`)
+                  }
+                  className="btn btn-flag"
+                >
+                  {homework.lessonId ? '去学这节课' : '去打卡'}
+                </Link>
+              )}
+              {canSync && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={sync.isPending}
+                  onClick={() => sync.mutate()}
+                >
+                  {sync.isPending ? '核对进度中…' : '用今天的学习进度打卡'}
+                </button>
+              )}
+            </div>
           </>
         )}
       </div>

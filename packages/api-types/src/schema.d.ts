@@ -5793,6 +5793,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/manage/homework/lesson-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /api/v1/manage/homework/lesson-options */
+        get: operations["PlanLearningPublicController_getHomeworkLessonOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/manage/homework-submissions": {
         parameters: {
             query?: never;
@@ -16108,6 +16125,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/v1/lessons/workshop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminLessonsController_createInWorkshop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/v1/lessons/{id}/workshop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["AdminLessonsController_editInWorkshop"];
+        trace?: never;
+    };
+    "/api/admin/v1/lessons/{id}/video/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminLessonsController_previewVideo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/v1/lessons/{id}/video/upload-auth": {
         parameters: {
             query?: never;
@@ -23706,6 +23771,11 @@ export interface components {
         GroupActivationDtoResponse: {
             data: components["schemas"]["GroupActivationDto"];
         };
+        HomeworkCheckInDto: {
+            id: string;
+            /** Format: date */
+            date: string;
+        };
         HomeworkOfflineStudentDto: {
             userId: string;
             userName: string;
@@ -23724,6 +23794,10 @@ export interface components {
             userName: string;
         };
         HomeworkLessonDto: {
+            /** Format: date-time */
+            passedAt?: string;
+            accessAllowed?: boolean;
+            targetAvailable?: boolean;
             id: string;
             title: string;
             courseSlug: string;
@@ -23735,6 +23809,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            eligibleCheckIn?: components["schemas"]["HomeworkCheckInDto"];
             requiresRecordingConsent?: boolean;
             /** @enum {string} */
             recordingConsent?: "REQUIRED" | "PENDING" | "APPROVED" | "OFFLINE" | "OFFLINE_DONE";
@@ -23917,6 +23992,9 @@ export interface components {
             bpm: number;
         };
         HomeworkSubmissionDto: {
+            /** Format: date-time */
+            lessonPassedAt?: string;
+            lessonTimelineVersion?: number;
             /** @enum {string} */
             scopeType?: "TEAM" | "SECTION" | "CAMP";
             scopeId?: string;
@@ -24064,6 +24142,8 @@ export interface components {
                 bpm: number;
                 meter?: string;
                 avatar?: string;
+                /** @description 单人示范员的制服主色（#RRGGBB），省略时使用角色默认色。 */
+                uniformColor?: string;
                 xmarchingLicense?: {
                     license: string;
                     buyer: string;
@@ -24122,6 +24202,8 @@ export interface components {
                     performers?: {
                         id: string;
                         section?: string;
+                        /** @description 当前队形席位的制服主色（#RRGGBB），省略时使用该席位的角色默认色。 */
+                        uniformColor?: string;
                         positions: {
                             [key: string]: number[];
                         };
@@ -24294,6 +24376,19 @@ export interface components {
         };
         HomeworkDtoPageResponse: {
             data: components["schemas"]["HomeworkDtoPageDto"];
+        };
+        HomeworkSegmentDto: {
+            id: string;
+            counts: number;
+            bpm: number;
+        };
+        HomeworkLessonOptionsDto: {
+            /** @enum {string} */
+            state: "OK" | "UNAVAILABLE" | "LOCKED" | "EMPTY_SCOPE" | "SCOPE_LOCKED";
+            segments: components["schemas"]["HomeworkSegmentDto"][];
+        };
+        HomeworkLessonOptionsDtoResponse: {
+            data: components["schemas"]["HomeworkLessonOptionsDto"];
         };
         HomeworkSubmissionDtoPageDto: {
             total: number;
@@ -24696,6 +24791,8 @@ export interface components {
                 bpm: number;
                 meter?: string;
                 avatar?: string;
+                /** @description 单人示范员的制服主色（#RRGGBB），省略时使用角色默认色。 */
+                uniformColor?: string;
                 xmarchingLicense?: {
                     license: string;
                     buyer: string;
@@ -24754,6 +24851,8 @@ export interface components {
                     performers?: {
                         id: string;
                         section?: string;
+                        /** @description 当前队形席位的制服主色（#RRGGBB），省略时使用该席位的角色默认色。 */
+                        uniformColor?: string;
                         positions: {
                             [key: string]: number[];
                         };
@@ -24896,6 +24995,8 @@ export interface components {
                 bpm: number;
                 meter?: string;
                 avatar?: string;
+                /** @description 单人示范员的制服主色（#RRGGBB），省略时使用角色默认色。 */
+                uniformColor?: string;
                 xmarchingLicense?: {
                     license: string;
                     buyer: string;
@@ -24954,6 +25055,8 @@ export interface components {
                     performers?: {
                         id: string;
                         section?: string;
+                        /** @description 当前队形席位的制服主色（#RRGGBB），省略时使用该席位的角色默认色。 */
+                        uniformColor?: string;
                         positions: {
                             [key: string]: number[];
                         };
@@ -29083,6 +29186,7 @@ export interface components {
             data: components["schemas"]["AdminVoteCampaignDtoPageDto"];
         };
         ContentSortItemDto: {
+            version?: number;
             id: string;
             sort: number;
         };
@@ -31824,6 +31928,10 @@ export interface components {
             completed: boolean;
         };
         LessonProgressInputDto: {
+            /** @description 本次练习使用的已发布时间轴版本 */
+            timelineVersion?: number;
+            /** @description 已发布单选题按时间轴次序填写选项下标，未答为 -1。随堂自测不作为考试成绩。 */
+            quizAnswers?: number[];
             playToken: string;
             positionSec: number;
             durationSec?: number;
@@ -32179,6 +32287,8 @@ export interface components {
             };
             createdByName: string | null;
             updatedByName: string | null;
+            /** @description 当前视频或已发布时间轴可用，未计入用户权限 */
+            ready: boolean;
             coverFileId: components["schemas"]["ContentFileRefDto"] | null;
             tips: string[];
             mistakes: string[];
@@ -32243,6 +32353,63 @@ export interface components {
              */
             freePreview: boolean;
             version: number;
+        };
+        WorkshopLessonInputDto: {
+            /** @default 0 */
+            sort: number;
+            courseId: string;
+            coverFileId?: string | null;
+            title: {
+                [key: string]: string;
+            };
+            summary?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * @description 试看：登录用户无需满足课程权限即可观看这一节
+             * @default false
+             */
+            freePreview: boolean;
+            tips?: string[];
+            mistakes?: string[];
+            /** @enum {string} */
+            kind: "VIDEO" | "AVATAR_3D" | "DRILL_3D" | "LIVE_REPLAY" | "QUIZ";
+            stageId?: string | null;
+            durationSec?: number | null;
+        };
+        WorkshopLessonPatchDto: {
+            /** @default 0 */
+            sort: number;
+            courseId?: string;
+            coverFileId?: string | null;
+            title?: {
+                [key: string]: string;
+            };
+            summary?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * @description 试看：登录用户无需满足课程权限即可观看这一节
+             * @default false
+             */
+            freePreview: boolean;
+            version: number;
+            tips?: string[];
+            mistakes?: string[];
+            /** @enum {string} */
+            kind: "VIDEO" | "AVATAR_3D" | "DRILL_3D" | "LIVE_REPLAY" | "QUIZ";
+            stageId?: string | null;
+            durationSec?: number | null;
+        };
+        LessonVideoPreviewDto: {
+            url: string | null;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** @enum {string} */
+            mode: "SIGNED" | "PRIVATE";
+        };
+        LessonVideoPreviewDtoResponse: {
+            data: components["schemas"]["LessonVideoPreviewDto"];
         };
         SeasonQuarterDto: {
             quarter: number;
@@ -81035,6 +81202,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lessonId?: string;
                 campId?: string;
                 status?: "OPEN" | "CLOSED";
                 teamId?: string;
@@ -81142,6 +81310,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lessonId?: string;
                 campId?: string;
                 status?: "OPEN" | "CLOSED";
                 teamId?: string;
@@ -81158,6 +81327,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeworkDtoPageResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLearningPublicController_getHomeworkLessonOptions: {
+        parameters: {
+            query: {
+                kind?: "VIDEO" | "AUDIO" | "CHECKIN";
+                scopeType: "TEAM" | "SECTION" | "CAMP";
+                scopeId: string;
+                sectionCode?: string;
+                lessonId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkLessonOptionsDtoResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -84245,6 +84520,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
+                lessonId?: string;
                 campId?: string;
                 status?: "OPEN" | "CLOSED";
                 teamId?: string;
@@ -163578,6 +163854,318 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminLessonDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLessonsController_createInWorkshop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkshopLessonInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLessonDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLessonsController_editInWorkshop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkshopLessonPatchDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLessonDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminLessonsController_previewVideo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonVideoPreviewDtoResponse"];
                 };
             };
             /** @description Standard error envelope */

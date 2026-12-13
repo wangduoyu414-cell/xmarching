@@ -2,7 +2,13 @@ import { liveAudience } from '../ecosystem/live-access';
 import { effectiveLearning } from './learning-grants';
 import { Course, Lesson, Prisma } from '../../generated/prisma/client';
 import { StoredVideo } from '../review/review.dto';
+import { videoKind, visibleCues } from './lesson-interactions';
 export type CurriculumTx = Prisma.TransactionClient;
+export const publishedCourse = (): Prisma.CourseWhereInput => ({
+  status: 'PUBLISHED',
+  deletedAt: null,
+  publishedAt: { lte: new Date() },
+});
 export const learningEnabled = async (tx: CurriculumTx) =>
   !!(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled;
 export async function learningVisibility(tx: CurriculumTx): Promise<Prisma.CourseWhereInput> {
@@ -26,18 +32,37 @@ export async function courseLearning(tx: CurriculumTx, c: Course) {
     version: c.version,
   };
 }
-export async function lessonReady(tx: CurriculumTx, l: Lesson, provider: string) {
-  if (l.deletedAt) return false;
-  if (['VIDEO', 'LIVE_REPLAY'].includes(l.kind)) {
-    const v = l.video as unknown as StoredVideo;
-    return v?.status === 'READY' && v.provider === provider;
+export async function readyLessonIds(tx: CurriculumTx, lessons: Lesson[], provider: string) {
+  const ids = new Set<string>();
+  const links = new Map<string, string>();
+  for (const l of lessons) {
+    if (l.deletedAt) continue;
+    if (videoKind(l.kind)) {
+      const v = l.video as unknown as StoredVideo;
+      if (v?.status === 'READY' && v.provider === provider && v.videoId) ids.add(l.id);
+    } else if (l.timelineId) links.set(l.id, l.timelineId);
   }
-  return (
-    !!l.timelineId &&
-    !!(await tx.lessonTimeline.count({
-      where: { id: l.timelineId, lessonId: l.id, status: 'PUBLISHED', durationSec: { gt: 0 } },
-    }))
-  );
+  if (links.size) {
+    const where = { id: { in: [...links.values()] }, status: 'PUBLISHED', durationSec: { gt: 0 } };
+    // Only fetch cue payloads for legacy cue-only lessons, never the full 3D data in a list.
+    const published = await tx.lessonTimeline.findMany({
+      where: { ...where, data: { not: Prisma.AnyNull } },
+      select: { id: true, lessonId: true },
+    });
+    for (const t of published) if (links.get(t.lessonId) === t.id) ids.add(t.lessonId);
+    if (published.length < links.size) {
+      const simple = await tx.lessonTimeline.findMany({
+        where: { ...where, data: { equals: Prisma.AnyNull } },
+        select: { id: true, lessonId: true, cues: true },
+      });
+      for (const t of simple)
+        if (links.get(t.lessonId) === t.id && visibleCues(t.cues)) ids.add(t.lessonId);
+    }
+  }
+  return ids;
+}
+export async function lessonReady(tx: CurriculumTx, l: Lesson, provider: string) {
+  return (await readyLessonIds(tx, [l], provider)).has(l.id);
 }
 export async function stageAllowed(tx: CurriculumTx, stageId: string, userId?: string) {
   const s = await tx.courseStage.findUnique({ where: { id: stageId } });

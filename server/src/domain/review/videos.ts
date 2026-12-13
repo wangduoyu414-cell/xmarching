@@ -9,6 +9,7 @@ import { Prisma } from '../../generated/prisma/client';
 import { CatalogRow, ContentCatalog } from '../content/catalog';
 import { TranslationStore } from '../content/translation-store';
 import { StoredVideo, VideoCallbackDto, VideoUploadDto } from './review.dto';
+import { videoKind, videoSeconds } from '../courses/lesson-interactions';
 /** Rows that carry a provider video: performance works and course lessons. */
 export type VideoKind = 'WORK' | 'LESSON';
 type VideoRow = CatalogRow & { video: Prisma.JsonValue };
@@ -44,6 +45,27 @@ export class Videos implements OnApplicationBootstrap {
   }
   private row(kind: VideoKind, id: string, tx?: Prisma.TransactionClient, lock = false) {
     return this.catalog.row(kind, id, tx, lock) as Promise<VideoRow>;
+  }
+  // Workshop playback never creates a learner token, analytics, or progress.
+  async previewLesson(id: string) {
+    const row = await this.db.client.lesson.findFirst({ where: { id, deletedAt: null } });
+    if (
+      !row ||
+      !videoKind(row.kind) ||
+      !(await this.db.client.course.count({
+        where: { id: row.courseId, deletedAt: null },
+      }))
+    )
+      throw new BizException('NOT_FOUND');
+    const video = row.video as unknown as StoredVideo;
+    if (!video?.videoId || video.status !== 'READY')
+      throw new BizException('INVALID_STATE_TRANSITION');
+    this.requireProvider(video);
+    // Neither a restricted recording nor a privately encrypted lesson may get a plain URL.
+    if (row.liveSessionId || this.env.get('VOD_COURSE_ENCRYPTION') === 'ALIYUN_PRIVATE')
+      return { mode: 'PRIVATE', url: null, expiresAt: null };
+    const signed = await this.providers.vod.signPlayUrl(video.videoId, 900);
+    return { mode: 'SIGNED', url: signed.hlsUrl, expiresAt: signed.expiresAt };
   }
   async upload(id: string, input: VideoUploadDto, actor: AuditActor, kind: VideoKind = 'WORK') {
     // Validate existence before allocating a provider upload; the row lock then serializes replacements.
@@ -218,7 +240,16 @@ export class Videos implements OnApplicationBootstrap {
       if (JSON.stringify(next) === JSON.stringify(video)) return old;
       return this.model(kind, tx).update({
         where: { id: old.id },
-        data: { video: next as unknown as Prisma.InputJsonValue, version: { increment: 1 } },
+        data: {
+          video: next as unknown as Prisma.InputJsonValue,
+          version: { increment: 1 },
+          ...(kind === 'LESSON' &&
+          videoKind(String(old.kind)) &&
+          info.status === 'READY' &&
+          videoSeconds(next)
+            ? { durationSec: videoSeconds(next) }
+            : {}),
+        },
       });
     });
     if (!saved) return;

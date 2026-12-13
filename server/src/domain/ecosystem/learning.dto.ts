@@ -436,11 +436,19 @@ export class HomeworkPatchDto extends PartialType(HomeworkInputDto) {
 }
 
 export class HomeworkLessonDto {
+  @ApiPropertyOptional({ format: 'date-time' }) passedAt?: string;
+  @ApiPropertyOptional() accessAllowed?: boolean;
+  @ApiPropertyOptional() targetAvailable?: boolean;
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty() courseSlug!: string;
 }
+export class HomeworkCheckInDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ format: 'date' }) date!: string;
+}
 export class HomeworkDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: HomeworkCheckInDto }) eligibleCheckIn?: HomeworkCheckInDto;
   @ApiPropertyOptional() requiresRecordingConsent?: boolean;
   @ApiPropertyOptional({ enum: RECORDING_CONSENT_STATES })
   recordingConsent?: (typeof RECORDING_CONSENT_STATES)[number];
@@ -501,6 +509,8 @@ export class HomeworkSubmissionInputDto {
 }
 
 export class HomeworkSubmissionDto {
+  @ApiPropertyOptional({ format: 'date-time' }) lessonPassedAt?: string;
+  @ApiPropertyOptional({ type: 'integer' }) lessonTimelineVersion?: number;
   @ApiPropertyOptional({ enum: ['TEAM', 'SECTION', 'CAMP'] }) scopeType?: string;
   @ApiPropertyOptional() scopeId?: string;
   @ApiPropertyOptional() sectionCode?: string;

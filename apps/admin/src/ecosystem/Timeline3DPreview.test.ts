@@ -36,7 +36,9 @@ describe('parseTimelinePreview', () => {
     expect(result.timeline.bpm).toBe(80);
     expect(result.timeline.totalBeats).toBe(32);
     expect(result.timeline.performers).toHaveLength(1);
-    expect(stageModeOf(result.timeline)).toBe('drill');
+    expect(stageModeOf(result.timeline, 'DRILL_3D')).toBe('drill');
+    expect(stageModeOf(result.timeline, 'AVATAR_3D')).toBe('avatar');
+    expect(stageModeOf(result.timeline, 'QUIZ')).toBe('avatar');
   });
 
   it('直接粘贴的 XM_TIMELINE_V1 文件（无 data 一层）也能解', () => {

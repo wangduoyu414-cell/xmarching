@@ -119,7 +119,8 @@ describe('check-ins, stamps and team attendance', () => {
           sectionCode: index === 0 ? 'PERCUSSION' : 'COLOR_GUARD',
           status: 'CONFIRMED',
           joinMethod: 'ADMIN',
-          createdAt: new Date((monday - 7) * 86400000),
+          // Keep the eight-day makeup inside the membership period even on Mondays.
+          createdAt: new Date((monday - 14) * 86400000),
         },
       });
     for (const [userId, scopeId] of [

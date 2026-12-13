@@ -1,8 +1,11 @@
 import { validateDraftFiles } from './display-files';
 import { assertDisplayPatch, displayImages } from './catalog-editor';
 import { validateServiceLink } from './customer-service-links';
-import { courseLearning } from '../courses/curriculum-access';
-import { Course } from '../../generated/prisma/client';
+import { courseLearning, lessonReady, readyLessonIds } from '../courses/curriculum-access';
+import { teachingFields, type TeachingInput } from '../courses/lesson-workshop';
+import { lessonSeconds } from '../courses/lesson-interactions';
+import { Env } from '../../config/env';
+import { Course, Lesson } from '../../generated/prisma/client';
 import { canonical } from '../../common/redis-tools';
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
@@ -291,6 +294,7 @@ export class ContentCatalog {
     private readonly rich: RichText,
     private readonly changes: TranslationStore,
     private readonly translations: Translations,
+    private readonly env: Env,
   ) {}
   private model(type: CatalogType, tx: Prisma.TransactionClient = this.db.client) {
     return (tx as unknown as Record<string, CatalogDelegate>)[TRANSLATABLE[type].model];
@@ -309,7 +313,7 @@ export class ContentCatalog {
     if (!row) throw new BizException('NOT_FOUND');
     return row;
   }
-  async view(type: CatalogType, row: CatalogRow) {
+  async view(type: CatalogType, row: CatalogRow, ready?: ReadonlySet<string>) {
     const result: Record<string, unknown> = {
       ...row,
       ...(await this.presentation.metadata(
@@ -328,7 +332,14 @@ export class ContentCatalog {
     // liveSessionId is a server-managed replay link (set when a LIVE_REPLAY lesson is
     // created), not part of AdminLessonDto or LessonInputDto; keep it internal like the
     // COURSE fields above so the admin response matches the declared contract.
-    if (type === 'LESSON') delete result.liveSessionId;
+    if (type === 'LESSON') {
+      delete result.liveSessionId;
+      const lesson = row as unknown as Lesson;
+      result.ready =
+        ready?.has(lesson.id) ??
+        (await lessonReady(this.db.client, lesson, this.env.get('VOD_PROVIDER')));
+      result.durationSec = lessonSeconds(lesson);
+    }
     if (type === 'TEAM') {
       delete result.mergedIntoId;
       delete result.schoolId;
@@ -412,13 +423,24 @@ export class ContentCatalog {
     const [rows, total] = await Promise.all([
       this.model(type).findMany({
         where,
-        orderBy: parseSort(q.sort, definitions[type].sort, 'sort'),
+        orderBy: [
+          ...parseSort(q.sort, definitions[type].sort, 'sort'),
+          ...(type === 'LESSON' ? [{ id: 'asc' }] : []),
+        ],
         skip: (q.page - 1) * q.pageSize,
         take: q.pageSize,
       }),
       this.model(type).count({ where }),
     ]);
-    return pageResult(await Promise.all(rows.map((row) => this.view(type, row))), total, q);
+    const ready =
+      type === 'LESSON'
+        ? await readyLessonIds(
+            this.db.client,
+            rows as unknown as Lesson[],
+            this.env.get('VOD_PROVIDER'),
+          )
+        : undefined;
+    return pageResult(await Promise.all(rows.map((row) => this.view(type, row, ready))), total, q);
   }
   private async references(
     type: CatalogType,
@@ -622,7 +644,21 @@ export class ContentCatalog {
       }
     }
   }
-  async save(type: CatalogType, input: object, p: Principal, actor: AuditActor, id?: string) {
+  async save(
+    type: CatalogType,
+    input: object,
+    p: Principal,
+    actor: AuditActor,
+    id?: string,
+    teaching?: TeachingInput,
+  ) {
+    if (
+      teaching &&
+      (type !== 'LESSON' ||
+        !p.permissions.includes('ecosystem_learning:write') ||
+        !p.permissions.includes('course:write'))
+    )
+      throw new BizException('FORBIDDEN');
     const def = definitions[type],
       text = TRANSLATABLE[type],
       patch = Object.fromEntries(
@@ -662,7 +698,15 @@ export class ContentCatalog {
                 reason: 'LEARNING_LESSON_COURSE_FIXED',
               });
           }
-          const next: Record<string, unknown> = { ...old, ...patch };
+          const settings = teaching
+            ? await teachingFields(
+                tx,
+                String(patch.courseId ?? old?.courseId),
+                old as unknown as Lesson | null,
+                teaching,
+              )
+            : undefined;
+          const next: Record<string, unknown> = { ...old, ...patch, ...settings };
           for (const field of def.nullable) if (next[field] === undefined) next[field] = null;
           for (const field of text.fields) {
             next[field] =
@@ -734,6 +778,7 @@ export class ContentCatalog {
                   : next[field],
               ]),
           );
+          if (settings) Object.assign(data, settings);
           data.translationMeta = manualTranslationMeta(
             old ?? {},
             next,
@@ -812,32 +857,16 @@ export class ContentCatalog {
             { field: 'video', message: 'Video must be READY before publishing' },
           ]);
         if (type === 'COURSE' && action === 'publish') {
-          const ready = await tx.lesson.count({
-            where: {
-              courseId: old.id,
-              deletedAt: null,
-              OR: [
-                {
-                  kind: { in: ['VIDEO', 'LIVE_REPLAY'] },
-                  video: { path: '$.status', equals: 'READY' },
-                },
-                {
-                  kind: { in: ['AVATAR_3D', 'DRILL_3D', 'QUIZ'] },
-                  timelineId: {
-                    in: (
-                      await tx.lessonTimeline.findMany({
-                        where: { status: 'PUBLISHED', durationSec: { gt: 0 } },
-                        select: { id: true },
-                      })
-                    ).map((t) => t.id),
-                  },
-                },
-              ],
-            },
+          const lessons = await tx.lesson.findMany({
+            where: { courseId: old.id, deletedAt: null },
           });
-          if (!ready)
+          const ready = await readyLessonIds(tx, lessons, this.env.get('VOD_PROVIDER'));
+          if (!ready.size)
             throw new BizException('VALIDATION_FAILED', 400, [
-              { field: 'lessons', message: 'Add at least one lesson with a ready video' },
+              {
+                field: 'lessons',
+                message: 'Add a playable video or publish an interactive lesson',
+              },
             ]);
         }
         if (type === 'VOTE_CAMPAIGN' && action === 'publish') {
@@ -910,12 +939,18 @@ export class ContentCatalog {
     await this.translations.wake();
     return this.view(type, row);
   }
-  async sort(type: CatalogType, items: { id: string; sort: number }[], actor: AuditActor) {
+  async sort(
+    type: CatalogType,
+    items: { id: string; sort: number; version?: number }[],
+    actor: AuditActor,
+  ) {
     const rows = await this.db.client.$transaction(
       async (tx) => {
         const rows: CatalogRow[] = [];
         for (const item of [...items].sort((a, b) => a.id.localeCompare(b.id))) {
           const old = await this.row(type, item.id, tx, true);
+          if (item.version != null && item.version !== old.version)
+            throw new BizException('VERSION_CONFLICT');
           if (old.deletedAt) throw new BizException('NOT_FOUND');
           rows.push(
             await this.model(type, tx).update({

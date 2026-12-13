@@ -1,7 +1,15 @@
 import { SponsorDto } from '../ecosystem/sponsors.dto';
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -24,6 +32,7 @@ import {
 } from '../content/shared.dto';
 import { VIDEO_STATES, VideoInfoDto } from '../review/review.dto';
 import { LearnCourseConfigDto } from '../ecosystem/course-config.dto';
+import { LessonLearningInputDto } from './curriculum.dto';
 
 export const COURSE_LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] as const;
 /** LOGIN 登录即可观看；MEMBER 需要有效的联盟会员 */
@@ -121,7 +130,16 @@ export class LessonInputDto extends CatalogInputDto {
 export class LessonPatchDto extends PartialType(LessonInputDto, { skipNullProperties: false }) {
   @ApiProperty({ type: 'integer' }) @IsInt() @Min(0) version!: number;
 }
+class LessonTeachingDto extends OmitType(LessonLearningInputDto, ['summary', 'version'] as const) {}
+export class WorkshopLessonInputDto extends IntersectionType(LessonInputDto, LessonTeachingDto) {}
+export class WorkshopLessonPatchDto extends IntersectionType(LessonPatchDto, LessonTeachingDto) {}
+export class LessonVideoPreviewDto {
+  @ApiProperty({ type: String, nullable: true }) url!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) expiresAt!: Date | null;
+  @ApiProperty({ enum: ['SIGNED', 'PRIVATE'] }) mode!: string;
+}
 export class AdminLessonDto extends AdminContentDto {
+  @ApiProperty({ description: '当前视频或已发布时间轴可用，未计入用户权限' }) ready!: boolean;
   @ApiProperty({ type: ContentFileRefDto, nullable: true }) coverFileId!: ContentFileRefDto | null;
   @ApiProperty({ type: [String] }) tips!: string[];
   @ApiProperty({ type: [String] }) mistakes!: string[];
@@ -247,6 +265,28 @@ export class LessonPlayDto {
   @ApiProperty({ type: 'integer' }) resumeAt!: number;
 }
 export class LessonProgressInputDto {
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    description: '本次练习使用的已发布时间轴版本',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  timelineVersion?: number;
+  @ApiPropertyOptional({
+    type: 'array',
+    maxItems: 200,
+    items: { type: 'integer', minimum: -1, maximum: 199 },
+    description: '已发布单选题按时间轴次序填写选项下标，未答为 -1。随堂自测不作为考试成绩。',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsInt({ each: true })
+  @Min(-1, { each: true })
+  @Max(199, { each: true })
+  quizAnswers?: number[];
   @ApiProperty() @IsString() @Length(26, 26) playToken!: string;
   @ApiProperty({ type: 'integer', minimum: 0 })
   @Transform(({ value }) => (typeof value === 'number' ? Math.floor(value) : value))

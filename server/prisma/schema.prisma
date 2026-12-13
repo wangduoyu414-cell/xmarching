@@ -326,6 +326,8 @@ model Homework {
 }
 
 model HomeworkSubmission {
+  lessonPassedAt DateTime? @map("lesson_passed_at") @db.DateTime(3)
+  lessonTimelineVersion Int? @map("lesson_timeline_version")
   recordingViewers String? @map("recording_viewers") @db.VarChar(20)
   recordingConsentId String? @map("recording_consent_id") @db.Char(26)
   recordingRevokedAt DateTime? @map("recording_revoked_at") @db.DateTime(3)
@@ -383,6 +385,7 @@ model HomeworkOfflineDemo {
 
 // Preserve attempt limits after retention cleanup without keeping media, comments or student names.
 model HomeworkExpiredAttempt {
+  returnedAt DateTime? @map("returned_at") @db.DateTime(3)
   recordingConsentId String? @map("recording_consent_id") @db.Char(26)
   recordingRevokedAt DateTime? @map("recording_revoked_at") @db.DateTime(3)
   homeworkId   String   @map("homework_id") @db.Char(26)
@@ -2658,6 +2661,8 @@ model Lesson {
 }
 
 model LessonProgress {
+  passedAt DateTime? @map("passed_at") @db.DateTime(3)
+  passedTimelineVersion Int? @map("passed_timeline_version")
   userId      String   @map("user_id") @db.Char(26)
   lessonId    String   @map("lesson_id") @db.Char(26)
   courseId    String   @map("course_id") @db.Char(26)

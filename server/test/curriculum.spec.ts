@@ -52,6 +52,46 @@ test('count timelines validate action ranges, set references and beat duration',
     }).durationSec,
   ).toBe(8);
 });
+test('uniform colors are optional, checked at both levels and included in the timeline checksum', () => {
+  const performer = { id: 'P', positions: { S1: [0, 0] } };
+  const data = {
+    bpm: 120,
+    sets: [{ id: 'S1', count: 16 }],
+    tracks: { performers: [performer] },
+  };
+  const original = JSON.stringify(data);
+  const legacy = timelineContent([], data);
+  expect(JSON.stringify(data)).toBe(original);
+  const withSoloColor = { ...data, uniformColor: '#aBc123' };
+  const individual = (uniformColor: unknown) => ({ performers: [{ ...performer, uniformColor }] });
+  const colored = timelineContent([], withSoloColor);
+  expect(colored.checksum).not.toBe(legacy.checksum);
+  const withSeatColor = timelineContent([], { ...withSoloColor, tracks: individual('#F0A030') });
+  expect(withSeatColor.checksum).not.toBe(colored.checksum);
+  expect(withSeatColor.durationSec).toBe(legacy.durationSec);
+  expect(() => timelineContent([], { ...data, tracks: individual('#0011ff') })).not.toThrow();
+  for (const invalid of [
+    null,
+    1234567,
+    '',
+    'red',
+    '123456',
+    '#abc',
+    '#123456ff',
+    '#abcdeg',
+    '#012abc\n',
+  ]) {
+    expect(() => timelineContent([], { ...data, uniformColor: invalid })).toThrow();
+    expect(() => timelineContent([], { ...withSoloColor, tracks: individual(invalid) })).toThrow();
+  }
+  expect(() => timelineContent([], { ...withSoloColor, color: '#000000' })).toThrow();
+  expect(() =>
+    timelineContent([], {
+      ...withSoloColor,
+      tracks: { performers: [{ ...performer, color: '#000000' }] },
+    }),
+  ).toThrow();
+});
 test('skill prerequisites reject missing targets and indirect cycles', () => {
   expect(() =>
     assertSkillGraph([

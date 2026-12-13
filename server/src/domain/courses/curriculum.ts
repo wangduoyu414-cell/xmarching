@@ -4,7 +4,7 @@ import { ulid } from 'ulid';
 import { AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { pageResult } from '../../common/pagination';
-import { TaggedCache } from '../../common/redis-tools';
+import { Jobs } from '../../jobs/jobs';
 import { Env } from '../../config/env';
 import { LessonTimeline, Prisma } from '../../generated/prisma/client';
 import { Principal } from '../auth/sessions';
@@ -26,6 +26,8 @@ import { LearnCourseConfigInputDto } from '../ecosystem/course-config.dto';
 import { courseLearning, curriculumAccess, lessonReady, stageAllowed } from './curriculum-access';
 import { assertSkillGraph, timelineContent } from './timeline';
 import { LessonLearningInputDto } from './curriculum.dto';
+import { teachingFields } from './lesson-workshop';
+import { lessonSeconds, publishedSeconds } from './lesson-interactions';
 const json = (value: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(value));
 const clean = (value: string) => {
   const s = value.trim();
@@ -51,7 +53,7 @@ function workshopTimeline(row: LessonTimeline) {
 export class Curriculum {
   constructor(
     private readonly access: GraphAccess,
-    private readonly cache: TaggedCache,
+    private readonly jobs: Jobs,
     private readonly env: Env,
   ) {}
   private run<T>(p: Principal, write: boolean, fn: (tx: GraphTx) => Promise<T>) {
@@ -127,7 +129,7 @@ export class Curriculum {
       );
       return (await courseLearning(tx, c))!;
     });
-    await this.cache.invalidate(['courses']);
+    await this.jobs.revalidate(['courses']);
     return result;
   }
   async configureLesson(
@@ -139,28 +141,14 @@ export class Curriculum {
     const result = await this.run(p, true, async (tx) => {
       const l = await this.lesson(tx, id, true);
       this.version(l, input.version);
-      await this.configured(tx, l.courseId);
-      const stage = input.stageId
-        ? await tx.courseStage.findUnique({ where: { id: input.stageId } })
-        : null;
-      if (input.stageId && stage?.courseId !== l.courseId)
-        throw new BizException('VALIDATION_FAILED', 400, { field: 'stageId' });
-      const t = l.timelineId
-        ? await tx.lessonTimeline.findUnique({ where: { id: l.timelineId } })
-        : null;
+      const teaching = await teachingFields(tx, l.courseId, l, input);
       const row = await tx.lesson.update({
         where: { id },
         data: {
-          stageId: input.stageId || null,
-          kind: input.kind,
+          ...teaching,
           ...(input.summary !== undefined
             ? { summary: input.summary === null ? Prisma.DbNull : graphText(input.summary, false) }
             : {}),
-          ...(input.tips ? { tips: input.tips.map((s) => s.trim()).filter(Boolean) } : {}),
-          ...(input.mistakes
-            ? { mistakes: input.mistakes.map((s) => s.trim()).filter(Boolean) }
-            : {}),
-          durationSec: t?.status === 'PUBLISHED' ? t.durationSec : (input.durationSec ?? null),
           version: { increment: 1 },
         },
       });
@@ -197,7 +185,7 @@ export class Curriculum {
         version: row.version,
       };
     });
-    await this.cache.invalidate(['courses']);
+    await this.jobs.revalidate(['courses']);
     return result;
   }
   async lessonConfig(p: Principal, id: string) {
@@ -349,7 +337,7 @@ export class Curriculum {
       await this.access.log(tx, p, actor, 'course.stage.save', 'course_stages', row.id, old, row);
       return this.stageView(row);
     });
-    await this.cache.invalidate(['courses']);
+    await this.jobs.revalidate(['courses']);
     return result;
   }
   async skill(
@@ -479,20 +467,16 @@ export class Curriculum {
       );
       return saved;
     });
-    await this.cache.invalidate(['courses']);
+    // Private drafts never change the public course directory.
     return result;
   }
   async publishTimeline(p: Principal, id: string, version: number, actor: AuditActor) {
     const result = await this.run(p, true, async (tx) => {
       const { current: old } = await this.lockTimeline(tx, id, version);
       if (old.status !== 'DRAFT') throw new BizException('INVALID_STATE_TRANSITION');
-      if (!old.durationSec)
-        throw new BizException('VALIDATION_FAILED', 400, {
-          field: 'timeline',
-          message: 'A non-empty timeline is required',
-        });
       const l = await this.lesson(tx, old.lessonId, true);
       await this.configured(tx, l.courseId);
+      const durationSec = publishedSeconds(l, old);
       const row = await tx.lessonTimeline.update({
         where: { id },
         data: {
@@ -500,7 +484,7 @@ export class Curriculum {
           cues: json(old.cues),
           data: old.data === null ? Prisma.DbNull : json(old.data),
           checksum: old.checksum,
-          durationSec: old.durationSec,
+          durationSec,
           draft: Prisma.DbNull,
           status: 'PUBLISHED',
           version: old.version + 1,
@@ -508,7 +492,7 @@ export class Curriculum {
       });
       await tx.lesson.update({
         where: { id: l.id },
-        data: { timelineId: id, durationSec: row.durationSec, version: { increment: 1 } },
+        data: { timelineId: id, durationSec, version: { increment: 1 } },
       });
       await this.access.log(
         tx,
@@ -522,7 +506,7 @@ export class Curriculum {
       );
       return this.workshopView(row);
     });
-    await this.cache.invalidate(['courses']);
+    await this.jobs.revalidate(['courses']);
     return result;
   }
   async publicLesson(id: string, userId?: string, lang = 'zh-CN', timeline = false) {
@@ -565,7 +549,7 @@ export class Curriculum {
         ...(l.stageId ? { stageId: l.stageId } : {}),
         title: resolveText(l.title, lang, locales).value,
         kind: l.kind,
-        durationSec: l.durationSec ?? (l.video as { durationSec?: number })?.durationSec ?? 0,
+        durationSec: lessonSeconds(l) ?? 0,
         freePreview: l.freePreview,
         ...(l.timelineId ? { timelineId: l.timelineId } : {}),
         accessAllowed: reason === 'OK',

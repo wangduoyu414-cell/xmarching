@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 import { Alert, App, Button, Descriptions, Select, Space, Tabs } from 'antd';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../auth';
 import { uploadFile, openPreview } from '../content/content';
 import { useI18n } from '../i18n';
@@ -260,6 +260,18 @@ export function DeskPage({ node }: { node: MenuNode }) {
   const { pick } = useI18n(),
     [params] = useSearchParams(),
     path = node.path;
+  const { can } = useAuth();
+  const workshop = (courseId: string, lessonId?: string) =>
+    can('ecosystem_learning:read') && (
+      <Link
+        to={
+          '/learning/workshop?' +
+          new URLSearchParams({ courseId, ...(lessonId ? { lessonId } : {}) })
+        }
+      >
+        {pick(lessonId ? ['编辑课时', 'Open lesson'] : ['编排课程', 'Workshop'])}
+      </Link>
+    );
   const initialFilters = Object.fromEntries(
     [...params].filter(([k]) => ['status', 'q', 'from', 'to'].includes(k)),
   );
@@ -442,6 +454,7 @@ export function DeskPage({ node }: { node: MenuNode }) {
                     <ResourceTable
                       resource={lessonResource}
                       initialFilters={{ courseId: id }}
+                      rowAction={(lesson) => workshop(id, String(lesson.id))}
                       rowChildren={(lesson) => (
                         <VideoPanel work={lesson} base="lessons" permission="course:write" />
                       )}
@@ -517,6 +530,7 @@ export function DeskPage({ node }: { node: MenuNode }) {
         resource={resource}
         initialFilters={initialFilters}
         rowChildren={detail}
+        rowAction={path === '/learning/courses' ? (row) => workshop(String(row.id)) : undefined}
         extra={path === '/settings/files' ? <FilePicker /> : undefined}
       />
     );

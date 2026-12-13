@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseTimelineV1 } from '@xmarching/timeline';
+import { nextQuizCue, parseQuizCues, parseTimelineV1 } from '@xmarching/timeline';
 import { ApiError } from '@xmarching/api-types';
 import {
   currentLessonSeat,
@@ -9,6 +9,14 @@ import {
   lessonTargetBeat,
   lessonStartBeat,
   playbackDenial,
+  assignmentAtBeat,
+  reviewedTarget,
+  cueClock,
+  checkedAnswers,
+  answerPosition,
+  completionExpected,
+  playbackRevision,
+  lessonPracticeTarget,
 } from './lesson-cues';
 import { personalCues } from '../components/studio/drill/personal-cues';
 
@@ -40,6 +48,110 @@ function timeline() {
 }
 
 describe('authorized lesson cue sheet', () => {
+  it('reports the new cue-only duration and revision together even while the lesson cache still has 4 seconds', () => {
+    const fresh = playbackRevision(true, 4, { durationSec: 30, version: 7 });
+    expect(fresh).toEqual({ durationSec: 30, timelineVersion: 7 });
+    const request = {
+      ...fresh,
+      positionSec: answerPosition(0, fresh.durationSec * 1000, true, true),
+      quizAnswers: [1],
+    };
+    expect(request.positionSec).toBe(30);
+    const quizzes = parseQuizCues([
+      {
+        kind: 'QUIZ',
+        atMs: 0,
+        payload: [
+          { key: 'question', value: '强拍？' },
+          { key: 'options', value: '2|1' },
+          { key: 'correctIndex', value: '1' },
+        ],
+      },
+    ]);
+    expect(completionExpected(request, quizzes)).toBe(true);
+    expect(completionExpected({ ...request, positionSec: 4 }, quizzes)).toBe(false);
+    for (const choice of [-1, 0])
+      expect(completionExpected({ ...request, quizAnswers: [choice] }, quizzes)).toBe(false);
+    expect(playbackRevision(false, 5, { durationSec: 2, version: 8 })).toEqual({
+      durationSec: 5,
+      timelineVersion: 8,
+    });
+    expect(completionExpected({ durationSec: 5, positionSec: 5 }, [])).toBe(true);
+  });
+  it('rejects both assignment and comment seeks after target withdrawal even if the same beat still exists', () => {
+    const practiceTarget = { set: 'A', fromCount: 1, toCount: 8, targetCount: 4 };
+    const point = { set: 'A', count: 6 };
+    const withdrawn = { lesson: { targetAvailable: false }, practiceTarget };
+    expect(lessonPracticeTarget(withdrawn)).toEqual({
+      unavailable: true,
+      target: undefined,
+      reviewTarget: null,
+    });
+    expect(lessonPracticeTarget(withdrawn, point)).toEqual({
+      unavailable: true,
+      target: undefined,
+      reviewTarget: null,
+    });
+    const allowed = { lesson: { targetAvailable: true }, practiceTarget };
+    expect(lessonPracticeTarget(allowed, point).target?.targetCount).toBe(6);
+    expect(lessonPracticeTarget(allowed).target?.targetCount).toBe(4);
+    expect(
+      lessonPracticeTarget({ lesson: { accessAllowed: false }, practiceTarget }, point).target,
+    ).toBeUndefined();
+  });
+  it('only advances a standalone quiz on its last correct answer and retains the media clock otherwise', () => {
+    expect(answerPosition(0, 16500, true, false)).toBe(0);
+    expect(answerPosition(0, 16500, true, true)).toBe(17);
+    expect(answerPosition(2200, 16500, false, false)).toBe(2.2);
+    expect(answerPosition(2200, 16500, false, true)).toBe(2.2);
+    expect(answerPosition(200, 200, false, true)).toBe(1);
+  });
+  it('keeps pending answer slots and does not pass a wrong answer or a seek to the last frame', () => {
+    const cues = parseQuizCues(
+      [0, 3100].map((atMs) => ({
+        kind: 'QUIZ',
+        atMs,
+        payload: [
+          { key: 'question', value: '拍号？' },
+          { key: 'options', value: '4/4|3/4' },
+        ],
+      })),
+    );
+    const wrong = checkedAnswers(cues, { 'quiz-0': 1 });
+    expect(wrong.answers).toEqual([1, -1]);
+    expect(nextQuizCue(cues, cueClock(3090, 3090), wrong.solved)).toBe(cues[0]);
+    const one = checkedAnswers(cues, { 'quiz-0': 0 });
+    expect(nextQuizCue(cues, cueClock(3000, 3090), one.solved)).toBeUndefined();
+    expect(nextQuizCue(cues, cueClock(3090, 3090), one.solved)).toBe(cues[1]);
+    const all = checkedAnswers(cues, { 'quiz-1': 0, 'quiz-0': 0 });
+    expect(nextQuizCue(cues, Infinity, all.solved)).toBeUndefined();
+    expect(all.answers).toEqual([0, 0]);
+  });
+  it('returns from a reviewed assignment by its unique segment and relative beat only', () => {
+    const data = { bpm: 120, segments: [{ id: 'A', from: 8, to: 16, type: 'exercise' }] };
+    const target = { set: 'A', fromCount: 2, toCount: 6, targetCount: 2 };
+    const point = { set: 'A', count: 4, startMs: 99999 };
+    expect(reviewedTarget(point)).toBeNull();
+    expect(lessonTargetBeat(data, reviewedTarget(point, target)!)).toBe(11);
+    expect(assignmentAtBeat(data, 11)).toEqual({ set: 'A', count: 4 });
+    expect(assignmentAtBeat(data, 7)).toBeNull();
+    expect(assignmentAtBeat(data, 16)).toBeNull();
+    expect(
+      assignmentAtBeat(
+        { ...data, segments: [...data.segments, { id: 'A', from: 16, to: 24, type: 'exercise' }] },
+        11,
+      ),
+    ).toBeNull();
+    for (const other of [
+      { set: 'B' },
+      { count: 7 },
+      { count: 1 },
+      { count: 3.5 },
+      { count: undefined },
+    ]) {
+      expect(reviewedTarget({ ...point, ...other }, target)).toBeNull();
+    }
+  });
   it('starts on a verified target before resuming at original tempo and replays completed material', () => {
     const scene = { bpm: 96, totalBeats: 32 };
     expect(lessonStartBeat(scene, 10)).toBe(16);

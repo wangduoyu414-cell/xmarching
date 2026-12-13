@@ -169,6 +169,19 @@ export function HomeworkDetail({
                 {h.status === 'OPEN' ? dueText(h.dueAt) : '已关闭'}
                 {h.lesson ? ` · 对应课时：${h.lesson.title}` : ''}
               </p>
+              {h.lessonId &&
+                (!h.lesson ||
+                  h.lesson.targetAvailable === false ||
+                  h.lesson.accessAllowed === false) && (
+                  <p className="mt-2 text-sm text-zhu">
+                    {!h.lesson
+                      ? '课时已下线或尚未就绪。'
+                      : h.lesson.accessAllowed === false
+                        ? '当前账号无法访问课时。'
+                        : '原练习段落已变更，无法准确定位。'}
+                    请核对课程和作业要求，及时通知学员。
+                  </p>
+                )}
               {h.instructions && (
                 <p className="mt-3 max-w-2xl whitespace-pre-line leading-relaxed">
                   {h.instructions}

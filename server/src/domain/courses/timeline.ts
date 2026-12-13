@@ -5,6 +5,12 @@ import { BizException } from '../../common/errors/biz.exception';
 import type { TimelineCueDto } from '../ecosystem/learning.dto';
 
 const text: SchemaObject = { type: 'string', minLength: 1, maxLength: 200 };
+const uniformColor: SchemaObject = {
+  type: 'string',
+  minLength: 7,
+  maxLength: 7,
+  pattern: '^#[0-9A-Fa-f]{6}$',
+};
 const count: SchemaObject = { type: 'number', minimum: 0, maximum: 100000 };
 const beat: SchemaObject = { type: 'integer', minimum: 0, maximum: 20000 };
 const localized: SchemaObject = {
@@ -30,6 +36,10 @@ export const TIMELINE_SCHEMA: SchemaObject = object(
     bpm: { type: 'number', minimum: 20, maximum: 300 },
     meter: { type: 'string', pattern: '^[1-9][0-9]?/(1|2|4|8|16)$' },
     avatar: text,
+    uniformColor: {
+      ...uniformColor,
+      description: '单人示范员的制服主色（#RRGGBB），省略时使用角色默认色。',
+    },
     xmarchingLicense: object({ license: text, buyer: text, team: text, season: text }, [
       'license',
       'buyer',
@@ -84,6 +94,10 @@ export const TIMELINE_SCHEMA: SchemaObject = object(
           {
             id: text,
             section: text,
+            uniformColor: {
+              ...uniformColor,
+              description: '当前队形席位的制服主色（#RRGGBB），省略时使用该席位的角色默认色。',
+            },
             positions: {
               type: 'object',
               minProperties: 1,
@@ -123,6 +137,7 @@ export type TimelineData = {
   bpm: number;
   lesson?: string;
   avatar?: string;
+  uniformColor?: string;
   sets?: { id: string; count: number }[];
   segments?: {
     from: number;
@@ -136,6 +151,7 @@ export type TimelineData = {
     camera?: { at: number }[];
     performers?: {
       id: string;
+      uniformColor?: string;
       positions: Record<string, number[]>;
       actions?: { from: number; to: number }[];
     }[];

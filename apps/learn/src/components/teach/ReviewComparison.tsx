@@ -8,7 +8,8 @@ import type { ResponseData } from '@xmarching/api-types';
 import { ErrorState, Skeleton } from '@/components/States';
 import { ShapeLayer } from '@/components/review/ShapeLayer';
 import { useMediaSource } from '@/components/review/useMediaSource';
-import { api, call, errorText, idempotencyKey } from '@/lib/client';
+import { api, call, idempotencyKey } from '@/lib/client';
+import { requireTeachingAccount, teachingError } from '@/lib/teach';
 import type { Homework, Submission } from '@/lib/homework';
 import { mediaMs } from '@/lib/review-flow';
 import { anchorActive } from '@/lib/shapes';
@@ -284,6 +285,21 @@ function Compare({
         {pair.returnReason && pair.returnReason !== primary?.body && (
           <p className="mt-1 whitespace-pre-line text-sm">退回说明 · {pair.returnReason}</p>
         )}
+        {submission.lessonPassedAt && (
+          <p className="mt-2 text-sm text-muted">
+            {previous?.lessonPassedAt &&
+              '首交完成于 ' +
+                new Date(previous.lessonPassedAt).toLocaleString('zh-CN', {
+                  timeZone: 'Asia/Shanghai',
+                }) +
+                ' · '}
+            重交完成于{' '}
+            {new Date(submission.lessonPassedAt).toLocaleString('zh-CN', {
+              timeZone: 'Asia/Shanghai',
+            })}
+            （北京时间）
+          </p>
+        )}
         {pair.previousExpired ? (
           <p className="mt-1 text-sm text-muted">
             首交原件已不可用，无法直接比较。可核对本次重交，必要时当面确认。
@@ -535,8 +551,9 @@ function Recheck({
   const [score, setScore] = useState(submission.grade != null ? String(submission.grade) : '');
   const scoreAllowed = outcome && outcome !== 'UNDETERMINED';
   const recheck = useMutation({
-    mutationFn: (_action: 'stay' | 'next') =>
-      call(() =>
+    mutationFn: async (_action: 'stay' | 'next') => {
+      await requireTeachingAccount(actorId);
+      return call(() =>
         api.POST('/api/v1/homework-submissions/{id}/recheck', {
           params: { path: { id: submission.id }, header: { 'Idempotency-Key': idempotencyKey() } },
           body: {
@@ -547,11 +564,13 @@ function Recheck({
             ...(alignment ? { alignment } : {}),
           },
         }),
-      ),
+      );
+    },
     onSuccess: (record, action) => {
       queryClient.setQueryData(['submission', submission.id, actorId], {
         ...submission,
         ...record,
+        grade: record.grade,
       });
       for (const key of [
         'submission',
@@ -634,7 +653,7 @@ function Recheck({
           )}
           {recheck.isError && (
             <p role="alert" className="mt-2 text-sm text-zhu">
-              {errorText(recheck.error)}
+              {teachingError(recheck.error)}
             </p>
           )}
           <div className="mt-4 flex flex-wrap justify-end gap-2">

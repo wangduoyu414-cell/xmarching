@@ -36,7 +36,8 @@ test('editing a legacy publication preserves its public revision, duration and c
     lessonTimeline: {
       findUnique: async () => row,
       findFirst: async () => row,
-      count: async () => (row.status === 'PUBLISHED' ? 1 : 0),
+      findMany: async ({ where }: { where: { data: { not?: unknown } } }) =>
+        row.status === 'PUBLISHED' && !!row.data === 'not' in where.data ? [row] : [],
       update: async ({ data }: { data: Record<string, unknown> }) =>
         Object.assign(
           row,
@@ -52,6 +53,7 @@ test('editing a legacy publication preserves its public revision, duration and c
     file: { count: async () => 0 },
   };
   const transact = (fn: (t: typeof tx) => unknown) => fn(tx);
+  const revalidate = jest.fn();
   const service = new Curriculum(
     {
       db: { client: { $transaction: transact } },
@@ -59,7 +61,7 @@ test('editing a legacy publication preserves its public revision, duration and c
       log: jest.fn(),
       run: (_: unknown, fn: Parameters<typeof transact>[0]) => transact(fn),
     } as never,
-    { invalidate: jest.fn() } as never,
+    { revalidate } as never,
     { get: () => 'MOCK' } as never,
   );
   const p = { typ: 'admin' as const, id: 'admin', sessionId: 's', permissions: [] };
@@ -93,7 +95,10 @@ test('editing a legacy publication preserves its public revision, duration and c
   const revised = await service.timeline(p, { version: 8 }, actor, row.id);
   expect(revised.cues).toEqual(draft.cues);
   expect(await read()).toEqual(previous);
+  expect(revalidate).not.toHaveBeenCalled();
   await service.publishTimeline(p, row.id, 9, actor);
+  expect(revalidate).toHaveBeenCalledTimes(1);
+  expect(revalidate).toHaveBeenCalledWith(['courses']);
   expect(await read()).toMatchObject({
     version: 10,
     status: 'PUBLISHED',

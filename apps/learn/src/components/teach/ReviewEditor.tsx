@@ -50,6 +50,8 @@ import {
   saveRate,
 } from '@/lib/review-flow';
 import { useMe } from '@/lib/session';
+import { requireTeachingAccount, teachingError } from '@/lib/teach';
+import { reviewedTarget } from '@/lib/lesson-cues';
 import { anchorActive, formatShape, type Shape } from '@/lib/shapes';
 
 const TIME = new Intl.DateTimeFormat('zh-CN', {
@@ -350,6 +352,11 @@ function ReviewWorkspace({
           {s.attempt > 1 ? ' · 第 2 次提交（重交）' : ''} · {SUBMISSION_STATUS[s.status]}
         </p>
         {s.note && <p className="mt-2 text-sm">学生留言：{s.note}</p>}
+        {s.attempt === 1 && s.lessonPassedAt && (
+          <p className="mt-2 text-sm text-muted">
+            {TIME.format(new Date(s.lessonPassedAt))} 完成了指定课时。
+          </p>
+        )}
         {h.practiceTarget && (
           <p className="mt-2 break-words text-sm font-semibold text-navy">
             原要求 · {targetText(h.practiceTarget)}
@@ -577,6 +584,7 @@ function ReviewWorkspace({
         mediaError ||
         duration === 0) && (
         <Composer
+          lessonTarget={h?.lesson?.targetAvailable ? h.practiceTarget : undefined}
           assertAllowed={assertReview}
           startMs={kind === 'CHECKIN' ? null : startMs}
           count={count}
@@ -647,6 +655,7 @@ function ReviewWorkspace({
       )}
       {s && s.attempt === 1 && (
         <Verdict
+          actorId={me.id}
           submissionId={id}
           submission={s}
           flow={flow}
@@ -705,6 +714,7 @@ function ReviewWorkspace({
 type SetState<T> = (value: T) => void;
 
 function Composer(props: {
+  lessonTarget?: Parameters<typeof targetText>[0];
   assertAllowed: () => Promise<void>;
   startMs: number | null;
   count: string;
@@ -781,6 +791,28 @@ function Composer(props: {
               className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-base font-normal"
             />
           </label>
+        </div>
+      )}
+      {props.startMs !== null && props.lessonTarget && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted">
+          <button
+            type="button"
+            className="min-h-11 font-semibold text-navy underline"
+            onClick={() => {
+              props.setCount(String(props.lessonTarget!.targetCount));
+              props.setSetName(props.lessonTarget!.set);
+            }}
+          >
+            标为作业重点第 {props.lessonTarget.targetCount} 拍
+          </button>
+          <span>
+            {reviewedTarget(
+              { set: props.setName.trim(), count: Number(props.count) },
+              props.lessonTarget,
+            )
+              ? '学生可从点评跳回课时跟练。'
+              : '填入指定段落和范围内的拍号，学生即可跳回课时跟练。'}
+          </span>
         </div>
       )}
       <label className="mt-3 block text-sm font-semibold">
@@ -904,6 +936,7 @@ function SpeedControl({
  * 没有下一份就回到作业页并提示已全部批完。
  */
 function Verdict({
+  actorId,
   submissionId,
   submission,
   flow,
@@ -917,6 +950,7 @@ function Verdict({
   clearTiming,
   drafting,
 }: {
+  actorId: string;
   submissionId: string;
   submission: {
     status: string;
@@ -958,18 +992,21 @@ function Verdict({
   };
   // 参数只用来区分是哪个按钮发起的，好让那个按钮显示“保存中…”
   const grade = useMutation({
-    mutationFn: (_by: 'save' | 'next') =>
-      call(() =>
+    mutationFn: async (_by: 'save' | 'next') => {
+      await requireTeachingAccount(actorId);
+      return call(() =>
         api.POST('/api/v1/homework-submissions/{id}/grade', {
           params: { path: { id: submissionId }, header: { 'Idempotency-Key': idempotencyKey() } },
           body: { grade: Number(score), feedback: feedback.trim(), version: submission.version },
         }),
-      ),
+      );
+    },
     onSuccess: refresh,
   });
   const giveBack = useMutation({
-    mutationFn: () =>
-      call(() =>
+    mutationFn: async () => {
+      await requireTeachingAccount(actorId);
+      return call(() =>
         api.POST('/api/v1/homework-submissions/{id}/return', {
           params: { path: { id: submissionId }, header: { 'Idempotency-Key': idempotencyKey() } },
           body: {
@@ -979,7 +1016,8 @@ function Verdict({
             ...(verified ? { originalTiming: verified } : {}),
           },
         }),
-      ),
+      );
+    },
     onSuccess: () => {
       setReturning(false);
       refresh();
@@ -1030,7 +1068,7 @@ function Verdict({
               className="mt-1 block w-full resize-y rounded-[3px] bg-surface px-3 py-2 text-base font-normal"
             />
           </label>
-          {grade.isError && <p className="mt-2 text-sm text-zhu">{errorText(grade.error)}</p>}
+          {grade.isError && <p className="mt-2 text-sm text-zhu">{teachingError(grade.error)}</p>}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             {canReturn ? (
               <button
@@ -1124,7 +1162,9 @@ function Verdict({
               className="mt-1 block w-full resize-none rounded-[3px] bg-surface px-3 py-2 text-base font-normal"
             />
           </label>
-          {giveBack.isError && <p className="mt-2 text-sm text-zhu">{errorText(giveBack.error)}</p>}
+          {giveBack.isError && (
+            <p className="mt-2 text-sm text-zhu">{teachingError(giveBack.error)}</p>
+          )}
           <div className="mt-3 flex justify-end gap-2">
             <button
               type="button"

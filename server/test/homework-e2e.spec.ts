@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { ulid } from 'ulid';
 import { createApp, document } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
+import { RedisStore } from '../src/infra/redis';
+import { PLAY_KEY } from '../src/domain/courses/playback-state';
 import { Sessions } from '../src/domain/auth/sessions';
 import { FeatureFlag } from '../src/generated/prisma/client';
 import { ResponseContract } from './support/openapi-contract';
@@ -1486,6 +1488,195 @@ describe('homework, private recordings and anchored reviews', () => {
       expect(await db.client.homeworkSubmission.count({ where: { id } })).toBe(0);
     } finally {
       imports.mockRestore();
+    }
+  });
+
+  test('reuses attendance from lesson A but requires a fresh pass of the published quiz in B after a change or return', async () => {
+    const [student, teacher] = [users[1], users[2]];
+    const courseId = ulid(),
+      a = ulid(),
+      b = ulid();
+    const consentIds: string[] = [];
+    try {
+      for (const docKey of ['USER_AGREEMENT', 'PRIVACY_POLICY'] as const) {
+        const page = await db.client.page.findUnique({ where: { key: docKey } });
+        const id = ulid();
+        consentIds.push(id);
+        await db.client.consent.create({
+          data: {
+            id,
+            userId: student,
+            docKey,
+            version: page?.currentVersion ?? 1,
+            locale: 'zh-CN',
+            acceptedAt: new Date(),
+            ip: '127.0.0.1',
+            ua: 'homework-e2e',
+          },
+        });
+      }
+      await db.client.course.create({
+        data: {
+          id: courseId,
+          slug: 'hw-' + courseId.toLowerCase(),
+          track: section,
+          level: 'BEGINNER',
+          title: { 'zh-CN': '打卡测试' },
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
+          learnAccess: 'FREE',
+        },
+      });
+      await db.client.lesson.createMany({
+        data: [a, b].map((id) => ({
+          id,
+          courseId,
+          title: { 'zh-CN': id === a ? 'A' : 'B' },
+          video: { provider: 'MOCK', status: 'READY', videoId: ulid(), durationSec: 95 },
+        })),
+      });
+      const cue = {
+        atMs: 2000,
+        kind: 'QUIZ',
+        payload: [
+          { key: 'question', value: '第一拍迈哪只脚？' },
+          { key: 'options', value: '["左","右"]' },
+          { key: 'correctIndex', value: '0' },
+        ],
+      };
+      const draft = (
+        await http(admin, 'post', 'timelines', {
+          lessonId: b,
+          format: 'XM_TIMELINE_V1',
+          cues: [cue],
+        }).expect(200)
+      ).body.data;
+      const timeline = 'timelines/' + draft.id;
+      const publish = async (version: number) =>
+        (await http(admin, 'post', timeline + '/publish', { version }).expect(200)).body.data;
+      const original = await publish(draft.version);
+      const options =
+        'manage/homework/lesson-options?scopeType=TEAM&scopeId=' +
+        team +
+        '&lessonId=' +
+        b +
+        '&kind=CHECKIN';
+      expect((await http(teacher, 'get', options).expect(200)).body.data).toMatchObject({
+        state: 'OK',
+        segments: [],
+      });
+      const task = (
+        await http(teacher, 'post', 'homework', {
+          scopeType: 'TEAM',
+          scopeId: team,
+          lessonId: b,
+          kind: 'CHECKIN',
+          title: '课时 B',
+          instructions: '完成练习并回答随堂题',
+          dueAt: new Date(Date.now() + 86400000).toISOString(),
+        }).expect(200)
+      ).body.data;
+      const play = async (id: string) =>
+        (await http(student, 'post', 'lessons/' + id + '/play', {}).expect(200)).body.data
+          .playToken;
+      await http(student, 'post', 'lessons/' + a + '/progress', {
+        playToken: await play(a),
+        positionSec: 95,
+      }).expect(200);
+      const attendance = await db.client.checkIn.findFirstOrThrow({
+        where: { userId: student, teamId: team, lessonId: a, proof: 'LESSON_PROGRESS' },
+      });
+      const path = 'homework/' + task.id;
+      const detail = async () => (await http(student, 'get', path).expect(200)).body.data;
+      const submit = () =>
+        http(student, 'post', path + '/submissions', { checkInId: attendance.id });
+      const expectBlocked = async () => {
+        expect(await detail()).not.toHaveProperty('eligibleCheckIn');
+        expect((await submit().expect(422)).body.error.details).toMatchObject({
+          reason: 'LESSON_COMPLETION_REQUIRED',
+        });
+      };
+      await expectBlocked();
+      const playToken = await play(b);
+      const finish = async (timelineVersion: number, answer: number) =>
+        (
+          await http(student, 'post', 'lessons/' + b + '/progress', {
+            playToken,
+            positionSec: 95,
+            timelineVersion,
+            quizAnswers: [answer],
+          }).expect(200)
+        ).body.data.completed;
+      expect(await finish(original.version, 0)).toBe(true);
+      expect((await detail()).eligibleCheckIn.id).toBe(attendance.id);
+      const edit = (
+        await http(admin, 'patch', timeline, {
+          version: original.version,
+          cues: [{ ...cue, atMs: 4500 }],
+        }).expect(200)
+      ).body.data;
+      const latest = await publish(edit.version);
+      await expectBlocked();
+      expect(await finish(original.version, 0)).toBe(false);
+      expect(await finish(latest.version, 1)).toBe(false);
+      await expectBlocked();
+      expect(await finish(latest.version, 0)).toBe(true);
+      const first = (await submit().expect(200)).body.data;
+      expect(first).toMatchObject({
+        attempt: 1,
+        checkInId: attendance.id,
+        lessonTimelineVersion: latest.version,
+        lessonPassedAt: expect.any(String),
+      });
+      await http(teacher, 'post', submissionPath(first.id) + '/return', {
+        version: first.version,
+        reason: '请重练第一拍',
+      }).expect(200);
+      await expectBlocked();
+      expect(await finish(latest.version, 0)).toBe(true);
+      expect((await detail()).eligibleCheckIn.id).toBe(attendance.id);
+      const second = (await submit().expect(200)).body.data;
+      expect(second).toMatchObject({
+        attempt: 2,
+        previousSubmissionId: first.id,
+        checkInId: attendance.id,
+        lessonTimelineVersion: latest.version,
+      });
+      expect(Date.parse(second.lessonPassedAt)).toBeGreaterThan(Date.parse(first.lessonPassedAt));
+      expect((await submit().expect(200)).body.data.id).toBe(second.id);
+      const retryPath = submissionPath(second.id);
+      const pair = (await http(teacher, 'get', retryPath + '/comparison').expect(200)).body.data;
+      expect(pair).toMatchObject({
+        previous: { id: first.id, lessonPassedAt: first.lessonPassedAt },
+        current: { id: second.id, lessonPassedAt: second.lessonPassedAt },
+      });
+      const scored = (
+        await http(admin, 'post', retryPath + '/grade', {
+          version: second.version,
+          grade: 80,
+          feedback: '已完成练习',
+        }).expect(200)
+      ).body.data;
+      await http(teacher, 'post', retryPath + '/recheck', {
+        version: scored.version,
+        outcome: 'UNDETERMINED',
+        feedback: '下次当面核对第一拍',
+      }).expect(200);
+      const result = (await http(student, 'get', retryPath).expect(200)).body.data;
+      expect(result).toMatchObject({ outcome: 'UNDETERMINED', followUp: 'IN_PERSON' });
+      expect(result).not.toHaveProperty('grade');
+      expect(
+        await db.client.checkIn.count({
+          where: { userId: student, teamId: team, date: attendance.date },
+        }),
+      ).toBe(1);
+    } finally {
+      await db.client.lessonProgress.deleteMany({ where: { courseId } });
+      await db.client.lessonTimeline.deleteMany({ where: { lessonId: b } });
+      await db.client.lesson.deleteMany({ where: { courseId } });
+      await db.client.course.deleteMany({ where: { id: courseId } });
+      await db.client.consent.deleteMany({ where: { id: { in: consentIds } } });
+      await app.get(RedisStore).client.del(PLAY_KEY(student));
     }
   });
 });

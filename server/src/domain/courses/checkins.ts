@@ -2,7 +2,7 @@ import { ContentPresentation } from '../content/presentation';
 import { TaggedCache } from '../../common/redis-tools';
 import { Camps } from './camps';
 import type { Lesson } from '../../generated/prisma/client';
-import type { StoredVideo } from '../review/review.dto';
+import { hasQuestions, lessonSeconds } from './lesson-interactions';
 import { resolveText } from '../../common/i18n';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ulid } from 'ulid';
@@ -36,7 +36,7 @@ import {
 import { curriculumAccess, lessonReady } from './curriculum-access';
 import { Env } from '../../config/env';
 const serverDuration = (lesson: Lesson | null) => {
-  const value = lesson?.durationSec ?? (lesson?.video as StoredVideo | null)?.durationSec;
+  const value = lesson ? lessonSeconds(lesson) : null;
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 };
 const checkView = (r: CheckIn): CheckInDto => ({
@@ -196,6 +196,22 @@ export class CheckIns implements OnModuleInit {
           throw new BizException('INVALID_STATE_TRANSITION', 422, {
             reason: 'LESSON_PROGRESS_REQUIRED',
           });
+        if (lesson.timelineId) {
+          const published = await tx.lessonTimeline.findFirst({
+            where: { id: lesson.timelineId, lessonId: lesson.id, status: 'PUBLISHED' },
+            select: { version: true, cues: true },
+          });
+          if (
+            !published ||
+            (hasQuestions(published) &&
+              (!progress.passedAt ||
+                beijingDay(progress.passedAt) !== date ||
+                progress.passedTimelineVersion !== published.version))
+          )
+            throw new BizException('INVALID_STATE_TRANSITION', 422, {
+              reason: 'LESSON_COMPLETION_REQUIRED',
+            });
+        }
         const duration = serverDuration(lesson);
         if (!duration)
           throw new BizException('INVALID_STATE_TRANSITION', 422, {
