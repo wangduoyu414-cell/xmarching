@@ -12,6 +12,7 @@ import { OfflinePayments } from '../payments/offline';
 import { requireOffline, closePendingPayments } from '../payments/online-boundary';
 import { Jobs } from '../../jobs/jobs';
 import { Registrations, RegistrationConfig } from './registrations';
+import { hasPublicationDecision } from './publication';
 import { Files } from '../files/files';
 import { TranslationStore } from '../content/translation-store';
 import { ulid } from 'ulid';
@@ -242,9 +243,11 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
     const saved = await this.db.client.$transaction(
       async (tx) => {
         const row = await this.locked(tx, id, { type: 'ADMIN', id: actor.adminId });
-        let teamId = input.teamId;
-        if (row.showId && teamId !== undefined && teamId !== row.teamId)
+        const teamChanged =
+          input.teamId !== undefined && input.teamId?.toUpperCase() !== row.teamId?.toUpperCase();
+        if (teamChanged && (row.showId || hasPublicationDecision(row.publication)))
           throw new BizException('INVALID_STATE_TRANSITION');
+        let teamId = teamChanged ? input.teamId : undefined;
         if (teamId) {
           await tx.$queryRaw`SELECT id FROM teams WHERE id=${teamId} FOR UPDATE`;
           const team = await tx.team.findFirst({ where: { id: teamId, deletedAt: null } });
@@ -259,9 +262,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
           data: {
             adminRemark: input.adminRemark,
             teamId,
-            ...(teamId !== undefined && teamId !== row.teamId
-              ? { publication: { mode: 'NONE' } }
-              : {}),
+            ...(teamChanged ? { publication: { mode: 'NONE' } } : {}),
           },
         });
         await this.audit.write(

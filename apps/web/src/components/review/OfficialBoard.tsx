@@ -52,8 +52,8 @@ export function OfficialBoard({
           if (!winners.length) return <div key={place} />;
           return (
             <div key={place} className="min-w-0 text-center [overflow-wrap:anywhere]">
-              {winners.map((entry) => (
-                <div key={entry.team?.id ?? entry.team?.slug}>
+              {winners.map((entry, index) => (
+                <div key={entry.team?.id ?? index}>
                   {entry.team && (
                     <ResultTeamLink
                       team={entry.team}
@@ -93,8 +93,8 @@ export function OfficialBoard({
             </tr>
           </thead>
           <tbody>
-            {remaining.map((entry) => (
-              <tr key={`${entry.rank}-${entry.team?.id}`} className="border-b border-line">
+            {remaining.map((entry, index) => (
+              <tr key={entry.team?.id ?? index} className="border-b border-line">
                 <td className="py-2.5 font-num text-muted">{entry.rank}</td>
                 <td className="py-2.5 [overflow-wrap:anywhere]">
                   {entry.team && (

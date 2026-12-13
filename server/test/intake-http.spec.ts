@@ -1,10 +1,10 @@
 import 'reflect-metadata';
 import { Test } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { Controller, INestApplication, Post } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import request from 'supertest';
 import { PlanFoundationPublicController } from '../src/api/public/plan-foundation.controller';
-import { SecurityGuard } from '../src/common/security';
+import { Public, SecurityGuard } from '../src/common/security';
 import { ErrorsFilter, ResponseInterceptor } from '../src/common/http';
 import { Env } from '../src/config/env';
 import { Idempotency, RateLimit } from '../src/common/redis-tools';
@@ -17,12 +17,21 @@ import { EcosystemFeatures } from '../src/domain/ecosystem/features';
 import { EcosystemIdentity } from '../src/domain/ecosystem/identity';
 import { EcosystemPolicies } from '../src/domain/ecosystem/policies';
 
+@Public()
+@Controller('api/v1')
+class TrialActions {
+  @Post(['trial-action', 'posts'])
+  write() {
+    return true;
+  }
+}
+
 describe('public intake capability snapshot', () => {
   let app: INestApplication;
   let config: Record<string, string>;
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      controllers: [PlanFoundationPublicController],
+      controllers: [PlanFoundationPublicController, TrialActions],
       providers: [
         { provide: Env, useValue: { get: (key: string) => config[key] ?? '' } },
         {
@@ -60,6 +69,7 @@ describe('public intake capability snapshot', () => {
   });
   beforeEach(() => {
     config = {
+      WEB_ORIGIN: 'http://localhost:3001',
       USER_WRITE_MODE: 'INVITED',
       USER_WRITE_IDS: 'invited,secret-user',
       ORDER_INTAKE_CLOSED: 'LEARN_ORDER,MARKET_ORDER',
@@ -70,6 +80,26 @@ describe('public intake capability snapshot', () => {
     const call = request(app.getHttpServer()).get('/api/v1/intake');
     return id ? call.set('Authorization', 'Bearer ' + id) : call;
   };
+  it('enforces the same scope on direct writes, including community closure and expiry', async () => {
+    const write = (id?: string, path = 'trial-action') => {
+      const call = request(app.getHttpServer())
+        .post('/api/v1/' + path)
+        .set('Origin', config.WEB_ORIGIN)
+        .set('X-Requested-With', 'xmarching-web');
+      return id ? call.set('Authorization', 'Bearer ' + id) : call;
+    };
+    await write().expect(403);
+    await write('other').expect(403);
+    await write('invited').expect(201);
+    config.COMMUNITY_READ_ONLY = 'true';
+    await write('invited', 'posts').expect(403);
+    await write('invited').expect(201);
+    config.USER_WRITE_UNTIL = '2000-01-01T00:00:00Z';
+    await write('invited').expect(403);
+    delete config.USER_WRITE_UNTIL;
+    config.USER_WRITE_MODE = 'READ_ONLY';
+    await write('invited').expect(403);
+  });
   it('is anonymous-readable and never publicly cacheable or discloses the invitation list', async () => {
     const res = await get().expect(200).expect('Cache-Control', 'private, no-store');
     expect(res.body.data).toEqual({

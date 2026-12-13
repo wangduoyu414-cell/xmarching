@@ -1,4 +1,5 @@
 import { PublicReview, publishedWork } from '../review/public-review';
+import { resultPublication, resultTeamVisible } from '../registrations/publication';
 import { Injectable } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
 import { Event, Prisma } from '../../generated/prisma/client';
@@ -150,6 +151,14 @@ export class PublicEvents {
       this.settings.get<{ defaultLevelCode: string }>('membership.config'),
     ]);
     if (!season) throw new BizException('NOT_FOUND');
+    const teamIds = [...new Set(schedule.flatMap((s) => (s.teamId ? [s.teamId] : [])))];
+    const [teams, publication] = await Promise.all([
+      teamIds.length
+        ? this.db.client.team.findMany({ where: { id: { in: teamIds }, deletedAt: null } })
+        : [],
+      resultPublication(this.db.client, [row.id]),
+    ]);
+    const scheduleTeams = new Map(teams.map((team) => [team.id.toUpperCase(), team]));
     const venue = row.venue as unknown as EventVenueDto,
       seo = row.seo as { title: LText; description: LText },
       state = eventState(row, occupied.get(row.id) ?? 0);
@@ -228,11 +237,8 @@ export class PublicEvents {
       notes: resolveText(row.notes, lang, locales).value,
       scheduleItems: await Promise.all(
         schedule.map(async (s) => {
-          const team = s.teamId
-            ? await this.db.client.team.findFirst({
-                where: { id: s.teamId, status: 'PUBLISHED', deletedAt: null },
-              })
-            : null;
+          const team = s.teamId ? scheduleTeams.get(s.teamId.toUpperCase()) : null;
+          const mode = team ? publication(row.id, team.id) : null;
           return {
             id: s.id,
             updatedAt: s.updatedAt,
@@ -240,15 +246,10 @@ export class PublicEvents {
             endAt: s.endAt,
             title: resolveText(s.title, lang, locales).value,
             description: resolveText(s.description, lang, locales).value,
-            team: team
-              ? {
-                  id: team.id,
-                  slug: team.slug,
-                  name: resolveText(team.name, lang, locales).value,
-                  logo: await this.presentation.image(team.logoFileId, lang, locales),
-                  countryCode: team.country,
-                }
-              : null,
+            team:
+              team && resultTeamVisible(mode, team.status)
+                ? await this.review.teamRef(team, lang, locales, mode === 'NAME')
+                : null,
           };
         }),
       ),
@@ -262,12 +263,15 @@ export class PublicEvents {
       customerServices: await this.cs.list('EVENT', lang, this.db.client, row.id),
       relatedArticles: await Promise.all(related.map((a) => this.articles.card(a, lang))),
       works: await this.review.workCards(
-        await this.db.client.work.findMany({
-          where: { ...publishedWork(), eventId: row.id },
-          orderBy: [{ sort: 'asc' }, { publishedAt: 'desc' }],
-        }),
+        (
+          await this.db.client.work.findMany({
+            where: { ...publishedWork(), eventId: row.id },
+            orderBy: [{ sort: 'asc' }, { publishedAt: 'desc' }],
+          })
+        ).filter((work) => !work.teamId || publication(row.id, work.teamId) === null),
         lang,
         locales,
+        publication,
       ),
       seo: {
         title: resolveText(seo.title, lang, locales).value,

@@ -18,6 +18,8 @@
 
 ## 已有验收站升级
 
+首次安装用 [init-credentials.py](init-credentials.py) 生成只读配置。旧站不要重跑初始化。先在受限环境核对 `acceptance.env`，必须明确设置 `USER_WRITE_MODE` 和 `COMMUNITY_READ_ONLY`。未核准写入时分别使用 `READ_ONLY` 和 `true`。已批准的显式范围保持不变。指定试用采用 `INVITED` 和 `USER_WRITE_IDS`，截止时间用 `USER_WRITE_UNTIL`。社区另行批准后才可解除停写。
+
 ### 确认版本与备份
 
 1. 在批准范围内核对目标主机、运行中的应用摘要、数据卷、迁移记录、任务状态和可用容量。空间预算包括镜像展开、源码、数据库备份、媒体和临时文件。容量或恢复条件不足时停止升级。
@@ -34,6 +36,7 @@ acceptance_stack() {
     -f "$BASE/ops/upgrade.override.yml" "$@"
 }
 acceptance_stack config --quiet
+acceptance_stack run --rm --no-deps -T init < /dev/null || exit 1
 acceptance_stack ps -a
 sudo -n sh -c 'cd "$1/source" && sha256sum --quiet -c SOURCE.sha256' sh "$BASE"
 sudo -n env RELEASE_ID="$RELEASE_ID" bash "$BASE/source/deploy/backup-mysql.sh" \
@@ -44,7 +47,7 @@ sudo -n env RELEASE_ID="$RELEASE_ID" bash "$BASE/source/deploy/backup-mysql.sh" 
 
 ### 迁移、切换与回退
 
-先暂停受影响入口并处理在途任务。现有站点先核对迁移差异。需要迁移时在批准窗口执行下列命令，逐条检查结果。停止 `server` 会同时停止 API 与任务处理。无新增迁移时跳过停机迁移步骤。
+升级覆盖文件的 `init` 只用候选镜像校验实际生效配置。缺项、非法值或输出的写入范围与批准记录不一致时停止升级。配置有变动时重新预检。先暂停受影响入口并处理在途任务。现有站点先核对迁移差异。需要迁移时在批准窗口执行下列命令，逐条检查结果。停止 `server` 会同时停止 API 与任务处理。无新增迁移时跳过停机迁移步骤。
 
 ```bash
 acceptance_stack stop server
@@ -77,7 +80,9 @@ curl -fsS -o /dev/null http://127.0.0.1:18314/learn
 
 若检查失败，暂停受影响入口。确认旧版本兼容现有数据、迁移、任务与密钥后，重设发布编号和目录，恢复对应配置与镜像，重新启动应用并复测。无法兼容时优先向前修复。涉及数据恢复须另行确认切换范围，不直接覆盖在用库。
 
-回退前核对收件与到期计次的两条迁移 `20261212090000_homework_recording_withdrawal` 和 `20261212091000_homework_expired_consent`。禁止切回忽略 `recordingRevokedAt` 的旧程序。用已撤权样本验证原件、点评和新签名均被拒，重新授权只作用于新收件。
+首次启用新版文件服务前，先应用 [作业媒体绑定迁移](../../server/prisma/migrations/20261213140000_homework_media_binding/migration.sql)。保留空值和已有收件，不回填历史授权。旧客户端升级后，未绑定作业的暂存须重新上传。
+
+回退前核对上述迁移及 `20261212090000_homework_recording_withdrawal` 和 `20261212091000_homework_expired_consent`。保留新增列。回退目标不校验作业绑定时先关闭录制入口并验证拒绝上传和提交。禁止切回忽略 `recordingRevokedAt` 的旧程序。用已撤权样本验证原件、点评和新签名均被拒，重新授权只作用于新收件。
 
 ## 本机展示库
 

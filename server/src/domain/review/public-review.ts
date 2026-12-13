@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { resultPublication } from '../registrations/publication';
+import { resultPublication, restrictedWorkTeams } from '../registrations/publication';
 import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
 import { Env } from '../../config/env';
@@ -27,6 +27,7 @@ export const publishedWork = (): Prisma.WorkWhereInput => ({
   publishedAt: { lte: new Date() },
 });
 type ShowLink = Pick<Work, 'id' | 'teamId' | 'seasonId' | 'showId' | 'eventId'>;
+type Publication = Awaited<ReturnType<typeof resultPublication>>;
 @Injectable()
 export class PublicReview {
   constructor(
@@ -36,12 +37,7 @@ export class PublicReview {
     private readonly env: Env,
   ) {}
   /** A grant is scoped to an event and team, even when a show appears at several events. */
-  async showRefs(
-    rows: ShowLink[],
-    lang: string,
-    locales: Locale[],
-    publication?: Awaited<ReturnType<typeof resultPublication>>,
-  ) {
+  async showRefs(rows: ShowLink[], lang: string, locales: Locale[], publication?: Publication) {
     const refs = new Map<string, PublicShowRefDto>();
     const db = this.db.client;
     const candidates = rows.filter((r) => r.showId && r.teamId && r.seasonId);
@@ -95,21 +91,26 @@ export class PublicReview {
     return refs;
   }
   async teamRef(row: Team, lang: string, locales: Locale[], nameOnly = false) {
+    if (nameOnly)
+      return { publicProfile: false, name: resolveText(row.name, lang, locales).value, logo: null };
     return {
-      publicProfile: !nameOnly && row.status === 'PUBLISHED',
+      publicProfile: row.status === 'PUBLISHED',
+      ...(await this.teamFields(row, lang, locales)),
+    };
+  }
+  private async teamFields(row: Team, lang: string, locales: Locale[]) {
+    return {
       id: row.id,
       slug: row.slug,
       name: resolveText(row.name, lang, locales).value,
-      logo: nameOnly ? null : await this.presentation.image(row.logoFileId, lang, locales),
+      logo: await this.presentation.image(row.logoFileId, lang, locales),
       countryCode: row.country,
     };
   }
   async teamCard(row: Team, lang: string, locales: Locale[]) {
     const country = await this.db.client.country.findUnique({ where: { code: row.country } });
-    const { publicProfile: _publicProfile, ...reference } = await this.teamRef(row, lang, locales);
-    void _publicProfile;
     return {
-      ...reference,
+      ...(await this.teamFields(row, lang, locales)),
       country: { code: row.country, name: resolveText(country?.name, lang, locales).value },
       city: resolveText(row.city, lang, locales).value,
       type: row.type,
@@ -250,18 +251,39 @@ export class PublicReview {
       availableLocales: availableLocales(row.name),
     };
   }
-  async workCards(rows: Work[], lang: string, locales: Locale[]) {
-    const shows = await this.showRefs(rows, lang, locales);
-    return Promise.all(rows.map((row) => this.workCard(row, lang, locales, shows.get(row.id))));
+  async workCards(rows: Work[], lang: string, locales: Locale[], publication?: Publication) {
+    const mode =
+      publication ??
+      (await resultPublication(this.db.client, [
+        ...new Set(rows.flatMap((r) => (r.eventId && r.teamId ? [r.eventId] : []))),
+      ]));
+    const shows = await this.showRefs(rows, lang, locales, mode);
+    return Promise.all(
+      rows.map((row) => this.workCard(row, lang, locales, shows.get(row.id), mode)),
+    );
   }
-  async workCard(row: Work, lang: string, locales: Locale[], show?: PublicShowRefDto) {
+  async workCard(
+    row: Work,
+    lang: string,
+    locales: Locale[],
+    show?: PublicShowRefDto,
+    publication?: Publication,
+  ) {
+    // Keep the independent work and team while removing links back to a restricted event.
+    const eventVisible =
+      !row.eventId ||
+      !row.teamId ||
+      (publication ?? (await resultPublication(this.db.client, [row.eventId])))(
+        row.eventId,
+        row.teamId,
+      ) === null;
     const [team, event, season, image] = await Promise.all([
       row.teamId
         ? this.db.client.team.findFirst({
             where: { id: row.teamId, deletedAt: null, status: 'PUBLISHED' },
           })
         : null,
-      row.eventId
+      row.eventId && eventVisible
         ? this.db.client.event.findFirst({
             where: { id: row.eventId, deletedAt: null, status: { in: ['PUBLISHED', 'ARCHIVED'] } },
           })
@@ -306,17 +328,25 @@ export class PublicReview {
   async works(q: PublicWorksQueryDto, lang: string) {
     if (q.sort && !['latest', 'hot', 'likes'].includes(q.sort))
       throw new BizException('VALIDATION_FAILED');
+    const restricted = q.eventId ? await restrictedWorkTeams(this.db.client, q.eventId) : [];
     const where: Prisma.WorkWhereInput = {
       ...publishedWork(),
       seasonId: q.seasonId,
       eventId: q.eventId,
       teamId: q.teamId,
       featured: q.featured,
+      ...(restricted.length ? { OR: [{ teamId: null }, { teamId: { notIn: restricted } }] } : {}),
     };
     let rows: Work[];
     if (q.sort === 'hot') {
       const ids = await this.db.client.$queryRaw<{ id: string }[]>(
-        Prisma.sql`SELECT id FROM works WHERE deleted_at IS NULL AND status='PUBLISHED' AND published_at<=NOW(3) ${q.seasonId ? Prisma.sql`AND season_id=${q.seasonId}` : Prisma.empty} ${q.eventId ? Prisma.sql`AND event_id=${q.eventId}` : Prisma.empty} ${q.teamId ? Prisma.sql`AND team_id=${q.teamId}` : Prisma.empty} ${q.featured !== undefined ? Prisma.sql`AND featured=${q.featured}` : Prisma.empty} ORDER BY (like_count*3+favorite_count*2+view_count/10) DESC,published_at DESC,id ASC LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`,
+        Prisma.sql`SELECT id FROM works WHERE deleted_at IS NULL AND status='PUBLISHED' AND published_at<=NOW(3)
+          ${q.seasonId ? Prisma.sql`AND season_id=${q.seasonId}` : Prisma.empty}
+          ${q.eventId ? Prisma.sql`AND event_id=${q.eventId}` : Prisma.empty}
+          ${q.teamId ? Prisma.sql`AND team_id=${q.teamId}` : Prisma.empty}
+          ${restricted.length ? Prisma.sql`AND (team_id IS NULL OR team_id NOT IN (${Prisma.join(restricted)}))` : Prisma.empty}
+          ${q.featured !== undefined ? Prisma.sql`AND featured=${q.featured}` : Prisma.empty}
+          ORDER BY (like_count*3+favorite_count*2+view_count/10) DESC,published_at DESC,id ASC LIMIT ${q.pageSize} OFFSET ${(q.page - 1) * q.pageSize}`,
       );
       const found = await this.db.client.work.findMany({
         where: { ...where, id: { in: ids.map((r) => r.id) } },

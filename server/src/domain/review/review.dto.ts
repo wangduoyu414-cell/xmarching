@@ -192,15 +192,16 @@ export class PublicWorksQueryDto extends PublicContentQueryDto {
 }
 export class TeamRefDto {
   @ApiPropertyOptional({
-    description: 'False when only the name is authorized and no public profile exists',
+    description:
+      'False when the profile cannot be linked in this context, even if independently public',
   })
   publicProfile?: boolean;
-  @ApiProperty() id!: string;
-  @ApiProperty() slug!: string;
+  @ApiPropertyOptional() id?: string;
+  @ApiPropertyOptional() slug?: string;
   @ApiProperty() name!: string;
   @ApiProperty({ type: ImageDto, nullable: true }) logo!: ImageDto | null;
-  @ApiProperty({ description: '所属国家或地区 ISO 3166-1 代码，用于显示旗帜' })
-  countryCode!: string;
+  @ApiPropertyOptional({ description: '所属国家或地区 ISO 3166-1 代码，用于显示旗帜' })
+  countryCode?: string;
 }
 export class TeamCardDto extends I18nInfoDto {
   @ApiProperty() id!: string;

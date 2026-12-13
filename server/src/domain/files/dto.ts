@@ -51,7 +51,7 @@ export class UploadInputDto {
 export class UserUploadDto extends UploadInputDto {
   @ApiPropertyOptional({
     description:
-      'Current assignment for private HOMEWORK_MEDIA preflight. Final submission always revalidates access.',
+      'Required for HOMEWORK_MEDIA and forbidden for other purposes. Upload completion and submission recheck access to this assignment.',
   })
   @IsOptional()
   @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)

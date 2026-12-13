@@ -4,13 +4,14 @@ import { ResultTeamLink } from './ResultTeamLink';
 
 vi.mock('@/i18n/navigation', () => ({ Link: 'a' }));
 
-it('name-only teams remain readable without linking to an unpublished profile', () => {
-  const html = renderToStaticMarkup(
-    <ResultTeamLink team={{ slug: 'private', publicProfile: false }}>Private name</ResultTeamLink>,
-  );
-  expect(html).toContain('Private name');
-  expect(html).not.toContain('href');
-});
+it.each([{ slug: 'public', publicProfile: false }, { publicProfile: false }, {}])(
+  'name-only teams remain readable without linking to a profile',
+  (team) => {
+    const html = renderToStaticMarkup(<ResultTeamLink team={team}>Private name</ResultTeamLink>);
+    expect(html).toContain('Private name');
+    expect(html).not.toContain('href');
+  },
+);
 
 it('independently public profiles and legacy responses retain team navigation', () => {
   for (const publicProfile of [true, undefined]) {

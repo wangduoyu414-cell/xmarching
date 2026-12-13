@@ -620,24 +620,54 @@ describe('P3 result entry, Excel import and rankings', () => {
       const publicResult = (
         await api.get('/api/v1/events/permission-' + eventId.toLowerCase() + '/results').expect(200)
       ).body.data;
-      expect(
-        publicResult.divisions[0].entries.map((r: { team: { id: string } }) => r.team.id),
-      ).toEqual([fixtureTeams[0], fixtureTeams[1], fixtureTeams[3]]);
-      expect(publicResult.divisions[0].entries[0].team).toMatchObject({
+      const nameOnly = (index: number) => ({
+        name: 'Permission team ' + index,
         publicProfile: false,
         logo: null,
       });
-      expect(publicResult.divisions[0].entries[2].team.publicProfile).toBe(true);
+      expect(publicResult.divisions[0].entries.map((r: { team: object }) => r.team)).toEqual([
+        nameOnly(0),
+        nameOnly(1),
+        expect.objectContaining({ id: fixtureTeams[3], publicProfile: true }),
+      ]);
       const board = (
         await api.get(`/api/v1/rankings?type=OFFICIAL&seasonId=${seasonId}`).expect(200)
       ).body.data;
-      expect(
-        board.entries.some((r: { team: { id: string } }) => r.team.id === fixtureTeams[2]),
-      ).toBe(false);
-      expect(
-        board.entries.find((r: { team: { id: string } }) => r.team.id === fixtureTeams[0]).team
-          .publicProfile,
-      ).toBe(false);
+      const ranked = board.entries.map((r: { team: object }) => r.team);
+      expect(ranked).toEqual(expect.arrayContaining([nameOnly(0), nameOnly(1)]));
+      expect(ranked).not.toContainEqual(expect.objectContaining({ name: 'Permission team 2' }));
+
+      // Put NAME and NONE ahead of independent works in both orders. Neither may consume a slot.
+      const ordered = [fixtureTeams[1], fixtureTeams[2], fixtureTeams[3], null].map(
+        (teamId, i) => ({
+          id: ulid(),
+          eventId,
+          seasonId,
+          teamId,
+          title: { en: 'Performance ' + i },
+          video: { provider: 'MOCK', videoId: ulid(), status: 'READY' },
+          featured: false,
+          status: 'PUBLISHED' as const,
+          publishedAt: new Date(Date.UTC(2014, 0, 10 - i)),
+          likeCount: 10 - i,
+        }),
+      );
+      works.push(...ordered.map((w) => w.id));
+      await db.client.work.createMany({ data: ordered });
+      for (const sort of ['latest', 'hot']) {
+        const path = `/api/v1/works?eventId=${eventId}&sort=${sort}&pageSize=1`;
+        for (const page of [1, 2]) {
+          const list = (await api.get(path + '&page=' + page).expect(200)).body.data;
+          expect(list).toMatchObject({ page, total: 2, items: [{ id: ordered[page + 1].id }] });
+        }
+        const filtered = await api.get(path + '&teamId=' + fixtureTeams[1]).expect(200);
+        expect(filtered.body.data).toMatchObject({ total: 0, items: [] });
+      }
+      const standalone = await api.get('/api/v1/works?teamId=' + fixtureTeams[1]).expect(200);
+      expect(standalone.body.data).toMatchObject({
+        total: 1,
+        items: [{ id: ordered[0].id, event: null, team: { id: fixtureTeams[1] } }],
+      });
     } finally {
       await db.client.registration.deleteMany({ where: { targetId: eventId } });
       await db.client.user.delete({ where: { id: userId } });

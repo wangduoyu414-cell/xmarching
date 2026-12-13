@@ -98,8 +98,8 @@ export default async function EventResultsPage({ params }: Props) {
                   </tr>
                 </thead>
                 <tbody>
-                  {division.entries.map((entry) => (
-                    <tr key={`${entry.place}-${entry.team.id}`} className="border-b border-line">
+                  {division.entries.map((entry, index) => (
+                    <tr key={entry.team.id ?? index} className="border-b border-line">
                       <td className="py-3 align-top">
                         <span
                           className={`grid min-h-11 w-9 place-items-center font-num text-base ${

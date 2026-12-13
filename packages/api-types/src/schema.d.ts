@@ -14795,6 +14795,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/v1/website-content/files/{fileId}/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminWebsiteController_references"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/v1/website-content/{locale}/{slot}/history": {
         parameters: {
             query?: never;
@@ -22119,14 +22135,14 @@ export interface components {
             data: components["schemas"]["PersonPublicDto"];
         };
         TeamRefDto: {
-            /** @description False when only the name is authorized and no public profile exists */
+            /** @description False when the profile cannot be linked in this context, even if independently public */
             publicProfile?: boolean;
-            id: string;
-            slug: string;
+            id?: string;
+            slug?: string;
             name: string;
             logo: components["schemas"]["ImageDto"] | null;
             /** @description 所属国家或地区 ISO 3166-1 代码，用于显示旗帜 */
-            countryCode: string;
+            countryCode?: string;
         };
         WorkSeasonDto: {
             id: string;
@@ -30519,6 +30535,17 @@ export interface components {
         WebsiteFieldDtoListResponse: {
             data: components["schemas"]["WebsiteFieldDto"][];
         };
+        WebsiteFileReferenceDto: {
+            locale: string;
+            slot: string;
+            label: string;
+            live: boolean;
+            draft: boolean;
+            historyVersions: number[];
+        };
+        WebsiteFileReferenceDtoListResponse: {
+            data: components["schemas"]["WebsiteFileReferenceDto"][];
+        };
         WebsiteRevisionDto: {
             id: string;
             version: number;
@@ -32164,11 +32191,14 @@ export interface components {
             price: components["schemas"]["PriceViewDto"] | null;
         };
         EventTeamRefDto: {
-            id: string;
-            slug: string;
+            /** @description False when the profile cannot be linked in this context, even if independently public */
+            publicProfile?: boolean;
+            id?: string;
+            slug?: string;
             name: string;
             logo: components["schemas"]["ImageDto"] | null;
-            countryCode: string;
+            /** @description 所属国家或地区 ISO 3166-1 代码，用于显示旗帜 */
+            countryCode?: string;
         };
         EventScheduleViewDto: {
             id: string;
@@ -34755,7 +34785,7 @@ export interface components {
             fileName: string;
             contentType: string;
             size: number;
-            /** @description Current assignment for private HOMEWORK_MEDIA preflight. Final submission always revalidates access. */
+            /** @description Required for HOMEWORK_MEDIA and forbidden for other purposes. Upload completion and submission recheck access to this assignment. */
             homeworkId?: string;
             /** @enum {string} */
             purpose: "CLOUD_BAND_MEDIA" | "MARKET_ASSET" | "ASSESSMENT_AUDIO" | "IM_MEDIA" | "OPPORTUNITY_ATTACHMENT" | "MATCHING_ATTACHMENT" | "ORG_PRODUCT_IMAGE" | "COMMUNITY_IMAGE" | "HOMEWORK_MEDIA" | "HOMEWORK_FEEDBACK" | "AVATAR" | "REGISTRATION_ATTACHMENT" | "VERIFICATION_EVIDENCE" | "YEARBOOK_COVER";
@@ -151775,6 +151805,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebsiteFieldDtoListResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AdminWebsiteController_references: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebsiteFileReferenceDtoListResponse"];
                 };
             };
             /** @description Standard error envelope */

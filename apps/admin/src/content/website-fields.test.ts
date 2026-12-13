@@ -66,6 +66,14 @@ describe('website content positions', () => {
       draft: { fileId: 'id', url: 'asset', alt: 'Rehearsal space' },
     };
     expect(matchesContent(photo, 'space', 'image')).toBe(true);
+    const shared = {
+      ...photo,
+      live: { fileId: '01JWWFQ9VFXY1CYZQ16ZERHBN1' },
+      draft: { fileId: '01JWWFQ9VFXY1CYZQ16ZERHBN2' },
+    };
+    expect(matchesContent(shared, shared.live.fileId, 'image')).toBe(true);
+    expect(matchesContent(shared, shared.draft.fileId, 'image')).toBe(true);
+    expect(matchesContent(shared, '01JWWFQ9VFXY1CYZQ16ZERHBN3', 'image')).toBe(false);
     const edit = { ...websiteDraft(photo), alt: 'New description' };
     expect(changedField(photo, edit)).toBe(true);
     expect(websitePayload(photo, edit)).toEqual({

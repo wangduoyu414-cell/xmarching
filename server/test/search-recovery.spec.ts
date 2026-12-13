@@ -1,5 +1,51 @@
 import { Search, searchHighlight } from '../src/domain/search/search';
 describe('Search initialization and safe highlighting', () => {
+  it('search keeps the independent team and event without stale participation fields or highlights', async () => {
+    const team = {
+      id: 'team',
+      slug: 'archive',
+      name: { en: 'Band' },
+      intro: { en: 'Independent profile' },
+      createdAt: new Date(),
+      logoFileId: null,
+    };
+    const event = {
+      id: 'event',
+      slug: 'concert',
+      name: { en: 'Concert' },
+      startAt: new Date(),
+      summary: { en: 'Programme' },
+      description: {},
+      coverFileId: null,
+    };
+    const client = {
+      team: { findMany: async () => [team] },
+      event: { findMany: async () => [event] },
+      featureFlag: { findUnique: async () => ({ enabled: true }) },
+      locale: { findMany: async () => [{ code: 'en', isDefault: true }] },
+      articleCategory: { findMany: async () => [] },
+    };
+    const hits = ['TEAM', 'EVENT'].map((type) => ({
+      type,
+      id: type + '_' + type.toLowerCase(),
+      entityId: type.toLowerCase(),
+      summary: 'Withdrawn pairing',
+      _formatted: { summary: 'Withdrawn pairing' },
+      scheduleItems: [{ teamId: team.id }],
+      results: [{ eventId: event.id }],
+    }));
+    const search: Search = Object.assign(Object.create(Search.prototype), {
+      db: { client },
+      presentation: { image: async () => null },
+      find: async () => ({ result: { hits } }),
+    });
+    const response = await search.query({ q: 'concert', page: 1, pageSize: 20 }, 'en');
+    expect(response.items).toMatchObject([
+      { slug: 'archive', summary: 'Independent profile' },
+      { slug: 'concert', summary: 'Programme' },
+    ]);
+    expect(JSON.stringify(response.items)).not.toMatch(/Withdrawn pairing|scheduleItems|results/);
+  });
   it('retries configuration after index creation succeeded but settings failed', async () => {
     let exists = false,
       configured = false,

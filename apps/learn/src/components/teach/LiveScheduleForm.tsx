@@ -5,7 +5,7 @@ import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { Check } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
@@ -28,7 +28,17 @@ import {
   useTeacherCourses,
 } from '@/lib/live';
 import { useMe } from '@/lib/session';
-import { useScopes, workScopes, type WorkScope } from '@/lib/teach';
+import {
+  requireTeachingAccount,
+  TeachingAccountChanged,
+  teachingScope,
+  teachingTargetFromQuery,
+  teachQuery,
+  useScopes,
+  workScopes,
+  type WorkScope,
+} from '@/lib/teach';
+import { TeachingChoices } from './TeachingChoices';
 import { scopeQuery } from './LivePanel';
 
 const scopeKey = (s: Pick<WorkScope, 'type' | 'id'>) => `${s.type}:${s.id}`;
@@ -46,26 +56,37 @@ const DURATION_LABEL: Record<(typeof LIVE_DURATIONS)[number], string> = {
 const FIELD = 'mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 text-base font-normal';
 
 /** /teach/live/new?team=ID 或 ?camp=ID：在工作台排一场直播（B17） */
-export function LiveScheduleNew({ teamId, campId }: { teamId?: string; campId?: string }) {
+export function LiveScheduleNew({ initial }: { initial?: string }) {
   const { me, loading } = useMe();
-  const scopes = useScopes(me);
+  return <NewSchedule key={`${me?.id}:${initial ?? ''}`} me={me} loading={loading} />;
+}
+
+function NewSchedule({ me, loading }: { me: Me | null; loading: boolean }) {
+  const scopes = useScopes(me, 'teaching');
   const roles = scopes.data ?? [];
   const usable = workScopes(roles).filter((s) => canScheduleLive(roles, s, me));
-  const wanted = teamId ? `TEAM:${teamId}` : campId ? `CAMP:${campId}` : '';
-  const initial = usable.find((s) => scopeKey(s) === wanted) ?? usable[0];
+  const query = useSearchParams();
+  const [picked, setPicked] = useState(() => teachingTargetFromQuery(query));
+  const scope = teachingScope(usable, picked);
+  if (scopes.isSuccess && scopes.isFetchedAfterMount && picked === null && usable[0])
+    setPicked(scopeKey(usable[0]));
+  const pick = (next: WorkScope) => {
+    setPicked(scopeKey(next));
+    window.history.replaceState(null, '', teachQuery(next, 'daily'));
+  };
 
   return (
     <main className="pb-10">
-      <AppBar title="安排直播" back={backHref(initial)} />
+      <AppBar title="安排直播" back={backHref(scope)} />
       {loading ? (
         <Skeleton rows={4} />
       ) : !me ? (
         <LoginCard body="老师登录后，可以给自己带的乐团或学习营排直播。" />
-      ) : scopes.isPending ? (
+      ) : scopes.isPending || !scopes.isFetchedAfterMount ? (
         <Skeleton rows={4} />
       ) : scopes.isError ? (
         <ErrorState error={scopes.error} retry={() => void scopes.refetch()} />
-      ) : !initial ? (
+      ) : !usable.length ? (
         <Empty
           art="lost"
           title="你现在不能排直播"
@@ -80,8 +101,10 @@ export function LiveScheduleNew({ teamId, campId }: { teamId?: string; campId?: 
             </Link>
           }
         />
+      ) : scope ? (
+        <ScheduleForm me={me} scopes={usable} scope={scope} onPick={pick} />
       ) : (
-        <ScheduleForm me={me} scopes={usable} initialScope={initial} />
+        <TeachingChoices scopes={usable} onPick={pick} />
       )}
     </main>
   );
@@ -140,10 +163,10 @@ export function LiveScheduleEdit({ id }: { id: string }) {
       ) : (
         <ScheduleForm
           // 版本变了（比如刚撞上别人的修改）就用最新内容重建表单
-          key={s!.version}
+          key={`${me.id}:${s!.id}:${s!.version}`}
           me={me}
           scopes={[scope]}
-          initialScope={scope}
+          scope={scope}
           session={s!}
           notice={
             conflict
@@ -161,6 +184,7 @@ export function LiveScheduleEdit({ id }: { id: string }) {
 }
 
 function saveError(error: unknown, editing: boolean): string {
+  if (error instanceof TeachingAccountChanged) return error.message;
   if (!(error instanceof ApiError)) return errorText(error);
   switch (error.code) {
     case 'FORBIDDEN':
@@ -181,22 +205,22 @@ function saveError(error: unknown, editing: boolean): string {
 function ScheduleForm({
   me,
   scopes,
-  initialScope,
+  scope,
+  onPick,
   session,
   notice,
   onConflict,
 }: {
   me: Me;
   scopes: WorkScope[];
-  initialScope: WorkScope;
+  scope: WorkScope;
+  onPick?: (s: WorkScope) => void;
   session?: LiveSession;
   notice?: string;
   onConflict?: () => void;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [picked, setPicked] = useState(scopeKey(initialScope));
-  const scope = scopes.find((s) => scopeKey(s) === picked) ?? initialScope;
   const [form, setForm] = useState<LiveForm>(() =>
     session ? liveFormFromSession(session) : liveFormDefaults(),
   );
@@ -212,11 +236,12 @@ function ScheduleForm({
     setForm((f) => ({ ...f, [key]: value }));
 
   const members = useQuery({
-    queryKey: ['team-members', 'manage', scope.id],
-    queryFn: () =>
+    queryKey: ['team-members', 'manage', scope.id, 'assistants', me.id, scope.type],
+    queryFn: ({ signal }) =>
       call(() =>
         api.GET('/api/v1/manage/teams/{id}/members', {
           params: { path: { id: scope.id }, query: { status: 'CONFIRMED', pageSize: 100 } },
+          signal,
         }),
       ),
     enabled: scope.type === 'TEAM',
@@ -237,8 +262,9 @@ function ScheduleForm({
   const showTime = Boolean(errors.time) && (tried || Boolean(form.start && form.end));
 
   const save = useMutation({
-    mutationFn: () =>
-      session
+    mutationFn: async () => {
+      await requireTeachingAccount(me.id);
+      return session
         ? call(() =>
             api.PATCH('/api/v1/live/{id}', {
               params: { path: { id: session.id }, header: { 'Idempotency-Key': idempotencyKey() } },
@@ -250,7 +276,8 @@ function ScheduleForm({
               params: { header: { 'Idempotency-Key': idempotencyKey() } },
               body: liveCreateBody(form, scope, me.id),
             }),
-          ),
+          );
+    },
     onSuccess: (saved) => {
       queryClient.setQueryData(['live-session', saved.id], saved);
       void queryClient.invalidateQueries({ queryKey: ['live-sessions'] });
@@ -265,7 +292,7 @@ function ScheduleForm({
     setTried(true);
     if (errors.title) titleRef.current?.focus();
     else if (errors.time) startRef.current?.focus();
-    else if (!errors.assistants) save.mutate();
+    else if (!errors.assistants && !save.isPending) save.mutate();
   };
 
   return (
@@ -299,9 +326,12 @@ function ScheduleForm({
           <label className="block text-sm font-semibold">
             面向
             <select
-              value={picked}
+              value={scopeKey(scope)}
+              disabled={save.isPending}
               onChange={(event) => {
-                setPicked(event.target.value);
+                const next = teachingScope(scopes, event.target.value);
+                if (!next || !onPick) return;
+                onPick(next);
                 set('assistantIds', []);
               }}
               className={FIELD}

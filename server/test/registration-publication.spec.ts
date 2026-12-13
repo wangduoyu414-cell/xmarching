@@ -8,9 +8,14 @@ import { Registrations } from '../src/domain/registrations/registrations';
 import { Results } from '../src/domain/results/results';
 import { Rankings } from '../src/domain/results/rankings';
 import { PublicReview } from '../src/domain/review/public-review';
+import { PublicEvents } from '../src/domain/events/events-public';
 import { ContentPresentation } from '../src/domain/content/presentation';
 import { eventShows, participationView } from '../src/domain/ecosystem/content-pack-sources';
-import { resultPublication, resultTeamVisible } from '../src/domain/registrations/publication';
+import {
+  resultPublication,
+  resultTeamVisible,
+  restrictedWorkTeams,
+} from '../src/domain/registrations/publication';
 import {
   requireResultPublication,
   resultPublicationPreview,
@@ -121,6 +126,8 @@ test('withdrawal wins over another grant and is scoped to the event', async () =
     ['event'],
   );
   expect(mode('event', 'name')).toBe('NONE');
+  expect(mode('EVENT', 'NaMe')).toBe('NONE');
+  expect(mode('EvEnT', 'CONFIRMED')).toBe('NAME');
   expect(mode('other-event', 'name')).toBeNull();
   expect(resultTeamVisible(mode('event', 'name'), 'PUBLISHED')).toBe(false);
   expect(resultTeamVisible(null, 'PUBLISHED')).toBe(true);
@@ -167,6 +174,43 @@ test('approval creates a minimal draft without adopting photo or introduction; e
     service()['ensureTeam'](transaction as never, { ...row, teamId: 'existing' } as never, 'admin'),
   ).resolves.toMatchObject({ status: 'PUBLISHED', logoFileId: 'prior' });
   expect(create).toHaveBeenCalledTimes(1);
+});
+
+test('a team can be corrected before an explicit decision but cannot lose a grant or withdrawal through reassignment', async () => {
+  const actor = { adminId: 'admin', ip: '', ua: '' };
+  const row = {
+    id: 'registration',
+    targetType: 'EVENT',
+    userId: 'user',
+    targetId: 'event',
+    teamId: 'original',
+    showId: null,
+    publication: { mode: 'NONE' } as { mode: string; decidedAt?: string },
+  };
+  const update = jest.fn(async ({ data }) => ({ ...row, ...data }));
+  const tx = {
+    $executeRaw: jest.fn(),
+    $queryRaw: jest.fn(),
+    registration: { findFirst: async () => row, findUniqueOrThrow: async () => row, update },
+    team: { findFirst: async () => ({ id: 'other' }) },
+  };
+  const instance = service({ client: { $transaction: (fn: (t: unknown) => unknown) => fn(tx) } });
+  for (const mode of ['NAME', 'NONE']) {
+    row.publication = { mode, decidedAt: '2026-12-12T00:00:00Z' };
+    for (const teamId of ['other', null])
+      await expect(instance.patch(row.id, { teamId }, actor, 'en')).rejects.toMatchObject({
+        code: 'INVALID_STATE_TRANSITION',
+      });
+  }
+  expect(update).not.toHaveBeenCalled();
+  await instance.patch(row.id, { teamId: 'ORIGINAL', adminRemark: 'Reviewed' }, actor, 'en');
+  expect(update.mock.calls[0][0].data).not.toHaveProperty('publication');
+  row.publication = { mode: 'NONE' };
+  await instance.patch(row.id, { teamId: 'other' }, actor, 'en');
+  expect(update.mock.calls[1][0].data).toMatchObject({
+    teamId: 'other',
+    publication: { mode: 'NONE' },
+  });
 });
 
 test('a stale publication decision fails before changing authorization', async () => {
@@ -233,7 +277,14 @@ test.each(['DRAFT', 'PUBLISHED'])(
       ...tx,
       team: {
         findMany: async () => [
-          { id: 'name', status, logoFileId: 'private-photo' },
+          {
+            id: 'name',
+            status,
+            slug: 'private-slug',
+            country: 'CN',
+            name: { en: 'Name only' },
+            logoFileId: 'private-photo',
+          },
           { id: 'hidden', status: 'PUBLISHED' },
           { id: 'external', status: 'PUBLISHED' },
         ],
@@ -275,8 +326,9 @@ test.each(['DRAFT', 'PUBLISHED'])(
     const review = new PublicReview(db, new ContentPresentation(db, unused), unused, unused);
     const service = new Results(db, unused, unused, unused, unused, review);
     const result = await service.publicView('event', 'en');
-    expect(result.divisions[0].entries.map((r) => r.team.id)).toEqual(['name', 'external']);
-    expect(result.divisions[0].entries[0].team).toMatchObject({ logo: null, publicProfile: false });
+    const nameOnly = { name: 'Name only', logo: null, publicProfile: false };
+    expect(result.divisions[0].entries).toHaveLength(2);
+    expect(result.divisions[0].entries[0].team).toEqual(nameOnly);
     expect(result.divisions[0].entries[1].team.publicProfile).toBe(true);
     expect(result.divisions[0].entries[0]).not.toHaveProperty('show');
     expect(result.divisions[0].entries[1].show).toEqual({
@@ -316,10 +368,93 @@ test.each(['DRAFT', 'PUBLISHED'])(
     const board = await rankings.view({ type: 'OFFICIAL', page: 1, pageSize: 20 }, 'en');
     expect(board.entries).toMatchObject([
       { team: { id: 'external', publicProfile: true } },
-      { team: { id: 'name', publicProfile: false, logo: null } },
+      { team: nameOnly },
     ]);
+    expect(board.entries[1]).toHaveProperty('team', nameOnly);
   },
 );
+
+test('the same public team has independent schedule and work permissions at each event', async () => {
+  const team = {
+    id: 'team',
+    name: { en: 'Band' },
+    slug: 'band',
+    country: 'CN',
+    logoFileId: 'badge',
+    status: 'PUBLISHED',
+  };
+  const empty = { findMany: async () => [] };
+  const client = {
+    event: {
+      findFirst: async ({ where }: { where: { slug: string } }) => ({
+        id: where.slug,
+        startAt: new Date(),
+        endAt: new Date(),
+        timezone: 'UTC',
+        divisions: [],
+        venue: {},
+        seo: {},
+        priceBase: null,
+      }),
+    },
+    eventScheduleItem: {
+      findMany: async () => [{ id: 'slot', teamId: team.id, title: { en: 'Final' } }],
+    },
+    registration: {
+      findMany: async () => [
+        { targetId: 'restricted', teamId: team.id, publication: { mode: 'NAME' } },
+        { targetId: 'withdrawn', teamId: team.id, publication: { mode: 'NONE' } },
+      ],
+    },
+    team: { findMany: async () => [team], findFirst: async () => team },
+    work: {
+      findMany: async ({ where }: { where: { eventId: string } }) => [
+        { id: 'work', eventId: where.eventId, teamId: team.id, video: {} },
+      ],
+    },
+    season: { findFirst: async () => ({}), findUniqueOrThrow: async () => ({}) },
+    locale: { findMany: async () => [{ code: 'en', isDefault: true }] },
+    country: { findUniqueOrThrow: async () => ({}) },
+    eventMedia: empty,
+    file: empty,
+    articleCategory: empty,
+    article: empty,
+  };
+  const db = { client } as never;
+  const image = jest.fn(async (id: string) => (id ? { id } : null));
+  const presentation = { image } as never;
+  const unused = {} as never;
+  const service = new PublicEvents(
+    db,
+    { occupied: async () => new Map() } as never,
+    presentation,
+    unused,
+    { get: async () => ({}) } as never,
+    { list: async () => [] } as never,
+    unused,
+    unused,
+    new PublicReview(db, presentation, unused, unused),
+  );
+  const restricted = await service.detail('restricted', 'en');
+  expect(restricted.scheduleItems[0].team).toEqual({
+    name: 'Band',
+    publicProfile: false,
+    logo: null,
+  });
+  expect(restricted.works).toEqual([]);
+  const withdrawn = await service.detail('withdrawn', 'en');
+  expect(withdrawn.scheduleItems[0]).toMatchObject({ title: 'Final', team: null });
+  expect(withdrawn.works).toEqual([]);
+  expect(image.mock.calls.flat()).not.toContain('badge');
+  const independent = await service.detail('public', 'en');
+  expect(independent.scheduleItems[0].team).toMatchObject({
+    slug: 'band',
+    publicProfile: true,
+    logo: { id: 'badge' },
+    countryCode: 'CN',
+  });
+  expect(independent.works).toHaveLength(1);
+});
 
 test('a published team profile cannot link back to name-only or withdrawn results', async () => {
   const events = ['name', 'withdrawn', 'public'].map((id) => ({
@@ -329,7 +464,10 @@ test('a published team profile cannot link back to name-only or withdrawn result
   }));
   const empty = { findMany: async () => [] };
   const client = {
-    team: { findUnique: async () => ({ id: 'team', status: 'PUBLISHED' }) },
+    team: {
+      findUnique: async () => ({ id: 'team', status: 'PUBLISHED' }),
+      findFirst: async () => ({ id: 'team', status: 'PUBLISHED' }),
+    },
     registration: {
       findMany: async () => [
         { targetId: 'name', teamId: 'team', publication: { mode: 'NAME' } },
@@ -337,11 +475,15 @@ test('a published team profile cannot link back to name-only or withdrawn result
       ],
     },
     country: { findUnique: async () => null },
-    event: { findMany: async () => events },
+    event: { findMany: async () => events, findFirst: async () => ({ id: 'public' }) },
     eventResult: {
       findMany: async () => events.map((e) => ({ teamId: 'team', eventId: e.id, totalScore: 92 })),
     },
-    work: empty,
+    work: {
+      findMany: async () =>
+        events.map((e) => ({ id: 'work-' + e.id, teamId: 'team', eventId: e.id, video: {} })),
+    },
+    season: { findUniqueOrThrow: async () => ({ id: 'season' }) },
     voteItem: empty,
     voteCampaign: empty,
     locale: empty,
@@ -354,7 +496,11 @@ test('a published team profile cannot link back to name-only or withdrawn result
     {} as never,
     {} as never,
   );
-  expect((await review.team('team', 'en')).results.map((r) => r.event.id)).toEqual(['public']);
+  const profile = await review.team('team', 'en');
+  expect(profile.results.map((r) => r.event.id)).toEqual(['public']);
+  expect(profile.works.map((w) => w.event?.id ?? null)).toEqual([null, null, 'public']);
+  expect(profile.works.every((w) => w.team?.publicProfile)).toBe(true);
+  expect(await restrictedWorkTeams(tx as never, 'event')).toEqual(['name', 'hidden', 'confirmed']);
 });
 
 test('participation cards cannot borrow another show’s result for the same event and team', async () => {

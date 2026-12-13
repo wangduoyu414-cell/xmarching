@@ -5,6 +5,7 @@ import {
   websiteLocales,
 } from '../src/domain/site/website-catalog';
 import { WebsiteContent } from '../src/domain/site/website';
+import { Files } from '../src/domain/files/files';
 import type { Principal } from '../src/domain/auth/sessions';
 
 const catalog = websiteCatalog('zh-CN');
@@ -182,4 +183,89 @@ test('daily roles cannot enumerate restricted history or use a privileged action
   expect(await service.list('en', principal('setting:write'), 'event.fee')).toMatchObject([
     { slot: 'event.fee' },
   ]);
+});
+
+describe('website commands recheck access under the configuration lock', () => {
+  const editor: Principal = {
+    typ: 'admin',
+    id: 'editor',
+    permissions: ['setting:content', 'file:content'],
+    sessionId: 's',
+  };
+  const publisher: Principal = { ...editor, id: 'publisher', permissions: ['website:publish'] };
+  const actor = { adminId: editor.id, ip: '', ua: 'unit' };
+  const fileId = '01JWWFQ9VFXY1CYZQ16ZERHBN1';
+  const slot = 'image.home.baseHall';
+  function setup(enabled: boolean, draft: { fileId: string } | null) {
+    const tx = {
+      $executeRaw: jest.fn(),
+      $queryRaw: jest.fn(),
+      locale: { findUnique: jest.fn().mockResolvedValue({ code: 'en', enabled }) },
+      websiteEntry: {
+        upsert: jest.fn().mockResolvedValue({ version: 2, live: null, draft }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      websiteRevision: {
+        findFirst: jest.fn().mockResolvedValue({ snapshot: { fileId } }),
+        create: jest.fn(),
+      },
+      file: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: fileId,
+          ownerType: 'ADMIN',
+          ownerId: 'another-editor',
+          bucket: 'PUBLIC',
+          mime: 'image/png',
+          purpose: 'CONTENT_IMAGE',
+        }),
+      },
+    };
+    const jobs = { revalidate: jest.fn() };
+    const service = Object.assign(Object.create(WebsiteContent.prototype), {
+      db: { client: { ...tx, $transaction: (fn: (db: typeof tx) => unknown) => fn(tx) } },
+      files: Object.create(Files.prototype),
+      jobs,
+      audit: { write: jest.fn() },
+    }) as WebsiteContent;
+    return { service, tx, jobs };
+  }
+
+  it('refuses an old publisher window after language deactivation', async () => {
+    const { service, tx, jobs } = setup(false, { fileId });
+    await expect(
+      service.write('en', slot, { action: 'publish', version: 2 }, publisher, actor),
+    ).rejects.toMatchObject({ code: 'LOCALE_NOT_SUPPORTED' });
+    expect(tx.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.locale.findUnique.mock.invocationCallOrder[0],
+    );
+    expect(tx.websiteRevision.create).not.toHaveBeenCalled();
+    expect(jobs.revalidate).not.toHaveBeenCalled();
+  });
+
+  it('does not grant access to a different editor’s image solely because it was published once', async () => {
+    const { service, tx } = setup(true, null);
+    await expect(
+      service.write(
+        'en',
+        slot,
+        { action: 'restore', version: 2, revisionId: 'rev' },
+        editor,
+        actor,
+      ),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(tx.websiteEntry.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('locks and checks the saved image before recording publication by the reviewer', async () => {
+    const { service, tx, jobs } = setup(true, { fileId });
+    await service.write('en', slot, { action: 'publish', version: 2 }, publisher, actor);
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.file.findFirst.mock.invocationCallOrder[0],
+    );
+    expect(tx.file.findFirst.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.websiteRevision.create.mock.invocationCallOrder[0],
+    );
+    expect(jobs.revalidate).toHaveBeenCalledWith(['website:en'], { immediate: true });
+  });
 });

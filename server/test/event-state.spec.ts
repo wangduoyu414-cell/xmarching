@@ -4,6 +4,7 @@ import {
   validateEventTiming,
   EventTiming,
 } from '../src/domain/events/event-state';
+import { RegistrationQuotes } from '../src/domain/registrations/quotes';
 const date = (s: string) => new Date(s);
 const timing: EventTiming = {
   startAt: date('2026-04-01T00:30:00Z'),
@@ -21,7 +22,7 @@ describe('A1-23 event timing and local quarters', () => {
     expect(localEventDate(timing.startAt, 'Asia/Shanghai')).toEqual({ year: 2026, quarter: 2 });
     expect(localEventDate(date('2028-02-29T23:59:59Z'), 'UTC')).toEqual({ year: 2028, quarter: 1 });
   });
-  test('opening/closing and phase boundaries are half open; override takes precedence', () => {
+  test('opening/closing and phase boundaries are half open', () => {
     expect(eventState(timing, 0, date('2026-02-28T23:59:59Z')).registrationStatus).toBe(
       'COMING_SOON',
     );
@@ -33,10 +34,45 @@ describe('A1-23 event timing and local quarters', () => {
       phase: 'ENDED',
       registrationStatus: 'CLOSED',
     });
-    expect(
-      eventState({ ...timing, registrationStatusOverride: 'OPEN' }, 2, timing.endAt)
-        .registrationStatus,
-    ).toBe('OPEN');
+  });
+  test.each([
+    [-1000, 'ONGOING', 'OPEN'],
+    [0, 'ENDED', 'CLOSED'],
+    [1000, 'ENDED', 'CLOSED'],
+  ] as const)('manual extension at end + %i ms', (offset, phase, registrationStatus) => {
+    const extended = { ...timing, registrationStatusOverride: 'OPEN' as const };
+    const now = new Date(timing.endAt.getTime() + offset);
+    expect(eventState(extended, 0, now)).toMatchObject({ phase, registrationStatus });
+  });
+  test('a quote started during an extension cannot finish after the event ends', async () => {
+    const event = {
+      ...timing,
+      id: 'event',
+      status: 'PUBLISHED',
+      registrationStatusOverride: 'OPEN',
+    };
+    const client = {
+      event: { findUnique: async () => event },
+      registration: { count: async () => 0 },
+    };
+    const quotes = new RegistrationQuotes(
+      { client } as never,
+      {} as never,
+      { get: async () => ({ eventOnlineRegistration: true }) } as never,
+    );
+    jest.useFakeTimers({ now: event.endAt.getTime() - 1000 });
+    try {
+      const calculate = jest.spyOn(quotes, 'calculate').mockImplementation(async () => {
+        jest.setSystemTime(event.endAt);
+        return { quote: {} as never, membershipId: null, memberNo: null };
+      });
+      await expect(
+        quotes.quote({ eventId: event.id, memberCount: 1, displayCurrency: 'CNY' }, 'user'),
+      ).rejects.toMatchObject({ code: 'REGISTRATION_CLOSED', details: { reason: 'CLOSED' } });
+      expect(calculate).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
   test('contact-only quota is irrelevant; unset opening is NOT_OPEN; capacity cannot go negative', () => {
     expect(

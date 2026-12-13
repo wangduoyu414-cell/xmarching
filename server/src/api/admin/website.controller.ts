@@ -7,6 +7,7 @@ import type { HttpRequest } from '../../common/http';
 import { WebsiteContent } from '../../domain/site/website';
 import {
   WebsiteFieldDto,
+  WebsiteFileReferenceDto,
   WebsiteRevisionDto,
   WebsiteWriteDto,
 } from '../../domain/site/website.dto';
@@ -21,6 +22,12 @@ export class AdminWebsiteController {
   @ApiDataResponse(WebsiteFieldDto, { array: true })
   list(@Param('locale') locale: string, @Req() req: HttpRequest) {
     return this.website.list(locale, req.principal!);
+  }
+  @Get('files/:fileId/references')
+  @RequireAnyPermissions('setting:write', 'setting:content', 'website:publish')
+  @ApiDataResponse(WebsiteFileReferenceDto, { array: true })
+  references(@Param('fileId') fileId: string, @Req() req: HttpRequest) {
+    return this.website.references(fileId, req.principal!);
   }
   @Get(':locale/:slot/history')
   @RequireAnyPermissions('setting:write', 'setting:content', 'website:publish')

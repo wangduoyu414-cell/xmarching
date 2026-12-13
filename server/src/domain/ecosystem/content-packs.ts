@@ -438,28 +438,24 @@ export class ContentPacks implements OnApplicationBootstrap, OnModuleInit {
         const sources = await contentPackSources(tx, eventId, lang, this.graph, this.presentation),
           news = resolveText(row.newsDrafts, lang, await tx.locale.findMany());
         const selected = row.items as unknown as ContentPackItemDto[];
-        // A saved narrative may quote the withdrawn result even after its card is filtered out.
-        const withdrawnResult = selected.some(
-          (item) =>
-            ['RESULT', 'PARTICIPATION_CARD'].includes(item.type) &&
-            !sources.some(
-              (source) => source.type === item.type && source.targetId === item.targetId,
-            ),
-        );
+        // The stored narrative can still identify a team through a removed work or credit.
+        let withdrawn = false;
+        const items = [];
+        for (const item of selected) {
+          const current = sources.find((s) => s.type === item.type && s.targetId === item.targetId);
+          if (current) items.push({ ...current, sort: items.length });
+          else if (['RESULT', 'PARTICIPATION_CARD', 'WORK', 'CREDIT'].includes(item.type))
+            withdrawn = true;
+        }
         return {
           eventId,
-          news: withdrawnResult ? '' : news.value,
+          news: withdrawn ? '' : news.value,
           locale: news.locale ?? lang,
           isFallback: !!news.locale && news.locale !== lang,
           aiGenerated: row.aiGenerated,
           provider: row.provider,
           publishedAt: row.publishedAt!.toISOString(),
-          items: selected.flatMap((item, sort) => {
-            const current = sources.find(
-              (s) => s.type === item.type && s.targetId === item.targetId,
-            );
-            return current ? [{ ...current, sort }] : [];
-          }),
+          items,
         };
       },
       { timeout: 30000 },

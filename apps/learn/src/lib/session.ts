@@ -225,7 +225,7 @@ export function loginReturnPath(path: string, query: Pick<URLSearchParams, 'get'
     if (tab === 'chat' || tab === 'notices') kept.set('tab', tab);
     if (chat && /^(?:[cp]:)?[A-Za-z0-9_-]{1,64}$/.test(chat)) kept.set('chat', chat);
   }
-  if (path === '/teach') {
+  if (path === '/teach' || path === '/teach/homework/new' || path === '/teach/live/new') {
     const team = query.getAll('team');
     const camp = query.getAll('camp');
     if (team.length || camp.length) {
@@ -235,10 +235,12 @@ export function loginReturnPath(path: string, query: Pick<URLSearchParams, 'get'
       if ((team.length && camp.length) || !value || !id.test(value)) kept.set('team', '');
       else kept.set(key, value);
     }
-    const tab = one('tab');
-    if (TEACH_TAB_KEYS.some((key) => key === tab)) kept.set('tab', tab!);
-    const live = one('live');
-    if (live && id.test(live) && tab === 'live') kept.set('live', live);
+    if (path === '/teach') {
+      const tab = one('tab');
+      if (TEACH_TAB_KEYS.some((key) => key === tab)) kept.set('tab', tab!);
+      const live = one('live');
+      if (live && id.test(live) && tab === 'live') kept.set('live', live);
+    }
   } else if (path === '/community/ask') {
     const space = one('space');
     if (space && /^[a-zA-Z0-9_-]{1,64}$/.test(space)) kept.set('space', space);

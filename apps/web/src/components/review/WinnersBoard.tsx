@@ -58,8 +58,11 @@ export function WinnersBoard({
                 </h4>
               )}
               <ol className={dark ? 'divide-y divide-white/20' : 'divide-y divide-line'}>
-                {division.entries.map((entry) => (
-                  <li key={entry.team.id} className={dark ? 'py-3 text-white' : 'py-3 text-navy'}>
+                {division.entries.map((entry, index) => (
+                  <li
+                    key={entry.team.id ?? index}
+                    className={dark ? 'py-3 text-white' : 'py-3 text-navy'}
+                  >
                     <ResultSummary result={entry} />
                     <ResultTeamLink
                       team={entry.team}

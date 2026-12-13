@@ -7,6 +7,9 @@ x-runtime: &runtime
 x-api: &api
   image: xmarching-beijing-api:${RELEASE_ID:?missing source release}
   env_file: [/srv/xmarching/shared/acceptance.env]
+  # Enforce the same explicit scope during upgrade preflight and at API startup.
+  environment:
+    ACCEPTANCE_SITE: "true"
 services:
   mysql:
     <<: *runtime

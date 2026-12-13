@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkTaskCards } from './check-task-cards.mjs';
 import { checkOriginals } from './check-originals.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -23,6 +24,7 @@ for (const dir of ['docs', 'contracts', 'deploy']) {
 }
 for (const file of [
   'README.md',
+  'apps/learn/README.md',
   'server/README.md',
   'server/prisma/seed/assets/README.md',
   'server/assets/mock-video/README.md',
@@ -119,6 +121,7 @@ for (const block of plan.split(/^### (?=[POIS]\d\d)/m).slice(1)) {
   );
 }
 for (const id of byId.keys()) check(assigned.has(id), '缺少工作包 ' + id);
+const tasks = checkTaskCards(md, byId, check);
 const seen = new Set();
 function visit(key, trail = []) {
   check(graph.has(key), '缺少工作包 ' + key);
@@ -221,6 +224,10 @@ if (errors.size) {
       '），' +
       graph.size +
       ' 个工作包，' +
+      tasks.cards +
+      ' 张任务卡，' +
+      tasks.gates +
+      ' 组外验，' +
       routes.size +
       ' 个页面和菜单入口，' +
       keys.length +

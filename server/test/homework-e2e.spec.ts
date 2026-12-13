@@ -251,9 +251,9 @@ describe('homework, private recordings and anchored reviews', () => {
 
   async function recording(
     actor: string,
+    homeworkId: string | null,
     mime = 'video/mp4',
-    purpose = 'HOMEWORK_MEDIA',
-    homeworkId?: string,
+    complete = true,
   ) {
     const data =
       mime === 'video/quicktime'
@@ -265,8 +265,8 @@ describe('homework, private recordings and anchored reviews', () => {
             : Buffer.from('ID3fixture');
     const p = (
       await http(actor, 'post', 'uploads/policy', {
-        purpose,
-        homeworkId,
+        purpose: homeworkId ? 'HOMEWORK_MEDIA' : 'HOMEWORK_FEEDBACK',
+        homeworkId: homeworkId ?? undefined,
         fileName:
           mime === 'video/quicktime'
             ? 'fixture.mov'
@@ -286,7 +286,7 @@ describe('homework, private recordings and anchored reviews', () => {
     for (const [key, value] of Object.entries(p.fields)) form.append(key, String(value));
     form.append('file', new Blob([new Uint8Array(data)], { type: mime }), 'fixture');
     expect((await fetch(p.uploadUrl, { method: 'POST', body: form })).ok).toBe(true);
-    await http(actor, 'post', 'uploads/' + p.fileId + '/complete').expect(200);
+    if (complete) await http(actor, 'post', 'uploads/' + p.fileId + '/complete').expect(200);
     return p.fileId as string;
   }
   test('enforces flags/teacher scope and exposes due dates, team names and section-specific assignments', async () => {
@@ -326,7 +326,7 @@ describe('homework, private recordings and anchored reviews', () => {
     );
   });
   test('accepts owned private media once, transcodes with MOCK and denies peer/cross-team reads', async () => {
-    const fileId = await recording(users[0]);
+    const fileId = await recording(users[0], homework);
     await http(users[1], 'post', 'homework/' + homework + '/submissions', { fileId }).expect(422);
     const input = { fileId, note: '请点评第三拍' };
     const first = (
@@ -406,7 +406,7 @@ describe('homework, private recordings and anchored reviews', () => {
       body: 'bad anchor',
       anchor: { startMs: 1000, endMs: 0 },
     }).expect(400);
-    const audioFileId = await recording(users[2], 'audio/mpeg', 'HOMEWORK_FEEDBACK');
+    const audioFileId = await recording(users[2], null, 'audio/mpeg');
     const anchor = {
       startMs: 500,
       endMs: 1000,
@@ -467,7 +467,14 @@ describe('homework, private recordings and anchored reviews', () => {
     await db.client.policySetting.deleteMany({ where: { key: 'homework.video', scopeId: team } });
   });
   test('accepts mobile recordings and allows one teacher-returned resubmission with history', async () => {
-    for (const mime of ['audio/x-m4a', 'audio/aac']) await recording(users[1], mime);
+    const audio = (
+      await http(users[2], 'post', 'homework', {
+        ...exercise(),
+        scopeType: 'TEAM',
+        sectionCode: undefined,
+      }).expect(200)
+    ).body.data;
+    for (const mime of ['audio/x-m4a', 'audio/aac']) await recording(users[1], audio.id, mime);
     const h = (
       await http(users[2], 'post', 'homework', {
         scopeType: 'TEAM',
@@ -478,7 +485,7 @@ describe('homework, private recordings and anchored reviews', () => {
         dueAt: new Date(Date.now() + 3600000).toISOString(),
       }).expect(200)
     ).body.data.id;
-    const firstFile = await recording(users[1], 'video/quicktime');
+    const firstFile = await recording(users[1], h, 'video/quicktime');
     const first = (
       await http(users[1], 'post', 'homework/' + h + '/submissions', { fileId: firstFile }).expect(
         200,
@@ -510,7 +517,7 @@ describe('homework, private recordings and anchored reviews', () => {
       }).expect(409);
       expect(res.body.error.details).toMatchObject({ reason: 'SAME_AS_RETURNED' });
     }
-    const newFile = await recording(users[1], 'video/quicktime');
+    const newFile = await recording(users[1], h, 'video/quicktime');
     const second = (
       await http(users[1], 'post', 'homework/' + h + '/submissions', { fileId: newFile }).expect(
         200,
@@ -636,7 +643,7 @@ describe('homework, private recordings and anchored reviews', () => {
     expect(student).not.toHaveProperty('missingStudents');
     const first = (
       await http(users[0], 'post', assignment + '/submissions', {
-        fileId: await recording(users[0], 'audio/aac'),
+        fileId: await recording(users[0], h.id, 'audio/aac'),
       }).expect(200)
     ).body.data;
     const path = submissionPath(first.id);
@@ -677,7 +684,7 @@ describe('homework, private recordings and anchored reviews', () => {
     expect(notice.body).not.toContain(primary.body);
     const current = (
       await http(users[0], 'post', assignment + '/submissions', {
-        fileId: await recording(users[0], 'audio/aac'),
+        fileId: await recording(users[0], h.id, 'audio/aac'),
       }).expect(200)
     ).body.data;
     expect(current).toMatchObject({ attempt: 2, previousSubmissionId: first.id });
@@ -836,6 +843,9 @@ describe('homework, private recordings and anchored reviews', () => {
       [],
     );
     await http(users[0], 'post', assignment + '/submissions', { fileId: ulid() }).expect(409);
+    await http(users[0], 'post', assignment.toLowerCase() + '/submissions', {
+      fileId: ulid(),
+    }).expect(409);
   });
   const protectedExercise = async () =>
     (
@@ -876,16 +886,7 @@ describe('homework, private recordings and anchored reviews', () => {
   const teacherDetail = async (id: string) =>
     (await http(users[2], 'get', 'homework/' + id).expect(200)).body.data;
 
-  test('a student without a guardian can choose a non-recorded demonstration even if the media policy is off', async () => {
-    await http(users[2], 'post', 'homework', {
-      ...exercise(),
-      kind: 'CHECKIN',
-      requiresRecordingConsent: true,
-    }).expect(400);
-    const h = await protectedExercise();
-    const path = 'homework/' + h.id;
-    const action = path + '/request-offline';
-    const input = { version: h.version };
+  async function withRecordingDisabled(run: () => Promise<void>) {
     await db.client.policySetting.create({
       data: {
         id: ulid(),
@@ -904,6 +905,82 @@ describe('homework, private recordings and anchored reviews', () => {
       },
     });
     try {
+      await run();
+    } finally {
+      await db.client.policySetting.deleteMany({ where: { key: 'homework.video', scopeId: team } });
+    }
+  }
+
+  test('disabled recordings still allow in-scope check-ins, teacher queues, feedback and grades', async () => {
+    const audio = (await http(users[2], 'post', 'homework', exercise()).expect(200)).body.data;
+    const fileId = await recording(users[0], audio.id, 'audio/aac');
+    const media = (
+      await http(users[0], 'post', 'homework/' + audio.id + '/submissions', {
+        fileId,
+      }).expect(200)
+    ).body.data;
+    await withRecordingDisabled(async () => {
+      const h = (
+        await http(users[2], 'post', 'homework', {
+          ...exercise(),
+          kind: 'CHECKIN',
+        }).expect(200)
+      ).body.data;
+      expect((await teacherDetail(h.id)).missingStudents).toEqual([
+        { userId: users[0], userName: 'Check-in learner 0' },
+      ]);
+      const check = (
+        await http(users[0], 'post', 'check-ins', {
+          teamId: team,
+          sectionCode: section,
+          method: 'MANUAL',
+          completion: 100,
+        }).expect(200)
+      ).body.data;
+      const path = 'homework/' + h.id + '/submissions';
+      const input = { checkInId: check.id };
+      await http(users[1], 'post', path, input).expect(403);
+      await http(users[0], 'post', 'uploads/policy', policyFor(h.id)).expect(400);
+      await http(users[0], 'post', path, { ...input, fileId }).expect(400);
+      const first = (await http(users[0], 'post', path, input).expect(200)).body.data;
+      expect(first).toMatchObject({ attempt: 1, mediaStatus: 'NONE', ...input });
+      expect((await http(users[0], 'post', path, input).expect(200)).body.data.id).toBe(first.id);
+      await http(users[0], 'post', path, { ...input, note: '重复' }).expect(409);
+      expect((await teacherDetail(h.id)).missingStudents).toEqual([]);
+      const queue =
+        'manage/homework-submissions?teamId=' + team + '&sectionCode=' + section + '&pageSize=1';
+      expect((await http(users[2], 'get', queue).expect(200)).body.data).toMatchObject({
+        total: 1,
+        items: [{ id: first.id }],
+      });
+      await http(users[2], 'get', submissionPath(media.id)).expect(404);
+      await http(users[3], 'get', submissionPath(first.id)).expect(404);
+      await http(users[2], 'get', submissionPath(first.id)).expect(200);
+      await http(users[2], 'post', submissionPath(first.id) + '/comments', {
+        body: '已核对',
+      }).expect(200);
+      await http(users[2], 'post', submissionPath(first.id) + '/grade', {
+        version: first.version,
+        grade: 90,
+        feedback: '完成',
+      }).expect(200);
+      expect(
+        (await http(users[0], 'get', submissionPath(first.id)).expect(200)).body.data,
+      ).toMatchObject({ status: 'GRADED', grade: 90 });
+    });
+  });
+
+  test('a student without a guardian can choose a non-recorded demonstration even if the media policy is off', async () => {
+    await http(users[2], 'post', 'homework', {
+      ...exercise(),
+      kind: 'CHECKIN',
+      requiresRecordingConsent: true,
+    }).expect(400);
+    const h = await protectedExercise();
+    const path = 'homework/' + h.id;
+    const action = path + '/request-offline';
+    const input = { version: h.version };
+    await withRecordingDisabled(async () => {
       await http(users[1], 'post', action, input).expect(404);
       await http(users[0], 'post', action, { version: 99 }).expect(409);
       await http(users[0], 'post', 'uploads/policy', policyFor(h.id)).expect(403);
@@ -923,9 +1000,9 @@ describe('homework, private recordings and anchored reviews', () => {
         userId: users[0],
       }).expect(200);
       expect((await studentDetail(h.id)).recordingConsent).toBe('OFFLINE_DONE');
-    } finally {
-      await db.client.policySetting.deleteMany({ where: { key: 'homework.video', scopeId: team } });
-    }
+      expect(await db.client.homeworkSubmission.count({ where: { homeworkId: h.id } })).toBe(0);
+      expect(await db.client.homeworkExpiredAttempt.count({ where: { homeworkId: h.id } })).toBe(0);
+    });
     await http(users[0], 'post', path + '/submissions', { fileId: ulid() }).expect(403);
   });
 
@@ -1004,6 +1081,40 @@ describe('homework, private recordings and anchored reviews', () => {
     ).toBe(1);
   });
 
+  test('media cannot cross assignments, change purpose, or reuse an unbound legacy upload', async () => {
+    const create = async () =>
+      (await http(users[2], 'post', 'homework', exercise()).expect(200)).body.data.id;
+    const h = await create();
+    const other = await create();
+    const submit = (id: string, fileId: string) =>
+      http(users[0], 'post', 'homework/' + id + '/submissions', { fileId });
+    await http(users[0], 'post', 'uploads/policy', {
+      ...policyFor(h),
+      contentType: 'video/mp4',
+    }).expect(400);
+    const fileId = await recording(users[0], h, 'audio/aac');
+    await submit(other, fileId).expect(422);
+    const feedback = await recording(users[0], null, 'audio/mpeg');
+    await submit(h, feedback).expect(422);
+    const pendingId = await recording(users[0], h, 'audio/aac', false);
+    await db.client.file.updateMany({
+      where: { id: { in: [fileId, pendingId] } },
+      data: { homeworkId: null },
+    });
+    await http(users[0], 'post', 'uploads/' + pendingId + '/complete').expect(422);
+    await submit(h, fileId).expect(422);
+    for (const id of [fileId, pendingId]) {
+      await http(users[0], 'get', 'files/' + id + '/url').expect(404);
+      expect(await db.client.file.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        bucket: 'PRIVATE',
+        status: id === fileId ? 'READY' : 'PENDING',
+      });
+    }
+    expect(
+      await db.client.homeworkSubmission.count({ where: { homeworkId: { in: [h, other] } } }),
+    ).toBe(0);
+  });
+
   test('recording permission is specific to the live task version, household, membership and request lifetime', async () => {
     const family = await activeParent();
     const h = await protectedExercise();
@@ -1047,11 +1158,17 @@ describe('homework, private recordings and anchored reviews', () => {
     } finally {
       await db.client.featureFlag.update({ where: { key: 'schools' }, data: { enabled: true } });
     }
-    const fileId = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+    const fileId = await recording(users[0], h.id, 'audio/aac');
+    const pendingId = await recording(users[0], h.id, 'audio/aac', false);
     await http(users[3], 'delete', 'me/guardian-bindings/' + family.id, {
       reason: '解除关系',
     }).expect(200);
+    await http(users[0], 'post', 'uploads/' + pendingId + '/complete').expect(403);
+    const staged = await db.client.file.findUniqueOrThrow({ where: { id: pendingId } });
+    expect(staged).toMatchObject({ bucket: 'PRIVATE', status: 'PENDING', homeworkId: h.id });
+    expect(await app.get(Providers).storage.headObject('PRIVATE', staged.objectKey)).toBeNull();
     await http(users[0], 'post', path + '/submissions', { fileId }).expect(403);
+    expect(await db.client.homeworkSubmission.count({ where: { homeworkId: h.id } })).toBe(0);
     await activeParent();
     await http(users[0], 'post', path + '/submissions', { fileId }).expect(403);
     await decision((await recordingRequest(v2)).id, true).expect(200);
@@ -1062,7 +1179,7 @@ describe('homework, private recordings and anchored reviews', () => {
       version: first.version,
       reason: '再练一次',
     }).expect(200);
-    const retry = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+    const retry = await recording(users[0], h.id, 'audio/aac');
     expect(
       (await http(users[0], 'post', path + '/submissions', { fileId: retry }).expect(200)).body.data
         .attempt,
@@ -1076,7 +1193,7 @@ describe('homework, private recordings and anchored reviews', () => {
     const h = await protectedExercise();
     const consent = await recordingRequest(h);
     await decision(consent.id, true).expect(200);
-    const fileId = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+    const fileId = await recording(users[0], h.id, 'audio/aac');
     const first = (
       await http(users[0], 'post', 'homework/' + h.id + '/submissions', { fileId }).expect(200)
     ).body.data;
@@ -1150,7 +1267,7 @@ describe('homework, private recordings and anchored reviews', () => {
     const family = await activeParent();
     const h = await protectedExercise();
     await decision((await recordingRequest(h)).id, true).expect(200);
-    const fileId = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+    const fileId = await recording(users[0], h.id, 'audio/aac');
     const first = (
       await http(users[0], 'post', 'homework/' + h.id + '/submissions', { fileId }).expect(200)
     ).body.data;
@@ -1164,7 +1281,7 @@ describe('homework, private recordings and anchored reviews', () => {
     await activeParent();
     const fresh = await recordingRequest(h);
     await decision(fresh.id, true).expect(200);
-    const retryFile = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+    const retryFile = await recording(users[0], h.id, 'audio/aac');
     const retry = (
       await http(users[0], 'post', 'homework/' + h.id + '/submissions', {
         fileId: retryFile,
@@ -1193,7 +1310,7 @@ describe('homework, private recordings and anchored reviews', () => {
       const h = await protectedExercise();
       const originalConsent = await recordingRequest(h);
       await decision(originalConsent.id, true).expect(200);
-      const fileId = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+      const fileId = await recording(users[0], h.id, 'audio/aac');
       const first = (
         await http(users[0], 'post', 'homework/' + h.id + '/submissions', { fileId }).expect(200)
       ).body.data;
@@ -1213,7 +1330,7 @@ describe('homework, private recordings and anchored reviews', () => {
         )
       ).body.data;
       await decision(otherConsent.id, true, users[1]).expect(200);
-      const retryFile = await recording(users[0], 'audio/aac', 'HOMEWORK_MEDIA', h.id);
+      const retryFile = await recording(users[0], h.id, 'audio/aac');
       const retry = (
         await http(users[0], 'post', 'homework/' + h.id + '/submissions', {
           fileId: retryFile,
@@ -1256,14 +1373,21 @@ describe('homework, private recordings and anchored reviews', () => {
 
   test('never starts a new video import for an orphaned private recording', async () => {
     const id = ulid();
-    const fileId = await recording(users[1]);
+    const h = (
+      await http(users[2], 'post', 'homework', {
+        ...exercise(),
+        kind: 'VIDEO',
+      }).expect(200)
+    ).body.data;
+    const fileId = await recording(users[0], h.id);
+    await db.client.homework.delete({ where: { id: h.id } });
     const imports = jest.spyOn(app.get(Providers).vod, 'importMedia');
     try {
       await db.client.homeworkSubmission.create({
         data: {
           id,
-          homeworkId: ulid(),
-          userId: users[1],
+          homeworkId: h.id,
+          userId: users[0],
           fileId,
           retainUntil: new Date(Date.now() + 60000),
           mediaStatus: 'PENDING',
@@ -1308,7 +1432,7 @@ describe('homework, private recordings and anchored reviews', () => {
         dueAt: new Date(Date.now() + 3600000).toISOString(),
       }).expect(200)
     ).body.data.id;
-    const fileId = await recording(users[1]);
+    const fileId = await recording(users[1], h);
     const id = (
       await http(users[1], 'post', 'homework/' + h + '/submissions', { fileId }).expect(200)
     ).body.data.id;

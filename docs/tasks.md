@@ -1,0 +1,83 @@
+# 本轮实现与复验
+
+以下七项已在本地实现。保留卡号供复验和回退追踪。外验链接按实际开放范围使用，不代表已签收。
+
+## P0　先防止越权、误受理和信息外泄
+
+<a id="t01"></a>
+
+### T01　验收站默认只读
+
+[验收站初始化](../deploy/beijing-acceptance/init-credentials.py)显式设置只读并停社区写入。升级时预检[有效写入范围](../server/src/config/intake.ts)，缺值或非法值阻止切版，避免回落 OPEN。保留开发默认值和显式配置。
+
+**验收**　[接口复验](../server/test/intake-http.spec.ts)覆盖匿名、有效邀请和过期会话。未获准者从页面或直连接口均不能写。
+
+[B07](catalog.md#b07) · [外验 X01](release.md#x01)
+
+<a id="t11"></a>
+
+### T11　按场次控制队伍公开范围
+
+[排程](../server/src/domain/events/events-public.ts)和[公榜](../apps/web/src/components/review/ResultTeamLink.tsx)使用同一份[参赛公开许可](../server/src/domain/registrations/publication.ts)。服务端按场次裁剪字段。
+
+**验收**　同一支有公开档案的队伍，在仅授权队名的场次不显示队标或链接。撤回后排程、公榜和搜索不再暴露该场关联，旧内容包不能借作品恢复关联。独立档案与原成绩保留。
+
+[D03](catalog.md#d03) · [外验 X06](release.md#x06)
+
+<a id="t15"></a>
+
+### T15　赛事结束后停止受理
+
+[赛事状态](../server/src/domain/events/event-state.ts)统一判断截止时间和人工开放。[报价](../server/src/domain/registrations/quotes.ts)、新报与重报重检，[赛事卡](../apps/web/src/components/season/EventTicket.tsx)与[详情](../apps/web/src/components/season/EventView.tsx)同步显示。
+
+**验收**　固定结束前一秒、结束时和结束后。已结束且手工开放仍拒报，未结束的有效延期可用，咨询和回顾继续可见。
+
+[A11](catalog.md#a11) · [D01](catalog.md#d01) · [外验 X06](release.md#x06)
+
+<a id="t16"></a>
+
+### T16　研学认款备注仅后台可见
+
+在[研学报名服务](../server/src/domain/enrollments/enrollments.ts)按动作挑选可公开的原因，统一过滤历史日志与新记录，保留核款岗查账。
+
+**验收**　[用标记串复验](../server/test/learning-season-e2e.spec.ts)。报名人详情、时间线与通知均不含内部备注，公开的驳回和取消原因仍可读。
+
+[D04](catalog.md#d04) · [外验 X06](release.md#x06)
+
+## P1　交付前跑通官网编辑和日常教学
+
+<a id="t04"></a>
+
+### T04　官网发布时复核语言与素材
+
+在[官网发布命令](../server/src/domain/site/website.ts)提交前重查[当前语言](../server/src/domain/site/configuration.ts)和[文件授权](../server/src/domain/files/files.ts)。按文件编号查位置引用，历史恢复也要重验。
+
+**验收**　[旧窗口或直调](../server/test/restricted-content-e2e.spec.ts)不能发布已停用语言或失权图片。同图两处只撤一处，另一处、原图、刘新波老师资料与二维码保持原样。
+
+[B03](catalog.md#b03) · [B09](catalog.md#b09) · [外验 X02](release.md#x02)
+
+<a id="t06"></a>
+
+### T06　教学入口统一选择团或营
+
+[新作业](../apps/learn/src/components/teach/HomeworkNew.tsx)和[新排课](../apps/learn/src/components/teach/LiveScheduleForm.tsx)复用[工作台目标解析](../apps/learn/src/lib/teach.ts)。明确目标无效或冲突时先重选。
+
+**验收**　团营同传、重复参数、撤权和切账号均不能读错名单或提交到其他团。合法链接在三个入口指向同一范围。
+
+[C06](catalog.md#c06) · [外验 X05](release.md#x05)
+
+<a id="t07"></a>
+
+### T07　按作业类型核对提交权限
+
+[提交与教师读取](../server/src/domain/courses/homework.ts)先核成员、期限与次数。仅录制类追加[录制授权](../server/src/domain/courses/homework-recording-access.ts)，[上传](../server/src/domain/files/files.ts)申请须绑定作业，完成和提交时重验。
+
+**验收**　[禁录时打卡可交可批](../server/test/homework-e2e.spec.ts)，线下不扣次。用合成文件验证缺作业号、错用途或上传中撤权均不能收件。旧暂存文件不得转为公开。
+
+[E07](catalog.md#e07) · [外验 X05](release.md#x05)
+
+## 集中联调
+
+先在隔离库应用[作业绑定迁移](../server/prisma/migrations/20261213140000_homework_media_binding/migration.sql)，再更新 API 和调用端。回退保留新增列和已有收件，参照[升级及回退步骤](../deploy/beijing-acceptance/README.md)。
+
+只复跑改动涉及的[场景](plan.md)，同一结果跨页面复用。真机、素材和渠道按[发布清单](release.md#external)另签。单次撤回规则未定、[撤回和设备验证](plan.md#o08)未通过前，不收真人录制。收费、同步课堂等按需能力在选定开放范围后再评估。

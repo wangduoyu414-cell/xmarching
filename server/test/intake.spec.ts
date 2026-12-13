@@ -12,6 +12,29 @@ const write = (path: string, id?: string, scene?: string) => ({
 });
 
 describe('release scope', () => {
+  it('requires explicit write and community settings on the acceptance site only', () => {
+    const check = (env: Record<string, string>) => {
+      const errors: string[] = [];
+      validateIntake(env, errors);
+      return errors;
+    };
+    const site = { ACCEPTANCE_SITE: 'true' };
+    const defaults = { ...site, USER_WRITE_MODE: 'READ_ONLY', COMMUNITY_READ_ONLY: 'true' };
+    expect(check({})).toEqual([]);
+    expect(check(site)).toHaveLength(2);
+    expect(check({ ...site, COMMUNITY_READ_ONLY: 'true' })).toHaveLength(1);
+    expect(check({ ...site, USER_WRITE_MODE: 'OPEN' })).toHaveLength(1);
+    expect(check(defaults)).toEqual([]);
+    expect(check({ ...defaults, USER_WRITE_MODE: '' })).toHaveLength(1);
+    expect(check({ ...defaults, COMMUNITY_READ_ONLY: '' })).toHaveLength(1);
+    expect(check({ ...defaults, USER_WRITE_MODE: 'OPEN', COMMUNITY_READ_ONLY: 'false' })).toEqual(
+      [],
+    );
+    const invited = { ...defaults, USER_WRITE_MODE: 'INVITED', USER_WRITE_IDS: 'alpha' };
+    expect(check(invited)).toEqual([]);
+    expect(canWrite(values(invited), 'alpha')).toBe(true);
+    expect(communityWrites(values(invited), 'alpha')).toBe(false);
+  });
   it.each<Record<string, string>>([
     { USER_WRITE_MODE: 'open' },
     { USER_WRITE_MODE: 'INVITED' },

@@ -45,6 +45,14 @@ interface StoredQuote {
 const mask = (value: string) =>
   value.length <= 4 ? '*'.repeat(value.length) : value.slice(0, 2) + '****' + value.slice(-2);
 type Actor = { type: StatusLogActorType; id: string | null; audit?: AuditActor };
+type EnrollmentAction = 'SUBMIT' | EnrollmentTransitionDto['action'];
+
+// Historical log remarks can contain private payment notes, even for cancellations.
+function publicReason(row: Enrollment, action: string) {
+  if (action === 'REJECT') return row.rejectReason;
+  if (action === 'CANCEL') return row.cancelReason;
+  return null;
+}
 
 /**
  * 培训与研学的在线报名。名额按人数计，报名人可以给多位学员一起报名；
@@ -128,7 +136,7 @@ export class Enrollments {
         status: l.toStatus,
         action: l.action,
         at: l.createdAt,
-        remark: l.remark,
+        remark: admin ? l.remark : publicReason(row, l.action),
       })),
       customerServices,
     };
@@ -150,9 +158,8 @@ export class Enrollments {
     tx: Prisma.TransactionClient,
     row: Enrollment,
     from: string | null,
-    action: string,
+    action: EnrollmentAction,
     actor: Actor,
-    remark?: string,
   ) {
     await tx.statusLog.create({
       data: {
@@ -164,11 +171,16 @@ export class Enrollments {
         action,
         actorType: actor.type,
         actorId: actor.id,
-        remark,
+        remark: publicReason(row, action),
       },
     });
   }
-  private async notify(tx: Prisma.TransactionClient, row: Enrollment, key: string, admin = false) {
+  private async notify(
+    tx: Prisma.TransactionClient,
+    row: Enrollment,
+    key: string,
+    action: EnrollmentAction,
+  ) {
     const [user, article, locales, config] = await Promise.all([
       tx.user.findUniqueOrThrow({ where: { id: row.userId } }),
       tx.article.findUniqueOrThrow({ where: { id: row.articleId } }),
@@ -190,11 +202,11 @@ export class Enrollments {
       contacts: contacts
         .map((c) => [c.name, c.phone, c.email, c.wechatId].filter(Boolean).join(' · '))
         .join('; '),
-      reason: row.rejectReason ?? row.cancelReason ?? '',
+      reason: publicReason(row, action) ?? '',
       link: '/me/registrations?tab=activities',
     };
     await this.notifications.user(key, user, params, tx);
-    if (admin)
+    if (action === 'SUBMIT')
       for (const email of config.adminNotifyEmails)
         await this.notifications.send(
           'ADMIN_NEW_ENROLLMENT',
@@ -309,7 +321,7 @@ export class Enrollments {
           },
         });
         await this.log(tx, saved, null, 'SUBMIT', { type: 'USER', id: p.id });
-        await this.notify(tx, saved, 'ENROLLMENT_SUBMITTED', true);
+        await this.notify(tx, saved, 'ENROLLMENT_SUBMITTED', 'SUBMIT');
         return saved;
       },
       { isolationLevel: 'ReadCommitted', timeout: 15000 },
@@ -409,14 +421,7 @@ export class Enrollments {
             break;
         }
         const saved = await tx.enrollment.update({ where: { id: row.id }, data });
-        await this.log(
-          tx,
-          saved,
-          row.status,
-          input.action,
-          actor,
-          input.reason ?? input.paymentRemark,
-        );
+        await this.log(tx, saved, row.status, input.action, actor);
         if (actor.audit)
           await this.audit.write(
             {
@@ -429,7 +434,7 @@ export class Enrollments {
             },
             tx,
           );
-        await this.notify(tx, saved, key);
+        await this.notify(tx, saved, key, input.action);
         return saved;
       },
       { isolationLevel: 'ReadCommitted', timeout: 15000 },

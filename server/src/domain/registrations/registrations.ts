@@ -25,6 +25,7 @@ import { CustomerServices } from '../content/customer-services';
 import { TranslationStore } from '../content/translation-store';
 import { EventDivisionDto } from '../events/event.dto';
 import { RegistrationQuotes } from './quotes';
+import { hasPublicationDecision } from './publication';
 import { ContentPresentation } from '../content/presentation';
 import {
   RegistrationInputDto,
@@ -400,10 +401,16 @@ export class Registrations {
           const event = await tx.event.findUnique({ where: { id: eventId } });
           if (!event) throw new BizException('NOT_FOUND');
           const selectedTeamId = input.teamId ?? old?.teamId ?? null;
+          const decided = old && hasPublicationDecision(old.publication);
+          if (decided && selectedTeamId?.toUpperCase() !== old.teamId?.toUpperCase())
+            throw new BizException('INVALID_STATE_TRANSITION');
           const selectedShowId = input.showId ?? old?.showId ?? null;
           if (input.teamId || input.showId || selectedShowId)
             await registrationSelection(tx, p.id, event.seasonId, selectedTeamId, selectedShowId);
-          if (!old || old.status === 'REJECTED') await this.quotes.requireOpen(event, tx, old?.id);
+          const occupied =
+            !old || old.status === 'REJECTED'
+              ? await this.quotes.requireOpen(event, tx, old?.id)
+              : null;
           const config = await this.settings.get<RegistrationConfig>('registration.config', tx);
           if (
             (input.attachments?.length ?? 0) > config.maxAttachments ||
@@ -470,19 +477,25 @@ export class Registrations {
               input.teamIntro === undefined
                 ? (old?.teamIntro ?? null)
                 : input.teamIntro?.trim() || null,
-            publication: { mode: 'NONE' },
+            ...(!decided ? { publication: { mode: 'NONE' } } : {}),
             status: 'SUBMITTED' as const,
             activeKey,
             teamActiveKey,
             locale: lang,
             rejectReason: null,
           };
+          // The event row stays locked, but file, price and number lookups can cross the deadline.
+          const submissionTime = () => {
+            const now = new Date();
+            if (occupied !== null) this.quotes.requireWindow(event, occupied, now);
+            return now;
+          };
           const saved = old
             ? await tx.registration.update({
                 where: { id: old.id },
                 data: {
                   ...data,
-                  ...(old.status === 'REJECTED' ? { submittedAt: new Date() } : {}),
+                  ...(old.status === 'REJECTED' ? { submittedAt: submissionTime() } : {}),
                 },
               })
             : await tx.registration.create({
@@ -494,7 +507,7 @@ export class Registrations {
                   targetType: 'EVENT',
                   targetId: event.id,
                   userId: p.id,
-                  submittedAt: new Date(),
+                  submittedAt: submissionTime(),
                 },
               });
           await this.log(

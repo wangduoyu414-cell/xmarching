@@ -1,11 +1,18 @@
 import { HomeworkService } from '../src/domain/courses/homework';
-import { HomeworkRecordingAccess } from '../src/domain/courses/homework-recording-access';
+import { HomeworkRecordingAccess, userKey } from '../src/domain/courses/homework-recording-access';
 import type { Principal } from '../src/domain/auth/sessions';
 
 const principal = (id: string): Principal => ({ typ: 'user', id, sessionId: '', permissions: [] });
 
 function fixture() {
-  const h = { id: 'homework', scopeType: 'TEAM', scopeId: 'team', title: '作业', status: 'CLOSED' };
+  const h = {
+    id: 'homework',
+    scopeType: 'TEAM',
+    scopeId: 'team',
+    title: '作业',
+    status: 'CLOSED',
+    kind: 'AUDIO',
+  };
   const s = {
     id: 'submission',
     homeworkId: h.id,
@@ -24,13 +31,14 @@ function fixture() {
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),
     homeworkSubmission: {
+      findFirst: jest.fn().mockResolvedValue(null),
       findUnique: jest.fn(async () => s),
       findMany: jest.fn().mockResolvedValue([]),
       count: jest.fn().mockResolvedValue(0),
       updateMany: jest.fn(),
     },
     homework: { findMany: jest.fn().mockResolvedValue([h]) },
-    homeworkExpiredAttempt: { updateMany: jest.fn() },
+    homeworkExpiredAttempt: { findFirst: jest.fn(), updateMany: jest.fn() },
     guardianRequest: { findMany: jest.fn().mockResolvedValue([{ id: 'consent' }]) },
     user: {
       count: jest.fn().mockResolvedValue(1),
@@ -40,7 +48,7 @@ function fixture() {
     file: { findFirst: jest.fn().mockResolvedValue({ mime: 'audio/aac', objectKey: 'private' }) },
     comment: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
   };
-  const access = { run: (_p: unknown, fn: (tx: unknown) => unknown) => fn(tx) };
+  const access = { feature: jest.fn(), run: (_p: unknown, fn: (tx: unknown) => unknown) => fn(tx) };
   const recording = new HomeworkRecordingAccess(access as never, {} as never);
   jest.spyOn(recording, 'row').mockResolvedValue(h as never);
   jest
@@ -58,8 +66,48 @@ function fixture() {
     {} as never,
     {} as never,
   );
-  return { service, recording, tx, s, sign };
+  return { service, recording, tx, h, s, sign };
 }
+
+test('作业号大小写不同仍按库中编号核查过期次数，上传、提交和线下选择都不能绕过', async () => {
+  const { service, recording, tx, h } = fixture();
+  Object.assign(h, {
+    status: 'OPEN',
+    dueAt: new Date(Date.now() + 60000),
+    version: 1,
+    requiresRecordingConsent: true,
+  });
+  const alias = h.id.toUpperCase();
+  tx.homeworkExpiredAttempt.findFirst.mockResolvedValue({ attempt: 2, status: 'GRADED' });
+  const expected = { code: 'INVALID_STATE_TRANSITION' };
+  await expect(service.submit(principal('student'), alias, {}, {} as never)).rejects.toMatchObject(
+    expected,
+  );
+  await expect(
+    recording.upload(tx as never, principal('student'), alias, 'audio/aac'),
+  ).rejects.toMatchObject(expected);
+  await expect(
+    recording.recordingTarget(tx as never, 'student', alias, 1, 'OFFLINE'),
+  ).rejects.toMatchObject(expected);
+  expect(tx.homeworkExpiredAttempt.findFirst).toHaveBeenCalledTimes(3);
+  for (const [args] of tx.homeworkExpiredAttempt.findFirst.mock.calls)
+    expect(args.where).toEqual({ homeworkId: h.id, userKey: userKey(h.id, 'student') });
+});
+
+test('禁录时教师仍能看打卡，其他学员不能借此读取', async () => {
+  const { service, recording, h, s } = fixture();
+  h.kind = 'CHECKIN';
+  Object.assign(s, { fileId: null, recordingConsentId: null, checkInId: 'check' });
+  jest
+    .spyOn(recording, 'rules')
+    .mockResolvedValue({ enabled: false, viewers: 'PRIVATE', retentionDays: 30 });
+  await expect(service.getSubmission(principal('teacher'), s.id)).resolves.toMatchObject({
+    checkInId: 'check',
+  });
+  await expect(service.getSubmission(principal('peer'), s.id)).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
 
 test('明确撤权后教师与本人都不能读收件、点评或重新签发原件，不触发删除', async () => {
   const { service, s, sign } = fixture();

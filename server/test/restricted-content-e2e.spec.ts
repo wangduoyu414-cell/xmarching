@@ -25,6 +25,12 @@ describe('restricted editors hand saved content to a different publishing accoun
     adminIds: string[] = [];
   const get = (path: string, cookies: string[]) =>
     api.get('/api/admin/v1/' + path).set('Cookie', cookies);
+  const putWebsite = (locale: string, slot: string, cookies: string[], body: object) =>
+    api
+      .put('/api/admin/v1/website-content/' + locale + '/' + slot)
+      .set(headers)
+      .set('Cookie', cookies)
+      .send(body);
   const post = (path: string, cookies: string[], body: object = {}) =>
     api
       .post('/api/admin/v1/' + path)
@@ -160,17 +166,46 @@ describe('restricted editors hand saved content to a different publishing accoun
     }
   });
 
+  test('disabling a language blocks old website commands without consuming drafts or history', async () => {
+    const locale = 'en',
+      slot = 'home.tagline',
+      where = { locale, slot };
+    const put = (cookies: string[], body: object) => putWebsite(locale, slot, cookies, body);
+    const language = await db.client.locale.findUniqueOrThrow({ where: { code: locale } });
+    expect(language.enabled).toBe(true);
+    expect(await db.client.websiteEntry.count({ where })).toBe(0);
+    try {
+      await put(editor, { action: 'save', version: 0, text: 'Website ' + run }).expect(200);
+      await put(publisher, { action: 'publish', version: 1 }).expect(200);
+      await put(editor, { action: 'save', version: 2, text: 'Revision ' + run }).expect(200);
+      const entry = () => db.client.websiteEntry.findFirstOrThrow({ where });
+      const previous = await entry();
+      const revision = await db.client.websiteRevision.findFirstOrThrow({ where });
+      await db.client.locale.update({ where: { code: locale }, data: { enabled: false } });
+      await put(publisher, { action: 'publish', version: 3 }).expect(400);
+      await put(editor, { action: 'restore', version: 3, revisionId: revision.id }).expect(400);
+      await put(root, { action: 'save', version: 3, text: 'Unavailable' }).expect(400);
+      expect(await entry()).toEqual(previous);
+      expect(await db.client.websiteRevision.count({ where })).toBe(1);
+    } finally {
+      await db.client.locale.update({
+        where: { code: locale },
+        data: { enabled: language.enabled, updatedAt: language.updatedAt },
+      });
+      await db.client.websiteRevision.deleteMany({ where });
+      await db.client.websiteEntry.deleteMany({ where });
+    }
+  });
+
   test('website drafts, media, revisions and default restoration stay scoped to one locale and position', async () => {
     const slot = 'home.tagline',
       image = 'image.home.baseHall',
+      other = 'image.education.photoHall',
+      restricted = 'image.nav.logo',
       fileId = ulid();
-    const where = { locale: 'zh-CN', slot: { in: [slot, image] } };
+    const where = { locale: 'zh-CN', slot: { in: [slot, image, other, restricted] } };
     const put = (key: string, cookies: string[], body: object) =>
-      api
-        .put('/api/admin/v1/website-content/zh-CN/' + key)
-        .set(headers)
-        .set('Cookie', cookies)
-        .send(body);
+      putWebsite('zh-CN', key, cookies, body);
     const live = async (locale = 'zh-CN') =>
       (await api.get('/api/v1/website-content/' + locale).expect(200)).body.data;
     expect(await db.client.websiteEntry.count({ where })).toBe(0);
@@ -220,14 +255,63 @@ describe('restricted editors hand saved content to a different publishing accoun
         },
       });
       await put(image, editor, { action: 'save', version: 0, fileId, alt: '教室' }).expect(200);
+      const file = (data: Prisma.FileUpdateInput) =>
+        db.client.file.update({ where: { id: fileId }, data });
+      await file({ bucket: 'PRIVATE' });
+      await put(image, publisher, { action: 'publish', version: 1 }).expect(422);
+      await file({ bucket: 'PUBLIC', purpose: 'QR_CODE' });
+      await put(image, root, { action: 'publish', version: 1 }).expect(422);
+      expect(
+        await db.client.websiteRevision.count({ where: { slot: image, locale: 'zh-CN' } }),
+      ).toBe(0);
+      await file({ purpose: 'CONTENT_IMAGE' });
       await put(image, publisher, { action: 'publish', version: 1 }).expect(200);
       expect(await live()).toEqual([
         { slot: image, value: { fileId, alt: '教室', url: expect.any(String) } },
       ]);
       const fields = (await get('website-content/zh-CN', editor).expect(200)).body.data;
-      expect(
-        fields.find((f: { slot: string }) => f.slot === 'image.education.photoHall'),
-      ).toMatchObject({ version: 0, original: '/brand/base-hall.jpg' });
+      expect(fields.find((f: { slot: string }) => f.slot === other)).toMatchObject({
+        version: 0,
+        original: '/brand/base-hall.jpg',
+      });
+      await put(other, editor, { action: 'save', version: 0, fileId, alt: '相册' }).expect(200);
+      await put(restricted, root, { action: 'save', version: 0, fileId }).expect(200);
+      const path = 'website-content/files/' + fileId + '/references';
+      const references = async (cookies: string[]) =>
+        (await get(path, cookies).expect(200)).body.data;
+      await get(path, viewer).expect(403);
+      expect(await references(root)).toHaveLength(3);
+      expect(await references(editor)).toMatchObject([
+        { locale: 'zh-CN', slot: other, draft: true, live: false, historyVersions: [] },
+        { locale: 'zh-CN', slot: image, draft: false, live: true, historyVersions: [2] },
+      ]);
+      await put(other, publisher, { action: 'publish', version: 1 }).expect(200);
+      const original = await db.client.file.findUniqueOrThrow({ where: { id: fileId } });
+      const pictureHistory = await get(
+        'website-content/zh-CN/' + image + '/history',
+        editor,
+      ).expect(200);
+      const restore = { action: 'restore', version: 4, revisionId: pictureHistory.body.data[0].id };
+      await put(image, editor, { action: 'reset', version: 2 }).expect(200);
+      await put(image, publisher, { action: 'publish', version: 3 }).expect(200);
+      expect(await live()).toEqual([
+        { slot: other, value: { fileId, alt: '相册', url: expect.any(String) } },
+      ]);
+      expect(await db.client.file.findUnique({ where: { id: fileId } })).toEqual(original);
+      expect(await references(publisher)).toMatchObject([
+        { slot: other, draft: false, live: true, historyVersions: [2] },
+        { slot: image, draft: false, live: false, historyVersions: [2] },
+      ]);
+      await file({ status: 'DELETED' });
+      await put(image, root, restore).expect(422);
+      await file({ status: 'READY', ownerId: adminIds[0] });
+      await put(image, editor, restore).expect(403);
+      await put(other, editor, { action: 'save', version: 2, fileId, alt: '相册新说明' }).expect(
+        200,
+      );
+      await put(image, root, restore).expect(200);
+      await file({ mime: 'application/pdf' });
+      await put(image, publisher, { action: 'publish', version: 5 }).expect(422);
     } finally {
       await db.client.websiteRevision.deleteMany({ where });
       await db.client.websiteEntry.deleteMany({ where });

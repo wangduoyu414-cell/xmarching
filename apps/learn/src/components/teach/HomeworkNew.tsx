@@ -14,12 +14,18 @@ import { collectPages } from '@/lib/homework-pages';
 import { emptyTarget, parseTarget, targetText } from '@/lib/review-timing';
 import {
   canAssign,
+  requireTeachingAccount,
+  TeachingAccountChanged,
+  teachingScope,
+  teachQuery,
   useScopes,
   workScopes,
+  type WorkScope,
   beijingNowInput,
   beijingInputAfter,
   beijingInputToIso,
 } from '@/lib/teach';
+import { TeachingChoices } from './TeachingChoices';
 
 type Kind = 'VIDEO' | 'AUDIO' | 'CHECKIN';
 const KIND_HINT: Record<Kind, string> = {
@@ -32,8 +38,31 @@ const KIND_HINT: Record<Kind, string> = {
  * 布置作业（WP2.11“老师布置：选课时、类型、截止日期”）：乐团可以布置给全团或一个声部，学习营布置给全营。
  * 截止时间按北京时间。
  */
-export function HomeworkNew({ teamId, campId }: { teamId?: string; campId?: string }) {
+export function HomeworkNew({ initial }: { initial?: string }) {
   const { me, loading } = useMe();
+  const router = useRouter();
+  const scopes = useScopes(me, 'teaching');
+  if (loading) return <Skeleton rows={4} />;
+  if (!me) return <LoginCard />;
+  if (scopes.isPending || !scopes.isFetchedAfterMount) return <Skeleton rows={2} />;
+  if (scopes.isError)
+    return <ErrorState error={scopes.error} retry={() => void scopes.refetch()} />;
+  const usable = workScopes(scopes.data).filter(canAssign);
+  const scope = teachingScope(usable, initial ?? null);
+  if (!scope)
+    return (
+      <main>
+        <AppBar title="布置作业" back="/teach" />
+        <TeachingChoices
+          scopes={usable}
+          onPick={(s) => router.replace('/teach/homework/new' + teachQuery(s, 'daily'))}
+        />
+      </main>
+    );
+  return <HomeworkForm key={`${me.id}:${initial}`} userId={me.id} scope={scope} />;
+}
+
+function HomeworkForm({ userId, scope }: { userId: string; scope: WorkScope }) {
   const router = useRouter();
   const key = useRef(idempotencyKey());
   const [kind, setKind] = useState<Kind>('VIDEO');
@@ -49,21 +78,15 @@ export function HomeworkNew({ teamId, campId }: { teamId?: string; campId?: stri
   const [lessonId, setLessonId] = useState('');
   const [due, setDue] = useState(() => beijingInputAfter(7));
 
-  const scopes = useScopes(me);
-  const allowed = workScopes(scopes.data ?? []).some(
-    (s) =>
-      canAssign(s) &&
-      (campId ? s.type === 'CAMP' && s.id === campId : s.type === 'TEAM' && s.id === teamId),
-  );
   const members = useQuery({
-    queryKey: ['team-members', 'manage', teamId, 'all-sections'],
+    queryKey: ['team-members', 'manage', scope.id, 'all-sections', userId, scope.type],
     queryFn: ({ signal }) =>
       collectPages(
         (page) =>
           call(() =>
             api.GET('/api/v1/manage/teams/{id}/members', {
               params: {
-                path: { id: teamId! },
+                path: { id: scope.id },
                 query: { status: 'CONFIRMED', pageSize: 100, page },
               },
               signal,
@@ -71,7 +94,7 @@ export function HomeworkNew({ teamId, campId }: { teamId?: string; campId?: stri
           ),
         signal,
       ),
-    enabled: Boolean(teamId && me && allowed),
+    enabled: scope.type === 'TEAM',
   });
   const sections = [
     ...new Map(
@@ -89,16 +112,16 @@ export function HomeworkNew({ teamId, campId }: { teamId?: string; campId?: stri
   });
 
   const create = useMutation({
-    mutationFn: () =>
-      call(() =>
+    mutationFn: async () => {
+      await requireTeachingAccount(userId);
+      return call(() =>
         api.POST('/api/v1/homework', {
           params: { header: { 'Idempotency-Key': key.current } },
           body: {
-            ...(campId
-              ? { scopeType: 'CAMP' as const, scopeId: campId }
-              : section
-                ? { scopeType: 'SECTION' as const, scopeId: teamId!, sectionCode: section }
-                : { scopeType: 'TEAM' as const, scopeId: teamId! }),
+            scopeId: scope.id,
+            ...(scope.type === 'TEAM' && section
+              ? { scopeType: 'SECTION' as const, sectionCode: section }
+              : { scopeType: scope.type }),
             kind,
             ...(kind !== 'CHECKIN' ? { requiresRecordingConsent } : {}),
             title: title.trim(),
@@ -108,7 +131,8 @@ export function HomeworkNew({ teamId, campId }: { teamId?: string; campId?: stri
             ...(lessonId ? { lessonId } : {}),
           },
         }),
-      ),
+      );
+    },
     // created=1：详情页顶部提示已布置，并给“发到班级群”
     onSuccess: (homework) => router.replace(`/teach/homework/${homework.id}?created=1`),
   });
@@ -116,31 +140,20 @@ export function HomeworkNew({ teamId, campId }: { teamId?: string; campId?: stri
     Boolean(title.trim()) &&
     Boolean(instructions.trim()) &&
     due > beijingNowInput() &&
-    allowed &&
+    (!section || sections.some(([code]) => code === section)) &&
     (!needsTarget || Boolean(target));
 
-  if (loading) return <Skeleton rows={4} />;
-  if (!me) return <LoginCard />;
-  if (scopes.isPending) return <Skeleton rows={2} />;
-  if (scopes.isError)
-    return <ErrorState error={scopes.error} retry={() => void scopes.refetch()} />;
-  if (!allowed)
-    return (
-      <main>
-        <AppBar title="布置作业" back="/teach" />
-        <p className="m-4 text-muted">
-          请选择由你管理的乐团或学习营。只有管理员、教练或营负责人可以布置作业。
-        </p>
-      </main>
-    );
   return (
     <main className="pb-10">
-      <AppBar title="布置作业" back={`/teach?${campId ? `camp=${campId}` : `team=${teamId}`}`} />
+      <AppBar title="布置作业" back={'/teach' + teachQuery(scope, 'daily')} />
+      <p className="mx-4 mt-4 font-semibold">
+        {scope.type === 'CAMP' ? '学习营' : '乐团'} · {scope.name}
+      </p>
       <form
         className="mx-4 mt-4 max-w-2xl space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
-          if (valid) create.mutate();
+          if (valid && !create.isPending) create.mutate();
         }}
       >
         <fieldset>
@@ -184,7 +197,7 @@ export function HomeworkNew({ teamId, campId }: { teamId?: string; campId?: stri
           )}
         </fieldset>
 
-        {teamId && (
+        {scope.type === 'TEAM' && (
           <label className="block text-sm font-semibold">
             布置给
             {members.isError && (
@@ -342,7 +355,13 @@ export function HomeworkNew({ teamId, campId }: { teamId?: string; campId?: stri
           />
         </label>
 
-        {create.isError && <p className="text-sm text-zhu">{errorText(create.error)}</p>}
+        {create.isError && (
+          <p className="text-sm text-zhu">
+            {create.error instanceof TeachingAccountChanged
+              ? create.error.message
+              : errorText(create.error)}
+          </p>
+        )}
         <button
           type="submit"
           disabled={!valid || create.isPending}

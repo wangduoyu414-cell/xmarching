@@ -148,6 +148,24 @@ it('工作台页内与页头共用受限的团、营、直播登录回跳', () =
   );
 });
 
+it.each(['/teach/homework/new', '/teach/live/new'])(
+  '%s 登录后只保留唯一团营目标，冲突时仍要重选',
+  (path) => {
+    for (const key of ['team', 'camp']) {
+      expect(
+        loginReturnPath(path, new URLSearchParams(`${key}=${teamId}&tab=live&token=secret`)),
+      ).toBe(`${path}?${key}=${teamId}`);
+      expect(loginReturnPath(path, new URLSearchParams(`${key}=${teamId}&${key}=${teamId}`))).toBe(
+        path + '?team=',
+      );
+    }
+    expect(loginReturnPath(path, new URLSearchParams(`team=${teamId}&camp=${liveId}`))).toBe(
+      path + '?team=',
+    );
+    expect(loginReturnPath(path, new URLSearchParams())).toBe(path);
+  },
+);
+
 it('重复、空、冲突或畸形目标登录后仍须重选，不能降为默认选第一个团', () => {
   for (const query of [
     `team=${teamId}&team=${teamId}`,

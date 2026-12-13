@@ -254,6 +254,38 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
     }
     expect(await db.client.registration.count({ where: { targetId: e.id } })).toBe(0);
   });
+  test('manual extension accepts entries until the event ends, including rejected resubmissions', async () => {
+    const e = await event({
+      startAt: at(-3600000),
+      endAt: at(3600000),
+      registrationClosesAt: at(-7200000),
+      registrationStatusOverride: 'OPEN',
+      priceBase: 0,
+    });
+    await quote(e.id).expect(200);
+    const { no } = (await submit(e.id).expect(201)).body.data;
+    const id = await idFor(no);
+    await transition(id, 'REJECT', { reason: 'Please correct the city' }).expect(200);
+    await db.client.event.update({ where: { id: e.id }, data: { endAt: at(-1000) } });
+    const { eventId, ...update } = body(e.id, 0, { city: '北京' });
+    const resubmit = () =>
+      api
+        .put('/api/v1/registrations/' + no)
+        .set(front)
+        .set('Cookie', cookies[0])
+        .set('Idempotency-Key', randomUUID())
+        .send(update);
+    for (const request of [() => quote(eventId), () => submit(eventId, 1), resubmit]) {
+      const response = await request().expect(422);
+      expect(response.body.error).toMatchObject({
+        code: 'REGISTRATION_CLOSED',
+        details: { reason: 'CLOSED' },
+      });
+    }
+    expect(await db.client.registration.findMany({ where: { targetId: eventId } })).toMatchObject([
+      { id, status: 'REJECTED', city: '上海' },
+    ]);
+  });
   test('A2-2 team/person/division and member discounts; foreign fixed amounts use the same discount', async () => {
     const e = await event();
     expect((await quote(e.id).expect(200)).body.data).toMatchObject({
@@ -636,9 +668,18 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
       .send({ items: [entry], published: true })
       .expect(200);
     const publicUrl = '/api/v1/events/' + free.slug + '/results';
-    expect(
-      (await api.get(publicUrl).expect(200)).body.data.divisions[0].entries[0].team,
-    ).toMatchObject({ id: approved!.teamId, logo: null, publicProfile: false });
+    expect((await api.get(publicUrl).expect(200)).body.data.divisions[0].entries[0].team).toEqual({
+      name: 'Test Team 10',
+      logo: null,
+      publicProfile: false,
+    });
+    const detach = () =>
+      api
+        .patch('/api/admin/v1/registrations/' + approved!.id)
+        .set(back)
+        .set('Cookie', admin)
+        .send({ teamId: null });
+    await detach().expect(422);
     await api
       .put(permissionUrl)
       .set(back)
@@ -651,6 +692,7 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
       .set('Cookie', admin)
       .send({ mode: 'NONE', reference: 'Written withdrawal', expectedUpdatedAt: granted.updatedAt })
       .expect(200);
+    await detach().expect(422);
     expect(
       (await api.get(publicUrl).expect(200)).body.data.divisions.flatMap(
         (d: { entries: unknown[] }) => d.entries,

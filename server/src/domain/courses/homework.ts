@@ -147,7 +147,7 @@ export class HomeworkService implements OnApplicationBootstrap {
         !(await tx.user.count({ where: { id: input.userId, status: 'ACTIVE' } }))
       )
         throw new BizException('NOT_FOUND');
-      const demo = await this.recording.offlineDemo(tx, id, input.userId);
+      const demo = await this.recording.offlineDemo(tx, h.id, input.userId);
       if (!demo) throw new BizException('NOT_FOUND');
       if (demo.confirmedAt) throw new BizException('INVALID_STATE_TRANSITION');
       await tx.homeworkOfflineDemo.update({
@@ -398,7 +398,8 @@ export class HomeworkService implements OnApplicationBootstrap {
         throw new BizException('NOT_FOUND');
       const rules = await this.recording.rules(tx, h);
       const canView =
-        p.typ === 'admin' || (manages && rules.enabled && rules.viewers !== 'PRIVATE');
+        p.typ === 'admin' ||
+        (manages && (h.kind === 'CHECKIN' || (rules.enabled && rules.viewers !== 'PRIVATE')));
       return {
         ...(await this.view(tx, h, p.typ === 'user' ? p.id : undefined, lang)),
         retentionDays: rules.retentionDays,
@@ -503,7 +504,8 @@ export class HomeworkService implements OnApplicationBootstrap {
           ))
       )
         throw new BizException('INVALID_STATE_TRANSITION');
-      if (old.requiresRecordingConsent) await this.recording.invalidateRecordingRequests(tx, id);
+      if (old.requiresRecordingConsent)
+        await this.recording.invalidateRecordingRequests(tx, old.id);
       const { version: _version, ...patch } = input;
       const h = await tx.homework.update({
         where: { id },
@@ -528,9 +530,16 @@ export class HomeworkService implements OnApplicationBootstrap {
       return this.view(tx, h);
     });
   }
-  async submit(p: Principal, id: string, input: HomeworkSubmissionInputDto, actor: AuditActor) {
+  async submit(
+    p: Principal,
+    requestedId: string,
+    input: HomeworkSubmissionInputDto,
+    actor: AuditActor,
+  ) {
     return this.run(p, true, async (tx) => {
-      const { h, rules, choice } = await this.recording.submissionAccess(tx, p, id);
+      const h = await this.recording.submissionAccess(tx, p, requestedId);
+      // Database lookups can match case variants. Attempt hashes and bindings need the stored ID.
+      const id = h.id;
       const prior = await tx.homeworkSubmission.findFirst({
         where: { homeworkId: id, userId: p.id },
         orderBy: { attempt: 'desc' },
@@ -543,23 +552,27 @@ export class HomeworkService implements OnApplicationBootstrap {
         if (expired.sourceKey === sourceKey(id, input))
           throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'SAME_AS_RETURNED' });
       }
+      const sameSource =
+        prior &&
+        (prior.fileId ?? undefined) === input.fileId &&
+        (prior.checkInId ?? undefined) === input.checkInId;
+      const replay =
+        prior &&
+        sameSource &&
+        !prior.recordingRevokedAt &&
+        prior.retainUntil > new Date() &&
+        (prior.note ?? '') === (input.note?.trim() ?? '');
       if (prior) {
-        if (
-          prior.status === 'RETURNED' &&
-          (prior.fileId ?? undefined) === input.fileId &&
-          (prior.checkInId ?? undefined) === input.checkInId
-        )
+        if (prior.status === 'RETURNED' && sameSource)
           throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'SAME_AS_RETURNED' });
-        if (
-          (prior.fileId ?? undefined) === input.fileId &&
-          (prior.checkInId ?? undefined) === input.checkInId &&
-          prior.retainUntil > new Date() &&
-          (prior.note ?? '') === (input.note?.trim() ?? '')
-        )
-          return submissionView(prior, undefined, h);
-        if (prior.status !== 'RETURNED' || prior.attempt >= 2)
+        if (!replay && (prior.status !== 'RETURNED' || prior.attempt >= 2))
           throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'ALREADY_SUBMITTED' });
       }
+      // Check-ins keep the configured retention period without requiring recording permission.
+      const rules = await this.recording.rules(tx, h);
+      const recordingConsentId =
+        h.kind === 'CHECKIN' ? null : await this.recording.requireRecording(tx, h, p.id, rules);
+      if (prior && replay) return submissionView(prior, undefined, h);
       if (h.kind === 'CHECKIN') {
         if (input.fileId || !input.checkInId) throw new BizException('VALIDATION_FAILED');
         const check = await tx.checkIn.findFirst({
@@ -572,11 +585,13 @@ export class HomeworkService implements OnApplicationBootstrap {
             date: { gte: beijingDay(h.createdAt), lte: beijingDay() },
           },
         });
-        if (!check) throw new BizException('NOT_FOUND');
+        if (!check || check.id !== input.checkInId) throw new BizException('NOT_FOUND');
       } else {
         if (!input.fileId || input.checkInId) throw new BizException('VALIDATION_FAILED');
         await tx.$queryRaw`SELECT id FROM files WHERE id=${input.fileId} FOR UPDATE`;
         const file = await this.files.reference(tx, p, input.fileId, ['HOMEWORK_MEDIA']);
+        if (file.id !== input.fileId || file.homeworkId !== h.id)
+          throw new BizException('FILE_NOT_READY');
         if (
           file.bucket !== 'PRIVATE' ||
           !file.mime.startsWith(h.kind === 'VIDEO' ? 'video/' : 'audio/')
@@ -591,8 +606,8 @@ export class HomeworkService implements OnApplicationBootstrap {
           id: ulid(),
           homeworkId: id,
           userId: p.id,
-          recordingViewers: choice.status === 'APPROVED' ? rules.viewers : null,
-          recordingConsentId: choice.status === 'APPROVED' ? choice.request?.id : null,
+          recordingViewers: recordingConsentId ? rules.viewers : null,
+          recordingConsentId,
           attempt: (prior?.attempt ?? expired?.attempt ?? 0) + 1,
           previousSubmissionId: prior?.id ?? expired?.submissionId,
           ...(prior && !prior.recordingRevokedAt && prior.retainUntil > now
@@ -630,11 +645,8 @@ export class HomeworkService implements OnApplicationBootstrap {
     const s = await tx.homeworkSubmission.findUnique({ where: { id } });
     if (!s || s.recordingRevokedAt || s.retainUntil <= new Date())
       throw new BizException('NOT_FOUND');
-    const h = await this.recording.row(tx, s.homeworkId),
-      rules = await this.recording.rules(tx, h);
+    const h = await this.recording.row(tx, s.homeworkId);
     const owns = p.typ === 'user' && s.userId === p.id;
-    if (p.typ !== 'admin' && !owns && (rules.viewers === 'PRIVATE' || !rules.enabled))
-      throw new BizException('NOT_FOUND');
     const manages = await this.recording.managed(tx, p, h);
     if (
       p.typ === 'user' &&
@@ -643,6 +655,9 @@ export class HomeworkService implements OnApplicationBootstrap {
         !(await tx.user.count({ where: { id: s.userId, status: 'ACTIVE' } })))
     )
       throw new BizException('NOT_FOUND');
+    const rules = h.kind === 'CHECKIN' ? null : await this.recording.rules(tx, h);
+    if (p.typ !== 'admin' && !owns && rules && (rules.viewers === 'PRIVATE' || !rules.enabled))
+      throw new BizException('NOT_FOUND');
     if (
       teacher
         ? !manages
@@ -650,7 +665,7 @@ export class HomeworkService implements OnApplicationBootstrap {
             owns ||
             manages ||
             (p.typ === 'user' &&
-              rules.viewers === 'TEAM' &&
+              rules?.viewers === 'TEAM' &&
               (s.recordingViewers === null || s.recordingViewers === 'TEAM') &&
               (await this.recording.member(tx, p.id, h)))
           )
@@ -683,19 +698,28 @@ export class HomeworkService implements OnApplicationBootstrap {
           ...(q.campId ? { scopeType: 'CAMP', scopeId: q.campId } : {}),
           ...(q.sectionCode ? { scopeType: 'SECTION', sectionCode: q.sectionCode } : {}),
         },
-        select: { id: true, scopeType: true, scopeId: true, sectionCode: true, title: true },
+        select: {
+          id: true,
+          kind: true,
+          scopeType: true,
+          scopeId: true,
+          sectionCode: true,
+          title: true,
+        },
       });
       // Apply current membership and visibility before counting or paginating. Group assignments
       // by scope so a team with many exercises only needs one current roster lookup.
       const scopes = new Map<string, { homeworkIds: string[]; students?: string[] }>();
       for (const h of homework) {
-        const key = p.typ === 'admin' ? 'admin' : [h.scopeType, h.scopeId, h.sectionCode].join(':');
+        const checkIn = h.kind === 'CHECKIN';
+        const key =
+          p.typ === 'admin' ? 'admin' : [h.scopeType, h.scopeId, h.sectionCode, checkIn].join(':');
         if (!scopes.has(key)) {
           if (p.typ === 'admin') scopes.set(key, { homeworkIds: [] });
           else {
-            const r = await this.recording.rules(tx, h);
+            const r = checkIn ? null : await this.recording.rules(tx, h);
             const students =
-              r.enabled && r.viewers !== 'PRIVATE' ? await this.activeStudents(tx, h) : [];
+              !r || (r.enabled && r.viewers !== 'PRIVATE') ? await this.activeStudents(tx, h) : [];
             scopes.set(key, { homeworkIds: [], students: students.map((u) => u.id) });
           }
         }
@@ -881,7 +905,7 @@ export class HomeworkService implements OnApplicationBootstrap {
       ? await tx.homeworkExpiredAttempt.findFirst({
           where: {
             homeworkId: s.homeworkId,
-            userKey: userKey(s.homeworkId, s.userId),
+            userKey: userKey(h.id, s.userId),
             submissionId: s.previousSubmissionId,
           },
         })
@@ -1298,15 +1322,15 @@ export class HomeworkService implements OnApplicationBootstrap {
             });
             // Keep only enough information to enforce one retry after a return. The row
             // disappears with the homework and cannot be used to retrieve expired media.
-            if (parent.length && s.homeworkId === row.homeworkId)
+            if (parent[0] && s.homeworkId === row.homeworkId)
               await tx.homeworkExpiredAttempt.create({
                 data: {
-                  homeworkId: s.homeworkId,
-                  userKey: userKey(s.homeworkId, s.userId),
+                  homeworkId: parent[0].id,
+                  userKey: userKey(parent[0].id, s.userId),
                   submissionId: s.id,
                   attempt: s.attempt,
                   status: s.status,
-                  sourceKey: sourceKey(s.homeworkId, s),
+                  sourceKey: sourceKey(parent[0].id, s),
                   recordingConsentId: s.recordingConsentId,
                   recordingRevokedAt: s.recordingRevokedAt,
                 },

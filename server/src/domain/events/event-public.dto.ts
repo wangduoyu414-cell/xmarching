@@ -1,5 +1,5 @@
 import { SponsorDto } from '../ecosystem/sponsors.dto';
-import { WorkCardDto } from '../review/review.dto';
+import { TeamRefDto, WorkCardDto } from '../review/review.dto';
 import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
 import { ImageDto } from '../auth/user-response.dto';
 import { I18nInfoDto, ContentCountryDto, PriceViewDto, SeoViewDto } from '../content/shared.dto';
@@ -51,13 +51,7 @@ export class EventDivisionViewDto {
   @ApiProperty() name!: string;
   @ApiProperty({ type: PriceViewDto, nullable: true }) price!: PriceViewDto | null;
 }
-export class EventTeamRefDto {
-  @ApiProperty() id!: string;
-  @ApiProperty() slug!: string;
-  @ApiProperty() name!: string;
-  @ApiProperty({ type: ImageDto, nullable: true }) logo!: ImageDto | null;
-  @ApiProperty() countryCode!: string;
-}
+export class EventTeamRefDto extends TeamRefDto {}
 export class EventScheduleViewDto {
   @ApiProperty() id!: string;
   @ApiProperty({ type: String, format: 'date-time' }) updatedAt!: Date;

@@ -8,8 +8,13 @@ import { Jobs } from '../../jobs/jobs';
 import { Providers } from '../../infra/providers';
 import type { Principal } from '../auth/sessions';
 import { Files } from '../files/files';
-import { websiteCatalog, validateWebsiteText, type WebsiteField } from './website-catalog';
-import type { WebsiteValueDto, WebsiteWriteDto } from './website.dto';
+import {
+  websiteCatalog,
+  websiteLocales,
+  validateWebsiteText,
+  type WebsiteField,
+} from './website-catalog';
+import type { WebsiteFileReferenceDto, WebsiteValueDto, WebsiteWriteDto } from './website.dto';
 import { lockConfiguration } from './configuration';
 type Value = { text?: string; fileId?: string; alt?: string; reset?: true };
 type Row = { slot: string; version: number; live: Prisma.JsonValue; draft: Prisma.JsonValue };
@@ -105,6 +110,48 @@ export class WebsiteContent {
       value: render(r.snapshot)!,
     }));
   }
+  async references(fileId: string, p: Principal) {
+    if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(fileId)) return invalid('fileId', '请填写文件编号');
+    const match = { path: '$.fileId', equals: fileId };
+    const [entries, revisions] = await this.db.client.$transaction([
+      this.db.client.websiteEntry.findMany({
+        where: { OR: [{ live: match }, { draft: match }] },
+        select: { locale: true, slot: true, live: true, draft: true },
+        orderBy: [{ locale: 'asc' }, { slot: 'asc' }],
+      }),
+      this.db.client.websiteRevision.findMany({
+        where: { snapshot: match },
+        select: { locale: true, slot: true, version: true },
+        orderBy: [{ locale: 'asc' }, { slot: 'asc' }, { version: 'desc' }],
+      }),
+    ]);
+    const positions = new Map<string, WebsiteFileReferenceDto>();
+    const position = (locale: string, slot: string) => {
+      if (!websiteLocales.includes(locale)) return;
+      const field = websiteCatalog(locale).get(slot);
+      if (!field?.aspect || !allow(p, field)) return;
+      const key = locale + '/' + slot;
+      if (!positions.has(key))
+        positions.set(key, {
+          locale,
+          slot,
+          label: field.label,
+          live: false,
+          draft: false,
+          historyVersions: [],
+        });
+      return positions.get(key);
+    };
+    for (const { locale, slot, live, draft } of entries) {
+      const row = position(locale, slot);
+      if (!row) continue;
+      row.live = (live as Value | null)?.fileId === fileId;
+      row.draft = (draft as Value | null)?.fileId === fileId;
+    }
+    for (const { locale, slot, version } of revisions)
+      position(locale, slot)?.historyVersions.push(version);
+    return [...positions.values()];
+  }
   async write(
     locale: string,
     slot: string,
@@ -123,6 +170,11 @@ export class WebsiteContent {
     await this.db.client.$transaction(
       async (tx) => {
         await lockConfiguration(tx);
+        const language = await tx.locale.findUnique({
+          where: { code: locale },
+          select: { enabled: true },
+        });
+        if (!language?.enabled) throw new BizException('LOCALE_NOT_SUPPORTED');
         const old = await tx.websiteEntry.upsert({
           where: { locale_slot: key },
           update: {},
@@ -140,7 +192,6 @@ export class WebsiteContent {
             } else {
               if (!input.text || input.fileId != null || input.alt != null)
                 return invalid('text', '请填写文案');
-              validateWebsiteText(field, input.text);
               draft = { text: input.text };
             }
             break;
@@ -161,32 +212,42 @@ export class WebsiteContent {
             break;
           }
           case 'publish':
-            if (!draft) throw conflict();
-            live = draft.reset ? null : draft;
-            await tx.websiteRevision.create({
-              data: {
-                ...key,
-                id: ulid(),
-                version: old.version + 1,
-                publishedBy: actor.adminId,
-                snapshot: draft,
-              },
-            });
-            draft = null;
             break;
           default:
             throw new BizException('FORBIDDEN');
         }
-        const next = publishing ? live : draft;
-        if (next?.text) validateWebsiteText(field, next.text);
-        if (next?.fileId) {
+        if (draft && !draft.reset && !field.aspect) validateWebsiteText(field, draft.text ?? '');
+        if (draft && !draft.reset && field.aspect) {
+          const { fileId } = draft;
+          if (!fileId) return invalid('fileId', '请上传此位置的图片');
+          // Another editor's image can stay in this position. History alone grants no rights.
           const retained = [old.live, old.draft]
             .map((v) => (v as Value | null)?.fileId)
             .filter((id): id is string => !!id);
-          if (input.action === 'restore') retained.push(next.fileId);
-          const file = await this.files.reference(tx, p, next.fileId, ['CONTENT_IMAGE'], retained);
+          await tx.$queryRaw`SELECT id FROM files WHERE id=${fileId} FOR SHARE`;
+          const file = await this.files.reference(tx, p, fileId, ['CONTENT_IMAGE'], retained);
           if (file.bucket !== 'PUBLIC' || !file.mime.startsWith('image/'))
             throw new BizException('FILE_NOT_READY');
+          if (
+            !p.permissions.includes('file:write') &&
+            file.ownerId !== p.id &&
+            !retained.includes(fileId)
+          )
+            throw new BizException('FORBIDDEN');
+        }
+        if (publishing) {
+          if (!draft) throw conflict();
+          live = draft.reset ? null : draft;
+          await tx.websiteRevision.create({
+            data: {
+              ...key,
+              id: ulid(),
+              version: old.version + 1,
+              publishedBy: actor.adminId,
+              snapshot: draft,
+            },
+          });
+          draft = null;
         }
         const result = await tx.websiteEntry.updateMany({
           where: { ...key, version: input.version },

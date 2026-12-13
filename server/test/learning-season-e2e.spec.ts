@@ -144,6 +144,7 @@ describe('learning, season and team revamp', () => {
       await db.client.eventNotice.deleteMany({ where: { eventId: { in: created.events } } });
       await db.client.voteItem.deleteMany({ where: { teamId: { in: created.teams } } });
       await db.client.eventResult.deleteMany({ where: { eventId: { in: created.events } } });
+      await db.client.eventScheduleItem.deleteMany({ where: { eventId: { in: created.events } } });
       await db.client.registration.deleteMany({ where: { targetId: { in: created.events } } });
       await db.client.event.deleteMany({ where: { id: { in: created.events } } });
       await db.client.team.deleteMany({ where: { id: { in: created.teams } } });
@@ -352,26 +353,99 @@ describe('learning, season and team revamp', () => {
       .send(body(2))
       .expect(422)
       .expect((r) => expect(r.body.error.code).toBe('REGISTRATION_FULL'));
-    const approved = (
-      await adminPost(`enrollments/${stored.id}/transition`).send({ action: 'APPROVE' }).expect(200)
-    ).body.data;
+    const marker = 'INTERNAL-' + run;
+    const transition = async (id: string, input: object) =>
+      (await adminPost(`enrollments/${id}/transition`).send(input).expect(200)).body.data;
+    const read = async (path: string) => {
+      const response = await api
+        .get('/api/v1/' + path)
+        .set('Cookie', users[0])
+        .expect(200);
+      expect(response.text).not.toContain(marker);
+      return response.body.data;
+    };
+    const approved = await transition(stored.id, { action: 'APPROVE', reason: marker });
     expect(approved.status).toBe('AWAITING_PAYMENT');
-    const confirmed = (
-      await adminPost(`enrollments/${stored.id}/transition`)
-        .send({ action: 'CONFIRM_PAYMENT', paymentMethod: 'BANK_TRANSFER' })
-        .expect(200)
-    ).body.data;
-    expect(confirmed.status).toBe('CONFIRMED');
+    const confirmed = await transition(stored.id, {
+      action: 'CONFIRM_PAYMENT',
+      paymentMethod: 'BANK_TRANSFER',
+      paymentRemark: marker,
+    });
+    expect(confirmed).toMatchObject({ status: 'CONFIRMED', paymentRemark: marker });
+    expect(JSON.stringify(confirmed.timeline)).not.toContain(marker);
     const view = (await api.get('/api/v1/articles/' + article.slug).expect(200)).body.data;
     expect(view.activity.registrationStatus).toBe('OPEN');
     expect(view.activity.remainingQuota).toBe(1);
-    const mine = (await api.get('/api/v1/me/enrollments').set('Cookie', users[0]).expect(200)).body
-      .data;
+    const mine = await read('me/enrollments');
     expect(mine.items[0].timeline.map((t: { action: string }) => t.action)).toEqual([
       'SUBMIT',
       'APPROVE',
       'CONFIRM_PAYMENT',
     ]);
+    // Reproduce legacy logs that copied arbitrary approval or payment notes.
+    const legacyRemarks = (entityId: string) =>
+      db.client.statusLog.updateMany({
+        where: { entityType: 'ENROLLMENT', entityId },
+        data: { remark: marker },
+      });
+    const cancelReason = '本次行程改期';
+    await transition(stored.id, { action: 'CANCEL', reason: cancelReason });
+    await legacyRemarks(stored.id);
+    const cancelled = await read('enrollments/' + first.no);
+    expect(cancelled.cancelReason).toBe(cancelReason);
+    expect(cancelled.timeline).toMatchObject([
+      { remark: null },
+      { remark: null },
+      { remark: null },
+      { action: 'CANCEL', remark: cancelReason },
+    ]);
+    const ledger = await api
+      .get('/api/admin/v1/enrollments/' + stored.id)
+      .set('Cookie', admin)
+      .expect(200);
+    expect(ledger.body.data).toMatchObject({
+      paymentMethod: 'BANK_TRANSFER',
+      paymentRemark: marker,
+    });
+    const reapply = async () => {
+      const result = await userPost('enrollments')
+        .set('Idempotency-Key', crypto.randomUUID())
+        .send(body(1))
+        .expect(201);
+      return db.client.enrollment.findUniqueOrThrow({ where: { no: result.body.data.no } });
+    };
+    const second = await reapply();
+    const rejectReason = '请核对参加人员信息';
+    await transition(second.id, { action: 'REJECT', reason: rejectReason, paymentRemark: marker });
+    await legacyRemarks(second.id);
+    const rejected = await read('enrollments/' + second.no);
+    expect(rejected.rejectReason).toBe(rejectReason);
+    expect(rejected.timeline.at(-1)).toMatchObject({ action: 'REJECT', remark: rejectReason });
+    const third = await reapply();
+    await userPost('enrollments/' + third.no + '/cancel')
+      .send({})
+      .expect(200);
+    await legacyRemarks(third.id);
+    const withdrawn = await read('enrollments/' + third.no);
+    expect(withdrawn.timeline.at(-1)).toMatchObject({ action: 'CANCEL', remark: null });
+    expect((await read('me/enrollments')).items).toHaveLength(3);
+    const inbox = await read('me/notifications');
+    expect(inbox.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: 'ENROLLMENT_CONFIRMED',
+          body: expect.stringContaining(first.no),
+        }),
+        expect.objectContaining({
+          key: 'ENROLLMENT_CANCELLED',
+          body: expect.stringContaining(cancelReason),
+        }),
+        expect.objectContaining({
+          key: 'ENROLLMENT_REJECTED',
+          body: expect.stringContaining(rejectReason),
+        }),
+      ]),
+    );
   });
 
   test('approval creates a private team, separate publication allows voting and authorized results', async () => {
@@ -491,7 +565,18 @@ describe('learning, season and team revamp', () => {
     ).body.data;
     expect(ranking.entries[0].team.countryCode).toBe('JP');
 
-    await api
+    await db.client.eventScheduleItem.create({
+      data: {
+        id: ulid(),
+        eventId,
+        teamId: team.id,
+        startAt: new Date(now + 40 * 86400000),
+        title: { 'zh-CN': '演出' },
+      },
+    });
+    const eventPath = '/api/v1/events/revamp-' + run.toLowerCase().slice(-10);
+    const scheduled = async () => (await api.get(eventPath).expect(200)).body.data.scheduleItems[0];
+    const grant = await api
       .put(`/api/admin/v1/registrations/${approved.id}/publication`)
       .set(back)
       .set('Cookie', admin)
@@ -520,11 +605,35 @@ describe('learning, season and team revamp', () => {
       })
       .expect(200);
     const winners = (await api.get(`/api/v1/seasons/${seasonYear}/winners`).expect(200)).body.data;
-    expect(winners.events[0].divisions[0].entries[0]).toMatchObject({
+    const nameOnly = { name: registration.teamName, publicProfile: false, logo: null };
+    expect((await scheduled()).team).toEqual(nameOnly);
+    const winner = winners.events[0].divisions[0].entries[0];
+    expect(winner).toMatchObject({
       award: 'GOLD',
       awardLabel: '金奖',
-      team: { countryCode: 'JP' },
     });
+    expect(winner.team).toEqual(nameOnly);
+    await api
+      .put(`/api/admin/v1/registrations/${approved.id}/publication`)
+      .set(back)
+      .set('Cookie', admin)
+      .send({
+        mode: 'NONE',
+        reference: 'Withdrawn for this event',
+        expectedUpdatedAt: grant.body.data.updatedAt,
+      })
+      .expect(200);
+    expect((await scheduled()).team).toBeNull();
+    const results = (await api.get(eventPath + '/results').expect(200)).body.data;
+    expect(results.divisions[0].entries).toEqual([]);
+    expect((await api.get('/api/v1/teams/' + team.slug).expect(200)).body.data).toMatchObject({
+      id: team.id,
+      countryCode: 'JP',
+      results: [],
+    });
+    expect(
+      await db.client.eventResult.findFirst({ where: { eventId, teamId: team.id } }),
+    ).toMatchObject({ published: true, place: 1, award: 'GOLD' });
     await db.client.voteRecord.deleteMany({ where: { campaignId: campaign.id } });
     await db.client.voteDailyCounter.deleteMany({ where: { campaignId: campaign.id } });
     await db.client.voteItem.deleteMany({ where: { campaignId: campaign.id } });

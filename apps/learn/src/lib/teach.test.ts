@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api } from './client';
 import {
   beijingInputAfter,
   beijingInputToIso,
@@ -10,7 +11,78 @@ import {
   teachQuery,
   teachingScope,
   teachingTarget,
+  teachingTargetFromQuery,
+  requireTeachingAccount,
+  TeachingAccountChanged,
 } from './teach';
+
+it('手选 B 后切号重挂仍核地址栏的 B，不采用首次打开的 A 或新账号的首个团', () => {
+  const scopes = workScopes([
+    { scopeType: 'TEAM', scopeId: 'A', role: 'TEAM_COACH' },
+    { scopeType: 'TEAM', scopeId: 'B', role: 'TEAM_COACH' },
+    { scopeType: 'CAMP', scopeId: 'B', role: 'CAMP_HEAD' },
+  ] as never);
+  const url = new URL('https://example.test/learn/teach?team=A');
+  const current = () => teachingTargetFromQuery(url.searchParams);
+  expect(current()).toBe('TEAM:A');
+  for (const scope of scopes.slice(1)) {
+    url.search = teachQuery(scope, 'live');
+    expect(teachingScope(scopes, current())).toBe(scope);
+    expect(teachingScope(scopes.slice(0, 1), current())).toBeUndefined();
+  }
+  for (const params of ['team=A&team=A', 'camp=B&camp=B', 'team=A&camp=B', 'camp=']) {
+    url.search = params;
+    expect(current()).toBe('INVALID');
+  }
+  url.search = '';
+  expect(current()).toBeNull();
+});
+
+it('旧窗口提交前重新核对账号，换号立即停止', async () => {
+  const get = vi
+    .spyOn(api as { GET: (...args: never[]) => Promise<unknown> }, 'GET')
+    .mockResolvedValue({
+      response: new Response(),
+      data: { data: { id: 'teacher' } },
+    });
+  try {
+    await expect(requireTeachingAccount('teacher')).resolves.toBeUndefined();
+    await expect(requireTeachingAccount('previous')).rejects.toBeInstanceOf(TeachingAccountChanged);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(get).toHaveBeenCalledWith('/api/v1/me', { cache: 'no-store' });
+  } finally {
+    get.mockRestore();
+  }
+});
+
+it('工作台、作业和直播的团营链接只匹配同类型、同编号且当前有权的范围', () => {
+  const scopes = workScopes([
+    { scopeType: 'TEAM', scopeId: 'same', role: 'TEAM_COACH' },
+    { scopeType: 'CAMP', scopeId: 'same', role: 'CAMP_HEAD' },
+    { scopeType: 'TEAM', scopeId: 'readonly', role: 'SECTION_LEADER' },
+  ] as never);
+  const usable = scopes.filter(canAssign);
+  for (const scope of usable) {
+    const query = Object.fromEntries(new URLSearchParams(teachQuery(scope, 'daily')));
+    const key = teachingTarget(query)!;
+    expect(teachingScope(scopes, key)).toBe(scope);
+    expect(teachingScope(usable, key)).toBe(scope);
+    expect(
+      teachingScope(
+        usable.filter((s) => s !== scope),
+        key,
+      ),
+    ).toBeUndefined();
+  }
+  for (const query of [
+    { team: 'readonly' },
+    { team: 'same', camp: 'same' },
+    { team: ['same', 'same'] },
+    { camp: ['same', 'same'] },
+    { camp: '' },
+  ])
+    expect(teachingScope(usable, teachingTarget(query)!)).toBeUndefined();
+});
 
 it('空、重复、团营混合深链保留失效状态，只有未传目标才能初选', () => {
   expect(teachingTarget({})).toBeUndefined();

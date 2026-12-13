@@ -6,7 +6,7 @@ import { BizException } from '../../common/errors/biz.exception';
 import { priceView } from '../../common/money';
 import { Prices } from '../site/prices';
 import { Settings } from '../site/settings';
-import { eventState } from '../events/event-state';
+import { registrationStatus } from '../events/event-state';
 import { EventDivisionDto } from '../events/event.dto';
 import { RegistrationQuoteDto, RegistrationQuoteInputDto } from './registration.dto';
 export function checkedAmount(amount: Decimal | number) {
@@ -56,17 +56,22 @@ export class RegistrationQuotes {
         },
       },
     });
-    const state = eventState(event, occupied);
-    if (state.registrationStatus === 'FULL') throw new BizException('REGISTRATION_FULL');
-    if (state.registrationStatus !== 'OPEN')
-      throw new BizException('REGISTRATION_CLOSED', 422, { reason: state.registrationStatus });
+    this.requireWindow(event, occupied);
+    return occupied;
+  }
+  requireWindow(event: Event, occupied: number, now = new Date()) {
+    const status = registrationStatus(event, occupied, now);
+    if (status === 'FULL') throw new BizException('REGISTRATION_FULL');
+    if (status !== 'OPEN') throw new BizException('REGISTRATION_CLOSED', 422, { reason: status });
   }
   async quote(input: RegistrationQuoteInputDto, userId: string) {
     await this.requireFeature();
     const event = await this.db.client.event.findUnique({ where: { id: input.eventId } });
     if (!event) throw new BizException('NOT_FOUND');
-    await this.requireOpen(event);
-    return (await this.calculate(event, userId, input)).quote;
+    const occupied = await this.requireOpen(event);
+    const { quote } = await this.calculate(event, userId, input);
+    this.requireWindow(event, occupied);
+    return quote;
   }
   async calculate(
     event: Event,

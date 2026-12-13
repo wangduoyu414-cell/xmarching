@@ -2,7 +2,7 @@
 
 XMarching 把行进艺术赛季、乐团档案和日常训练连在一起。访客通过八语官网发现活动和课程，学生、家长和老师在中文学堂完成入团与练习，运营团队使用独立后台。
 
-**当前为本地验收版。** [现有功能与权限](docs/current.md) · [功能清单](docs/catalog.md) · [分批执行计划](docs/plan.md) · [对外验收](docs/release.md)
+**当前为本地验收版。** [前后台按钮对照](docs/button-map.md) · [现有功能与权限](docs/current.md) · [功能清单](docs/catalog.md) · [本轮实现与复验](docs/tasks.md) · [分批联测](docs/plan.md) · [对外验收](docs/release.md)
 
 交付方负责开发、运维与技术支持。甲方可在授权范围内自行编辑和发布日常内容。首版范围按入口分别验收，外部通道、授权素材、真机和生产部署均需另行验证。
 
@@ -35,7 +35,7 @@ pnpm --dir server exec prisma generate
 
 ## 改动与验证
 
-- `pnpm check:docs` 逐项核对[历史原件](docs/originals.sha256)，检查现行链接、功能归属、工作包依赖和实际页面。
+- `pnpm check:docs` 逐项核对[历史原件](docs/originals.sha256)，检查现行链接、功能归属、本轮任务与外验关联、工作包依赖和实际页面。
 
 - `pnpm check:boundaries` 单独检查模块依赖和规则样例。新增公共能力先核对[模块归属](docs/current.md#boundaries)，避免在多个端重复计算权限或状态。
 - API 先改服务端 DTO 和实现。运行 `pnpm --dir server openapi:export`、`pnpm api:types`，同步[契约说明](contracts/CHANGELOG.md)。生成物随功能一起交付。

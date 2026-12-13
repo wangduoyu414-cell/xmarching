@@ -46,3 +46,11 @@ export class WebsiteRevisionDto {
   @ApiProperty({ format: 'date-time' }) publishedAt!: Date;
   @ApiProperty({ type: WebsiteValueDto }) value!: WebsiteValueDto;
 }
+export class WebsiteFileReferenceDto {
+  @ApiProperty() locale!: string;
+  @ApiProperty() slot!: string;
+  @ApiProperty() label!: string;
+  @ApiProperty() live!: boolean;
+  @ApiProperty() draft!: boolean;
+  @ApiProperty({ type: [Number] }) historyVersions!: number[];
+}

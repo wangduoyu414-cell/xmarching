@@ -65,7 +65,8 @@ export async function contentPackSources(
     orderBy: [{ sort: 'asc' }, { id: 'asc' }],
     take: 200,
   });
-  for (const w of works)
+  for (const w of works) {
+    if (w.teamId && publication(eventId, w.teamId) !== null) continue;
     items.push({
       type: 'WORK',
       targetId: w.id,
@@ -73,6 +74,7 @@ export async function contentPackSources(
       sort: items.length,
       href: '/works/' + w.id,
     });
+  }
   const media = await tx.eventMedia.findMany({
     where: { eventId, type: 'PHOTO' },
     orderBy: [{ sort: 'asc' }, { id: 'asc' }],

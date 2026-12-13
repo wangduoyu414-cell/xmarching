@@ -98,6 +98,8 @@ export function matchesContent(f: Field, query: string, kind: string) {
     f.live?.text,
     f.draft?.alt,
     f.live?.alt,
+    f.draft?.fileId,
+    f.live?.fileId,
   ]
     .join(' ')
     .toLowerCase();

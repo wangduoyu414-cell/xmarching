@@ -80,7 +80,7 @@ export class HomeworkRecordingAccess {
     userId: string,
     rules?: RecordingRules,
   ): Promise<{ status?: string; request?: GuardianRequest }> {
-    if (!h.requiresRecordingConsent) return {};
+    if (h.kind === 'CHECKIN' || !h.requiresRecordingConsent) return {};
     const demo = await this.offlineDemo(tx, h.id, userId);
     if (demo) return { status: demo.confirmedAt ? 'OFFLINE_DONE' : 'OFFLINE' };
     const student = await tx.user.findUniqueOrThrow({ where: { id: userId } });
@@ -177,7 +177,7 @@ export class HomeworkRecordingAccess {
     if (h.version !== version) throw new BizException('VERSION_CONFLICT');
     if (h.status !== 'OPEN' || h.dueAt <= new Date())
       throw new BizException('INVALID_STATE_TRANSITION');
-    await this.requireOpenAttempt(tx, id, childUserId);
+    await this.requireOpenAttempt(tx, h.id, childUserId);
     const rules = await this.rules(tx, h);
     if (
       (action === 'REQUEST' || action === 'APPROVE') &&
@@ -192,7 +192,7 @@ export class HomeworkRecordingAccess {
     if (action === 'OFFLINE' && choice.status !== 'REQUIRED')
       throw new BizException('INVALID_STATE_TRANSITION');
     if ((action === 'REQUEST' || action === 'OFFLINE') && !choice.request)
-      await this.invalidateRecordingRequests(tx, id, childUserId);
+      await this.invalidateRecordingRequests(tx, h.id, childUserId);
     return { h, existing: choice.request, summary: this.recordingSummary(h, rules) };
   }
 
@@ -240,23 +240,28 @@ export class HomeworkRecordingAccess {
       throw new BizException('FORBIDDEN');
     if (h.status !== 'OPEN' || h.dueAt <= new Date())
       throw new BizException('INVALID_STATE_TRANSITION');
-    const rules = await this.rules(tx, h);
+    return h;
+  }
+
+  async requireRecording(tx: GraphTx, h: Homework, userId: string, rules: RecordingRules) {
     if (!rules.enabled) throw new BizException('FORBIDDEN');
-    const choice = await this.recordingChoice(tx, h, p.id, rules);
+    const choice = await this.recordingChoice(tx, h, userId, rules);
     if (choice.status && choice.status !== 'APPROVED')
       throw new BizException('POLICY_DENIED', 403, {
         key: 'homework.video',
         reason: choice.status,
       });
-    return { h, rules, choice };
+    return choice.request?.id ?? null;
   }
 
   async upload(tx: GraphTx, p: Principal, id: string, mime: string) {
     await this.access.feature(tx, 'learning');
-    const { h } = await this.submissionAccess(tx, p, id);
+    const h = await this.submissionAccess(tx, p, id);
+    await this.requireOpenAttempt(tx, h.id, p.id);
     if (h.kind === 'CHECKIN' || !mime.startsWith(h.kind === 'VIDEO' ? 'video/' : 'audio/'))
       throw new BizException('FILE_TYPE_NOT_ALLOWED');
-    await this.requireOpenAttempt(tx, id, p.id);
+    await this.requireRecording(tx, h, p.id, await this.rules(tx, h));
+    return h.id;
   }
   private async requireOpenAttempt(tx: GraphTx, id: string, userId: string) {
     const prior = await tx.homeworkSubmission.findFirst({

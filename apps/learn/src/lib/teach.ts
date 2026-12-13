@@ -61,12 +61,20 @@ export function teachQuery(scope: Pick<WorkScope, 'type' | 'id'>, tab: TeachTab)
   return `?${q.toString()}`;
 }
 
-export function useScopes(me: Me | null | undefined) {
+export function useScopes(me: Me | null | undefined, mode?: 'teaching') {
   return useQuery({
     queryKey: ['my-scopes', me?.id],
-    queryFn: () => call(() => api.GET('/api/v1/me/scopes')),
+    queryFn: ({ signal }) => call(() => api.GET('/api/v1/me/scopes', { signal })),
+    ...(mode === 'teaching'
+      ? {
+          refetchOnMount: 'always' as const,
+          refetchOnWindowFocus: 'always' as const,
+        }
+      : {}),
     enabled: Boolean(me),
-    select: (rows) => rows.filter((r) => r.status === 'ACTIVE'),
+    // A session change can happen while a shared /me/scopes request is in flight.
+    select: (rows) =>
+      rows.filter((r) => r.status === 'ACTIVE' && (mode !== 'teaching' || r.userId === me?.id)),
   });
 }
 
@@ -76,13 +84,31 @@ export function teachingScope(scopes: WorkScope[], picked: string | null) {
 }
 
 /** Empty, repeated or conflicting deep-link targets also require an explicit reselection. */
-export function teachingTarget(input: { team?: string | string[]; camp?: string | string[] }) {
+export type TeachingParams = { team?: string | string[]; camp?: string | string[] };
+export function teachingTarget(input: TeachingParams) {
   const { team, camp } = input;
   if (team === undefined && camp === undefined) return undefined;
   if (team !== undefined && camp !== undefined) return 'INVALID';
   const target = team ?? camp;
   if (typeof target !== 'string' || !target.trim()) return 'INVALID';
   return `${team !== undefined ? 'TEAM' : 'CAMP'}:${target}`;
+}
+
+/** Native history updates outlive the form when the account changes. Read the current URL on mount. */
+export function teachingTargetFromQuery(query: Pick<URLSearchParams, 'getAll'>) {
+  const value = (key: string) => {
+    const values = query.getAll(key);
+    return values.length > 1 ? values : values[0];
+  };
+  return teachingTarget({ team: value('team'), camp: value('camp') }) ?? null;
+}
+
+export class TeachingAccountChanged extends Error {}
+
+export async function requireTeachingAccount(userId: string) {
+  const current = await call(() => api.GET('/api/v1/me', { cache: 'no-store' }));
+  if (current.id !== userId)
+    throw new TeachingAccountChanged('登录账号已变化，请重新选择教学范围。');
 }
 
 export function workScopes(roles: ScopeRole[]): WorkScope[] {

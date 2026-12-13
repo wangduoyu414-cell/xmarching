@@ -24,6 +24,7 @@ database = token()
 bootstrap = 'Aa1' + secrets.token_hex(14)
 values = {
     'NODE_ENV': 'development', 'PORT': '3000', 'LOG_LEVEL': 'info',
+    'USER_WRITE_MODE': 'READ_ONLY', 'COMMUNITY_READ_ONLY': 'true',
     'WEB_ORIGIN': web, 'ADMIN_ORIGIN': admin, 'APP_BASE_URL': web,
     'DATABASE_URL': f'mysql://xmarching:{database}@mysql:3306/xmarching',
     'MYSQL_PASSWORD': database, 'MYSQL_ROOT_PASSWORD': token(),

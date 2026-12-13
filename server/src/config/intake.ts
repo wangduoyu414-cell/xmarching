@@ -18,6 +18,12 @@ export function intakeSnapshot(env: Settings, id?: string): IntakeDto {
 }
 
 export function validateIntake(env: Record<string, string>, errors: string[]) {
+  if (env.ACCEPTANCE_SITE === 'true') {
+    if (env.USER_WRITE_MODE === undefined)
+      errors.push('USER_WRITE_MODE must be set explicitly on the acceptance site');
+    if (env.COMMUNITY_READ_ONLY === undefined)
+      errors.push('COMMUNITY_READ_ONLY must be set explicitly on the acceptance site');
+  }
   const mode = env.USER_WRITE_MODE ?? 'OPEN';
   if (!['OPEN', 'INVITED', 'READ_ONLY'].includes(mode))
     errors.push('USER_WRITE_MODE must be OPEN, INVITED or READ_ONLY');

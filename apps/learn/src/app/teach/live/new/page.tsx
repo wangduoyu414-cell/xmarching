@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { LiveScheduleNew } from '@/components/teach/LiveScheduleForm';
+import { teachingTarget, type TeachingParams } from '@/lib/teach';
 
 export const metadata: Metadata = { title: '安排直播' };
 
@@ -7,8 +8,7 @@ export const metadata: Metadata = { title: '安排直播' };
 export default async function LiveNewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ team?: string; camp?: string }>;
+  searchParams: Promise<TeachingParams>;
 }) {
-  const { team, camp } = await searchParams;
-  return <LiveScheduleNew teamId={team} campId={camp} />;
+  return <LiveScheduleNew initial={teachingTarget(await searchParams)} />;
 }

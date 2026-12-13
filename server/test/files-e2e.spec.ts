@@ -159,6 +159,27 @@ describe('P1 file uploads, ownership and object integrity with real MinIO', () =
       .send({ ...input, purpose: 'CONTENT_IMAGE', contentType: 'image/png' })
       .expect(400);
   });
+  test('student recording uploads require an assignment and reject unrelated purposes', async () => {
+    const recording = {
+      purpose: 'HOMEWORK_MEDIA',
+      contentType: 'audio/aac',
+      fileName: 'fixture.aac',
+      size: 7,
+    };
+    for (const input of [
+      recording,
+      { ...recording, homeworkId: null },
+      { ...recording, homeworkId: ulid(), purpose: 'HOMEWORK_FEEDBACK' },
+      { ...recording, homeworkId: ulid(), purpose: 'AVATAR', contentType: 'image/png' },
+    ])
+      await api
+        .post('/api/v1/uploads/policy')
+        .set(web)
+        .set('Cookie', owner)
+        .send(input)
+        .expect(400)
+        .expect((r) => expect(r.body.error.code).toBe('VALIDATION_FAILED'));
+  });
   test('A1-35 successful image promotion is immutable under upload-policy replay', async () => {
     const p = await policy(),
       file = await db.client.file.findUniqueOrThrow({ where: { id: p.fileId } });

@@ -15,6 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
@@ -29,6 +30,7 @@ import {
   type TeachTab,
   teachQuery,
   teachingScope,
+  teachingTargetFromQuery,
   useScopes,
   workScopes,
   type WorkScope,
@@ -64,8 +66,6 @@ export function TeachHome({
       key={`${me?.id ?? 'signed-out'}:${initial ?? ''}:${initialTab ?? ''}`}
       me={me}
       loading={loading}
-      initial={initial}
-      initialTab={initialTab}
       highlight={highlight}
     />
   );
@@ -74,22 +74,20 @@ export function TeachHome({
 function TeachWorkspace({
   me,
   loading,
-  initial,
-  initialTab,
   highlight,
 }: {
   me: Me | null;
   loading: boolean;
-  initial?: string;
-  initialTab?: string;
   highlight?: string;
 }) {
-  const scopes = useScopes(me);
-  const [picked, setPicked] = useState<string | null>(initial ?? null);
-  const [tab, setTab] = useState<TeachTab>(() => parseTeachTab(initialTab));
+  const scopes = useScopes(me, 'teaching');
+  const query = useSearchParams();
+  const [picked, setPicked] = useState(() => teachingTargetFromQuery(query));
+  const [tab, setTab] = useState<TeachTab>(() => parseTeachTab(query.get('tab')));
   const list = workScopes(scopes.data ?? []);
   const scope = teachingScope(list, picked);
-  if (scopes.isSuccess && picked === null && list[0]) setPicked(`${list[0].type}:${list[0].id}`);
+  if (scopes.isSuccess && scopes.isFetchedAfterMount && picked === null && list[0])
+    setPicked(`${list[0].type}:${list[0].id}`);
 
   /** 换乐团、换标签时改写地址栏，不新增历史记录，也不重新请求页面 */
   const remember = (s: WorkScope, t: TeachTab) =>
@@ -114,7 +112,7 @@ function TeachWorkspace({
         <Skeleton rows={4} />
       ) : !me ? (
         <LoginCard body="老师登录后，在这里看出勤、批请假、布置和点评作业。" />
-      ) : scopes.isPending ? (
+      ) : scopes.isPending || !scopes.isFetchedAfterMount ? (
         <Skeleton rows={4} />
       ) : scopes.isError ? (
         <ErrorState error={scopes.error} retry={() => void scopes.refetch()} />

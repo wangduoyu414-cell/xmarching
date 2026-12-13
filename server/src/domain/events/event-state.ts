@@ -20,25 +20,22 @@ export function localEventDate(date: Date, timezone: string) {
     quarter: Math.ceil(Number(parts.find((p) => p.type === 'month')!.value) / 3),
   };
 }
+export function registrationStatus(row: EventTiming, occupied: number, now: Date) {
+  if (now >= row.endAt) return 'CLOSED';
+  if (row.registrationStatusOverride) return row.registrationStatusOverride;
+  if (row.registrationOpensAt === null) return 'NOT_OPEN';
+  if (now < row.registrationOpensAt) return 'COMING_SOON';
+  if (row.registrationClosesAt !== null && now >= row.registrationClosesAt) return 'CLOSED';
+  if (row.registrationMode === 'ONLINE' && row.quota !== null && occupied >= row.quota)
+    return 'FULL';
+  return 'OPEN';
+}
 export function eventState(row: EventTiming, occupied: number, now = new Date()) {
   const phase = now < row.startAt ? 'UPCOMING' : now < row.endAt ? 'ONGOING' : 'ENDED';
-  const registrationStatus =
-    row.registrationStatusOverride ??
-    (phase === 'ENDED'
-      ? 'CLOSED'
-      : row.registrationOpensAt === null
-        ? 'NOT_OPEN'
-        : now < row.registrationOpensAt
-          ? 'COMING_SOON'
-          : row.registrationClosesAt !== null && now >= row.registrationClosesAt
-            ? 'CLOSED'
-            : row.registrationMode === 'ONLINE' && row.quota !== null && occupied >= row.quota
-              ? 'FULL'
-              : 'OPEN');
   const limited = row.registrationMode === 'ONLINE' && row.quota !== null;
   return {
     phase,
-    registrationStatus,
+    registrationStatus: registrationStatus(row, occupied, now),
     ...localEventDate(row.startAt, row.timezone),
     quota: limited ? row.quota : null,
     remainingQuota: limited ? Math.max(0, row.quota! - occupied) : null,

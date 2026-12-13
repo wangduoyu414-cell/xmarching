@@ -187726,6 +187726,134 @@
         ]
       }
     },
+    "/api/admin/v1/website-content/files/{fileId}/references": {
+      "get": {
+        "operationId": "AdminWebsiteController_references",
+        "parameters": [
+          {
+            "name": "fileId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebsiteFileReferenceDtoListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Website content"
+        ]
+      }
+    },
     "/api/admin/v1/website-content/{locale}/{slot}/history": {
       "get": {
         "operationId": "AdminWebsiteController_history",
@@ -256003,7 +256131,7 @@
         "properties": {
           "publicProfile": {
             "type": "boolean",
-            "description": "False when only the name is authorized and no public profile exists"
+            "description": "False when the profile cannot be linked in this context, even if independently public"
           },
           "id": {
             "type": "string"
@@ -256029,11 +256157,8 @@
           }
         },
         "required": [
-          "id",
-          "slug",
           "name",
-          "logo",
-          "countryCode"
+          "logo"
         ]
       },
       "WorkSeasonDto": {
@@ -291842,6 +291967,55 @@
           "data"
         ]
       },
+      "WebsiteFileReferenceDto": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string"
+          },
+          "slot": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "live": {
+            "type": "boolean"
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "historyVersions": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "locale",
+          "slot",
+          "label",
+          "live",
+          "draft",
+          "historyVersions"
+        ]
+      },
+      "WebsiteFileReferenceDtoListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "nullable": false,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebsiteFileReferenceDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "WebsiteRevisionDto": {
         "type": "object",
         "properties": {
@@ -297885,6 +298059,10 @@
       "EventTeamRefDto": {
         "type": "object",
         "properties": {
+          "publicProfile": {
+            "type": "boolean",
+            "description": "False when the profile cannot be linked in this context, even if independently public"
+          },
           "id": {
             "type": "string"
           },
@@ -297904,15 +298082,13 @@
             ]
           },
           "countryCode": {
-            "type": "string"
+            "type": "string",
+            "description": "所属国家或地区 ISO 3166-1 代码，用于显示旗帜"
           }
         },
         "required": [
-          "id",
-          "slug",
           "name",
-          "logo",
-          "countryCode"
+          "logo"
         ]
       },
       "EventScheduleViewDto": {
@@ -308122,7 +308298,7 @@
           },
           "homeworkId": {
             "type": "string",
-            "description": "Current assignment for private HOMEWORK_MEDIA preflight. Final submission always revalidates access."
+            "description": "Required for HOMEWORK_MEDIA and forbidden for other purposes. Upload completion and submission recheck access to this assignment."
           },
           "purpose": {
             "type": "string",

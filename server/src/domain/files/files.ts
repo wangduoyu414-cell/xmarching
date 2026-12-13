@@ -90,7 +90,7 @@ export class Files implements OnApplicationBootstrap {
     input: UploadInputDto & { homeworkId?: string },
     actor?: AuditActor,
   ) {
-    if (input.homeworkId !== undefined && (purpose !== 'HOMEWORK_MEDIA' || !input.homeworkId))
+    if (purpose === 'HOMEWORK_MEDIA' ? !input.homeworkId : input.homeworkId !== undefined)
       throw new BizException('VALIDATION_FAILED');
     const allowed: readonly string[] = p.typ === 'user' ? USER_PURPOSES : ADMIN_PURPOSES;
     if (!allowed.includes(purpose)) throw new BizException('FORBIDDEN');
@@ -141,8 +141,9 @@ export class Files implements OnApplicationBootstrap {
         if (purpose === 'ASSESSMENT_AUDIO' || purpose === 'MARKET_ASSET' || input.homeworkId)
           await lockConfiguration(tx);
         await this.writer(tx, p);
-        if (input.homeworkId)
-          await this.homeworkAccess.upload(tx, p, input.homeworkId, input.contentType);
+        const homeworkId = input.homeworkId
+          ? await this.homeworkAccess.upload(tx, p, input.homeworkId, input.contentType)
+          : undefined;
         if (purpose === 'MARKET_ASSET') await this.marketAccess.upload(tx, p);
         if (purpose === 'ASSESSMENT_AUDIO')
           await this.assessmentAccess.require(tx, p.id, 'RAW_AUDIO');
@@ -191,7 +192,7 @@ export class Files implements OnApplicationBootstrap {
         )
           throw new BizException('FEATURE_DISABLED');
         if (
-          (purpose.startsWith('HOMEWORK_') || purpose === 'CLOUD_BAND_MEDIA') &&
+          (purpose === 'HOMEWORK_FEEDBACK' || purpose === 'CLOUD_BAND_MEDIA') &&
           p.typ === 'user' &&
           !(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled
         )
@@ -213,6 +214,7 @@ export class Files implements OnApplicationBootstrap {
             bucket: limit.bucket,
             objectKey,
             purpose,
+            homeworkId,
             originalName: input.fileName,
             mime: input.contentType,
             size: input.size,
@@ -261,7 +263,11 @@ export class Files implements OnApplicationBootstrap {
         async (tx) => {
           const purpose = (await tx.file.findUnique({ where: { id }, select: { purpose: true } }))
             ?.purpose;
-          if (purpose === 'ASSESSMENT_AUDIO' || purpose === 'MARKET_ASSET')
+          if (
+            purpose === 'ASSESSMENT_AUDIO' ||
+            purpose === 'MARKET_ASSET' ||
+            purpose === 'HOMEWORK_MEDIA'
+          )
             await lockConfiguration(tx);
           await this.writer(tx, p);
           await tx.$queryRaw`SELECT id FROM files WHERE id=${id} FOR UPDATE`;
@@ -284,6 +290,13 @@ export class Files implements OnApplicationBootstrap {
           if (file.purpose === 'ASSESSMENT_AUDIO')
             await this.assessmentAccess.require(tx, p.id, 'RAW_AUDIO');
           if (file.status !== 'PENDING') throw new BizException('FILE_NOT_READY');
+          // The server binds student recordings at policy issuance. Never infer a destination
+          // for legacy pending uploads or accept one from the completion request.
+          if (file.purpose === 'HOMEWORK_MEDIA') {
+            if (!file.homeworkId || file.bucket !== 'PRIVATE')
+              throw new BizException('FILE_NOT_READY');
+            await this.homeworkAccess.upload(tx, p, file.homeworkId, file.mime);
+          }
           const limit = await this.limit(file.purpose),
             pending = pendingObjectKey(file.objectKey);
           const head = await this.providers.storage.headObject(file.bucket, pending);

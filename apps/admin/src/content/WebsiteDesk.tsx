@@ -60,14 +60,57 @@ const initialFilter = {
   anchor: undefined as string | undefined,
 };
 
+function ImageReferences({ owner, fileId }: { owner: string; fileId: string }) {
+  const { pick } = useI18n();
+  const [open, setOpen] = useState(false);
+  const refs = useQuery({
+    queryKey: ['website-references', owner, fileId],
+    enabled: open,
+    gcTime: 0,
+    queryFn: () =>
+      call(() =>
+        client.GET('/api/admin/v1/website-content/files/{fileId}/references', {
+          params: { path: { fileId } },
+        }),
+      ),
+  });
+  return (
+    <details className="wc-revision" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{pick(['查看图片引用', 'Image references'])}</summary>
+      <Typography.Text copyable>{fileId}</Typography.Text>
+      {refs.isFetching ? (
+        <p>{pick(['正在查询…', 'Loading…'])}</p>
+      ) : refs.isError ? (
+        <Alert type="error" message={refs.error.message} />
+      ) : (
+        refs.data?.map((row) => (
+          <p key={row.locale + row.slot}>
+            {row.locale} · {row.label}
+            <br />
+            <small>{row.slot}</small>
+            <br />
+            {row.live && <Tag color="green">{pick(['已发布', 'Published'])}</Tag>}
+            {row.draft && <Tag color="gold">{pick(['待发布', 'Draft'])}</Tag>}
+            {!!row.historyVersions.length &&
+              pick(['发布记录', 'History']) + ' v' + row.historyVersions.join(', v')}
+          </p>
+        ))
+      )}
+      {refs.data?.length === 0 && <p>{pick(['无可见引用', 'No visible references'])}</p>}
+    </details>
+  );
+}
+
 function Preview({
   field,
   value,
   compact = false,
+  owner,
 }: {
   field: Field;
   value?: Value;
   compact?: boolean;
+  owner?: string;
 }) {
   const { pick } = useI18n();
   const [failed, setFailed] = useState<string>();
@@ -101,6 +144,7 @@ function Preview({
           {value?.alt || pick(['沿用官网默认说明', 'Website default'])}
         </span>
       )}
+      {owner && value?.fileId && <ImageReferences owner={owner} fileId={value.fileId} />}
     </div>
   );
 }
@@ -230,8 +274,8 @@ export function WebsiteDesk() {
           maxLength={200}
           aria-label={pick(['搜索官网图文', 'Search website content'])}
           placeholder={pick([
-            '查找原稿、现有内容或位置',
-            'Find original, current text or location',
+            '查找原稿、现有内容、位置或文件编号',
+            'Find original, current text, position or file ID',
           ])}
           onChange={(e) => set({ q: e.target.value })}
         />
@@ -590,7 +634,7 @@ function WebsiteEditor({
       <div className="wc-comparison">
         <div>
           <h3>{pick(['官网当前内容', 'Published'])}</h3>
-          <Preview field={field} value={field.live} />
+          <Preview field={field} value={field.live} owner={owner} />
         </div>
         {(dirty || field.draft || field.live) && (
           <div>
@@ -601,7 +645,7 @@ function WebsiteEditor({
                   ? pick(['待发布', 'Draft'])
                   : pick(['原稿', 'Original'])}
             </h3>
-            <Preview field={field} value={current} />
+            <Preview field={field} value={current} owner={owner} />
           </div>
         )}
       </div>
@@ -673,7 +717,7 @@ function WebsiteEditor({
             v{r.version} · {new Date(r.publishedAt).toLocaleString()}{' '}
             {r.value.reset ? pick(['原稿', 'Original']) : ''}
           </summary>
-          <Preview field={field} value={r.value} />
+          <Preview field={field} value={r.value} owner={owner} />
           {editable && (
             <Button
               disabled={locked}
