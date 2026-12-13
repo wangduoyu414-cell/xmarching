@@ -206,7 +206,7 @@ export function AssessmentPanel({
               <p className="mt-1 leading-relaxed text-muted">{camConsent.notice}</p>
               {camBlockedMinor ? (
                 <div className="mt-1.5 space-y-2">
-                  <p className="font-semibold text-zhu">
+                  <p className="font-semibold text-zhu-text">
                     未成年账号需要先由家长同意摄像头授权，才能使用跟练镜。
                   </p>
                   {pendingCamReq ? (
@@ -348,7 +348,7 @@ export function AssessmentPanel({
         </button>
       )}
       {(report.isError || updateConsent.isError || askGuardian.isError || remove.isError) && (
-        <p className="mt-2 text-xs text-zhu">
+        <p className="mt-2 text-xs text-zhu-text">
           {errorText(report.error ?? updateConsent.error ?? askGuardian.error ?? remove.error)}
         </p>
       )}
@@ -395,7 +395,7 @@ export function AssessmentPanel({
                   type="button"
                   disabled={remove.isPending}
                   onClick={() => remove.mutate(item.id)}
-                  className="inline-flex items-center gap-1 text-muted hover:text-zhu"
+                  className="inline-flex items-center gap-1 text-muted hover:text-zhu-text"
                 >
                   <Trash2 aria-hidden="true" className="size-3.5" />
                   删除

@@ -25,7 +25,7 @@ export function PointInput({
           maxLength={14}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-base font-normal"
+          className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-base text-navy"
         />
       </label>
       <button
@@ -75,7 +75,7 @@ export function TimingInputs({
           inputMode="decimal"
           maxLength={8}
           onChange={(event) => onChange({ ...value, speed: event.target.value })}
-          className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-base font-normal"
+          className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-base text-navy"
         />
       </label>
     </div>

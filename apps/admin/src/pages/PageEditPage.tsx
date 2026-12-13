@@ -421,7 +421,7 @@ function PageEditPageWorkspace() {
                     {t('pages.viewOnSite')}
                   </Button>
                 )}
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                <Typography.Text className="admin-meta">
                   {t('content.lastUpdated', {
                     time: formatDateTime(page.updatedAt),
                     name: page.updatedByName ?? '—',
@@ -451,7 +451,7 @@ function PageEditPageWorkspace() {
                           {item.requireReconsent && (
                             <Tag color="purple">{t('pages.reconsentTag')}</Tag>
                           )}
-                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          <Typography.Text className="admin-meta">
                             {formatDateTime(item.publishedAt)}
                           </Typography.Text>
                         </Space>

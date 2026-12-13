@@ -122,8 +122,8 @@ export function ReviewPlayer({
       }}
     >
       {primary && (
-        <div className="card-flat mx-4 mb-3 break-words px-4 py-3">
-          <p className="text-sm font-semibold text-navy">
+        <div className="card-flat mx-4 mb-3 break-words border-l-[3px] border-teng px-4 py-3">
+          <p className="title text-base tabular-nums text-navy">
             本次先改{point && ' · ' + pointText(point)}
           </p>
           {primary.body && <ReviewText text={primary.body} />}
@@ -205,7 +205,7 @@ export function ReviewPlayer({
                 type="button"
                 aria-pressed={rate === speed}
                 className={clsx(
-                  'h-10 min-w-12 rounded-[3px] px-2 text-sm font-semibold',
+                  'h-10 min-w-12 rounded-[3px] px-2 font-num text-[0.9375rem]',
                   rate === speed ? 'bg-navy text-white' : 'bg-surface text-muted',
                 )}
                 onClick={() => {
@@ -240,12 +240,7 @@ function ReviewText({ text }: { text: string }) {
   const long = text.length > 110 || text.split('\n').length > 4;
   return (
     <>
-      <p
-        className={clsx(
-          'mt-2 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]',
-          long && !open && 'line-clamp-3',
-        )}
-      >
+      <p className={clsx('lesson-copy mt-2 whitespace-pre-line', long && !open && 'line-clamp-3')}>
         {text}
       </p>
       {long && (
@@ -303,7 +298,7 @@ export function ReviewList({
                   type="button"
                   disabled={!onSeek || !valid}
                   onClick={() => onSeek?.(anchor.startMs)}
-                  className="min-h-11 max-w-full break-words rounded-[3px] bg-navy px-2 py-1 text-left text-sm font-semibold text-white disabled:bg-surface disabled:text-muted"
+                  className="min-h-11 max-w-full break-words rounded-[3px] bg-navy px-2 py-1 text-left font-num text-[0.9375rem] text-white disabled:bg-surface disabled:text-muted"
                 >
                   {pointText(anchor)}
                   {duration && !valid ? ' · 超出素材时长' : ''}

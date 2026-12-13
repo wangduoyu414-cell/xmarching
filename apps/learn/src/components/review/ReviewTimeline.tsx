@@ -65,8 +65,8 @@ export function ReviewTimeline({
       .catch(() => setBlocked(true));
   };
   return (
-    <div role="group" aria-label="点评定位" className="mt-2">
-      <div className="yard-ticks relative h-9" aria-label="点评位置">
+    <div role="group" aria-label="点评定位" className="mt-2 tabular-nums">
+      <div className="yard-ticks relative h-9 rounded-btn bg-navy-deep" aria-label="点评位置">
         {markers.map((point) => (
           <button
             key={point.startMs}
@@ -79,7 +79,7 @@ export function ReviewTimeline({
             <span
               className={clsx(
                 'block h-5 w-1.5 rounded-full',
-                anchorActive(point, ms) ? 'bg-teng' : 'bg-navy',
+                anchorActive(point, ms) ? 'bg-teng' : 'bg-white/80',
               )}
             />
           </button>
@@ -105,7 +105,7 @@ export function ReviewTimeline({
           disabled={replay.startMs >= duration}
           onClick={play}
         >
-          重放 <span className="inline-block tabular-nums">{seconds(replay.startMs)} 秒</span>
+          重放 <span className="inline-block font-num text-base">{seconds(replay.startMs)} 秒</span>
         </button>
         <button
           type="button"

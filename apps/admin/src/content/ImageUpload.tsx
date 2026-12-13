@@ -222,7 +222,7 @@ export function ImageUpload({
         )}
       </Space>
       {hint && (
-        <Typography.Paragraph type="secondary" style={{ margin: '6px 0 0', fontSize: 12 }}>
+        <Typography.Paragraph className="admin-meta" style={{ margin: '6px 0 0' }}>
           {hint}
         </Typography.Paragraph>
       )}

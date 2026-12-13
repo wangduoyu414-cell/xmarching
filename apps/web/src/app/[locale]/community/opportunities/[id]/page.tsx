@@ -35,7 +35,7 @@ export default async function OpportunityPage({ params }: Props) {
         </Link>
       </nav>
       <article className="mt-4 max-w-3xl">
-        <h1 className="font-serif text-2xl font-black leading-snug text-navy md:text-3xl">
+        <h1 className="font-display text-2xl font-bold leading-snug text-navy md:text-3xl">
           {item.title}
         </h1>
         <div className="mt-3">

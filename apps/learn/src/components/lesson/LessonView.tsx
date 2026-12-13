@@ -256,7 +256,7 @@ export function LessonView({
               </p>
             )}
             {unavailable ? (
-              <p role="status" className="mt-1 text-sm text-zhu">
+              <p role="status" className="mt-1 text-sm text-zhu-text">
                 课件已更新，原作业拍点已失效。请联系老师确认新版练习位置。
               </p>
             ) : (
@@ -285,7 +285,7 @@ export function LessonView({
           {body()}
           {shown && kind && (
             <section className={clsx('@container px-4 pt-5', hasSidebar && 'lg:px-0')}>
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-muted">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption font-medium text-muted">
                 <span className="inline-flex items-center gap-1 border-l-[3px] border-teng pl-2 font-bold text-navy">
                   <kind.icon aria-hidden="true" className="size-3.5" />
                   {kind.label}
@@ -297,10 +297,10 @@ export function LessonView({
                   {shown.course.title}
                 </span>
               </p>
-              <h2 className="title mt-2 text-xl leading-snug text-balance text-navy-deep group-has-[[data-lesson-poster]]/lesson:hidden @min-[36rem]:text-[1.375rem]">
-                {shown.title}
+              <h2 className="title mt-2 flex flex-wrap items-center gap-1.5 text-xl leading-snug text-navy-deep group-has-[[data-lesson-poster]]/lesson:hidden @min-[36rem]:text-2xl">
+                <span className="text-balance [overflow-wrap:anywhere]">{shown.title}</span>
                 {(shown.kind === 'DRILL_3D' || shown.kind === 'AVATAR_3D') && (
-                  <span className="ml-2 inline-block rounded bg-surface px-2 py-1 align-middle text-xs font-medium text-muted">
+                  <span className="rounded bg-surface px-1.5 py-1 text-xs font-normal tracking-normal text-muted">
                     节拍与站位示意
                   </span>
                 )}
@@ -310,9 +310,7 @@ export function LessonView({
                   跟着示范看节拍、步伐和队形。演奏、旗舞与指挥的技术细节请对照真人视频。
                 </p>
               )}
-              {shown.summary && (
-                <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted">{shown.summary}</p>
-              )}
+              {shown.summary && <p className="lesson-copy mt-2">{shown.summary}</p>}
               {me && !task && shown.accessAllowed && item?.ready !== false && (
                 <RelatedHomework actorId={me.id} lessonId={shown.id} />
               )}
@@ -438,20 +436,20 @@ function CourseToc({
   return (
     <section className="overflow-hidden rounded-card bg-white shadow-lift">
       <div className="flex items-center justify-between gap-2 bg-linear-to-r from-night to-navy px-4 text-white">
-        <h3 className="title inline-flex items-center gap-2 text-[0.9375rem]">
+        <h3 className="title inline-flex items-center gap-2 text-base">
           <span aria-hidden="true" className="h-3.5 w-1 -skew-x-12 bg-teng" />
           课程目录
         </h3>
         <Link
           href={`/courses/${encodeURIComponent(slug)}`}
-          className="inline-flex min-h-12 shrink-0 items-center gap-1 text-xs font-semibold text-white/90 underline-offset-4 hover:underline focus-visible:outline-teng focus-visible:-outline-offset-2"
+          className="inline-flex min-h-12 shrink-0 items-center gap-1 text-caption text-white/90 underline-offset-4 hover:underline focus-visible:outline-teng focus-visible:-outline-offset-2"
         >
-          <span className="font-num text-sm font-bold text-teng">{lessons.length}</span> 课时
+          <span className="font-num text-base text-teng">{lessons.length}</span> 课时
           <ChevronRight aria-hidden="true" className="size-3.5" />
         </Link>
       </div>
-      <div className="border-b border-line bg-paper/65 px-4 py-3 text-xs text-muted">
-        <p className="text-sm font-semibold leading-5 text-ink [overflow-wrap:anywhere]">
+      <div className="border-b border-line bg-paper/65 px-4 py-3 text-caption text-muted">
+        <p className="title text-[0.9375rem] leading-relaxed text-ink [overflow-wrap:anywhere]">
           {courseTitle}
         </p>
         <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
@@ -475,7 +473,7 @@ function CourseToc({
             <>
               <span
                 className={clsx(
-                  'grid size-6 shrink-0 place-items-center self-start rounded-btn font-num text-sm font-semibold tabular-nums',
+                  'grid size-6 shrink-0 place-items-center self-start rounded-btn font-num text-base',
                   active ? 'bg-navy text-white' : 'text-faint',
                 )}
               >
@@ -485,7 +483,7 @@ function CourseToc({
                 <span
                   title={l.title}
                   className={clsx(
-                    'line-clamp-2 text-sm leading-5 [overflow-wrap:anywhere]',
+                    'line-clamp-2 text-[0.9375rem] leading-relaxed [overflow-wrap:anywhere]',
                     active
                       ? 'font-semibold text-navy'
                       : open
@@ -495,7 +493,7 @@ function CourseToc({
                 >
                   {l.title}
                 </span>
-                <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption tabular-nums text-muted">
                   <span className="inline-flex items-center gap-1">
                     <k.icon aria-hidden="true" className="size-3.5" />
                     {k.label}
@@ -760,7 +758,7 @@ function Guidance({ tips, mistakes }: { tips: string[]; mistakes: string[] }) {
                 key={index}
                 className="flex gap-2.5 text-[0.9375rem] leading-6 [overflow-wrap:anywhere]"
               >
-                <span className="w-5 shrink-0 font-num text-sm font-bold leading-6 text-lv-deep tabular-nums">
+                <span className="w-5 shrink-0 font-num text-base leading-6 text-lv-deep">
                   {String(index + 1).padStart(2, '0')}
                 </span>
                 <span>{tip}</span>
@@ -771,7 +769,7 @@ function Guidance({ tips, mistakes }: { tips: string[]; mistakes: string[] }) {
       )}
       {mistakes.length > 0 && (
         <div className="rounded-card border-t-[3px] border-zhu bg-linear-to-b from-[#fff1eb] to-white px-4 py-4 shadow-card">
-          <h3 className="title flex items-center gap-2 text-base text-[#973523]">
+          <h3 className="title flex items-center gap-2 text-base text-zhu-text">
             <CircleX aria-hidden="true" className="size-5" />
             常见错误
           </h3>

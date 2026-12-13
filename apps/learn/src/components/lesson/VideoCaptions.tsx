@@ -68,8 +68,8 @@ export function VideoCaptions({ video }: { video: RefObject<HTMLVideoElement | n
         </select>
       </label>
       {caption && (
-        <div className="pointer-events-none absolute inset-x-2 bottom-[5%] text-center text-sm leading-relaxed text-white sm:text-lg">
-          <span className="box-decoration-clone whitespace-pre-line rounded-sm bg-black/80 px-2 py-0.5 [overflow-wrap:anywhere]">
+        <div className="pointer-events-none absolute inset-x-2 bottom-[5%] text-center text-[0.9375rem] leading-relaxed text-white sm:text-lg">
+          <span className="box-decoration-clone whitespace-pre-line rounded-sm bg-night/90 px-2 py-0.5 [overflow-wrap:anywhere]">
             {caption}
           </span>
         </div>

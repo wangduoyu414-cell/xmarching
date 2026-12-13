@@ -615,7 +615,7 @@ function ArticleEditPageWorkspace() {
                         <Typography.Text type="secondary">{t('content.unsaved')}</Typography.Text>
                       )}
                       {article?.publishedAt && status === 'PUBLISHED' && (
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                        <Typography.Text className="admin-meta">
                           {formatDateTime(article.publishedAt)}
                         </Typography.Text>
                       )}
@@ -689,7 +689,7 @@ function ArticleEditPageWorkspace() {
                       </Button>
                     )}
                     {article && (
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                      <Typography.Text className="admin-meta">
                         {t('content.lastUpdated', {
                           time: formatDateTime(article.updatedAt),
                           name: article.updatedByName ?? '—',

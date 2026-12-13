@@ -20,7 +20,7 @@ export function CourseMeta({ course, detail = false }: { course: CourseCard; det
     <span
       className={clsx(
         'flex flex-wrap items-center gap-x-2 gap-y-1 font-medium leading-5 text-muted [overflow-wrap:anywhere]',
-        detail ? 'text-[0.8125rem]' : 'text-xs',
+        detail ? 'text-sm' : 'text-caption',
       )}
     >
       <span
@@ -68,7 +68,7 @@ export function CourseMeter({
   return (
     <span
       className={clsx(
-        'flex items-center gap-3 text-xs tabular-nums',
+        'flex items-center gap-3 text-caption tabular-nums',
         dark ? 'text-white' : 'text-muted',
       )}
     >
@@ -82,7 +82,7 @@ export function CourseMeter({
         <span
           className={clsx(
             'block h-full motion-safe:transition-[width] motion-safe:duration-500',
-            dark ? 'bg-teng' : 'bg-lv-deep',
+            done >= total && !dark ? 'bg-lv-deep' : 'bg-teng',
           )}
           style={{ width: `${Math.min(100, (100 * done) / total)}%` }}
         />
@@ -145,13 +145,13 @@ export function CourseTile({
         <CourseMeta course={course} />
         <span
           className={clsx(
-            'title mt-1 line-clamp-2 text-[0.98rem] leading-snug [overflow-wrap:anywhere] transition-colors group-hover:text-qing group-focus-visible:text-qing lg:line-clamp-none',
+            'title mt-1 line-clamp-2 text-base leading-snug text-navy-deep [overflow-wrap:anywhere] transition-colors group-hover:text-qing group-focus-visible:text-qing lg:line-clamp-none',
             catalog ? 'lg:text-lg xl:text-xl' : 'lg:text-[1.0625rem] xl:text-lg',
           )}
         >
           {course.title}
         </span>
-        <span className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-1.5 text-xs text-muted [overflow-wrap:anywhere] xl:text-[0.8125rem]">
+        <span className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-1.5 text-caption text-muted [overflow-wrap:anywhere]">
           {course.teacher?.name && <span>{course.teacher.name}</span>}
           <span className="inline-flex flex-wrap items-center gap-x-1.5 tabular-nums">
             {course.lessonCount ? (

@@ -113,13 +113,15 @@ export function StoryTimeline({ more = true }: { more?: boolean }) {
               </Reveal>
               <div className="flex h-10 items-end">
                 {year ? (
-                  <span className="font-num text-3xl leading-none text-brass">{year}</span>
+                  <span className="font-num text-3xl font-semibold leading-none tabular-nums text-teng-text">
+                    {year}
+                  </span>
                 ) : (
                   <Circle />
                 )}
               </div>
-              <h3 className="mt-3 font-serif text-lg font-bold leading-snug text-navy">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{text}</p>
+              <h3 className="mt-3 font-song text-xl font-bold leading-snug text-navy">{title}</h3>
+              <p className="mt-2 text-[15px] leading-7 text-muted">{text}</p>
             </li>
           ))}
         </ol>

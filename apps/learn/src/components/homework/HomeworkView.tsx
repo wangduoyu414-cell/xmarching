@@ -67,20 +67,20 @@ function HomeworkWorkspace({
     return (
       <>
         <section className="px-4 pt-4">
-          <p className="text-xs font-semibold text-faint">
+          <p className="text-caption font-semibold text-muted">
             {HOMEWORK_KIND[h.kind]}作业{from ? ` · ${from}` : ''}
           </p>
-          <h1 className="title mt-1 text-[1.375rem] leading-snug">{h.title}</h1>
+          <h1 className="title mt-1 text-[1.375rem] leading-snug text-navy-deep">{h.title}</h1>
           <p className="mt-1 text-sm text-muted">
             {h.status === 'OPEN' ? dueText(h.dueAt) : '作业已关闭'}
           </p>
           {h.practiceTarget && (
-            <p className="mt-3 break-words rounded-[4px] bg-surface px-3 py-2 text-sm font-semibold text-navy">
+            <p className="mt-3 break-words rounded-[4px] border-l-[3px] border-teng bg-teng-soft px-3 py-2 text-[0.9375rem] font-semibold leading-relaxed tabular-nums text-navy">
               老师要求 · {targetText(h.practiceTarget)}
             </p>
           )}
           {h.instructions && (
-            <p className="mt-3 whitespace-pre-line leading-relaxed">{h.instructions}</p>
+            <p className="lesson-copy mt-3 whitespace-pre-line">{h.instructions}</p>
           )}
           {h.lesson && (
             <Link
@@ -89,7 +89,7 @@ function HomeworkWorkspace({
             >
               <PlayCircle aria-hidden="true" className="size-6 shrink-0 text-navy" />
               <span className="min-w-0 flex-1">
-                <span className="block text-xs font-semibold text-faint">
+                <span className="block text-caption font-semibold text-muted">
                   {!practice
                     ? '课时未解锁，查看课程权限'
                     : h.lesson.targetAvailable === false
@@ -104,7 +104,7 @@ function HomeworkWorkspace({
             </Link>
           )}
           {h.lessonId && !h.lesson && (
-            <p className="mt-3 text-sm text-zhu">
+            <p className="mt-3 text-sm text-zhu-text">
               关联课时已下线或尚未就绪，请联系老师核对练习要求。
             </p>
           )}

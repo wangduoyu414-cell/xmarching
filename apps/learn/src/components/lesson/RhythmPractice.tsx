@@ -167,7 +167,7 @@ export function RhythmPractice({
       {working && (
         <div
           key={beat}
-          className="rounded bg-surface p-3 text-center text-2xl font-bold text-navy motion-safe:animate-[beat-pop_0.2s_ease]"
+          className="rounded bg-navy p-3 text-center font-num text-2xl text-teng motion-safe:animate-[beat-pop_0.2s_ease]"
         >
           {beat < 0
             ? '请保持安静'
@@ -186,7 +186,7 @@ export function RhythmPractice({
         {working ? '停止本轮' : playing ? '请先暂停示范' : full ? '开始逐拍评测' : '开始静音拍'}
       </button>
       {error && (
-        <p role="status" className="text-zhu">
+        <p role="status" className="text-zhu-text">
           {error}
         </p>
       )}
@@ -245,7 +245,7 @@ function FullResult({ result, bpm }: { result: Extract<Result, { kind: 'FULL' }>
         {result.offsetsMs.map((v, i) => (
           <li
             key={i}
-            className="grid grid-cols-[4.5rem_1fr_4.5rem] items-center gap-1 py-1 text-xs"
+            className="grid grid-cols-[5rem_1fr_4.5rem] items-center gap-1 py-1 text-caption"
           >
             <span>
               第 {i + 1} 拍 · {gradeBeat(v).label}
@@ -262,17 +262,17 @@ function FullResult({ result, bpm }: { result: Extract<Result, { kind: 'FULL' }>
                 />
               )}
             </div>
-            <span className="text-right tabular-nums">
+            <span className="text-right font-num text-sm text-navy">
               {v === null ? '—' : (v > 0 ? '+' : '') + Math.round(v) + ' ms'}
             </span>
           </li>
         ))}
       </ol>
-      <p className="text-xs">
+      <p className="text-caption">
         平均偏差 {report.metrics.find((m) => m.key === 'meanOffsetMs')?.value ?? '—'} ms · 多余击打{' '}
         {result.extra} 次。负值偏早，正值偏晚。
       </p>
-      <p className="text-xs leading-relaxed text-muted">
+      <p className="text-caption leading-relaxed text-muted">
         偏差不超过 {rule.exactMs} ms 得 {rule.exact} 分，至 {rule.closeMs} ms 得 {rule.close}{' '}
         分，更远得 {rule.far} 分，漏拍 {rule.missed} 分。取 8 拍平均值，未保存原录音。
       </p>

@@ -167,11 +167,14 @@ export function ContentDoors({
                 href={d.more}
                 className="group inline-flex min-h-11 max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 text-navy [overflow-wrap:anywhere] transition-transform duration-200 ease-march hover:translate-x-1"
               >
-                <span className="font-serif text-lg font-bold">
+                <span className="font-display text-lg font-bold tracking-[0.025em]">
                   {slots.text('home.tile.' + d.key, d.title)}
                 </span>
                 {showEnglish && (
-                  <span lang="en" className="text-xs text-faint">
+                  <span
+                    lang="en"
+                    className="font-num text-[13px] font-semibold tracking-wide text-faint"
+                  >
                     {slots.text('home.tileEn.' + d.key, d.en, { year: String(year) })}
                   </span>
                 )}
@@ -183,7 +186,9 @@ export function ContentDoors({
               {d.main ? (
                 <>
                   {d.kicker && (
-                    <span className="mt-2 block text-xs font-semibold text-zhu">{d.kicker}</span>
+                    <span className="mt-2 block text-[13px] font-semibold text-zhu-text">
+                      {d.kicker}
+                    </span>
                   )}
                   {d.main.external ? (
                     // 学堂是同域的另一个应用，整页跳转

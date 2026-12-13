@@ -1,8 +1,8 @@
 .daily-workspace {
-  --daily-ink: #183b5e;
+  --daily-ink: var(--sheet-navy);
   --daily-rule: #e1e7ee;
   --daily-soft: #eef4fa;
-  color: var(--daily-ink);
+  color: var(--sheet-ink);
   min-width: 0;
 }
 .daily-nav,
@@ -26,17 +26,18 @@
   align-items: center;
   height: 52px;
   border-bottom: 3px solid transparent;
-  color: #546478;
+  color: var(--sheet-muted);
   font-size: 15px;
 }
 .daily-nav [aria-current] {
   color: var(--daily-ink);
-  font-weight: 650;
-  border-bottom-color: #b77930;
+  font-weight: 700;
+  border-bottom-color: var(--sheet-brass);
 }
 .daily-hint {
-  color: #53657b;
-  font-size: 13px;
+  color: var(--sheet-muted);
+  font-size: 14px;
+  line-height: 1.7;
   margin: 16px 0 10px;
 }
 .daily-options {
@@ -64,7 +65,7 @@
   color: white;
 }
 .daily-workspace a:focus-visible {
-  outline: 3px solid #ba7729;
+  outline: 3px solid var(--sheet-brass);
   outline-offset: 2px;
 }
 .daily-count {
@@ -87,7 +88,7 @@
   margin-bottom: 16px;
 }
 .daily-tools h2 {
-  font-size: 17px;
+  font: 700 17px / 1.5 var(--admin-heading);
   margin: 0;
   color: var(--daily-ink);
 }
@@ -106,13 +107,13 @@
 }
 .daily-steps li > span {
   font-weight: 600;
-  color: #9b611f;
+  color: var(--sheet-brass-text);
   font-variant-numeric: tabular-nums;
 }
 .daily-steps small,
 .daily-display-row small {
   display: block;
-  color: #586b7d;
+  color: var(--sheet-muted);
   font-size: 13px;
 }
 .daily-steps li > .ant-space {

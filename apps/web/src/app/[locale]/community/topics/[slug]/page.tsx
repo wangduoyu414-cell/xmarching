@@ -68,7 +68,7 @@ export default async function TopicPage({ params }: Props) {
         {t('topic')}
       </p>
       <article className="mt-2 max-w-3xl">
-        <h1 className="font-serif text-2xl font-black leading-snug text-navy md:text-3xl">
+        <h1 className="font-display text-2xl font-bold leading-snug text-navy md:text-3xl">
           {topic.title}
         </h1>
         {topic.intro && (

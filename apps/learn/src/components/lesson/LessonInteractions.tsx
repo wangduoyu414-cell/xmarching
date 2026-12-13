@@ -133,7 +133,7 @@ export function InteractionPanel({
       ) : (
         <div role="status">
           {text && (
-            <p className="flex gap-2 bg-teng-soft px-4 py-2 text-navy">
+            <p className="flex gap-2 bg-teng-soft px-4 py-2 text-[0.9375rem] leading-relaxed text-navy">
               <Lightbulb className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>
                 {text.label && text.text !== text.label && <strong>{text.label} · </strong>}
@@ -179,7 +179,7 @@ export function InteractionPanel({
             {quizOnly ? '随堂自测' : '练习点'} · {markers.length}
           </span>
           {quizCues.length > 0 && (
-            <span className="text-xs text-muted">
+            <span className="text-caption text-muted">
               答对 {solved.size} / {quizCues.length}
             </span>
           )}
@@ -262,7 +262,7 @@ function Question({
   const reviewed = checked != null && checked >= 0 && checked === choice;
   return (
     <div ref={section} className="border-b border-line px-4 py-3">
-      <p className="text-xs font-semibold text-muted">
+      <p className="text-caption font-semibold text-muted">
         {cue.label} · {step}/{total}
         {time && ' · ' + time}
       </p>
@@ -285,7 +285,7 @@ function Question({
       </div>
       {reviewed && (
         <p role="status" className="mt-3 text-sm leading-relaxed">
-          <strong className={correct ? 'text-lv-deep' : 'text-zhu'}>
+          <strong className={correct ? 'text-lv-deep' : 'text-zhu-text'}>
             {correct ? '回答正确' : '再想想，请重新选择'}
           </strong>
           {cue.explanation && ' · ' + cue.explanation}

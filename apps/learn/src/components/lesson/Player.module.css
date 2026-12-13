@@ -112,6 +112,18 @@
   background: linear-gradient(115deg, #1a3855, #10253b 65%, #0d2136);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%);
 }
+.readout {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
+  color: #d1e0ee;
+}
+.readout strong {
+  color: var(--color-teng);
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1;
+}
 .deck kbd {
   padding: 1px 5px;
   border-radius: 4px;
@@ -181,11 +193,16 @@
   outline-color: white;
 }
 .beat {
-  background: #fcfaf3;
-  border: 3px solid #18344f;
+  color: var(--color-navy);
+  background: var(--color-paper);
+  border: 3px solid var(--color-navy-deep);
   box-shadow:
     0 0 0 1px #f7ca6d,
     0 3px 9px rgb(3 14 27 / 22%);
+}
+.beat[data-downbeat='true'] {
+  background: var(--color-teng);
+  color: var(--color-night);
 }
 @media (hover: hover) {
   .deck button:enabled:hover,
@@ -237,7 +254,7 @@
   inset-inline: calc(var(--thumb) / 2);
   top: calc(50% - 2px);
   height: 4px;
-  background: #57718c;
+  background: #7892ab;
   border-radius: 2px;
 }
 .elapsed {

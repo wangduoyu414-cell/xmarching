@@ -139,7 +139,7 @@ export function CourseDetailView({ slug }: { slug: string }) {
           )}
           {counts.open + counts.locked > 0 && <AccessAction course={{ ...data, lessons }} />}
           {(data.description || data.summary) && (
-            <p className="mt-4 whitespace-pre-line border-t border-line pt-3 text-[0.9375rem] leading-relaxed text-muted [overflow-wrap:anywhere] lg:mt-5 lg:pt-4 lg:text-pretty">
+            <p className="lesson-copy mt-4 whitespace-pre-line border-t border-line pt-3 lg:mt-5 lg:pt-4 lg:text-pretty">
               {data.description || data.summary}
             </p>
           )}
@@ -156,7 +156,7 @@ export function CourseDetailView({ slug }: { slug: string }) {
         {groups.map((group) => (
           <div key={group.stage?.id ?? 'all'} className="mt-4 px-4">
             {group.stage && (
-              <h3 className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-muted lg:mb-3 lg:text-base">
+              <h3 className="title mb-2 flex flex-wrap items-center gap-2 text-base text-navy lg:mb-3 lg:text-lg">
                 <span aria-hidden="true" className="h-3.5 w-[3px] bg-teng-deep" />
                 {group.stage.title}
                 {!group.stage.unlocked &&
@@ -216,7 +216,7 @@ function LessonRow({ lesson, n, slug }: { lesson: LessonItem; n: number; slug: s
         >
           {lesson.title}
         </span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-faint lg:mt-0 lg:grid lg:grid-cols-[5rem_6rem_4.5rem] lg:text-sm lg:tabular-nums lg:text-muted">
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-caption text-muted lg:mt-0 lg:grid lg:grid-cols-[5rem_6rem_4.5rem] lg:text-sm lg:tabular-nums">
           <span>{kind.label}</span>
           <span className={lesson.durationSec ? undefined : 'hidden lg:block'}>
             {minutes(lesson.durationSec)}
@@ -235,7 +235,7 @@ function LessonRow({ lesson, n, slug }: { lesson: LessonItem; n: number; slug: s
       </span>
       {open && lesson.completed ? (
         <span
-          className="grid size-6 shrink-0 place-items-center rounded-full bg-lv text-white"
+          className="grid size-6 shrink-0 place-items-center rounded-full bg-lv-deep text-white"
           aria-label="已学完"
         >
           <Check aria-hidden="true" className="size-4" />

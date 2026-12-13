@@ -196,7 +196,7 @@ export function SharePosterButton({
                   </div>
                 ) : generate.isError ? (
                   <div className="rounded-[4px] border border-line bg-surface px-4 py-5 text-sm">
-                    <p role="alert" className="leading-relaxed text-zhu">
+                    <p role="alert" className="leading-relaxed text-zhu-text">
                       {communityErrorText(generate.error, labels.errors)}
                     </p>
                     <button

@@ -324,7 +324,7 @@ function MembershipDrawer({
                         {STATUSES.includes(log.status as MembershipStatus)
                           ? t(`memberships.status.${log.status as MembershipStatus}`)
                           : log.status}
-                        <Typography.Text type="secondary" style={{ marginLeft: 8, fontSize: 12 }}>
+                        <Typography.Text className="admin-meta" style={{ marginLeft: 8 }}>
                           {formatDateTime(log.at)}
                         </Typography.Text>
                       </div>
@@ -461,9 +461,7 @@ export function MembershipsPage() {
       render: (_, row) => (
         <Space direction="vertical" size={0}>
           <a onClick={() => setOpenId(row.id)}>{row.realName}</a>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {row.user.nickname}
-          </Typography.Text>
+          <Typography.Text className="admin-meta">{row.user.nickname}</Typography.Text>
         </Space>
       ),
     },

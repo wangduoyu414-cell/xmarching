@@ -37,7 +37,9 @@ export function AppBar({
           className="ml-2 mr-1.5 h-3 w-4 shrink-0 bg-zhu [clip-path:polygon(0_0,100%_0,75%_50%,100%_100%,0_100%)]"
         />
       )}
-      <h1 className="title min-w-0 flex-1 truncate text-[1.0625rem]">{title}</h1>
+      <h1 className="title min-w-0 flex-1 truncate text-[1.0625rem] text-navy-deep lg:text-lg">
+        {title}
+      </h1>
       {right}
       {!back && (
         <a

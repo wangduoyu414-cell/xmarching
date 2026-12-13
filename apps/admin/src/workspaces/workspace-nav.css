@@ -12,6 +12,7 @@
 
 .workspace-nav strong {
   flex: none;
+  font-family: var(--admin-heading);
   padding-inline-end: 16px;
   border-inline-end: 1px solid #dfe6ed;
 }
@@ -38,6 +39,7 @@
 .workspace-links a[aria-current] {
   background: #1a3a5c;
   color: #fff;
+  font-weight: 700;
 }
 
 .workspace-nav select {

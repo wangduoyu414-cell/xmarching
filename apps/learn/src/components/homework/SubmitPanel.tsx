@@ -297,7 +297,7 @@ function MediaSubmit({ homework, again, me }: { homework: Homework; again: boole
           不便录制时可联系老师。
         </p>
         {captureError != null && (
-          <p role="alert" className="mt-2 text-sm text-zhu">
+          <p role="alert" className="mt-2 text-sm text-zhu-text">
             {submitError(captureError)}
           </p>
         )}
@@ -383,7 +383,7 @@ function MediaSubmit({ homework, again, me }: { homework: Homework; again: boole
               ))}
             <p className="mt-2 text-xs text-muted">
               {(media.blob.size / 1024 / 1024).toFixed(1)} MB
-              {tooBig && <span className="text-zhu"> · 超过 200 MB，剪短一点再交</span>}
+              {tooBig && <span className="text-zhu-text"> · 超过 200 MB，剪短一点再交</span>}
             </p>
             <label className="mt-4 block text-sm font-semibold">
               想对老师说（可以不写）
@@ -409,7 +409,9 @@ function MediaSubmit({ homework, again, me }: { homework: Homework; again: boole
                 </p>
               </div>
             )}
-            {upload.isError && <p className="mt-3 text-sm text-zhu">{submitError(upload.error)}</p>}
+            {upload.isError && (
+              <p className="mt-3 text-sm text-zhu-text">{submitError(upload.error)}</p>
+            )}
             <div className="mt-4 flex items-center justify-between gap-3">
               <button
                 type="button"
@@ -489,7 +491,9 @@ function CheckInSubmit({ me, homework, again }: { me: Me; homework: Homework; ag
               {homework.lessonId ? '已核实指定课时的完成记录和' : '已找到'} {dayLabel(match.date)}{' '}
               的打卡。
             </p>
-            {submit.isError && <p className="mt-3 text-sm text-zhu">{submitError(submit.error)}</p>}
+            {submit.isError && (
+              <p className="mt-3 text-sm text-zhu-text">{submitError(submit.error)}</p>
+            )}
             <button
               type="button"
               disabled={submit.isPending}
@@ -513,7 +517,7 @@ function CheckInSubmit({ me, homework, again }: { me: Me; homework: Homework; ag
                     : '学完指定课时并完成随堂练习后，即可用当天的打卡提交。'}
             </p>
             {sync.isError && (
-              <p role="alert" className="mt-2 text-sm text-zhu">
+              <p role="alert" className="mt-2 text-sm text-zhu-text">
                 {sync.error instanceof SessionChanged
                   ? submitError(sync.error)
                   : checkInErrorText(sync.error)}

@@ -60,7 +60,7 @@ export default async function QuestionPage({ params }: Props) {
         </Link>
       </nav>
       <article className="mt-4 max-w-3xl">
-        <h1 className="font-serif text-2xl font-black leading-snug text-navy md:text-3xl">
+        <h1 className="font-display text-2xl font-bold leading-snug text-navy md:text-3xl">
           {q.title}
         </h1>
         <p className="mt-3">

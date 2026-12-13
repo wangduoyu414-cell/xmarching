@@ -17,10 +17,9 @@ import { getCustomerServices, getPage, getSite } from '@/lib/api';
 import { defaultCurrencyFor } from '@/lib/currency';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 import { SITE_ORIGIN } from '@/lib/site-origin';
-// 字体自托管（不依赖境外字体服务）。日场：题名用思源黑体粗、特粗，数字用 Barlow；
-// 思源宋体只留给证书和“联盟力量”（font-song）。CJK 字体按 unicode-range 分片，只下载页面上用到的字。
+// 本地分片按字加载。正文和题名分用两档黑体，人名与纪年题名用宋体，赛季数字用 Barlow。
+import '@fontsource/noto-sans-sc/400.css';
 import '@fontsource/noto-sans-sc/700.css';
-import '@fontsource/noto-sans-sc/900.css';
 import '@fontsource/noto-serif-sc/700.css';
 import '@fontsource/barlow/500.css';
 import '@fontsource/barlow/600.css';

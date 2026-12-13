@@ -50,7 +50,7 @@ export function PagesPage() {
       render: (_, row) => (
         <Space direction="vertical" size={0}>
           <Link to={`/pages/${row.key}`}>{pickText(row.title as LText, defaultLocale)}</Link>
-          <code style={{ fontSize: 12, color: '#8c8c8c' }}>{row.key}</code>
+          <code className="admin-meta">{row.key}</code>
         </Space>
       ),
     },

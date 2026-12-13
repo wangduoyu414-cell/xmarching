@@ -1,7 +1,7 @@
 .xm-crop {
-  --xc-primary: var(--color-navy, #1f4b6e);
-  --xc-ink: var(--color-ink, #243341);
-  --xc-muted: #566778;
+  --xc-primary: var(--color-navy, #1a3a5c);
+  --xc-ink: var(--color-ink, #162e45);
+  --xc-muted: var(--color-muted, #384e62);
   --xc-paper: var(--color-paper, #faf8f3);
   --xc-rule: #d7dee2;
   --xc-gold: var(--color-brass, #a37a39);
@@ -43,11 +43,10 @@
 }
 .xm-crop h2 {
   font-size: 20px;
-  font-weight: 650;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.025em;
   color: var(--xc-primary);
-}
-.xm-crop--web h2 {
-  font-family: var(--font-serif, Georgia, serif);
 }
 .xm-crop__head p {
   margin-top: 2px;

@@ -53,8 +53,17 @@ export function AdminLayout() {
       menuItemRender={(item, dom) => (item.path ? <Link to={item.path}>{dom}</Link> : dom)}
       onMenuHeaderClick={() => navigate('/')}
       token={{
-        header: { colorBgHeader: '#ffffff', colorHeaderTitle: '#1a3a5c' },
-        sider: { colorMenuBackground: '#ffffff' },
+        header: {
+          colorBgHeader: '#ffffff',
+          colorHeaderTitle: '#1a3a5c',
+          colorTextRightActionsItem: '#415366',
+        },
+        sider: {
+          colorMenuBackground: '#ffffff',
+          colorTextMenu: '#415366',
+          colorTextMenuSelected: '#1a3a5c',
+          colorBgMenuItemSelected: '#fff4d9',
+        },
       }}
       actionsRender={() => [
         <a

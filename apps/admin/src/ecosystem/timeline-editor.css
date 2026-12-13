@@ -15,7 +15,7 @@
   flex-shrink: 0;
 }
 .xm-uniform {
-  border-block-start: 1px solid var(--cw-rule, #ded8cb);
+  border-block-start: 1px solid var(--cw-rule, #dcded7);
   padding-block-start: 12px;
   container: uniform / inline-size;
 }
@@ -41,7 +41,7 @@
   letter-spacing: 0.04em;
 }
 .xm-uniform-current output {
-  color: var(--cw-muted, #655e67);
+  color: var(--sheet-muted);
 }
 .xm-uniform-sample,
 .xm-uniform-chip,
@@ -84,7 +84,7 @@
 }
 .xm-uniform-presets button[aria-pressed='true'] > span,
 .xm-uniform-presets button:enabled:hover > span {
-  outline: 2px solid var(--cw-title, #442f40);
+  outline: 2px solid var(--sheet-navy);
   outline-offset: 2px;
 }
 .xm-uniform-presets button:disabled {
@@ -108,7 +108,7 @@
 .xm-uniform-batch {
   margin-block-start: 2px;
   padding-block-start: 12px;
-  border-block-start: 1px dashed var(--cw-rule, #ded8cb);
+  border-block-start: 1px dashed var(--cw-rule, #dcded7);
 }
 @container uniform (max-width: 363px) {
   .xm-uniform-presets {
@@ -168,7 +168,9 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  color: #1b4b6e;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--sheet-navy);
   background: #dce9f4;
   border: 1px solid white;
   overflow: hidden;
@@ -178,7 +180,7 @@
 .xm-tl-segments button[aria-pressed='true'] {
   font-weight: 700;
   color: white;
-  background: #195980;
+  background: var(--sheet-navy);
 }
 .xm-tl-option {
   display: grid;
@@ -220,19 +222,20 @@
   padding: 0 3px;
   border: 1px solid white;
   border-radius: 4px;
-  font-size: 12px;
+  font: 600 13px / 1.4 var(--admin-font);
+  font-variant-numeric: tabular-nums;
   color: white;
   cursor: pointer;
-  background: #237174;
+  background: #23744a;
 }
 .xm-tl-marks button[data-quiz='true'] {
-  background: #a14d11;
+  background: var(--sheet-brass-text);
 }
 .xm-tl-marks button:focus-visible,
 .xm-tl-marks button:hover {
   z-index: 1;
   outline: 2px solid currentColor;
-  box-shadow: 0 0 0 3px #237174;
+  box-shadow: 0 0 0 3px var(--sheet-navy);
 }
 .xm-tl-scrub .ant-slider {
   margin: 8px 6px 2px;

@@ -1,7 +1,5 @@
 .cw {
-  --cw-rule: #ded8cb;
-  --cw-muted: #655e67;
-  --cw-title: #442f40;
+  --cw-rule: #dcded7;
   container-type: inline-size;
   color: var(--sheet-ink);
   font-variant-numeric: tabular-nums;
@@ -45,7 +43,7 @@
 }
 .cw-note {
   padding: 10px 18px;
-  color: var(--cw-muted);
+  color: var(--sheet-muted);
   font-size: 13px;
   line-height: 1.7;
   background: #fcfbf8;
@@ -82,9 +80,9 @@
 }
 .cw-stage {
   padding: 14px 16px 6px;
-  font-size: 12px;
-  color: var(--cw-muted);
-  font-weight: 650;
+  font-size: 13px;
+  color: var(--sheet-muted);
+  font-weight: 700;
 }
 .cw-item {
   display: grid;
@@ -103,8 +101,9 @@
   border-inline-start: 3px solid transparent;
 }
 .cw-item > span:first-child {
-  color: var(--cw-muted);
-  font-family: Georgia, serif;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--sheet-muted);
 }
 .cw-item strong {
   font-weight: 500;
@@ -112,23 +111,27 @@
 .cw-item small,
 .cw-sub {
   display: block;
-  font-size: 12px;
-  color: var(--cw-muted);
+  font-size: 13px;
+  color: var(--sheet-muted);
   margin-block-start: 4px;
 }
 .cw-item:hover {
-  background: #f4efe6;
+  background: #f4f6f7;
 }
 .cw-item[aria-current] {
-  background: #f0e8da;
+  background: #fff4d9;
   border-color: var(--sheet-brass);
-  color: var(--cw-title);
+  color: var(--sheet-navy);
+}
+.cw-item[aria-current] > span:first-child {
+  color: var(--sheet-brass-text);
+  font-weight: 700;
 }
 .cw-item[aria-current] strong {
   font-weight: 700;
 }
 .cw-item:focus-visible {
-  outline: 2px solid var(--cw-title);
+  outline: 2px solid var(--sheet-navy);
   outline-offset: -3px;
 }
 .cw-item:disabled {
@@ -154,12 +157,9 @@
 }
 .cw-title h2 {
   margin: 5px 0;
-  font-size: clamp(18px, 2.3cqi, 24px);
-  font-family: 'Songti SC', 'Noto Serif CJK SC', Georgia, serif;
-  color: var(--cw-title);
-}
-.cw-learner .cw-title h2 {
-  font-family: inherit;
+  font: 700 clamp(18px, 2cqi, 22px) / 1.45 var(--admin-heading);
+  color: var(--sheet-navy);
+  text-wrap: pretty;
 }
 .cw-lesson p {
   margin: 0;
@@ -186,7 +186,8 @@
 }
 .cw-guidance h4 {
   margin: 12px 0 8px;
-  color: var(--cw-title);
+  color: var(--sheet-navy);
+  font: 700 15px / 1.6 var(--admin-heading);
 }
 .cw-guidance ul {
   padding-inline-start: 20px;

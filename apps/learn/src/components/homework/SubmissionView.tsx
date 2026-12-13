@@ -124,21 +124,25 @@ export function SubmissionView({
             ` · 保存到 ${DATE.format(new Date(s.retainUntil))}，之后自动删除`}
         </p>
         {s.status === 'RETURNED' && (
-          <p className="mt-2 text-sm">
+          <p className="mt-2 border-l-[3px] border-zhu pl-3 text-[0.9375rem] leading-relaxed text-zhu-text">
             老师说：{s.returnReason || '请重新练习。'}
             {canRetry && <span className="mt-1 block text-muted">截止前还可以重交一次。</span>}
           </p>
         )}
-        {s.note && <p className="mt-2 text-sm">我的留言：{s.note}</p>}
+        {s.note && (
+          <p className="mt-2 border-l-[3px] border-zhu pl-3 text-[0.9375rem] leading-relaxed text-zhu-text">
+            我的留言：{s.note}
+          </p>
+        )}
         {s.status === 'GRADED' && (s.grade != null || s.feedback || s.outcome) && (
           <div className="mt-4 border-t border-line pt-3">
-            <p className="text-sm font-semibold">
+            <p className="title text-base text-navy">
               {s.outcome ? '复核 · ' + outcomeLabels[s.outcome] : '老师的总评'}
               {s.grade != null && (
-                <span className="ml-2 font-num text-xl text-navy">{s.grade}</span>
+                <span className="ml-2 font-num text-2xl text-field">{s.grade}</span>
               )}
             </p>
-            {s.feedback && <p className="mt-1 leading-relaxed">{s.feedback}</p>}
+            {s.feedback && <p className="lesson-copy mt-1">{s.feedback}</p>}
             {s.followUp && <p className="mt-2 text-sm text-navy">{followUpLabels[s.followUp]}</p>}
             {s.followUp && s.followUp !== 'DONE' && (
               <p className="mt-1 text-sm text-muted">
@@ -165,7 +169,7 @@ export function SubmissionView({
           素材正在处理，几分钟后就能播放。
         </div>
       ) : s.mediaStatus === 'FAILED' ? (
-        <div className="card-flat mx-4 mt-3 px-4 py-4 text-sm text-zhu">
+        <div className="card-flat mx-4 mt-3 px-4 py-4 text-sm text-zhu-text">
           素材没能处理成功，请告诉老师。
         </div>
       ) : s.mediaStatus === 'EXPIRED' ? (
@@ -204,7 +208,7 @@ export function SubmissionView({
         )}
       {replay.length > 0 && (
         <div className="card-flat mx-4 mt-4 px-4 py-3">
-          <h3 className="break-words text-sm font-semibold">
+          <h3 className="title break-words text-base text-navy">
             回到「{homework.practiceTarget?.set}」练习
           </h3>
           <div className="mt-2 flex flex-wrap gap-2">

@@ -33,7 +33,7 @@ export function LocaleTabs({
           label: locale.isDefault ? (
             <span>
               {locale.name}
-              <span style={{ marginLeft: 6, color: '#8c8c8c', fontSize: 12 }}>
+              <span className="admin-meta" style={{ marginLeft: 6 }}>
                 {t('content.defaultLocale')}
               </span>
             </span>

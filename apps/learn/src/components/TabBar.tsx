@@ -177,7 +177,7 @@ export function TabBar() {
                         strokeWidth={current ? 2.2 : 1.8}
                       />
                       {tab.key === 'messages' && unread > 0 && (
-                        <span className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-zhu px-1 text-center font-num text-[0.625rem] leading-4 text-white">
+                        <span className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-zhu-text px-1 text-center font-num text-[0.6875rem] leading-4 text-white">
                           {unread > 99 ? '99+' : unread}
                         </span>
                       )}
@@ -233,7 +233,7 @@ export function TabBar() {
                           <Icon aria-hidden="true" className="size-[1.125rem] shrink-0" />
                           <span className="min-w-0 flex-1 truncate">{tab.label}</span>
                           {tab.key === 'messages' && unread > 0 && (
-                            <span className="min-w-5 rounded-full bg-zhu px-1.5 text-center font-num text-xs leading-5 text-white">
+                            <span className="min-w-5 rounded-full bg-zhu-text px-1.5 text-center font-num text-xs leading-5 text-white">
                               {unread > 99 ? '99+' : unread}
                             </span>
                           )}
@@ -250,7 +250,7 @@ export function TabBar() {
                 ({ label, links }) =>
                   links.length > 0 && (
                     <div key={label} className="mt-5 first:mt-0">
-                      <p className="flex items-center gap-3 px-3 text-xs font-semibold tracking-widest text-white/65">
+                      <p className="flex items-center gap-3 px-3 text-caption font-semibold tracking-[0.08em] text-white/80">
                         {label}
                         <span aria-hidden="true" className="h-px flex-1 bg-white/20" />
                       </p>

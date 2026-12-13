@@ -142,7 +142,7 @@ export function SkillTagChips({
             'rounded-[3px] font-num',
             variant === 'pill'
               ? 'border border-line bg-white px-2 py-0.5 text-xs text-navy'
-              : 'bg-surface px-1.5 py-0.5 text-[11px] text-muted',
+              : 'bg-surface px-1.5 py-0.5 text-xs text-muted',
           )}
         >
           {clinicSkillLabel(item.code, names)}
@@ -356,7 +356,7 @@ export function CritiquePlayer({
                 )}
                 {loading ? loadingLabel : err ? (labels?.retryVideo ?? '重新加载视频') : playLabel}
               </button>
-              {err && <p className="mt-2 text-xs text-zhu">{errorLabel}</p>}
+              {err && <p className="mt-2 text-sm text-zhu-text">{errorLabel}</p>}
             </div>
           )}
         </div>

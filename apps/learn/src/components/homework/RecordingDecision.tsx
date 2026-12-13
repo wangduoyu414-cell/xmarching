@@ -182,7 +182,7 @@ export function RecordingDecision({ me, homework: h }: { me: Me; homework: Homew
                   </button>
                 ))}
               {decision.isError && (
-                <p role="alert" className="mt-2 text-sm text-zhu">
+                <p role="alert" className="mt-2 text-sm text-zhu-text">
                   {errorText(decision.error)}
                 </p>
               )}

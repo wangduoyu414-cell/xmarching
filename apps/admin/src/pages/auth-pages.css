@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   min-height: 100vh;
-  background: #f4f7f9;
+  background: var(--sheet-paper);
 }
 
 .auth-brand {
@@ -13,26 +13,26 @@
   padding: 48px;
   overflow: hidden;
   color: #fff;
-  background: #1f4b6e;
+  background: var(--sheet-navy);
 }
 
 .auth-brand-title.ant-typography {
   margin: 0 0 8px;
   color: #fff;
   font-size: 40px;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.02em;
 }
 
 .auth-brand-subtitle.ant-typography {
   margin: 0;
-  color: rgb(255 255 255 / 72%);
+  color: rgb(255 255 255 / 86%);
   font-size: 16px;
 }
 
 .auth-brand-line {
   width: 48px;
   height: 4px;
-  background: #c8283f;
+  background: #f5b731;
 }
 
 .auth-panel {
@@ -64,6 +64,8 @@
 
 .auth-card-head .ant-typography {
   margin: 0;
+  font-family: var(--admin-heading);
+  font-size: clamp(20px, 5vw, 24px);
 }
 
 @media (max-width: 768px) {

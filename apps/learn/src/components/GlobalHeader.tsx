@@ -139,7 +139,7 @@ export function GlobalHeader() {
             >
               <Bell aria-hidden="true" className="size-5" />
               {noticeCount > 0 && (
-                <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-zhu px-1 font-num text-[0.625rem] leading-4 text-white">
+                <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-zhu-text px-1 font-num text-[0.6875rem] leading-4 text-white">
                   {noticeCount > 99 ? '99+' : noticeCount}
                 </span>
               )}
@@ -217,7 +217,7 @@ export function GlobalHeader() {
                       setMenuOpen(false);
                       void logout();
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-[3px] px-3 py-2 text-left text-sm text-zhu hover:bg-surface"
+                    className="flex w-full items-center gap-2.5 rounded-[3px] px-3 py-2 text-left text-sm text-zhu-text hover:bg-surface"
                   >
                     <LogOut aria-hidden="true" className="size-4" />
                     退出登录

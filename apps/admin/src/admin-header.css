@@ -8,9 +8,19 @@
 
 .admin-header-link {
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
   min-height: 40px;
+}
+
+.admin-header-account .ant-avatar {
+  background: #eaf1f7;
+  color: var(--sheet-navy);
+}
+
+.ant-pro-sider .ant-menu-item-selected {
+  font-weight: 700;
+  box-shadow: inset 3px 0 var(--sheet-brass);
 }
 
 .admin-header-account {

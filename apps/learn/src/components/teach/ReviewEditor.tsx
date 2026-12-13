@@ -343,7 +343,7 @@ function ReviewWorkspace({
     s &&
     h && (
       <section className="px-4 pt-4">
-        <p className="text-xs font-semibold text-faint">
+        <p className="text-caption font-semibold text-muted">
           {HOMEWORK_KIND[h.kind]}作业 · {h.title}
         </p>
         <h1 className="title mt-1 text-[1.375rem] leading-snug">{s.userName ?? '学员'}</h1>
@@ -523,7 +523,9 @@ function ReviewWorkspace({
                     到第 {target.targetCount} 拍点评 · {seconds(targetMs)} 秒
                   </button>
                 ) : (
-                  <p className="mt-2 text-sm text-zhu">重点拍超出已知时长，请核对起拍和速度。</p>
+                  <p className="mt-2 text-sm text-zhu-text">
+                    重点拍超出已知时长，请核对起拍和速度。
+                  </p>
                 )
               ) : (
                 <p className="mt-2 text-sm text-muted">
@@ -536,7 +538,7 @@ function ReviewWorkspace({
       )}
       {startMs !== null && kind === 'VIDEO' && (
         <div className="mx-4 mt-3 flex flex-wrap items-center gap-2 lg:mx-0">
-          <span className="font-num text-sm font-semibold text-navy">{clock(startMs)}</span>
+          <span className="font-num text-base text-navy">{clock(startMs)}</span>
           <span className="text-sm text-muted">在画面上画：</span>
           {(Object.keys(TOOL_LABEL) as Tool[]).map((t) => (
             <button
@@ -617,7 +619,7 @@ function ReviewWorkspace({
         />
       )}
       <h2 className="title mt-6 text-[1.0625rem] lg:mt-0">
-        已有点评 <span className="font-num text-sm font-normal text-muted">{list.length}</span>
+        已有点评 <span className="font-num text-base text-muted">{list.length}</span>
       </h2>
       {reviews.isError ? (
         <ErrorState error={reviews.error} retry={() => void reviews.refetch()} />
@@ -780,7 +782,7 @@ function Composer(props: {
               onChange={(event) =>
                 props.setCount(event.target.value.replace(/\D/g, '').slice(0, 6))
               }
-              className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-base font-normal"
+              className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-base text-navy"
             />
           </label>
           <label className="text-sm font-semibold">
@@ -788,7 +790,7 @@ function Composer(props: {
             <input
               value={props.setName}
               onChange={(event) => props.setSetName(event.target.value.slice(0, 200))}
-              className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-base font-normal"
+              className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-base text-navy"
             />
           </label>
         </div>
@@ -886,7 +888,7 @@ function Composer(props: {
         )}
       </div>
 
-      {props.error && <p className="mt-3 text-sm text-zhu">{props.error}</p>}
+      {props.error && <p className="mt-3 text-sm text-zhu-text">{props.error}</p>}
       <button
         type="button"
         disabled={!props.canSave}
@@ -917,7 +919,7 @@ function SpeedControl({
           aria-pressed={rate === r}
           onClick={() => onChange(r)}
           className={clsx(
-            'h-9 min-w-11 rounded-[3px] px-2 font-num text-sm font-semibold',
+            'h-9 min-w-11 rounded-[3px] px-2 font-num text-base',
             rate === r
               ? 'bg-navy text-white'
               : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
@@ -1050,7 +1052,7 @@ function Verdict({
                 inputMode="numeric"
                 value={score}
                 onChange={(event) => setScore(event.target.value.replace(/\D/g, '').slice(0, 3))}
-                className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-lg font-normal"
+                className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-lg text-navy"
               />
             </label>
             {submission.status === 'GRADED' && (
@@ -1068,7 +1070,9 @@ function Verdict({
               className="mt-1 block w-full resize-y rounded-[3px] bg-surface px-3 py-2 text-base font-normal"
             />
           </label>
-          {grade.isError && <p className="mt-2 text-sm text-zhu">{teachingError(grade.error)}</p>}
+          {grade.isError && (
+            <p className="mt-2 text-sm text-zhu-text">{teachingError(grade.error)}</p>
+          )}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             {canReturn ? (
               <button
@@ -1138,7 +1142,7 @@ function Verdict({
                 BPM，学生可提前一拍播放。
               </p>
             ) : (
-              <div className="mb-2 text-sm text-zhu">
+              <div className="mb-2 text-sm text-zhu-text">
                 <p>
                   要按拍定位，请选有段落和拍号的主点评，核对实际速度与起拍。按拍计算与点评位置相差不能超过
                   80 毫秒。
@@ -1163,7 +1167,7 @@ function Verdict({
             />
           </label>
           {giveBack.isError && (
-            <p className="mt-2 text-sm text-zhu">{teachingError(giveBack.error)}</p>
+            <p className="mt-2 text-sm text-zhu-text">{teachingError(giveBack.error)}</p>
           )}
           <div className="mt-3 flex justify-end gap-2">
             <button

@@ -275,7 +275,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
               </p>
             )}
           </div>
-          <h1 className="font-serif font-black leading-tight">
+          <h1 className="font-display font-bold">
             <span lang="en" className="block">
               {text('home.brandName', 'XMarching')}
             </span>
@@ -450,7 +450,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
                 ))}
               </span>
             ) : (
-              <span className="min-w-0 font-num tracking-wider [overflow-wrap:anywhere]">
+              <span className="min-w-0 text-balance break-keep font-num tracking-wide [overflow-wrap:anywhere]">
                 {scene.caption ?? t('heroPlate', { year })}
               </span>
             )}

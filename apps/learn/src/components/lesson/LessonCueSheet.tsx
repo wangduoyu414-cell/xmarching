@@ -34,9 +34,9 @@ function LocalPath({ current, next }: { current: SeatStep; next?: SeatStep }) {
     <svg
       aria-hidden="true"
       viewBox="0 0 64 64"
-      className="size-16 shrink-0 rounded-[3px] bg-white text-navy"
+      className="size-16 shrink-0 rounded-[3px] bg-paper text-navy shadow-card"
     >
-      <path d="M32 0V64M0 32H64" stroke="currentColor" strokeOpacity=".12" />
+      <path d="M32 0V64M0 32H64" stroke="currentColor" strokeOpacity=".22" />
       {current.start && current.distance !== 0 && (
         <>
           <line
@@ -60,11 +60,13 @@ function LocalPath({ current, next }: { current: SeatStep; next?: SeatStep }) {
             stroke="currentColor"
             strokeWidth="2"
             strokeDasharray="4 3"
+            className="text-qing"
           />
           <circle
             cx={x(next.end)}
             cy={z(next.end)}
             r="4"
+            className="text-qing"
             fill="white"
             stroke="currentColor"
             strokeWidth="2"
@@ -107,7 +109,7 @@ export const SeatMotion = memo(function SeatMotion({
   return (
     <section
       aria-label="席位走位"
-      className="flex items-center gap-3 px-4 py-2 text-xs leading-relaxed tabular-nums text-navy [overflow-wrap:anywhere] @min-[32rem]:text-sm"
+      className="flex items-center gap-3 border-t border-line px-4 py-3 text-caption leading-relaxed tabular-nums text-navy [overflow-wrap:anywhere] @min-[32rem]:text-sm"
     >
       {!finished && <LocalPath current={current} next={next} />}
       <div>
@@ -123,11 +125,11 @@ export const SeatMotion = memo(function SeatMotion({
         <p>
           <span
             aria-hidden="true"
-            className="mr-1.5 inline-block size-2.5 rounded-full border-2 border-navy"
+            className="mr-1.5 inline-block size-2.5 rounded-full border-2 border-qing"
           />
           {next ? (
             <>
-              <strong className="mr-2">下一拍 {next.count}</strong>
+              <strong className="mr-2 text-qing">下一拍 {next.count}</strong>
               {landingText(next)}
             </>
           ) : (
@@ -252,10 +254,10 @@ export function LessonCueSheet({
       className="card-flat mx-4 min-w-0 px-4 py-1 text-sm lg:mx-0"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="min-h-11 cursor-pointer py-3 font-semibold [overflow-wrap:anywhere]">
+      <summary className="title min-h-11 cursor-pointer py-3 text-[0.9375rem] text-navy [overflow-wrap:anywhere]">
         按课时席位查看走位表 · {seatText(seat)}
       </summary>
-      <p className="mb-2 text-xs leading-relaxed text-muted">
+      <p className="mb-2 text-sm leading-relaxed text-muted">
         按老师指定的编号选席，编号不代表真实成员身份。点拍号回到拍首。表内为拍末落点，标有队形编号的是课件点，其余坐标按相邻点位推算。
       </p>
       {!seats.length ? (
@@ -280,19 +282,19 @@ export function LessonCueSheet({
         </label>
       )}
       {open && seat && !sheet && (
-        <p role="status" className="my-3 text-zhu">
+        <p role="status" className="my-3 text-zhu-text">
           该席位的站位数据暂不可用，请老师核对。
         </p>
       )}
       {sheet && seat && (
         <>
           {(sheet.incomplete || sheet.rows.some((row) => row.distance == null)) && (
-            <p role="status" className="my-3 text-zhu">
+            <p role="status" className="my-3 text-zhu-text">
               部分点位缺失，无法确认的走位留空。请老师核对版本和方向。
             </p>
           )}
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs tabular-nums sm:text-sm">
+            <table className="cue-sheet text-caption sm:text-sm">
               <caption className="mb-2 text-left font-semibold [overflow-wrap:anywhere]">
                 {seat.label} · 第 {count} 拍 · 单位 {sheet.unit}
               </caption>
@@ -311,22 +313,27 @@ export function LessonCueSheet({
                     aria-current={row.beat === count ? 'step' : undefined}
                     className={clsx(
                       'border-t border-line',
-                      row.beat === count && 'bg-teng/25 font-semibold text-navy',
+                      row.beat === count &&
+                        'bg-teng-soft font-semibold text-navy shadow-[inset_3px_0_var(--color-teng)]',
                     )}
                   >
                     <th scope="row">
                       <button
                         type="button"
-                        className="min-h-11 min-w-11 text-left underline underline-offset-4"
+                        className="min-h-11 min-w-11 text-left text-navy underline underline-offset-4"
                         onClick={() => onSeek(Math.max(0, row.beat - 1))}
                       >
                         {row.beat || '起点'}
                         {row.end?.set ? ' · ' + row.end.set : ''}
                       </button>
                     </th>
-                    <td>{row.end ? coordinates(row.end) : '缺失'}</td>
+                    <td className="whitespace-nowrap font-num text-sm sm:text-base">
+                      {row.end ? coordinates(row.end) : '缺失'}
+                    </td>
                     <td>{row.distance == null ? '—' : row.direction}</td>
-                    <td>{row.distance?.toFixed(2) ?? '—'}</td>
+                    <td className="font-num text-sm sm:text-base">
+                      {row.distance?.toFixed(2) ?? '—'}
+                    </td>
                   </tr>
                 ))}
               </tbody>

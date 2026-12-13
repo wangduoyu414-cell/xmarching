@@ -930,7 +930,7 @@ function EditorInner({ userId }: { userId: string }) {
             </span>
             {workQuery.isPending && <p className="w-full text-xs text-muted">正在读取作品…</p>}
             {workQuery.isError && (
-              <p className="w-full text-xs text-zhu">
+              <p className="w-full text-xs text-zhu-text">
                 作品读取失败，暂时不能存回，请重新打开本页。
               </p>
             )}
@@ -951,12 +951,12 @@ function EditorInner({ userId }: { userId: string }) {
               </p>
             )}
             {saveFailure && saveText === saveFailure.text && (
-              <p role="alert" className="w-full text-xs text-zhu">
+              <p role="alert" className="w-full text-xs text-zhu-text">
                 {saveFailure.message}
               </p>
             )}
             {!parsed.ok && (
-              <p className="w-full text-xs text-zhu">
+              <p className="w-full text-xs text-zhu-text">
                 当前时间轴解析不过（{parsed.error}），修好后才能存。
               </p>
             )}
@@ -968,7 +968,7 @@ function EditorInner({ userId }: { userId: string }) {
           </p>
         )}
         {!parsed.ok && (
-          <p className="mt-2 text-sm font-semibold text-zhu" role="alert">
+          <p className="mt-2 text-sm font-semibold text-zhu-text" role="alert">
             当前时间轴解析不过，先修好才能预览和导出：{parsed.error}
           </p>
         )}
@@ -1033,13 +1033,15 @@ function EditorInner({ userId }: { userId: string }) {
                   aria-pressed={index === currentIndex}
                   onClick={() => setSetIndex(index)}
                   className={clsx(
-                    'font-num font-bold',
+                    'font-num text-sm',
                     index === currentIndex ? 'text-navy' : 'text-muted',
                   )}
                 >
                   Set {set.id}
                   {set.count > 0 && (
-                    <span className="block text-[10px] font-normal">第 {set.count} 拍末到位</span>
+                    <span className="block font-sans text-xs font-normal tabular-nums">
+                      第 {set.count} 拍末到位
+                    </span>
                   )}
                 </button>
                 {index === 0 ? (
@@ -1095,7 +1097,7 @@ function EditorInner({ userId }: { userId: string }) {
                     commit(deleteSet(raw, index));
                     setSetIndex(Math.max(0, Math.min(currentIndex, sets.length - 2)));
                   }}
-                  className="px-1 font-semibold text-zhu disabled:opacity-30"
+                  className="px-1 font-semibold text-zhu-text disabled:opacity-30"
                 >
                   删除
                 </button>
@@ -1403,7 +1405,7 @@ function EditorInner({ userId }: { userId: string }) {
                         <span className="text-xs text-muted">
                           {sectionLabel(performer.section)}
                         </span>
-                        <span className="ml-auto font-num text-xs text-muted">
+                        <span className="ml-auto font-num text-sm text-muted">
                           {pos
                             ? `${snapValue(pos[0], 'off')}, ${snapValue(pos[1], 'off')} 米`
                             : `Set ${currentSet?.id} 无点位`}
@@ -1500,7 +1502,7 @@ function EditorInner({ userId }: { userId: string }) {
                     </label>
                     <button
                       type="button"
-                      className="ml-auto text-xs font-semibold text-zhu underline underline-offset-2"
+                      className="ml-auto text-xs font-semibold text-zhu-text underline underline-offset-2"
                       onClick={() => {
                         commit(deletePerformer(raw, focusedPerformer.id));
                         setSelected((prev) => prev.filter((id) => id !== focusedPerformer.id));
@@ -1537,7 +1539,7 @@ function EditorInner({ userId }: { userId: string }) {
                   />
                 </div>
               ) : (
-                <p className="card px-4 py-4 text-sm text-zhu">
+                <p className="card px-4 py-4 text-sm text-zhu-text">
                   3D 预览暂时打不开：{previewParsed.error}
                 </p>
               )}
@@ -1639,7 +1641,7 @@ function NumericEditor({
       {!pos && (
         <span className="text-xs text-teng-text">该队员在这个 set 还没有点位，应用后会补上。</span>
       )}
-      {pos && !valid && <span className="text-xs text-zhu">坐标要是数字。</span>}
+      {pos && !valid && <span className="text-xs text-zhu-text">坐标要是数字。</span>}
     </form>
   );
 }

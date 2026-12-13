@@ -145,7 +145,7 @@ export function FollowButton({
         <span>{following ? followingText : followText}</span>
       </button>
       {toggle.isError && (
-        <span role="alert" className="text-xs text-zhu">
+        <span role="alert" className="text-sm text-zhu-text">
           {communityErrorText(toggle.error, labels.errors)}
         </span>
       )}

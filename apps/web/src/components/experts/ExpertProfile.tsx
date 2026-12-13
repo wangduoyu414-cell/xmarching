@@ -27,7 +27,7 @@ export function ExpertProfile({
           {expert.country.name}
           {expert.city ? ` · ${expert.city}` : ''}
         </p>
-        <Heading className="mt-3 font-serif text-3xl font-bold tracking-[0.12em] text-navy md:text-4xl">
+        <Heading className="mt-3 font-song text-3xl font-bold tracking-[0.025em] text-navy md:text-4xl [&:lang(zh)]:tracking-[0.08em]">
           {expert.name}
         </Heading>
         <p className="mt-4 font-serif text-lg font-bold text-navy">{expert.title}</p>

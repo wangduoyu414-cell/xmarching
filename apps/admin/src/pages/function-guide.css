@@ -1,5 +1,5 @@
 .desk-guide {
-  --guide-ink: #1f4b6e;
+  --guide-ink: var(--sheet-navy);
   --guide-rule: #dce4e9;
 }
 .desk-guide__intro {
@@ -24,8 +24,8 @@
 }
 .desk-guide__count {
   margin: 10px 0 16px;
-  color: #637482;
-  font-size: 12px;
+  color: var(--sheet-muted);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .desk-guide__groups {
@@ -45,6 +45,7 @@
   gap: 9px;
   color: var(--guide-ink);
   font-size: 16px;
+  font-family: var(--admin-heading);
   line-height: 1.4;
   margin: 0 0 5px;
 }

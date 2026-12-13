@@ -195,12 +195,12 @@ export function AudioRecorder({
         </p>
       </div>
       {state === 'denied' && (
-        <p className="mt-3 text-sm text-zhu">
+        <p className="mt-3 text-sm text-zhu-text">
           未能核实当前授权或麦克风权限，请刷新核对后重试。本次没有保存录音。
         </p>
       )}
       {state === 'stopped' && (
-        <p role="status" className="mt-3 text-sm text-zhu">
+        <p role="status" className="mt-3 text-sm text-zhu-text">
           当前授权或连接无法确认，已停止录音并释放麦克风。本次未完成录音没有保存。
         </p>
       )}

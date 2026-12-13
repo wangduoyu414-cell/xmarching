@@ -652,7 +652,7 @@ function Recheck({
             <p className="mt-2 text-sm text-muted">请先确认两版位置，或选择“不记录位置”。</p>
           )}
           {recheck.isError && (
-            <p role="alert" className="mt-2 text-sm text-zhu">
+            <p role="alert" className="mt-2 text-sm text-zhu-text">
               {teachingError(recheck.error)}
             </p>
           )}

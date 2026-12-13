@@ -44,7 +44,7 @@ export function EducationGlimpse() {
               className="w-full shadow-card ring-1 ring-brass/40"
             />
             <p className="mt-6 font-serif text-xl font-bold text-navy">{t('baseLead')}</p>
-            <p className="mt-2 text-sm leading-relaxed text-muted">{t('baseText')}</p>
+            <p className="mt-2 text-[15px] leading-7 text-muted">{t('baseText')}</p>
           </div>
           <ul className="base-photos grid grid-cols-2 gap-4 sm:gap-5">
             {PHOTOS.map((photo) => (

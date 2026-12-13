@@ -166,6 +166,8 @@
 
 **三端通过链接、会话与接口协作。** 官网和学堂各自渲染页面，后台单独构建。公共能力通过[接口类型](../packages/api-types/)、[社区组件](../packages/community-ui/)、[图片编辑](../packages/image-editor/)和[时间轴](../packages/timeline/)共享。服务端维护业务状态、文件访问与审计。涉及接口字段的改动由服务端定义，再同步[接口规范](../contracts/openapi.json)与类型。代码依赖范围见[模块边界检查](../scripts/module-boundaries.mjs)。
 
+**文字与用色。** [官网](../apps/web/src/app/globals.css)、[学堂](../apps/learn/src/app/globals.css)和[后台](../apps/admin/src/styles.css)各自加载本地思源黑体 400、700 分片，按语言和设备回退。官网沿用原有字标、看台首屏和旗面色，名人堂人名与联盟纪年题名使用宋体。官网与学堂的码数、年份和拍点使用 Barlow，后台表格和时长使用等宽数字。藏青标示主操作，藤黄标示当前选择或进度，提示与审核状态搭配深色文字。制服自定义色仅影响课件人物。
+
 <a id="boundaries"></a>
 
 ## 八　模块边界与数据归属

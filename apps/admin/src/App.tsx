@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { App as AntdApp, ConfigProvider } from 'antd';
+import { App as AntdApp, ConfigProvider, type ThemeConfig } from 'antd';
 import { createBrowserRouter, Outlet } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { createAdminQueryClient, queryClient } from './api';
@@ -291,15 +291,59 @@ const router = createBrowserRouter([
   },
 ]);
 
-/** 品牌色与前台日场色板一致：藏青主色 --color-navy、强调红 --color-accent（apps/web globals.css） */
-const theme = {
+// 深色种子自动生成的浅色背景仍然偏暗，显式指定选中态和提示底色。
+const theme: ThemeConfig = {
   token: {
+    fontFamily: 'var(--admin-font)',
+    fontSizeSM: 13,
+    fontWeightStrong: 700,
+    colorTextBase: '#162e45',
+    colorText: '#162e45',
+    colorTextHeading: '#1a3a5c',
+    colorTextSecondary: '#415366',
+    colorTextTertiary: '#536576',
+    colorTextPlaceholder: '#617285',
+    colorTextDisabled: '#758393',
+    colorBgLayout: '#f8f7f1',
+    colorBorder: '#c4cfd6',
+    colorBorderSecondary: '#dfe5e8',
     colorPrimary: '#1a3a5c',
+    colorPrimaryBg: '#eaf1f7',
+    colorPrimaryBgHover: '#dce9f4',
+    colorPrimaryBorder: '#a8bfd2',
     colorLink: '#1a3a5c',
-    colorError: '#d6402e',
+    colorLinkHover: '#2f64a0',
+    colorInfo: '#28577f',
+    colorInfoBg: '#eef5fb',
+    colorInfoBorder: '#c4d9eb',
+    colorSuccess: '#23744a',
+    colorSuccessBg: '#edf8f0',
+    colorSuccessBorder: '#b4ddc3',
+    colorWarning: '#8a5f0b',
+    colorWarningBg: '#fff8e6',
+    colorWarningBorder: '#ecd69f',
+    colorError: '#b8322e',
+    colorErrorBg: '#fff1ee',
+    colorErrorBorder: '#f1bdb3',
     borderRadius: 6,
-    fontFamily:
-      '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+  },
+  components: {
+    Button: { fontWeight: 500, primaryShadow: 'none', defaultShadow: 'none', dangerShadow: 'none' },
+    Form: { labelColor: '#1a3a5c' },
+    Table: { headerBg: '#f6f7f4', rowHoverBg: '#f3f7fa' },
+    Tabs: { inkBarColor: '#ad7b24', itemColor: '#415366' },
+    // 编辑台还使用具名颜色的标签，与对应的语义状态保持同样的文字对比度。
+    Tag: {
+      defaultColor: '#415366',
+      green7: '#23744a',
+      red7: '#b8322e',
+      orange7: '#8a5f0b',
+      gold7: '#8a5f0b',
+      blue7: '#28577f',
+      purple1: '#edf2f8',
+      purple3: '#bccce0',
+      purple7: '#354f72',
+    },
   },
 };
 

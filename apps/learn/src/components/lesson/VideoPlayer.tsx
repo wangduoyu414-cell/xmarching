@@ -525,11 +525,11 @@ export function VideoPlayer({
               <Play aria-hidden="true" fill="currentColor" className="size-5 translate-x-0.5" />
             )}
           </button>
-          <span className="mr-auto whitespace-nowrap font-num text-sm font-semibold tabular-nums">
-            {fmtSec(time)} <span className="mx-1 text-white/40">/</span>{' '}
-            <span className="text-white/75">{ready ? fmtSec(duration) : '--:--'}</span>
+          <span className="mr-auto whitespace-nowrap font-num text-base text-teng">
+            {fmtSec(time)} <span className="mx-1 text-white/75">/</span>{' '}
+            <span className="text-white/90">{ready ? fmtSec(duration) : '--:--'}</span>
           </span>
-          <span className="mr-auto hidden whitespace-nowrap text-xs text-white/75 @min-[38rem]:block">
+          <span className="mr-auto hidden whitespace-nowrap text-caption text-white/90 @min-[40rem]:block">
             <kbd>K</kbd> 播放 / 暂停 <kbd className="ml-3">← →</kbd> 5 秒{' '}
             <kbd className="ml-3">F</kbd> 全屏
           </span>
@@ -599,7 +599,7 @@ export function VideoPlayer({
         aria-label="跟练控制条"
         className={clsx(
           ui.tools,
-          'grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 px-3 py-2.5 text-xs font-semibold text-white @min-[40rem]:grid-cols-2 sm:px-4 sm:text-sm',
+          'grid shrink-0 grid-cols-[minmax(0,1fr)] gap-2 px-3 py-2.5 text-caption font-semibold text-white @min-[40rem]:grid-cols-2 sm:px-4 sm:text-sm',
         )}
       >
         <div className="flex min-w-0 gap-1">
@@ -689,7 +689,7 @@ export function VideoPlayer({
                 el.defaultPlaybackRate = r;
                 el.playbackRate = r;
               }}
-              className="h-11 font-num text-sm font-semibold"
+              className="h-11 font-num text-base"
             >
               {r}×
             </button>

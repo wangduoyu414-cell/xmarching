@@ -70,7 +70,7 @@ export function SiteFooter({
   ];
 
   return (
-    <footer className="bg-footer bg-yard text-white/70">
+    <footer className="bg-footer bg-yard text-white/80">
       <Parade />
       <div className="container-content grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto]">
         <div>

@@ -13,7 +13,7 @@ export function ExpertTile({ expert }: { expert: ExpertCard }) {
       className="expert-tile group block text-center [overflow-wrap:anywhere]"
     >
       <ExpertPortrait src={expert.photo.url} alt="" />
-      <span className="mt-4 block font-serif text-lg font-bold tracking-wide text-navy underline-offset-4 group-hover:underline">
+      <span className="mt-4 block font-song text-xl font-bold leading-snug tracking-wide text-navy underline-offset-4 group-hover:underline">
         {expert.name}
       </span>
       <span className="mt-1 block text-sm text-muted">

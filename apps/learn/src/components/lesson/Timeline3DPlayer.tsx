@@ -486,27 +486,23 @@ export function Timeline3DPlayer({
                         : label
                   }
                   onClick={select}
-                  className="min-h-11 min-w-0 whitespace-nowrap px-2.5 text-xs font-semibold focus-visible:z-10 disabled:cursor-not-allowed sm:px-3 sm:text-sm"
+                  className="min-h-11 min-w-0 whitespace-nowrap px-2.5 text-xs font-semibold focus-visible:z-10 disabled:cursor-not-allowed @min-[22rem]:text-caption @min-[32rem]:px-3 @min-[32rem]:text-sm"
                 >
                   {label}
                 </button>
               ))}
             </div>
             <div
+              data-downbeat={(currentBeat?.count ?? 1) === 1}
               className={clsx(
                 ui.beat,
                 'pointer-events-none absolute right-3 top-3 flex size-12 flex-col items-center justify-center rounded-full font-num tabular-nums sm:size-14',
               )}
             >
-              <span
-                className={clsx(
-                  'text-xl font-bold leading-none',
-                  (currentBeat?.count ?? 1) === 1 ? 'text-zhu' : 'text-navy',
-                )}
-              >
+              <span className="text-[1.375rem] leading-none sm:text-2xl sm:leading-none">
                 {currentBeat?.count ?? 1}
               </span>
-              <span className="mt-0.5 text-[10px] text-muted">{timeline.meter}</span>
+              <span className="mt-0.5 text-xs leading-none">{timeline.meter}</span>
             </div>
             {(isDrill || avatarCam === 'mirror') && (
               <span
@@ -527,18 +523,18 @@ export function Timeline3DPlayer({
             'px-4 py-3 font-num text-sm font-semibold tabular-nums text-white lg:py-2.5 [&_:focus-visible]:outline-teng',
           )}
         >
-          <div className="flex items-center justify-between gap-2 whitespace-nowrap text-xs sm:text-sm">
-            <span>
-              第 {count} <span className="text-white/65">/ {total}</span> 拍
+          <div className="flex items-center justify-between gap-2 whitespace-nowrap text-caption @min-[22rem]:text-sm @min-[32rem]:text-base">
+            <span className={ui.readout}>
+              第 <strong>{count}</strong> <span>/ {total}</span> 拍
             </span>
             {isDrill && (
-              <span className="hidden min-w-0 truncate text-teng @min-[32rem]:block">
+              <span className="hidden min-w-0 truncate text-sm text-white @min-[32rem]:block">
                 {seatText(seat)}
               </span>
             )}
-            <span>
-              {elapsedSec}s <span className="text-white/65">/ {totalSec}s · </span>
-              {practiceTempo(timeline.bpm, speed)} BPM
+            <span className={ui.readout}>
+              <span className="text-white">{elapsedSec}s</span> / {totalSec}s ·{' '}
+              <span className="text-white">{practiceTempo(timeline.bpm, speed)} BPM</span>
             </span>
           </div>
           <PlayerRange
@@ -628,7 +624,7 @@ export function Timeline3DPlayer({
                   disabled={isLiveSynced}
                   aria-pressed={speed === val}
                   onClick={() => setSpeed(val)}
-                  className="h-11 font-semibold"
+                  className="h-11 text-base"
                 >
                   {val}%
                 </button>
@@ -650,7 +646,7 @@ export function Timeline3DPlayer({
               )}
             </button>
             {!isLiveSynced && (
-              <span className="hidden shrink-0 items-center gap-2 pl-2 text-xs font-medium text-white/85 @min-[35rem]:inline-flex">
+              <span className="hidden shrink-0 items-center gap-2 pl-2 font-sans text-caption font-normal text-white/90 @min-[35rem]:inline-flex">
                 <kbd>K</kbd> 播放 / 暂停
                 <kbd className="ml-1">← →</kbd> 逐拍
               </span>
@@ -660,12 +656,14 @@ export function Timeline3DPlayer({
 
         <div className="flex items-center justify-between gap-2 border-b border-line bg-linear-to-r from-[#f8f6ed] to-white px-4 py-2 text-sm [overflow-wrap:anywhere]">
           <div>
-            <p className="border-l-[3px] border-teng pl-3 font-semibold text-navy">
+            <p className="title border-l-[3px] border-teng pl-3 text-sm text-balance break-keep text-navy @min-[22rem]:text-[0.9375rem] @min-[32rem]:text-base">
               {!isDrill && stageLabel(stageRole(timeline.avatar)) + ' · '}
               {currentBeat?.title || (isDrill ? '队形行进' : '基本功跟练')}
               {actionLine ? ' · ' + actionLine : ''}
             </p>
-            {narration && <p className="mt-1 pl-4 text-xs text-muted">{narration}</p>}
+            {narration && (
+              <p className="mt-1 pl-4 text-sm leading-relaxed text-muted">{narration}</p>
+            )}
           </div>
           {!isLiveSynced && (
             <div className="flex shrink-0 divide-x divide-line rounded-btn bg-white text-navy shadow-card [&_button:enabled:hover]:bg-teng-soft [&_button:enabled:active]:bg-teng">
@@ -728,7 +726,7 @@ export function Timeline3DPlayer({
           </div>
         )}
         {!webglFailed && !seat && (
-          <p className="px-4 py-2 text-xs leading-relaxed text-muted">
+          <p className="px-4 py-2 text-caption leading-relaxed text-muted">
             {isDrill && seats.length > 0
               ? '俯视时可点选队员，拖动可旋转视角。'
               : avatarCam === 'mirror'
@@ -743,7 +741,7 @@ export function Timeline3DPlayer({
         )}
         {seats.length > 0 && <SeatPicker seats={seats} seat={seat} onSelect={selectSeat} />}
         {sets.length > 0 && !isLiveSynced && (
-          <div className="flex items-center gap-2 border-t border-line px-4 py-2 text-xs">
+          <div className="flex items-center gap-2 border-t border-line px-4 py-2 text-caption tabular-nums">
             <span className="shrink-0 font-semibold text-muted">关键队形</span>
             <div className="flex min-w-0 gap-1.5 overflow-x-auto">
               {sets.map((s, index) => (

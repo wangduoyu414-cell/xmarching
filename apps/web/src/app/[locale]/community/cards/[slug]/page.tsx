@@ -45,7 +45,7 @@ export default async function KnowledgeCardPage({ params }: Props) {
         {t('card')}
       </p>
       <article className="mt-2 max-w-3xl">
-        <h1 className="font-serif text-2xl font-black leading-snug text-navy md:text-3xl">
+        <h1 className="font-display text-2xl font-bold leading-snug text-navy md:text-3xl">
           {card.title}
         </h1>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
