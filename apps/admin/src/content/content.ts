@@ -20,11 +20,14 @@ export type PageVersion = ResponseData<'/api/admin/v1/pages/{key}/versions', 'ge
  * 内容可以填写的语言：取官网站点配置里启用的语言。
  * 不用后台的语言管理接口，那个需要“设置”权限，编辑人员不一定有。
  */
+export const siteQuery = {
+  queryKey: ['content-locales'],
+  queryFn: () => call(() => client.GET('/api/v1/site')),
+  staleTime: 10 * 60_000,
+};
 export function useContentLocales() {
   const query = useQuery({
-    queryKey: ['content-locales'],
-    queryFn: () => call(() => client.GET('/api/v1/site')),
-    staleTime: 10 * 60_000,
+    ...siteQuery,
     select: (site): ContentLocale[] =>
       site.locales.map((locale) => ({
         code: locale.code,

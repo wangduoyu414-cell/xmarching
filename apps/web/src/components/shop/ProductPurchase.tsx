@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import type { ProductDetail } from '@/lib/types';
+import { WithExchangeRates } from '../CurrencyProvider';
 import { Price } from '../Price';
 
 type Sku = ProductDetail['skus'][number];
@@ -57,7 +58,9 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
           <span className="text-sm text-muted">{t('from')}</span>
         )}
       </p>
-      <p className="mt-1 text-xs text-muted">{t('refPrice')}</p>
+      <WithExchangeRates>
+        <p className="mt-1 text-xs text-muted">{t('refPrice')}</p>
+      </WithExchangeRates>
 
       {product.specs.map((spec) => (
         <fieldset key={spec.code} className="mt-6 min-w-0">

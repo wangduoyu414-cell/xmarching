@@ -1075,6 +1075,7 @@
     "discountOwn": "Mitgliederrabatt",
     "discountNo": "Rabatt über Mitgliedsnummer",
     "total": "Gesamtbetrag",
+    "paymentNoteCny": "Nach dem Absenden prüft das Organisationskomitee Ihre Anmeldung. Nach der Freigabe finden Sie Zahlungsweise und Frist unter Mein Konto › Anmeldungen. Alle Beträge sind in CNY angegeben.",
     "paymentNote": "Nach dem Absenden prüft das Organisationskomitee Ihre Anmeldung. Nach der Freigabe finden Sie Zahlungsweise und Frist unter Mein Konto › Anmeldungen. Beträge in CNY; andere Währungen dienen nur zur Orientierung.",
     "back": "Zurück",
     "next": "Weiter",

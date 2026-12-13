@@ -7,6 +7,7 @@ import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { Providers } from '../src/infra/providers';
+import { Jobs } from '../src/jobs/jobs';
 import { Env } from '../src/config/env';
 import { Prisma } from '../src/generated/prisma/client';
 import { ExchangeRates } from '../src/domain/site/fx';
@@ -91,6 +92,45 @@ describe('P1 exchange rate management', () => {
           data: { value: originalConfig as Prisma.InputJsonValue },
         });
       await db.client.$disconnect();
+    }
+  });
+  it('disables all FX endpoints, cancels refresh and serves only CNY without a snapshot', async () => {
+    const env = app.get(Env),
+      fx = app.get(ExchangeRates),
+      jobs = app.get(Jobs),
+      prices = app.get(Prices);
+    const previous = env.values.FX_ENABLED;
+    const fetchRates = jest.spyOn(app.get(Providers).fx, 'fetchRates');
+    const readSnapshot = jest.spyOn(prices, 'snapshot');
+    const unschedule = jest.spyOn(jobs, 'unschedule');
+    try {
+      const site = () => api.get('/api/v1/site?lang=en').expect(200);
+      expect((await site()).body.data.features.exchangeRates).toBe(true);
+      env.values.FX_ENABLED = 'false';
+      await fx.reschedule();
+      expect(unschedule).toHaveBeenCalledWith('fx.refresh');
+      const disabled = (await site()).body.data;
+      expect(disabled.features.exchangeRates).toBe(false);
+      expect(
+        disabled.locales.every((l: { defaultCurrency: string }) => l.defaultCurrency === 'CNY'),
+      ).toBe(true);
+      const dashboard = await api.get('/api/admin/v1/dashboard').set('Cookie', admin).expect(200);
+      expect(dashboard.body.data).not.toHaveProperty('fx');
+      await api.get('/api/v1/exchange-rates').expect(404);
+      await get('current').expect(404);
+      await get('snapshots').expect(404);
+      await post('refresh').expect(404);
+      await post('manual', { rates }).expect(404);
+      await api.get('/api/admin/v1/settings/fx.config').set('Cookie', admin).expect(404);
+      expect((await prices.view(1250, { USD: 65 })).display).toEqual({ CNY: 1250 });
+      expect(readSnapshot).not.toHaveBeenCalled();
+      expect(fetchRates).not.toHaveBeenCalled();
+    } finally {
+      env.values.FX_ENABLED = previous;
+      fetchRates.mockRestore();
+      readSnapshot.mockRestore();
+      unschedule.mockRestore();
+      await fx.reschedule();
     }
   });
   it('requires every enabled currency, positive decimal strings and records eight significant digits', async () => {

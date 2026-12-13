@@ -259,8 +259,14 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     if (!/^(?:[A-Za-z0-9]{1,11}|[0-9]{1,15})$/.test(env.SMS_SIGN_NAME_INTL ?? ''))
       errors.push('SMS_SIGN_NAME_INTL: invalid international sender ID');
   }
-  env.FX_PROVIDER ??= 'MOCK';
-  if (!['MOCK', 'FRANKFURTER'].includes(env.FX_PROVIDER))
+  // Old deployments may already specify a provider. Only an explicit opt-in enables FX.
+  env.FX_ENABLED ??= 'false';
+  if (!['true', 'false'].includes(env.FX_ENABLED)) errors.push('FX_ENABLED: use true or false');
+  env.FX_PROVIDER ??= env.FX_ENABLED === 'true' ? 'MOCK' : 'OFF';
+  if (
+    (env.FX_ENABLED === 'true' || env.FX_PROVIDER !== 'OFF') &&
+    !['MOCK', 'FRANKFURTER'].includes(env.FX_PROVIDER)
+  )
     errors.push('FX_PROVIDER: use MOCK or FRANKFURTER');
   env.CAPTCHA_PROVIDER ??= 'MOCK';
   if (!['MOCK', 'TURNSTILE'].includes(env.CAPTCHA_PROVIDER))
@@ -348,6 +354,9 @@ export class Env {
   readonly values = validateEnv(process.env);
   get(key: string): string {
     return this.values[key] ?? '';
+  }
+  get fxEnabled(): boolean {
+    return this.get('FX_ENABLED') === 'true';
   }
   get isProduction(): boolean {
     return this.get('NODE_ENV') === 'production';

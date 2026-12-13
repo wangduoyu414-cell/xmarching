@@ -157,7 +157,7 @@ export class Providers {
   readonly storage: StorageProvider;
   readonly vod: VodProvider;
   constructor(private readonly env: Env) {
-    if (env.get('FX_PROVIDER') === 'FRANKFURTER') this.fx = new Frankfurter();
+    if (env.fxEnabled && env.get('FX_PROVIDER') === 'FRANKFURTER') this.fx = new Frankfurter();
     if (env.get('CAPTCHA_PROVIDER') === 'TURNSTILE') this.captcha = new Turnstile(env);
     if (env.get('TRANSLATE_PROVIDER') === 'AZURE') this.translate = new AzureTranslator(env);
     if (env.get('TRANSLATE_PROVIDER') === 'ALIYUN') this.translate = new AliyunTranslator(env);

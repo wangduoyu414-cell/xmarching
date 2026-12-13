@@ -104,7 +104,10 @@ export class Idempotency {
 }
 @Injectable()
 export class TaggedCache {
-  constructor(private readonly store: RedisStore) {}
+  constructor(
+    private readonly store: RedisStore,
+    private readonly env: Env,
+  ) {}
   async remember<T>(
     path: string,
     query: unknown,
@@ -114,7 +117,9 @@ export class TaggedCache {
     load: () => Promise<T>,
   ): Promise<T> {
     const revisions = tags.length ? await this.store.client.mget(tags.map((t) => 'tag:' + t)) : [];
-    const key = 'cache:' + sha256(canonical({ path, query, lang, tags, revisions }));
+    const key =
+      'cache:' +
+      sha256(canonical({ path, query, lang, tags, revisions, exchangeRates: this.env.fxEnabled }));
     const hit = await this.store.client.get(key);
     if (hit) return JSON.parse(hit) as T;
     const data = await load();

@@ -11,7 +11,7 @@ type Quote = RegistrationView['quote'];
 export function QuoteLines({ quote, note }: { quote: Quote; note?: string }) {
   const t = useTranslations('registration');
   const locale = useLocale();
-  const { currencies } = useCurrency();
+  const { enabled: exchangeRates, currencies } = useCurrency();
   const cny = (amount: number) => formatMoney(amount, 'CNY', 2, locale);
   const exponent = currencies.find((item) => item.code === quote.display.currency)?.exponent ?? 2;
   return (
@@ -36,7 +36,7 @@ export function QuoteLines({ quote, note }: { quote: Quote; note?: string }) {
           <dd className="font-num text-3xl text-brass-dark">{cny(quote.finalBase)}</dd>
         </div>
       </dl>
-      {quote.display.currency !== 'CNY' && (
+      {exchangeRates && quote.display.currency !== 'CNY' && (
         <p className="mt-1 text-right text-xs text-muted">
           ≈ {formatMoney(quote.display.amount, quote.display.currency, exponent, locale)}
         </p>

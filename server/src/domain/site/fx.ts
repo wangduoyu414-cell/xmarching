@@ -38,12 +38,22 @@ export class ExchangeRates implements OnApplicationBootstrap {
     private readonly redis: RedisStore,
     private readonly notifications: Notifications,
   ) {
-    jobs.register('fx.refresh', () => this.refresh(false));
+    jobs.register('fx.refresh', async () => {
+      if (this.enabled) return this.refresh(false);
+      return { skipped: true };
+    });
+  }
+  get enabled() {
+    return this.env.fxEnabled;
+  }
+  private requireEnabled() {
+    if (!this.enabled) throw new BizException('NOT_FOUND');
   }
   async onApplicationBootstrap() {
     if (process.env.OPENAPI_EXPORT !== 'true') await this.reschedule();
   }
   async reschedule() {
+    if (!this.enabled) return this.jobs.unschedule('fx.refresh');
     const config = await this.settings.get<FxConfig>('fx.config');
     await this.jobs.schedule(
       'fx.refresh',
@@ -60,6 +70,7 @@ export class ExchangeRates implements OnApplicationBootstrap {
     }
   }
   async clockKey() {
+    this.requireEnabled();
     const { snapshot, config } = await this.prices.snapshot();
     return (
       snapshot.id +
@@ -70,6 +81,7 @@ export class ExchangeRates implements OnApplicationBootstrap {
     );
   }
   async current(admin = false) {
+    this.requireEnabled();
     const [{ snapshot, config }, currencies] = await Promise.all([
       this.prices.snapshot(),
       this.db.client.currency.findMany({ where: { enabled: true } }),
@@ -94,6 +106,7 @@ export class ExchangeRates implements OnApplicationBootstrap {
       : view;
   }
   async list(q: PaginationDto) {
+    this.requireEnabled();
     const [rows, total] = await Promise.all([
       this.db.client.exchangeRateSnapshot.findMany({
         orderBy: parseSort(q.sort, ['createdAt', 'asOf'], '-createdAt'),
@@ -147,6 +160,7 @@ export class ExchangeRates implements OnApplicationBootstrap {
     await this.redis.client.del('fx-stale-alert');
   }
   async manual(raw: Record<string, string>, actor: AuditActor) {
+    this.requireEnabled();
     const row = await this.db.client.$transaction(
       async (tx) => {
         await this.lock(tx);
@@ -180,6 +194,7 @@ export class ExchangeRates implements OnApplicationBootstrap {
     return row;
   }
   async refresh(force = true, actor?: AuditActor) {
+    this.requireEnabled();
     let wrote = false;
     try {
       const row = await this.db.client.$transaction(
@@ -275,6 +290,7 @@ export class ExchangeRates implements OnApplicationBootstrap {
     }
   }
   async cleanup() {
+    if (!this.enabled) return { removed: 0 };
     const config = await this.settings.get<{ fxSnapshotDays: number }>('retention.config');
     return this.db.client.$transaction(
       async (tx) => {

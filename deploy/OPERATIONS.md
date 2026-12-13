@@ -21,7 +21,7 @@
 1. 使用批准的源码构建 [API](../server/Dockerfile) 和 `web`、`learn`、`admin` 目标。构建时提供实际公开地址、可达的 API 和公开验证配置。记录提交号、平台、镜像摘要、配置版本、迁移清单和兼容回退版本。本机 `local-` 镜像不用于发布。
 2. 按[应用模板](../server/.env.production.example)准备 `server/.env.production`，按[部署模板](.env.production.example)准备仓库外的受限配置。示例路径为 `/secure/xmarching-compose.env`。两份配置中的业务库密码和搜索密钥须一致，数据库管理密码只交给基础设施。文件权限限定运维账号。严禁将密钥写进镜像、源码或验收记录。
 3. 替换网关示例域名，在 `deploy/certs/www` 和 `deploy/certs/admin` 提供各自的 `fullchain.pem` 与 `privkey.pem`。`TRUST_PROXY` 只信任实际代理 IP 或网段。更换网络或增加 CDN 时重新验证来源和转发头。
-4. 使用 `NODE_ENV=production` 与 HTTPS。按[配置校验](../server/src/config/env.ts)接入短信、SMTP、对象存储、点播、人机验证、翻译和汇率。公私桶分离。关闭开发种子、固定验证码、Swagger 与模拟通道。新账号注册前检查对应语言的正式协议和监护人须知。
+4. 使用 `NODE_ENV=production` 与 HTTPS。按[配置校验](../server/src/config/env.ts)接入短信、SMTP、对象存储、点播、人机验证和翻译。[跨币种报价](../docs/plan.md#o19)默认关闭，旧环境仅配置 `FX_PROVIDER` 也不会启用。公私桶分离。关闭开发种子、固定验证码、Swagger 与模拟通道。新账号注册前检查对应语言的正式协议和监护人须知。
 
 ## 发布步骤
 
@@ -89,7 +89,7 @@ bash deploy/restore-mysql-isolated.sh "$ENV_FILE" "$COMPOSE_FILE" "$ARCHIVE" "$R
 | 项目 | 操作 |
 |---|---|
 | 健康和容量 | 监测 API、页面、队列积压、持续失败、证书到期、磁盘与备份年龄。用 `production_stack logs --tail 100 server` 在受限终端定位请求编号，分享前脱敏。证书续期后先执行网关检查再重载 |
-| 搜索和汇率 | 搜索异常先查服务与索引，必要时在容器执行 `production_stack exec -T server node dist/scripts/search-rebuild.js`。汇率过期检查供应商和人工锁定状态，保留历史订单报价 |
+| 搜索和汇率 | 搜索异常先查服务与索引，必要时在容器执行 `production_stack exec -T server node dist/scripts/search-rebuild.js`。仅显式启用汇率时检查供应商和人工锁定状态。关闭后重启后端并刷新官网缓存，确认定时任务已取消，保留历史订单报价 |
 | 身份与外部服务 | 核对账号权限、登录审计、授权撤销、额度、失败告警和回调。单独验收 OAuth、微信、直播、即时通信、伴学和内容审核。未启用的能力保持关闭，模型生成的内容先由内容人员核对再发布 |
 | 投递 | 运营摘要使用 `OPS_DIGEST_MODE` 和已验证的邮件或企业微信配置。发送状态不明时按记录号查渠道，避免重复外发。平台接收与用户已读分别记录 |
 

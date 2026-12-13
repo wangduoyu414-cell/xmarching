@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * 周边商品（思维导图 #10）：左侧分类像旗杆上挂着三角旗，右侧商品图与价格、排序、页内搜索；
- * 价格按所选币种显示。
+ * 价格默认以人民币显示，启用多币种后支持选择。
  */
 export default function ShopPage(props: Props) {
   return (

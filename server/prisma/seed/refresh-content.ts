@@ -7,7 +7,7 @@ export async function refreshSeedContent(env: Env, tags: string[], searchJobId: 
   const redis = new RedisStore(env),
     queue = new Queue('xmarching', { connection: redis.client });
   try {
-    await new TaggedCache(redis).invalidate(tags);
+    await new TaggedCache(redis, env).invalidate(tags);
     if (env.get('NODE_ENV') !== 'test')
       await queue.add(
         'revalidate.web',

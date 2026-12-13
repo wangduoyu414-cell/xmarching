@@ -604,11 +604,15 @@ export function menuLeaves(nodes: MenuNode[] = MENU): MenuNode[] {
 }
 
 /** 按权限过滤；子菜单全被过滤掉的分组也不显示 */
-export function visibleMenu(nodes: MenuNode[], can: (permission?: string) => boolean): MenuNode[] {
+export function visibleMenu(
+  nodes: MenuNode[],
+  can: (permission?: string) => boolean,
+  exchangeRates = false,
+): MenuNode[] {
   return nodes.flatMap((node) => {
-    if (node.hideInMenu) return [];
+    if (node.hideInMenu || (!exchangeRates && node.path === '/settings/currencies')) return [];
     if (!node.children) return can(node.permission) ? [node] : [];
-    const children = visibleMenu(node.children, can);
+    const children = visibleMenu(node.children, can, exchangeRates);
     return children.length ? [{ ...node, children }] : [];
   });
 }

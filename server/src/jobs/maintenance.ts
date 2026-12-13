@@ -96,9 +96,10 @@ export class Maintenance implements OnApplicationBootstrap {
         );
       }
     });
-    await check('fx', async () => {
-      await this.fx.current();
-    });
+    if (this.fx.enabled)
+      await check('fx', async () => {
+        await this.fx.current();
+      });
     await check('job-counters', async () => {
       failures = await this.jobs.failures();
     });

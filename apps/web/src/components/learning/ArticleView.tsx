@@ -242,7 +242,9 @@ export function ArticleView({
                     ) : (
                       <>
                         <Price price={activity.price} className="font-num text-xl text-navy" />
-                        <span className="block text-xs text-muted">{t('refPrice')}</span>
+                        {site.features.exchangeRates && (
+                          <span className="block text-xs text-muted">{t('refPrice')}</span>
+                        )}
                       </>
                     )}
                   </InfoRow>

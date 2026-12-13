@@ -123,7 +123,7 @@ export class Dashboard {
           where: { channel: 'SMS', status: 'SENT', sentAt: { gte: start, lt: end } },
         }),
         this.settings.get<{ globalDaily: number }>('sms.limits'),
-        this.prices.snapshot(),
+        this.env.fxEnabled ? this.prices.snapshot() : null,
         this.translations(),
       ]);
     const [
@@ -179,11 +179,18 @@ export class Dashboard {
       messages: { pending: pendingMessages },
       votes: { validToday, flaggedPending },
       sms: { sentToday, dailyCap: sms.globalDaily },
-      fx: {
-        updatedAt: fx.snapshot.asOf,
-        stale: ratesAreStale(fx.snapshot.asOf, fx.config, new Date(), this.env.get('FX_PROVIDER')),
-        locked: fx.config.locked,
-      },
+      fx: fx
+        ? {
+            updatedAt: fx.snapshot.asOf,
+            stale: ratesAreStale(
+              fx.snapshot.asOf,
+              fx.config,
+              new Date(),
+              this.env.get('FX_PROVIDER'),
+            ),
+            locked: fx.config.locked,
+          }
+        : undefined,
       translations,
     };
   }

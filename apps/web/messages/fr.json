@@ -1075,6 +1075,7 @@
     "discountOwn": "Remise membre",
     "discountNo": "Remise sur numéro de membre",
     "total": "Total à payer",
+    "paymentNoteCny": "Après l’envoi, le comité d’organisation examine votre inscription. Une fois votre inscription approuvée, vous trouverez le mode de paiement et la date limite dans Mon compte › Inscriptions. Les montants sont en CNY.",
     "paymentNote": "Après l’envoi, le comité d’organisation examine votre inscription. Une fois approuvée, vous trouverez le mode de paiement et la date limite dans Mon compte › Inscriptions. Les montants sont en CNY ; les autres devises sont indicatives.",
     "back": "Retour",
     "next": "Suivant",

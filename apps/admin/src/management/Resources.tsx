@@ -1,3 +1,4 @@
+import { useExchangeRates } from '../exchange-rates';
 import { useTableReturn, useReturnRow } from '../useListReturn';
 import { navigationOwner, resourceListScope } from '../navigation-memory';
 import { useLocation } from 'react-router';
@@ -405,6 +406,7 @@ function ResourceWorkspace({
     { can, me } = useAuth(),
     { message } = App.useApp(),
     cache = useQueryClient();
+  const exchangeRates = useExchangeRates();
   const { list, detail, columns } = resource,
     query = queryFor(list);
   const { page, filters, anchor, owner, setPage, setFilters, rememberRow } = useTableReturn<Params>(
@@ -536,7 +538,9 @@ function ResourceWorkspace({
             onClick={() =>
               setSheet({
                 type: 'create',
-                row: resource.createPreset?.(filters) ?? {},
+                row:
+                  resource.createPreset?.(filters) ??
+                  (list === 'locales' && !exchangeRates ? { defaultCurrency: 'CNY' } : {}),
                 requestId: crypto.randomUUID(),
               })
             }
@@ -584,26 +588,28 @@ function ResourceWorkspace({
         }
         scroll={{ x: 'max-content' }}
         columns={[
-          ...columns.map((k) => ({
-            title: resource.labels?.[k]
-              ? pick(resource.labels[k])
-              : k === 'priceBase'
-                ? pick(['人民币价', 'Price in CNY'])
-                : label(k, locale),
-            key: k,
-            render: (_: unknown, row: Row) =>
-              k === 'status' ? (
-                <Tag>{display(row[k], locale)}</Tag>
-              ) : (
-                <span className="desk-cell">
-                  {k.endsWith('Base') && typeof row[k] === 'number' ? (
-                    <Money amount={row[k]} />
-                  ) : (
-                    display(row[k], locale)
-                  )}
-                </span>
-              ),
-          })),
+          ...columns
+            .filter((k) => exchangeRates || k !== 'defaultCurrency')
+            .map((k) => ({
+              title: resource.labels?.[k]
+                ? pick(resource.labels[k])
+                : k === 'priceBase'
+                  ? pick(['人民币价', 'Price in CNY'])
+                  : label(k, locale),
+              key: k,
+              render: (_: unknown, row: Row) =>
+                k === 'status' ? (
+                  <Tag>{display(row[k], locale)}</Tag>
+                ) : (
+                  <span className="desk-cell">
+                    {k.endsWith('Base') && typeof row[k] === 'number' ? (
+                      <Money amount={row[k]} />
+                    ) : (
+                      display(row[k], locale)
+                    )}
+                  </span>
+                ),
+            })),
           {
             title: pick(['操作', 'Actions']),
             key: 'actions',

@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { EventDetail } from '@/lib/types';
 import { formatMoney } from '@/lib/currency';
 import { SectionTitle } from '../ui/SectionTitle';
+import { WithExchangeRates } from '../CurrencyProvider';
 import { Price } from '../Price';
 
 export function JinbaoFees({ event }: { event: EventDetail }) {
@@ -38,20 +39,22 @@ export function JinbaoFees({ event }: { event: EventDetail }) {
           );
         })}
       </ul>
-      <details className="mt-3 text-sm">
-        <summary className="cursor-pointer text-brass-dark">{t('compareCurrency')}</summary>
-        <p className="my-2 text-muted">{t('fxNote')}</p>
-        <ul>
-          {event.divisions
-            .filter((d) => d.price)
-            .map((d) => (
-              <li key={d.code} className="flex justify-between gap-2 py-1">
-                <span>{d.name}</span>
-                <Price price={d.price!} />
-              </li>
-            ))}
-        </ul>
-      </details>
+      <WithExchangeRates>
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer text-brass-dark">{t('compareCurrency')}</summary>
+          <p className="my-2 text-muted">{t('fxNote')}</p>
+          <ul>
+            {event.divisions
+              .filter((d) => d.price)
+              .map((d) => (
+                <li key={d.code} className="flex justify-between gap-2 py-1">
+                  <span>{d.name}</span>
+                  <Price price={d.price!} />
+                </li>
+              ))}
+          </ul>
+        </details>
+      </WithExchangeRates>
     </div>
   );
 }

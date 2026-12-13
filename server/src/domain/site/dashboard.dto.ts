@@ -56,6 +56,6 @@ export class DashboardDto {
   @ApiProperty({ type: DashboardMessagesDto }) messages!: DashboardMessagesDto;
   @ApiProperty({ type: DashboardVotesDto }) votes!: DashboardVotesDto;
   @ApiProperty({ type: DashboardSmsDto }) sms!: DashboardSmsDto;
-  @ApiProperty({ type: DashboardFxDto }) fx!: DashboardFxDto;
+  @ApiPropertyOptional({ type: DashboardFxDto }) fx?: DashboardFxDto;
   @ApiProperty({ type: [DashboardTranslationDto] }) translations!: DashboardTranslationDto[];
 }

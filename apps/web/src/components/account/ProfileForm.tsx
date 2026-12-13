@@ -147,7 +147,7 @@ export function ProfileForm() {
       ...(dirty.country && { country: v.country || null }),
       ...(dirty.region && { region: v.region.trim() || null }),
       ...(dirty.locale && { locale: v.locale }),
-      ...(dirty.currency && { currency: v.currency || null }),
+      ...(site.features.exchangeRates && dirty.currency && { currency: v.currency || null }),
       ...(becomesMinor &&
         site.guardianConsent && {
           guardian: {
@@ -229,20 +229,22 @@ export function ProfileForm() {
                   ))}
                 </select>
               </Field>
-              <Field label={t('preferredCurrency')} optional htmlFor="profile-currency">
-                <select
-                  id="profile-currency"
-                  {...form.register('currency')}
-                  className={inputClass()}
-                >
-                  <option value="">{t('currencyFollowLocale')}</option>
-                  {site.currencies.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.code} {item.symbol}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              {site.features.exchangeRates && (
+                <Field label={t('preferredCurrency')} optional htmlFor="profile-currency">
+                  <select
+                    id="profile-currency"
+                    {...form.register('currency')}
+                    className={inputClass()}
+                  >
+                    <option value="">{t('currencyFollowLocale')}</option>
+                    {site.currencies.map((item) => (
+                      <option key={item.code} value={item.code}>
+                        {item.code} {item.symbol}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
             </div>
 
             {becomesMinor && (

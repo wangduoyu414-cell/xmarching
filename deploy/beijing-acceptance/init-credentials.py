@@ -40,7 +40,7 @@ values = {
     'CDN_BASE_URL': f'{web}/xmarching-public', 'SMTP_HOST': 'mailpit', 'SMTP_PORT': '1025',
     'EMAIL_FROM': 'acceptance@xmarching.test', 'EMAIL_PROVIDER': 'MOCK', 'SMS_PROVIDER': 'MOCK',
     'CAPTCHA_PROVIDER': 'MOCK', 'VOD_PROVIDER': 'MOCK', 'VOD_CALLBACK_SECRET': token(),
-    'TRANSLATE_PROVIDER': 'MOCK', 'FX_PROVIDER': 'MOCK', 'OAUTH_MODE': 'LIVE',
+    'TRANSLATE_PROVIDER': 'MOCK', 'FX_ENABLED': 'false', 'OAUTH_MODE': 'LIVE',
     'SWAGGER_ENABLED': 'false', 'PAYMENT_MODE': 'OFF', 'ALIPAY_ENV': 'OFF',
     'ADMIN_BOOTSTRAP_USERNAME': 'xmarching_review', 'ADMIN_BOOTSTRAP_PASSWORD': bootstrap,
     'SEED_PUBLIC_CONTENT': 'true', 'SEED_DEMO': 'false', 'TRUST_PROXY': '172.30.89.1',

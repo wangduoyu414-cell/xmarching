@@ -1,3 +1,4 @@
+import { useExchangeRates } from '../exchange-rates';
 import {
   ArrowRightOutlined,
   CalendarOutlined,
@@ -67,10 +68,7 @@ const sections = [
   {
     key: 'shop',
     title: ['商城与财务', 'Shop & finance'],
-    hint: [
-      '维护商品、处理订单，查看收入和汇率。',
-      'Manage products and orders, review revenue and update exchange rates.',
-    ],
+    hint: ['维护商品、处理订单，查看收入。', 'Manage products and orders and review revenue.'],
     icon: <ShopOutlined />,
     paths: ['/shop', '/orders', '/revenue', '/settings/currencies'],
   },
@@ -120,9 +118,13 @@ const sections = [
   paths: string[];
 }[];
 
-export function guideSections(can: (permission?: string) => boolean, search = '') {
+export function guideSections(
+  can: (permission?: string) => boolean,
+  search = '',
+  exchangeRates = false,
+) {
   const entries = [
-    ...menuLeaves(visibleMenu(MENU, can)).filter((n) => n.path !== '/'),
+    ...menuLeaves(visibleMenu(MENU, can, exchangeRates)).filter((n) => n.path !== '/'),
     { path: '/account/security', name: ['账号安全', 'Account security'] as Bilingual },
   ];
   const words = search.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
@@ -144,7 +146,7 @@ export function FunctionGuide({ can }: { can: (permission?: string) => boolean }
   const { pick, t } = useI18n(),
     id = useId();
   const [search, setSearch] = useState('');
-  const groups = guideSections(can, search);
+  const groups = guideSections(can, search, useExchangeRates());
   const count = groups.reduce((sum, group) => sum + group.entries.length, 0);
   return (
     <Card title={<span id={id}>{t('dashboard.modules')}</span>} className="desk-guide">

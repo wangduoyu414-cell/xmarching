@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { ulid } from 'ulid';
 import { Workbook } from 'exceljs';
 import { createApp } from '../src/bootstrap';
+import { Env } from '../src/config/env';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { Sessions } from '../src/domain/auth/sessions';
@@ -229,6 +230,26 @@ describe('P2 orders, inventory and revenue', () => {
     }
     await app?.close();
     delete process.env.DEV_FIXED_VERIFY_CODE;
+  });
+  test('CNY orders accept freight without rates while existing foreign orders retain their quote', async () => {
+    const env = app.get(Env),
+      previous = env.values.FX_ENABLED;
+    const s = await sku(5, 1000, { USD: 250 });
+    const historical = await create(s.id, 0, { displayCurrency: 'USD' });
+    env.values.FX_ENABLED = 'false';
+    try {
+      const rejected = await submit(s.id, 0, { displayCurrency: 'USD' }).expect(400);
+      expect(rejected.body.error.code).toBe('CURRENCY_NOT_SUPPORTED');
+      const fresh = await create(s.id);
+      const confirmed = await transition(fresh.id, 'CONFIRM', { shippingFeeBase: 125 }).expect(200);
+      expect(confirmed.body.data.display).toEqual({ currency: 'CNY', total: 1125 });
+      const original = await transition(historical.id, 'CONFIRM', { shippingFeeBase: 0 }).expect(
+        200,
+      );
+      expect(original.body.data.display).toEqual({ currency: 'USD', total: 250 });
+    } finally {
+      env.values.FX_ENABLED = previous;
+    }
   });
   test('A2-8/A2-10 quote merges SKUs; changed prices and invalid shipping reject; successful idempotent submission stores snapshots', async () => {
     const s = await sku();

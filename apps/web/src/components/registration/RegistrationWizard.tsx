@@ -161,7 +161,7 @@ function WizardForm({
   const errorText = useErrorText();
   const queryClient = useQueryClient();
   const membership = useMembership(true);
-  const { currency } = useCurrency();
+  const { enabled: exchangeRates, currency } = useCurrency();
   const top = useRef<HTMLFormElement>(null);
   const [step, setStep] = useState(0);
   const [checkingStep, setCheckingStep] = useState(false);
@@ -773,7 +773,11 @@ function WizardForm({
               ) : quote.data ? (
                 <QuoteLines
                   quote={quote.data}
-                  note={quote.data.finalBase ? t('paymentNote') : t('freeNote')}
+                  note={
+                    quote.data.finalBase
+                      ? t(exchangeRates ? 'paymentNote' : 'paymentNoteCny')
+                      : t('freeNote')
+                  }
                 />
               ) : null}
             </div>

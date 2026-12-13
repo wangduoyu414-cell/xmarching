@@ -10,6 +10,15 @@ describe('Frankfurter daily reference rates', () => {
     { base: 'CNY', quote: 'USD', rate: 0.14, date: '2026-10-30' },
     { base: 'CNY', quote: 'EUR', rate: 0.12, date: '2026-10-29' },
   ];
+  it('requires explicit opt-in even with an existing live provider configured', () => {
+    const legacy = { ...testEnv(), FX_PROVIDER: 'FRANKFURTER', FX_ENABLED: undefined };
+    expect(validateEnv(legacy).FX_ENABLED).toBe('false');
+    expect(validateEnv({ ...legacy, FX_PROVIDER: undefined }).FX_PROVIDER).toBe('OFF');
+    expect(() => validateEnv({ ...legacy, FX_ENABLED: 'yes' })).toThrow('FX_ENABLED');
+    expect(() => validateEnv({ ...legacy, FX_ENABLED: 'true', FX_PROVIDER: 'OFF' })).toThrow(
+      'FX_PROVIDER',
+    );
+  });
   it('requests CNY quotes, keeps decimal strings and the oldest observation date', async () => {
     const fetcher = jest.spyOn(global, 'fetch').mockResolvedValue(Response.json(rows));
     expect(await new Frankfurter().fetchRates(request)).toEqual({

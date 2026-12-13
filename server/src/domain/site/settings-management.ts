@@ -46,7 +46,11 @@ export class SettingsManagement {
     private readonly presentation: ContentPresentation,
   ) {}
   list() {
-    return this.db.client.siteSetting.findMany({ select, orderBy: { key: 'asc' } });
+    return this.db.client.siteSetting.findMany({
+      select,
+      where: this.fx.enabled ? {} : { key: { not: 'fx.config' } },
+      orderBy: { key: 'asc' },
+    });
   }
   private async present<T extends { key: string; value: Prisma.JsonValue }>(row: T) {
     if (row.key === 'homeHero' || row.key === 'site.basic') {
@@ -70,11 +74,13 @@ export class SettingsManagement {
     };
   }
   async detail(key: string) {
+    if (key === 'fx.config' && !this.fx.enabled) throw new BizException('NOT_FOUND');
     const row = await this.db.client.siteSetting.findUnique({ where: { key }, select });
     if (!row) throw new BizException('NOT_FOUND');
     return this.present(row);
   }
   async save(key: string, input: SettingWriteDto, actor: AuditActor, principal?: Principal) {
+    if (key === 'fx.config' && !this.fx.enabled) throw new BizException('NOT_FOUND');
     if (key !== 'site.social' && !Object.hasOwn(SETTING_TYPES, key))
       throw new BizException('NOT_FOUND');
     if (key === 'site.social') {

@@ -114,19 +114,25 @@ export class OrderTransitions implements OnApplicationBootstrap {
         const config = await this.settings.get<OrderConfig>('order.config', tx),
           items = await this.lockItems(tx, row.id);
         await this.inventory(tx, row, items, 'ORDER_CONFIRM', actor);
-        const snapshot = await tx.exchangeRateSnapshot.findUniqueOrThrow({
-            where: { id: row.rateSnapshotId },
-          }),
-          currency = await tx.currency.findUniqueOrThrow({ where: { code: row.displayCurrency } });
-        // Preserve the goods' fixed-currency snapshot; convert only the added freight.
-        const shipping = priceView(
-          input.shippingFeeBase,
-          null,
-          [{ ...currency, enabled: true }],
-          snapshot.rates as Record<string, string>,
-          snapshot.asOf,
-        ).display[row.displayCurrency];
-        if (shipping === undefined) throw new BizException('UPSTREAM_UNAVAILABLE');
+        let shipping = input.shippingFeeBase;
+        // Only pre-existing foreign-currency orders need their original conversion for freight.
+        if (row.displayCurrency !== 'CNY') {
+          const snapshot = await tx.exchangeRateSnapshot.findUniqueOrThrow({
+              where: { id: row.rateSnapshotId },
+            }),
+            currency = await tx.currency.findUniqueOrThrow({
+              where: { code: row.displayCurrency },
+            });
+          // Preserve the goods' fixed-currency snapshot; convert only the added freight.
+          shipping = priceView(
+            input.shippingFeeBase,
+            null,
+            [{ ...currency, enabled: true }],
+            snapshot.rates as Record<string, string>,
+            snapshot.asOf,
+          ).display[row.displayCurrency];
+          if (shipping === undefined) throw new BizException('UPSTREAM_UNAVAILABLE');
+        }
         data = {
           status: 'AWAITING_PAYMENT',
           shippingFeeBase: input.shippingFeeBase,

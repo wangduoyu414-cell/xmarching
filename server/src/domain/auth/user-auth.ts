@@ -362,7 +362,7 @@ export class UserAuth {
             region: 'region' in input ? input.region : undefined,
             passwordHash,
             locale: lang,
-            currency: locale.defaultCurrency,
+            currency: this.env.fxEnabled ? locale.defaultCurrency : 'CNY',
             status: 'ACTIVE',
             ...guardian,
             registerChannel: verified.channel,
@@ -591,7 +591,10 @@ export class UserAuth {
       throw new BizException('LOCALE_NOT_SUPPORTED');
     if (
       input.currency &&
-      !(await this.db.client.currency.findFirst({ where: { code: input.currency, enabled: true } }))
+      ((!this.env.fxEnabled && input.currency !== 'CNY') ||
+        !(await this.db.client.currency.findFirst({
+          where: { code: input.currency, enabled: true },
+        })))
     )
       throw new BizException('CURRENCY_NOT_SUPPORTED');
     await this.db.client.$transaction(

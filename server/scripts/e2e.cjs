@@ -27,6 +27,7 @@ const env = {
   REDIS_URL: process.env.TEST_REDIS_URL,
   SMS_PROVIDER: 'MOCK',
   CAPTCHA_PROVIDER: 'MOCK',
+  FX_ENABLED: 'true', // Exercise the opt-in FX suite alongside the default CNY-only cases.
   FX_PROVIDER: 'MOCK',
   TRANSLATE_PROVIDER: 'MOCK',
   VOD_PROVIDER: 'MOCK',

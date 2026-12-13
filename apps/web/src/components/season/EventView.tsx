@@ -14,6 +14,7 @@ import { FlagTag } from '../brand/FlagTag';
 import { Reveal } from '../brand/Reveal';
 import { Countdown } from '../Countdown';
 import { ArticleTile } from '../learning/ArticleTile';
+import { WithExchangeRates } from '../CurrencyProvider';
 import { Price } from '../Price';
 import { RichContent } from '../RichContent';
 import { ServiceContact } from '../ServiceContact';
@@ -72,7 +73,11 @@ function EntryCard({
             ) : (
               <p className="mt-0.5 text-sm">{t('feeOnRequest')}</p>
             )}
-            {event.price && <p className="mt-1 text-xs text-muted">{t('fxNote')}</p>}
+            {event.price && (
+              <WithExchangeRates>
+                <p className="mt-1 text-xs text-muted">{t('fxNote')}</p>
+              </WithExchangeRates>
+            )}
             {event.feeNote && (
               <p className="mt-3 text-xs leading-relaxed text-muted">{event.feeNote}</p>
             )}

@@ -456,11 +456,13 @@
 
 **范围** [A19](catalog.md#a19)　**前置** [P05](#p05)
 
-需要跨币种时登记原币、独立境外价格、汇率时点及失效规则。分别验展示、锁价和实际结算。
+默认关闭。官网、报名和商城按人民币报价，切换语言及旧币种偏好都不触发换算。后台隐藏入口、设置和过期提醒，停止定时刷新。保留原始币种、历史汇率、外币定价和账单。人民币新订单的汇率引用为 26 个零，表示未换算，确认运费无需读取快照。
 
-**验收与退路** 汇率过期回核准原币，已确认订单保持原报价。
+恢复时按[上线清单](release.md#channels)显式启用，核对境外价格、更新时间、失效规则及实际结算。
 
-**落点** [fx](../server/src/domain/site/fx.ts)、[prices](../server/src/domain/site/prices.ts)、[quotes](../server/src/domain/orders/quotes.ts)　**回归** [fx-e2e](../server/test/fx-e2e.spec.ts)、[fx](../server/test/fx.spec.ts)
+**验收与退路** 关闭时以旧外币偏好访问中英文官网，验证桌面、手机、报名和订单均为人民币，原外币订单仍按原快照确认运费。重新开启后验证币种选择、刷新、锁价及过期提醒。
+
+**落点** [fx](../server/src/domain/site/fx.ts)、[prices](../server/src/domain/site/prices.ts)、[quotes](../server/src/domain/orders/quotes.ts)　**回归** [fx-e2e](../server/test/fx-e2e.spec.ts)、[订单](../server/test/orders-e2e.spec.ts)、[报名](../server/test/registrations-e2e.spec.ts)
 
 <a id="improve"></a>
 

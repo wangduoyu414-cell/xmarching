@@ -270,8 +270,7 @@ export const en: Record<keyof typeof zh, string> = {
   'articles.activityTimezone': 'Time zone',
   'articles.activityLocation': 'Location',
   'articles.activityPrice': 'Fee (CNY)',
-  'articles.activityPriceHint':
-    'Converted to other currencies on the site. Leave empty if free or on request.',
+  'articles.activityPriceHint': 'Enter the price in CNY. Leave empty if free or on request.',
   'articles.activityQuota': 'Places',
   'articles.activityQuotaHint': 'Counted in people; online sign-up stops when full',
   'articles.activityOnline': 'Online sign-up',

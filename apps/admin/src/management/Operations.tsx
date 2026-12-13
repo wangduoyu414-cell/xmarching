@@ -1,3 +1,4 @@
+import { useExchangeRates } from '../exchange-rates';
 import { Link } from 'react-router';
 import { ContactEditor } from '../content/DailyContact';
 import { useState } from 'react';
@@ -52,6 +53,7 @@ export function SettingsDesk({ only }: { only?: string }) {
   const { pick, locale } = useI18n(),
     { can } = useAuth(),
     cache = useQueryClient();
+  const exchangeRates = useExchangeRates();
   const [key, select] = useState(only ?? 'site.basic'),
     [editor, edit] = useState<Row | null>(null);
   const target =
@@ -93,10 +95,12 @@ export function SettingsDesk({ only }: { only?: string }) {
           style={{ minWidth: 240 }}
           value={key}
           onChange={select}
-          options={Object.entries(settings).map(([v, [, text]]) => ({
-            value: v,
-            label: pick(text),
-          }))}
+          options={Object.entries(settings)
+            .filter(([key]) => exchangeRates || key !== 'fx.config')
+            .map(([v, [, text]]) => ({
+              value: v,
+              label: pick(text),
+            }))}
         />
       )}
       {target && (

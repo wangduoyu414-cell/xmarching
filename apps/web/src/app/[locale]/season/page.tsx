@@ -270,7 +270,7 @@ async function PageContent({ params, searchParams }: Props) {
               {season.scheduleNote}
             </p>
           )}
-          <p className="mt-6 text-xs text-muted">{t('fxNote')}</p>
+          {site.features.exchangeRates && <p className="mt-6 text-xs text-muted">{t('fxNote')}</p>}
           {news && news.items.length > 0 && (
             <section className="mt-14">
               <SectionTitle

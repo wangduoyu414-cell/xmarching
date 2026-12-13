@@ -59,8 +59,8 @@ export class OrderQuotes {
     const [products, locales, currencies, { snapshot }] = await Promise.all([
       tx.product.findMany({ where: { id: { in: productIds } } }),
       tx.locale.findMany(),
-      tx.currency.findMany({ where: { enabled: true } }),
-      this.prices.snapshot(tx),
+      this.prices.currencies(tx),
+      this.prices.forPricing(tx),
     ]);
     if (!currencies.some((c) => c.code === input.displayCurrency))
       throw new BizException('CURRENCY_NOT_SUPPORTED');

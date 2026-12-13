@@ -88,9 +88,9 @@ export interface Workspace {
   items: MenuNode[];
 }
 
-export function workspaceNavigation(can: Can, pathname: string) {
+export function workspaceNavigation(can: Can, pathname: string, exchangeRates = false) {
   const home = adminHomeKind(can);
-  const visible = menuLeaves(visibleMenu(MENU, can)).filter(
+  const visible = menuLeaves(visibleMenu(MENU, can, exchangeRates)).filter(
     (node) => home !== 'editor' || !coveredByDaily(node.path, can),
   );
   const entries = new Map(visible.map((node) => [node.path, node]));

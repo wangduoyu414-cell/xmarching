@@ -47,7 +47,11 @@ export function AppProviders({
   return (
     <QueryClientProvider client={queryClient}>
       <SiteContext.Provider value={site}>
-        <CurrencyProvider currencies={site.currencies} defaultCurrency={defaultCurrency}>
+        <CurrencyProvider
+          enabled={site.features.exchangeRates === true}
+          currencies={site.currencies}
+          defaultCurrency={defaultCurrency}
+        >
           <ConfirmProvider labels={{ confirm: t('ok'), cancel: t('cancel') }}>
             {children}
           </ConfirmProvider>

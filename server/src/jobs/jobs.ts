@@ -43,6 +43,10 @@ export class Jobs
     });
     return { jobId: job.id! };
   }
+  async unschedule(name: string) {
+    if (!this.queue) throw new Error('Queue not started');
+    await this.queue.removeJobScheduler(name);
+  }
   async schedule(name: string, every: number | string) {
     if (!this.queue) throw new Error('Queue not started');
     await this.queue.upsertJobScheduler(

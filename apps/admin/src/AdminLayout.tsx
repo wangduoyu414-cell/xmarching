@@ -7,7 +7,10 @@ import {
 } from '@ant-design/icons';
 import { ProLayout, type MenuDataItem } from '@ant-design/pro-components';
 import { Avatar, Dropdown, Grid } from 'antd';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { siteQuery } from './content/content';
+import { ExchangeRatesEnabled } from './exchange-rates';
+import { Link, Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 import { useAuth } from './auth';
 import { LogoMark } from './components/Logo';
 import { WEB_ORIGIN } from './config';
@@ -24,7 +27,10 @@ export function AdminLayout() {
   const navigate = useNavigate();
   const compact = !Grid.useBreakpoint().md;
   const accountLabel = pick(['账号菜单', 'Account menu']);
-  const { sidebar, workspace, active } = workspaceNavigation(can, location.pathname);
+  const site = useQuery(siteQuery);
+  const exchangeRates = site.data?.features.exchangeRates === true;
+  const ratesPage = useMatch('/settings/currencies');
+  const { sidebar, workspace, active } = workspaceNavigation(can, location.pathname, exchangeRates);
 
   const toMenuData = (nodes: MenuNode[]): MenuDataItem[] =>
     nodes.map((node) => ({
@@ -136,7 +142,15 @@ export function AdminLayout() {
       }}
     >
       {workspace && active && <WorkspaceNav workspace={workspace} active={active.path} />}
-      <Outlet />
+      <ExchangeRatesEnabled.Provider value={exchangeRates}>
+        {ratesPage && !exchangeRates ? (
+          site.isPending ? null : (
+            <Navigate to="/" replace />
+          )
+        ) : (
+          <Outlet />
+        )}
+      </ExchangeRatesEnabled.Provider>
     </ProLayout>
   );
 }

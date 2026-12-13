@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Env } from '../../config/env';
 import { Db } from '../../infra/prisma';
 import { Prisma } from '../../generated/prisma/client';
 import { Settings } from './settings';
@@ -14,8 +15,25 @@ export class Prices {
   constructor(
     private readonly db: Db,
     private readonly settings: Settings,
+    private readonly env: Env,
   ) {}
+  currencies(tx: Prisma.TransactionClient = this.db.client) {
+    return tx.currency.findMany({
+      where: { enabled: true, ...(!this.env.fxEnabled && { code: 'CNY' }) },
+    });
+  }
+  requireCurrency(code: string) {
+    if (!this.env.fxEnabled && code !== 'CNY') throw new BizException('CURRENCY_NOT_SUPPORTED');
+  }
+  async forPricing(tx: Prisma.TransactionClient = this.db.client) {
+    // Existing quote and order contracts require a 26-character reference. All zeros
+    // means no conversion was performed and never points at an external snapshot.
+    if (!this.env.fxEnabled)
+      return { snapshot: { id: '00000000000000000000000000', rates: {}, asOf: new Date() } };
+    return this.snapshot(tx);
+  }
   async snapshot(tx: Prisma.TransactionClient = this.db.client) {
+    if (!this.env.fxEnabled) throw new BizException('CURRENCY_NOT_SUPPORTED');
     const config = await this.settings.get<FxConfig>('fx.config', tx);
     const snapshot = await tx.exchangeRateSnapshot.findFirst({
       where: config.locked ? { isManual: true } : {},
@@ -25,10 +43,7 @@ export class Prices {
     return { snapshot, config };
   }
   async view(base: number, overrides: Record<string, number> | null = null) {
-    const [{ snapshot }, currencies] = await Promise.all([
-      this.snapshot(),
-      this.db.client.currency.findMany({ where: { enabled: true } }),
-    ]);
+    const [{ snapshot }, currencies] = await Promise.all([this.forPricing(), this.currencies()]);
     return priceView(
       base,
       overrides,

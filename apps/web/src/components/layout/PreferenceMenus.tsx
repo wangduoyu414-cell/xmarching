@@ -77,7 +77,8 @@ export function LocaleMenu({ locales }: { locales: SiteLocale[] }) {
 
 export function CurrencyMenu() {
   const t = useTranslations('nav');
-  const { currency, currencies, setCurrency } = useCurrency();
+  const { enabled, currency, currencies, setCurrency } = useCurrency();
+  if (!enabled) return null;
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger

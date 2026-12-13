@@ -56,7 +56,7 @@ export function Checkout() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { me, loading } = useMe({ required: true });
-  const { currency, currencies } = useCurrency();
+  const { enabled: exchangeRates, currency, currencies } = useCurrency();
   const skuId = searchParams.get('sku') ?? '';
   const quantity = Math.min(
     99,
@@ -408,7 +408,7 @@ export function Checkout() {
                 </span>
               </p>
               {data.shippingFeeNote && <p className="text-xs text-muted">{data.shippingFeeNote}</p>}
-              <p className="text-xs text-muted">{t('refPrice')}</p>
+              {exchangeRates && <p className="text-xs text-muted">{t('refPrice')}</p>}
             </div>
             <div className="border-t border-line p-5">
               {formError && (

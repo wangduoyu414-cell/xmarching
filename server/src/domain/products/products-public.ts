@@ -48,8 +48,8 @@ export class PublicProducts {
         orderBy: [{ sort: 'asc' }, { id: 'asc' }],
       }),
       this.db.client.productCategory.findUniqueOrThrow({ where: { id: row.categoryId } }),
-      this.prices.snapshot(),
-      this.db.client.currency.findMany({ where: { enabled: true } }),
+      this.prices.forPricing(),
+      this.prices.currencies(),
     ]);
     const skuViews = skus.map((s) => ({
       id: s.id,

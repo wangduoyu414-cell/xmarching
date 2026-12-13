@@ -29665,7 +29665,7 @@ export interface components {
             messages: components["schemas"]["DashboardMessagesDto"];
             votes: components["schemas"]["DashboardVotesDto"];
             sms: components["schemas"]["DashboardSmsDto"];
-            fx: components["schemas"]["DashboardFxDto"];
+            fx?: components["schemas"]["DashboardFxDto"];
             translations: components["schemas"]["DashboardTranslationDto"][];
         };
         DashboardDtoResponse: {

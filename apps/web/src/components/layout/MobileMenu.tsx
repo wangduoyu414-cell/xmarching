@@ -20,14 +20,14 @@ const chip = (active: boolean) =>
     active ? 'border-navy bg-navy text-white' : 'border-line text-ink hover:border-navy',
   );
 
-/** 手机端：导航、语言、币种、登录都收进菜单（项目规划 §3.1） */
+/** 手机端：导航、语言、登录和已启用的币种选择都收进菜单（项目规划 §3.1） */
 export function MobileMenu({ items, locales }: { items: NavItem[]; locales: SiteLocale[] }) {
   const t = useTranslations('nav');
   const pathname = usePathname();
   const locale = useLocale();
   const options = useSwitchableLocales(locales);
   const { change } = useChangeLocale();
-  const { currency, currencies, setCurrency } = useCurrency();
+  const { enabled, currency, currencies, setCurrency } = useCurrency();
   const [open, setOpen] = useState(false);
   const ta = useTranslations('account');
   const { me } = useMe();
@@ -138,26 +138,28 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
               ))}
             </div>
           </details>
-          <details className="group border-b border-line open:pb-3">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-muted [&::-webkit-details-marker]:hidden">
-              {t('currency')}
-              <span className="ml-auto font-medium text-navy">{currency}</span>
-              <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
-            </summary>
-            <div className="flex flex-wrap gap-2">
-              {currencies.map((item) => (
-                <button
-                  key={item.code}
-                  type="button"
-                  className={chip(item.code === currency)}
-                  aria-pressed={item.code === currency}
-                  onClick={() => setCurrency(item.code)}
-                >
-                  {item.code}
-                </button>
-              ))}
-            </div>
-          </details>
+          {enabled && (
+            <details className="group border-b border-line open:pb-3">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-muted [&::-webkit-details-marker]:hidden">
+                {t('currency')}
+                <span className="ml-auto font-medium text-navy">{currency}</span>
+                <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <div className="flex flex-wrap gap-2">
+                {currencies.map((item) => (
+                  <button
+                    key={item.code}
+                    type="button"
+                    className={chip(item.code === currency)}
+                    aria-pressed={item.code === currency}
+                    onClick={() => setCurrency(item.code)}
+                  >
+                    {item.code}
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

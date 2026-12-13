@@ -41,7 +41,7 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
   useEffect(() => {
     queryClient.removeQueries({ queryKey: ['submitted-order', orderNo, userId], exact: true });
   }, [queryClient, orderNo, userId]);
-  const { currencies } = useCurrency();
+  const { enabled: exchangeRates, currencies } = useCurrency();
   const countries = useCountries();
   const key = ['order', orderNo, userId, locale];
   const order = useQuery({
@@ -216,7 +216,7 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
             <dt className="font-semibold text-navy">{t('total')}</dt>
             <dd className="font-num text-2xl text-brass-dark">{cny(data.totalBase)}</dd>
           </div>
-          {data.display.currency !== 'CNY' && (
+          {exchangeRates && data.display.currency !== 'CNY' && (
             <p className="text-right text-xs text-muted">
               ≈ {formatMoney(data.display.total, data.display.currency, exponent, locale)}
             </p>

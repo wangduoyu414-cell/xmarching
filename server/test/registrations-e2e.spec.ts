@@ -232,6 +232,21 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
     await app?.close();
     delete process.env.DEV_FIXED_VERIFY_CODE;
   });
+  test('CNY-only registration ignores old foreign overrides and rejects a forced foreign quote', async () => {
+    const env = app.get(Env),
+      previous = env.values.FX_ENABLED;
+    const e = await event({ priceOverrides: { USD: 123 } });
+    env.values.FX_ENABLED = 'false';
+    try {
+      const rejected = await quote(e.id, 0, { displayCurrency: 'USD' }).expect(400);
+      expect(rejected.body.error.code).toBe('CURRENCY_NOT_SUPPORTED');
+      const q = await quote(e.id).expect(200);
+      expect(q.body.data.display).toEqual({ currency: 'CNY', amount: 10000 });
+      await submit(e.id).expect(201);
+    } finally {
+      env.values.FX_ENABLED = previous;
+    }
+  });
   test('A2-1 CONTACT and disabled feature reject submission before creating records', async () => {
     const e = await event({ registrationMode: 'CONTACT' });
     const contact = await submit(e.id).expect(422);

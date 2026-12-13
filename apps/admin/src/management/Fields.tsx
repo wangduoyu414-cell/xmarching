@@ -1,3 +1,4 @@
+import { useExchangeRates } from '../exchange-rates';
 import { translationTargets } from './translationTargets';
 import { createContext, useContext, useId, useState } from 'react';
 import { type CropOptions, useImageCrop } from '@xmarching/image-editor';
@@ -665,6 +666,9 @@ export function Field({
   const { can, me } = useAuth();
   const onRichUpload = useContext(UploadActivity);
   const { locales } = useContentLocales();
+  const exchangeRates = useExchangeRates();
+  if (!exchangeRates && ['priceOverrides', 'defaultCurrency', 'fxSnapshotDays'].includes(name))
+    return null;
   let control;
   const options = (items: readonly (string | number)[]) =>
     items.map((v) => ({

@@ -254,7 +254,7 @@ export const zh = {
   'articles.activityTimezone': '活动所在时区',
   'articles.activityLocation': '活动地点',
   'articles.activityPrice': '费用（人民币）',
-  'articles.activityPriceHint': '官网按汇率换算成其他币种显示；不填表示免费或另行咨询',
+  'articles.activityPriceHint': '按人民币填写，免费或另行咨询时可留空',
   'articles.activityQuota': '名额',
   'articles.activityQuotaHint': '按人数计；开启在线报名后，满额即停止受理',
   'articles.activityOnline': '开放在线报名',

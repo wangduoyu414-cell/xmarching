@@ -1,3 +1,4 @@
+import { useExchangeRates } from '../exchange-rates';
 import { SafetyCertificateOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
@@ -15,6 +16,7 @@ import { FunctionGuide } from './FunctionGuide';
 export function DashboardPage() {
   const { token } = antdTheme.useToken();
   const { me, can } = useAuth();
+  const exchangeRates = useExchangeRates();
   const { t, pick } = useI18n();
   const dashboardAccess = can('dashboard:view');
   const stats = useQuery({
@@ -76,7 +78,7 @@ export function DashboardPage() {
             <Alert type="error" message={stats.error.message} />
           </Col>
         )}
-        {can('setting:read') && stats.data?.fx.stale && (
+        {exchangeRates && can('setting:read') && stats.data?.fx?.stale && (
           <Col span={24}>
             <Alert
               type="warning"

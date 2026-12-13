@@ -346,7 +346,7 @@ function ArticleEditPageWorkspace() {
             timezone: values.activityTimezone || null,
             location: cleanText(values.activityLocation, locales),
             priceBase: values.activityPrice != null ? Math.round(values.activityPrice * 100) : null,
-            priceOverrides: null,
+            priceOverrides: article?.activity?.priceOverrides ?? null,
             quota: values.activityQuota ?? null,
             registrationMode: (values.activityOnline ? 'ONLINE' : 'CONTACT') as
               'ONLINE' | 'CONTACT',

@@ -91,13 +91,14 @@ export class RegistrationQuotes {
       validFrom: { lte: now },
       OR: [{ validTo: null }, { validTo: { gt: now } }],
     };
+    this.prices.requireCurrency(input.displayCurrency);
     const [own, byNo, currency, { snapshot }] = await Promise.all([
       tx.membership.findFirst({ where: { userId, ...valid } }),
       input.memberNo
         ? tx.membership.findFirst({ where: { memberNo: input.memberNo, ...valid } })
         : null,
       tx.currency.findFirst({ where: { code: input.displayCurrency, enabled: true } }),
-      this.prices.snapshot(tx),
+      this.prices.forPricing(tx),
     ]);
     if (input.memberNo && !byNo) throw new BizException('MEMBER_NO_INVALID');
     if (!currency) throw new BizException('CURRENCY_NOT_SUPPORTED');

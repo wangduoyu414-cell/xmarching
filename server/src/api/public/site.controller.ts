@@ -226,7 +226,7 @@ export class SiteService {
             nativeName: l.nativeName,
             englishName: l.englishName,
             direction: l.direction,
-            defaultCurrency: l.defaultCurrency,
+            defaultCurrency: this.env.fxEnabled ? l.defaultCurrency : 'CNY',
           })),
         currencies: currencies.map((c) => ({
           code: c.code,
@@ -234,7 +234,10 @@ export class SiteService {
           name: resolveText(c.name, lang, locales).value,
           exponent: c.exponent,
         })),
-        features: oauthFeatures(this.env, entries.features as Record<string, boolean>),
+        features: {
+          ...oauthFeatures(this.env, entries.features as Record<string, boolean>),
+          exchangeRates: this.env.fxEnabled,
+        },
         shop: { orderMode: (entries['order.config'] as { mode: string }).mode },
       };
     };
@@ -244,7 +247,7 @@ export class SiteService {
           '/api/v1/site',
           {
             ...query,
-            schema: 5,
+            schema: 6,
             placementAware,
             oauth: oauthFeatures(this.env, {
               googleLogin: true,

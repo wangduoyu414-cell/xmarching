@@ -12,8 +12,16 @@ describe('workbench feature guide', () => {
       '/account/security',
     ]);
   });
-  it('gives every menu destination and personal account security exactly one home', () => {
-    expect(paths(() => true).sort()).toEqual(
+  it('hides rates by default even from a full administrator', () => {
+    expect(paths(() => true)).not.toContain('/settings/currencies');
+    expect(paths(() => true, '汇率')).toEqual([]);
+  });
+  it('gives every available destination exactly one home with FX enabled', () => {
+    expect(
+      guideSections(() => true, '', true)
+        .flatMap((s) => s.entries.map((n) => n.path))
+        .sort(),
+    ).toEqual(
       [
         // 生态运营台与首页重复：不进菜单、也不进使用指南（路由与旧链接保留）
         ...menuLeaves()

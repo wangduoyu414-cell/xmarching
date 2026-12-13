@@ -1,3 +1,4 @@
+import { useExchangeRates, visibleCurrencyCopy } from '../exchange-rates';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -213,7 +214,10 @@ export function WebsiteDesk({ focus, initialGroup, initialQuery }: WebsiteDeskPr
       ),
   });
   const decorate = (rows: Field[]) => websiteDefaults(rows, site.data, events.data);
-  const fields = websiteScope(decorate(list.data ?? []), focus);
+  const exchangeRates = useExchangeRates();
+  const fields = websiteScope(decorate(list.data ?? []), focus).filter((field) =>
+    visibleCurrencyCopy(field.slot, exchangeRates),
+  );
   const groups = groupCounts(fields);
   const section = (key: string) => (ui === 'zh-CN' ? (sections[key] ?? key) : key);
   const matches = fields.filter((f) => matchesContent(f, filter.q, filter.kind));
