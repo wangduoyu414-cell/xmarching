@@ -3,14 +3,22 @@
 import { WechatSharing } from './WechatSharing';
 import { Share2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { usePathname } from '@/i18n/navigation';
+
+const subscribe = () => () => {};
 
 /** Share the public page and its published metadata. Personal and token-bearing URLs are excluded. */
 export function SharePage() {
   const path = usePathname();
   const t = useTranslations('footer');
   const [feedback, setFeedback] = useState<{ path: string; url?: string }>();
+  const mounted = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  if (!mounted) return null;
   const publicPage =
     path === '/' ||
     /^\/(season|experts|learning|education|about|review|works|teams|shop|events|legal)(\/|$)/.test(

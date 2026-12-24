@@ -1,11 +1,9 @@
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
-import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
-import { Order, OrderItem, Prisma, InventoryLogReason } from '../../generated/prisma/client';
+import { Order, OrderItem, Prisma } from '../../generated/prisma/client';
 import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { HttpRequest } from '../../common/http';
-import { priceView } from '../../common/money';
 import { checkedAmount } from '../registrations/quotes';
 import { lockAccount } from '../auth/account-state';
 import { Settings } from '../site/settings';
@@ -13,6 +11,7 @@ import { OfflinePayments } from '../payments/offline';
 import { requireOffline, closePendingPayments } from '../payments/online-boundary';
 import { Jobs } from '../../jobs/jobs';
 import { Orders, OrderActor } from './orders';
+import { confirmOrder, inventory, lockItems } from './confirmation';
 import { OrderConfig } from './quotes';
 import { OrderTransitionDto } from './order.dto';
 @Injectable()
@@ -32,53 +31,6 @@ export class OrderTransitions implements OnApplicationBootstrap {
     if (process.env.OPENAPI_EXPORT === 'true') return;
     await this.jobs.schedule('order.paymentTimeout', 600000);
     await this.jobs.schedule('order.autoComplete', 86400000);
-  }
-  private async lockItems(tx: Prisma.TransactionClient, orderId: string) {
-    const items = await tx.orderItem.findMany({ where: { orderId }, orderBy: { skuId: 'asc' } });
-    for (const id of [...new Set(items.map((i) => i.productId))].sort())
-      await tx.$queryRaw`SELECT id FROM products WHERE id=${id} FOR UPDATE`;
-    for (const i of items)
-      await tx.$queryRaw`SELECT id FROM product_skus WHERE id=${i.skuId} FOR UPDATE`;
-    return items;
-  }
-  private async inventory(
-    tx: Prisma.TransactionClient,
-    row: Order,
-    items: OrderItem[],
-    reason: InventoryLogReason,
-    actor: OrderActor,
-  ) {
-    for (const i of items) {
-      const sku = await tx.productSku.findUnique({ where: { id: i.skuId } });
-      if (!sku) throw new BizException('PRODUCT_UNAVAILABLE');
-      const delta = reason === 'ORDER_CONFIRM' ? -i.quantity : i.quantity;
-      if (delta < 0) {
-        const result = await tx.productSku.updateMany({
-          where: { id: sku.id, stock: { gte: i.quantity } },
-          data: { stock: { decrement: i.quantity }, version: { increment: 1 } },
-        });
-        if (!result.count)
-          throw new BizException('OUT_OF_STOCK', 422, {
-            items: [{ skuId: sku.id, availableStock: sku.stock }],
-          });
-      } else
-        await tx.productSku.update({
-          where: { id: sku.id },
-          data: { stock: checkedAmount(sku.stock + delta), version: { increment: 1 } },
-        });
-      await tx.inventoryLog.create({
-        data: {
-          id: ulid(),
-          skuId: sku.id,
-          delta,
-          stockAfter: sku.stock + delta,
-          reason,
-          refType: 'ORDER',
-          refId: row.id,
-          adminId: actor.type === 'ADMIN' ? actor.id : null,
-        },
-      });
-    }
   }
   private async sales(tx: Prisma.TransactionClient, items: OrderItem[], sign: 1 | -1) {
     const quantities = new Map<string, number>();
@@ -111,45 +63,30 @@ export class OrderTransitions implements OnApplicationBootstrap {
         allowed(['PENDING_CONFIRM']);
         await lockAccount(tx, row.userId, { active: true });
         if (input.shippingFeeBase === undefined) throw new BizException('VALIDATION_FAILED');
-        const config = await this.settings.get<OrderConfig>('order.config', tx),
-          items = await this.lockItems(tx, row.id);
-        await this.inventory(tx, row, items, 'ORDER_CONFIRM', actor);
-        let shipping = input.shippingFeeBase;
-        // Only pre-existing foreign-currency orders need their original conversion for freight.
-        if (row.displayCurrency !== 'CNY') {
-          const snapshot = await tx.exchangeRateSnapshot.findUniqueOrThrow({
-              where: { id: row.rateSnapshotId },
-            }),
-            currency = await tx.currency.findUniqueOrThrow({
-              where: { code: row.displayCurrency },
-            });
-          // Preserve the goods' fixed-currency snapshot; convert only the added freight.
-          shipping = priceView(
-            input.shippingFeeBase,
-            null,
-            [{ ...currency, enabled: true }],
-            snapshot.rates as Record<string, string>,
-            snapshot.asOf,
-          ).display[row.displayCurrency];
-          if (shipping === undefined) throw new BizException('UPSTREAM_UNAVAILABLE');
-        }
-        data = {
-          status: 'AWAITING_PAYMENT',
-          shippingFeeBase: input.shippingFeeBase,
-          totalBase: checkedAmount(row.subtotalBase + input.shippingFeeBase - row.discountBase),
-          displayTotal: checkedAmount(row.displayTotal + shipping),
-          stockLocked: true,
-          confirmedAt: now,
-          paymentDeadlineAt: new Date(now.getTime() + config.paymentDeadlineDays * 86400000),
-        };
+        const config = await this.settings.get<OrderConfig>('order.config', tx);
+        data = await confirmOrder(tx, row, actor, config, input.shippingFeeBase);
         key = 'ORDER_CONFIRMED';
         break;
       }
       case 'MARK_PAID': {
         allowed(['AWAITING_PAYMENT']);
         if (!input.payment) throw new BizException('VALIDATION_FAILED');
+        if (!online && row.paymentRoute === 'ONLINE_PAYMENT')
+          throw new BizException('INVALID_STATE_TRANSITION', 422, {
+            reason: 'USE_ONLINE_PAYMENT_FLOW',
+          });
+        if (
+          row.paymentRoute === 'BANK_TRANSFER' &&
+          (online ||
+            input.payment.method !== 'BANK_TRANSFER' ||
+            input.payment.currency !== 'CNY' ||
+            input.payment.amount !== row.totalBase)
+        )
+          throw new BizException('VALIDATION_FAILED', 400, {
+            reason: 'ORDER_BANK_PAYMENT_MISMATCH',
+          });
         const payment = await this.payments.record(input.payment, tx);
-        await this.sales(tx, await this.lockItems(tx, row.id), 1);
+        await this.sales(tx, await lockItems(tx, row.id), 1);
         data = { status: 'PAID', ...payment };
         key = 'ORDER_PAID';
         break;
@@ -176,7 +113,7 @@ export class OrderTransitions implements OnApplicationBootstrap {
         if (actor.type === 'ADMIN' && !input.reason?.trim())
           throw new BizException('VALIDATION_FAILED');
         if (row.stockLocked)
-          await this.inventory(tx, row, await this.lockItems(tx, row.id), 'ORDER_CANCEL', actor);
+          await inventory(tx, row, await lockItems(tx, row.id), 'ORDER_CANCEL', actor);
         data = {
           status: 'CANCELLED',
           cancelledAt: now,
@@ -190,9 +127,8 @@ export class OrderTransitions implements OnApplicationBootstrap {
       case 'REFUND': {
         allowed(['PAID', 'SHIPPED', 'COMPLETED']);
         const refund = this.payments.refund(input.refund, row, refundedAt),
-          items = await this.lockItems(tx, row.id);
-        if (input.refund!.restock)
-          await this.inventory(tx, row, items, 'ORDER_REFUND_RESTOCK', actor);
+          items = await lockItems(tx, row.id);
+        if (input.refund!.restock) await inventory(tx, row, items, 'ORDER_REFUND_RESTOCK', actor);
         await this.sales(tx, items, -1);
         data = {
           status: 'REFUNDED',

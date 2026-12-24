@@ -28,6 +28,25 @@
     "orders": "查看已有订单",
     "retry": "重新核对"
   },
+  "shopPayment": {
+    "method": "付款方式",
+    "bank": "对公转账",
+    "holder": "收款户名",
+    "branch": "开户银行",
+    "account": "收款账号",
+    "memo": "转账备注",
+    "copy": "复制",
+    "copied": "已复制",
+    "copyManually": "请选中文字复制",
+    "bankNote": "请按应付金额转账，并在备注中填写订单号。财务核对到账后，订单会显示已付款，请勿重复转账。",
+    "blocked": "暂时无法付款，请稍后刷新或联系客服。",
+    "manual": "线下付款",
+    "freightPending": "订单确认后，在「我的订单」查看运费并付款。",
+    "free": "包邮",
+    "next": "提交订单，去付款",
+    "transferNext": "提交订单，查看转账信息",
+    "productNote": "运费和可用的付款方式以结算页为准。"
+  },
   "onlinePay": {
     "received": "已收到款项，请刷新查看办理结果，无需重复付款。",
     "lateReceipt": "渠道已收款，原业务未确认这笔款项。请勿重复付款，请联系客服核对。",

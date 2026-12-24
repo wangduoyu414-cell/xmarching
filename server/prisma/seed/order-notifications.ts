@@ -44,8 +44,8 @@ const copy: Record<string, [string, string, string, string]> = {
   ADMIN_NEW_ORDER: [
     '有新的订单',
     'New order',
-    '订单 {{no}} 已提交，请登录后台确认商品和运费。',
-    'Order {{no}} has been submitted. Sign in to administration to confirm the items and shipping.',
+    '订单 {{no}} 已提交，请登录后台查看订单状态和运费。',
+    'Order {{no}} has been submitted. Check the order status and shipping in administration.',
   ],
 };
 export function orderTemplate(key: string, locale: string) {

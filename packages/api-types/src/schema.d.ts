@@ -18369,6 +18369,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/v1/payments/order-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminPaymentsController_orderOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/v1/orders/{id}/payments/{paymentId}/refresh": {
         parameters: {
             query?: never;
@@ -23679,6 +23695,8 @@ export interface components {
             displayName?: string;
         };
         CheckInDto: {
+            /** @description 仅本人打卡记录返回，按上传时间倒序。 */
+            practiceVideoIds?: string[];
             id: string;
             userId?: string;
             /** Format: date */
@@ -23711,6 +23729,8 @@ export interface components {
             data: components["schemas"]["CheckInWallDto"];
         };
         CheckInInputDto: {
+            /** @description 仅自主打卡可关联本人的演奏视频，同日同范围可追加。 */
+            practiceVideoId?: string;
             /**
              * Format: date
              * @description 北京时间日期；省略为今天，补卡受配置期限限制
@@ -23809,6 +23829,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description 仅作业详情返回，图片链接 5 分钟内有效。 */
+            imageUrls?: string[];
             eligibleCheckIn?: components["schemas"]["HomeworkCheckInDto"];
             requiresRecordingConsent?: boolean;
             /** @enum {string} */
@@ -23844,6 +23866,7 @@ export interface components {
             status: "OPEN" | "CLOSED";
         };
         HomeworkInputDto: {
+            imageFileIds?: string[];
             /** @description Require assignment-specific permission for minors to submit audio/video. */
             requiresRecordingConsent?: boolean;
             practiceTarget?: components["schemas"]["HomeworkPracticeTargetDto"];
@@ -30520,6 +30543,15 @@ export interface components {
         OrderSettingDto: {
             /** @enum {string} */
             mode: "CONTACT_ONLY" | "OFFLINE_CONFIRM" | "ONLINE_PAYMENT";
+            bankTransferEnabled?: boolean;
+            wechatPayEnabled?: boolean;
+            alipayEnabled?: boolean;
+            /** @enum {string} */
+            shippingMode?: "MANUAL" | "FREE_SHIPPING" | "FIXED_SHIPPING";
+            fixedShippingFeeBase?: number;
+            bankAccountName?: string;
+            bankName?: string;
+            bankAccountNumber?: string;
             maxItems: number;
             maxQtyPerItem: number;
             paymentDeadlineDays: number;
@@ -30575,6 +30607,8 @@ export interface components {
             ORG_INVOICE: components["schemas"]["UploadLimitSettingDto"];
             GEAR_MODEL_3D: components["schemas"]["UploadLimitSettingDto"];
             COMMUNITY_IMAGE: components["schemas"]["UploadLimitSettingDto"];
+            PRACTICE_VIDEO: components["schemas"]["UploadLimitSettingDto"];
+            HOMEWORK_IMAGE: components["schemas"]["UploadLimitSettingDto"];
             HOMEWORK_MEDIA: components["schemas"]["UploadLimitSettingDto"];
             CLOUD_BAND_MEDIA: components["schemas"]["UploadLimitSettingDto"];
             HOMEWORK_FEEDBACK: components["schemas"]["UploadLimitSettingDto"];
@@ -35066,7 +35100,7 @@ export interface components {
             /** @description Required for HOMEWORK_MEDIA and forbidden for other purposes. Upload completion and submission recheck access to this assignment. */
             homeworkId?: string;
             /** @enum {string} */
-            purpose: "CLOUD_BAND_MEDIA" | "MARKET_ASSET" | "ASSESSMENT_AUDIO" | "IM_MEDIA" | "OPPORTUNITY_ATTACHMENT" | "MATCHING_ATTACHMENT" | "ORG_PRODUCT_IMAGE" | "COMMUNITY_IMAGE" | "HOMEWORK_MEDIA" | "HOMEWORK_FEEDBACK" | "AVATAR" | "REGISTRATION_ATTACHMENT" | "VERIFICATION_EVIDENCE" | "YEARBOOK_COVER";
+            purpose: "CLOUD_BAND_MEDIA" | "MARKET_ASSET" | "ASSESSMENT_AUDIO" | "IM_MEDIA" | "OPPORTUNITY_ATTACHMENT" | "MATCHING_ATTACHMENT" | "ORG_PRODUCT_IMAGE" | "COMMUNITY_IMAGE" | "PRACTICE_VIDEO" | "HOMEWORK_IMAGE" | "HOMEWORK_MEDIA" | "HOMEWORK_FEEDBACK" | "AVATAR" | "REGISTRATION_ATTACHMENT" | "VERIFICATION_EVIDENCE" | "YEARBOOK_COVER";
         };
         UploadPolicyDtoResponse: {
             data: components["schemas"]["UploadPolicyDto"];
@@ -35466,10 +35500,14 @@ export interface components {
             subtotal: number;
         };
         OrderQuoteDto: {
+            paymentRoutes: ("OFFLINE_CONFIRM" | "BANK_TRANSFER" | "ONLINE_PAYMENT")[];
+            onlineMethods: string[];
             items: components["schemas"]["OrderQuoteItemDto"][];
             subtotalBase: number;
             display: components["schemas"]["OrderQuoteDisplayDto"];
             shippingFeeNote: string;
+            shippingFeeBase: number | null;
+            totalBase: number | null;
             rateSnapshotId: string;
             /** Format: date-time */
             rateUpdatedAt: string;
@@ -35484,6 +35522,11 @@ export interface components {
         };
         OrderQuoteDtoResponse: {
             data: components["schemas"]["OrderQuoteDto"];
+        };
+        BankTransferDto: {
+            bankAccountName: string;
+            bankName: string;
+            bankAccountNumber: string;
         };
         OrderViewItemDto: {
             productSlug: string;
@@ -35514,6 +35557,9 @@ export interface components {
             postcode?: string;
         };
         OrderViewDto: {
+            /** @enum {string|null} */
+            paymentRoute: "OFFLINE_CONFIRM" | "BANK_TRANSFER" | "ONLINE_PAYMENT" | null;
+            bankTransfer: components["schemas"]["BankTransferDto"] | null;
             orderNo: string;
             /** @enum {string} */
             status: "PENDING_CONFIRM" | "AWAITING_PAYMENT" | "PAID" | "SHIPPED" | "COMPLETED" | "CANCELLED" | "REFUNDED";
@@ -35559,7 +35605,10 @@ export interface components {
         OrderInputDto: {
             items: components["schemas"]["OrderItemInputDto"][];
             displayCurrency: string;
+            /** @enum {string} */
+            paymentRoute?: "OFFLINE_CONFIRM" | "BANK_TRANSFER" | "ONLINE_PAYMENT";
             expectedSubtotalBase: number;
+            expectedShippingFeeBase?: number;
             contact: components["schemas"]["OrderContactInputDto"];
             shipping: components["schemas"]["OrderAddressDto"] | components["schemas"]["OrderAddressIdDto"];
             saveAddress?: boolean;
@@ -35578,6 +35627,9 @@ export interface components {
             data: components["schemas"]["OrderViewDtoPageDto"];
         };
         AdminOrderDto: {
+            /** @enum {string|null} */
+            paymentRoute: "OFFLINE_CONFIRM" | "BANK_TRANSFER" | "ONLINE_PAYMENT" | null;
+            bankTransfer: components["schemas"]["BankTransferDto"] | null;
             orderNo: string;
             /** @enum {string} */
             status: "PENDING_CONFIRM" | "AWAITING_PAYMENT" | "PAID" | "SHIPPED" | "COMPLETED" | "CANCELLED" | "REFUNDED";
@@ -80645,6 +80697,7 @@ export interface operations {
                 to?: string;
                 date?: string;
                 sectionCode?: string;
+                practiceOnly?: "true";
             };
             header?: never;
             path?: never;
@@ -182717,6 +182770,106 @@ export interface operations {
             };
         };
     };
+    AdminPaymentsController_orderOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOptionsDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
     AdminPaymentsController_refreshOrder: {
         parameters: {
             query?: never;
@@ -188449,7 +188602,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 sort?: string;
-                purpose?: "CLOUD_BAND_MEDIA" | "MARKET_ASSET" | "ASSESSMENT_AUDIO" | "IM_MEDIA" | "OPPORTUNITY_ATTACHMENT" | "MATCHING_ATTACHMENT" | "ORG_PRODUCT_IMAGE" | "COMMUNITY_IMAGE" | "HOMEWORK_MEDIA" | "HOMEWORK_FEEDBACK" | "AVATAR" | "REGISTRATION_ATTACHMENT" | "VERIFICATION_EVIDENCE" | "YEARBOOK_COVER" | "OPPORTUNITY_ATTACHMENT" | "MATCHING_ATTACHMENT" | "ORG_PRODUCT_IMAGE" | "ORG_INVOICE" | "GEAR_MODEL_3D" | "HOMEWORK_FEEDBACK" | "YEARBOOK_COVER" | "CONTENT_IMAGE" | "BANNER_IMAGE" | "QR_CODE" | "DOCUMENT" | "RESULT_IMPORT" | "REGISTRATION_DOCUMENT" | "SHARE_POSTER";
+                purpose?: "CLOUD_BAND_MEDIA" | "MARKET_ASSET" | "ASSESSMENT_AUDIO" | "IM_MEDIA" | "OPPORTUNITY_ATTACHMENT" | "MATCHING_ATTACHMENT" | "ORG_PRODUCT_IMAGE" | "COMMUNITY_IMAGE" | "PRACTICE_VIDEO" | "HOMEWORK_IMAGE" | "HOMEWORK_MEDIA" | "HOMEWORK_FEEDBACK" | "AVATAR" | "REGISTRATION_ATTACHMENT" | "VERIFICATION_EVIDENCE" | "YEARBOOK_COVER" | "OPPORTUNITY_ATTACHMENT" | "MATCHING_ATTACHMENT" | "ORG_PRODUCT_IMAGE" | "ORG_INVOICE" | "GEAR_MODEL_3D" | "HOMEWORK_FEEDBACK" | "YEARBOOK_COVER" | "CONTENT_IMAGE" | "BANNER_IMAGE" | "QR_CODE" | "DOCUMENT" | "RESULT_IMPORT" | "REGISTRATION_DOCUMENT" | "SHARE_POSTER";
                 q?: string;
             };
             header?: never;

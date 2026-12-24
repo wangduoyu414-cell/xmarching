@@ -22,6 +22,7 @@ import {
 } from '@/lib/checkin';
 import { useMe } from '@/lib/session';
 import { LeaveSection } from './LeaveSection';
+import { PracticeVideo } from './PracticeVideo';
 import { Seal } from './Seal';
 import { StampBook } from './StampBook';
 import { StampDrop } from './StampDrop';
@@ -41,6 +42,7 @@ export function CheckInView({ initial }: { initial?: string }) {
   const camps = useMyCamps(me);
   const [picked, setPicked] = useState<string | null>(initial ?? null);
   const [dropped, setDropped] = useState<CheckIn | null>(null);
+  const [uploading, setUploading] = useState(false);
   const scopes: Scope[] = [
     ...(memberships.data ?? []).map((m): Scope => ({
       type: 'TEAM',
@@ -79,6 +81,7 @@ export function CheckInView({ initial }: { initial?: string }) {
                     key={key}
                     type="button"
                     aria-pressed={active}
+                    disabled={uploading}
                     onClick={() => setPicked(key)}
                     className={clsx(
                       'h-9 shrink-0 rounded-[3px] px-3 text-sm font-semibold',
@@ -94,6 +97,15 @@ export function CheckInView({ initial }: { initial?: string }) {
             </div>
           )}
           <TodayCard me={me} today={today} scope={scope} onCheckedIn={setDropped} />
+          <PracticeVideo
+            key={me.id + ':' + scope?.type + ':' + scope?.id}
+            userId={me.id}
+            scope={scope}
+            scopes={scopes}
+            onUploading={setUploading}
+            today={today}
+            onCheckedIn={setDropped}
+          />
           {scope?.type === 'TEAM' && (
             <WeekCard
               me={me}
@@ -127,7 +139,15 @@ function TodayCard({
   const day = useDayCheckIns(me, today);
   const checkIn = useCheckIn(onCheckedIn);
   const done = (day.data?.items ?? []).filter((c) => inScope(c, scope));
-  const methods = [...new Set(done.map((c) => METHOD_LABEL[c.method] ?? '练习'))];
+  const methods = [
+    ...new Set(
+      done.flatMap((c) => {
+        const label = METHOD_LABEL[c.method] ?? '练习';
+        if (!c.practiceVideoIds?.length) return [label];
+        return c.method === 'MANUAL' ? ['自我提升训练'] : [label, '自我提升训练'];
+      }),
+    ),
+  ];
 
   return (
     <section className="px-4 pt-4">

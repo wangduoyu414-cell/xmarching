@@ -231,6 +231,138 @@ describe('P2 orders, inventory and revenue', () => {
     await app?.close();
     delete process.env.DEV_FIXED_VERIFY_CODE;
   });
+  const setup = async (key: string, value: object, status = 200) => {
+    const { version } = await db.client.siteSetting.findUniqueOrThrow({ where: { key } });
+    await api
+      .put('/api/admin/v1/settings/' + key)
+      .set(back)
+      .set('Cookie', admin)
+      .send({ version, value })
+      .expect(status);
+  };
+  const quote = (id: string) =>
+    api
+      .post('/api/v1/orders/quote')
+      .set(front)
+      .set('Cookie', cookies[0])
+      .send({ items: [{ skuId: id, quantity: 1 }], displayCurrency: 'CNY' });
+  const detail = (no: string, i = 0) => api.get('/api/v1/orders/' + no).set('Cookie', cookies[i]);
+  const bank = {
+    bankTransferEnabled: true,
+    bankAccountName: 'Test Company',
+    bankName: 'Test Bank',
+    bankAccountNumber: '0000123456789',
+  };
+  test('Order rules validate bank details, include fixed shipping and only disclose the confirmed account on an owned payable order', async () => {
+    const s = await sku(2);
+    const options = {
+      ...(original as object),
+      ...bank,
+      shippingMode: 'FIXED_SHIPPING',
+      fixedShippingFeeBase: 550,
+    };
+    try {
+      await setup('order.config', { ...options, bankAccountName: '  ' }, 400);
+      await setup('order.config', { ...options, fixedShippingFeeBase: undefined }, 400);
+      await setup('order.config', options);
+      const q = (await quote(s.id).expect(200)).body.data;
+      expect(q).toMatchObject({
+        shippingFeeBase: 550,
+        totalBase: 1550,
+        paymentRoutes: ['BANK_TRANSFER'],
+      });
+      expect(JSON.stringify(q)).not.toContain(bank.bankAccountNumber);
+      expect(
+        (await submit(s.id, 0, { expectedShippingFeeBase: 0 }).expect(409)).body.error.code,
+      ).toBe('PRICE_CHANGED');
+      const o = await create(s.id, 0, {
+        expectedShippingFeeBase: 550,
+        paymentRoute: 'BANK_TRANSFER',
+      });
+      expect(o).toMatchObject({ status: 'AWAITING_PAYMENT', stockLocked: true, totalBase: 1550 });
+      await detail(o.orderNo, 1).expect(404);
+      await setup('order.config', { ...options, bankAccountNumber: '99999999' });
+      expect((await detail(o.orderNo).expect(200)).body.data.bankTransfer.bankAccountNumber).toBe(
+        bank.bankAccountNumber,
+      );
+      expect(JSON.stringify((await api.get('/api/v1/site').expect(200)).body)).not.toContain(
+        '99999999',
+      );
+      await pay(o.id, { amount: 1550 }).expect(400);
+      await pay(o.id, { method: 'BANK_TRANSFER', amount: 1500 }).expect(400);
+      await pay(o.id, { method: 'BANK_TRANSFER', amount: 1550 }).expect(200);
+      expect((await detail(o.orderNo).expect(200)).body.data).toMatchObject({
+        status: 'PAID',
+        bankTransfer: null,
+      });
+      await pay(o.id, { method: 'BANK_TRANSFER', amount: 1550 }).expect(422);
+    } finally {
+      await setup('order.config', original as object);
+    }
+  });
+  test('Free shipping locks inventory, honours provider switches and keeps online and bank orders separate', async () => {
+    const s = await sku(2);
+    const features = (await db.client.siteSetting.findUniqueOrThrow({ where: { key: 'features' } }))
+      .value as object;
+    const options = {
+      ...(original as object),
+      ...bank,
+      mode: 'ONLINE_PAYMENT',
+      shippingMode: 'FREE_SHIPPING',
+      wechatPayEnabled: false,
+    };
+    try {
+      await setup('features', { ...features, onlinePayment: true });
+      await setup('order.config', options);
+      const q = (await quote(s.id).expect(200)).body.data;
+      expect(q).toMatchObject({
+        totalBase: 1000,
+        shippingFeeBase: 0,
+        paymentRoutes: ['ONLINE_PAYMENT', 'BANK_TRANSFER'],
+      });
+      const buyerOptions = await api
+        .get('/api/v1/payment-options?businessType=ORDER')
+        .expect('Cache-Control', /no-store/)
+        .expect(200);
+      const adminPath = '/api/admin/v1/payments/order-options';
+      await api.get(adminPath).expect(401);
+      await api.get(adminPath).set('Cookie', cookies[0]).expect(401);
+      const adminOptions = await api
+        .get(adminPath)
+        .set('Cookie', admin)
+        .expect('Cache-Control', /no-store/)
+        .expect(200);
+      expect(adminOptions.body.data).toEqual(buyerOptions.body.data);
+      expect(adminOptions.body.data.methods).toEqual(q.onlineMethods);
+      expect(q.onlineMethods).toContain('PC');
+      expect(q.onlineMethods).not.toContain('NATIVE');
+      await submit(s.id, 0, { expectedShippingFeeBase: 0 }).expect(409);
+      const o = await create(s.id, 0, {
+        expectedShippingFeeBase: 0,
+        paymentRoute: 'ONLINE_PAYMENT',
+      });
+      expect((await detail(o.orderNo).expect(200)).body.data.bankTransfer).toBeNull();
+      await pay(o.id, { method: 'BANK_TRANSFER' }).expect(422);
+      const b = await create(s.id, 1, {
+        expectedShippingFeeBase: 0,
+        paymentRoute: 'BANK_TRANSFER',
+      });
+      await api
+        .post('/api/v1/orders/' + b.orderNo + '/pay')
+        .set(front)
+        .set('Cookie', cookies[1])
+        .send({ method: 'PC', returnUrl: '/me/orders' })
+        .expect(422);
+      expect((await db.client.productSku.findUniqueOrThrow({ where: { id: s.id } })).stock).toBe(0);
+      await transition(b.id, 'CANCEL', { reason: 'test cancellation' }).expect(200);
+      expect((await db.client.productSku.findUniqueOrThrow({ where: { id: s.id } })).stock).toBe(1);
+      await setup('order.config', { ...options, alipayEnabled: false, bankTransferEnabled: false });
+      expect((await quote(s.id).expect(200)).body.data.paymentRoutes).toEqual([]);
+    } finally {
+      await setup('order.config', original as object);
+      await setup('features', features);
+    }
+  });
   test('CNY orders accept freight without rates while existing foreign orders retain their quote', async () => {
     const env = app.get(Env),
       previous = env.values.FX_ENABLED;

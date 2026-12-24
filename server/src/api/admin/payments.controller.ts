@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -9,6 +9,7 @@ import {
   OnlineRefundDto,
   ChannelStatusDto,
   AdminPaymentRecordDto,
+  PaymentOptionsDto,
   PaymentViewDto,
   ReconciliationDto,
   ReconcileQueryDto,
@@ -24,6 +25,13 @@ export class AdminPaymentsController {
   @ApiDataResponse(ChannelStatusDto, { array: true })
   channels() {
     return this.payments.channels.describe();
+  }
+  @Get('payments/order-options')
+  @RequirePermissions('setting:read')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(PaymentOptionsDto)
+  orderOptions() {
+    return this.payments.channels.options('ORDER');
   }
   @Post('orders/:id/payments/:paymentId/refresh')
   @HttpCode(200)

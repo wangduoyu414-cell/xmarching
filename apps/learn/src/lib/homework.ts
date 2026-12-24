@@ -102,6 +102,8 @@ export function baseType(type: string): string {
   return type.split(';')[0].trim().toLowerCase();
 }
 
+export const MAX_VIDEO_BYTES = 1024 ** 3;
+
 export class UploadError extends Error {}
 
 /**
@@ -114,6 +116,8 @@ export async function uploadMedia(
   onProgress: (ratio: number) => void,
   /** 学生交的录像录音用 HOMEWORK_MEDIA，老师的语音点评用 HOMEWORK_FEEDBACK，云合奏分轨用 CLOUD_BAND_MEDIA，测评音频用 ASSESSMENT_AUDIO */
   purpose:
+    | 'PRACTICE_VIDEO'
+    | 'HOMEWORK_IMAGE'
     | 'HOMEWORK_MEDIA'
     | 'HOMEWORK_FEEDBACK'
     | 'VERIFICATION_EVIDENCE'

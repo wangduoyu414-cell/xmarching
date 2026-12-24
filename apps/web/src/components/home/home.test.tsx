@@ -121,6 +121,8 @@ describe('日场首页', () => {
     }
     expect(html).toContain('fetchPriority="high"');
     expect(html).toContain('x-field-800.webp 800w');
+    expect(html).toContain('href="/learn"');
+    expect(html).not.toContain('href="/learning"');
     expect(html).not.toContain('/second.jpg');
     expect(html).toContain('aria-pressed="true"');
   });

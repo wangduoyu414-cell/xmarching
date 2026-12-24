@@ -20,7 +20,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#ffffff',
+  themeColor: 'white',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -29,8 +29,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-dvh bg-paper font-sans text-ink">
         <Providers>
           <GlobalHeader />
-          <Shell>{children}</Shell>
-          <TabBar />
+          <div className="lg:pt-16">
+            <TabBar />
+            <Shell>{children}</Shell>
+          </div>
         </Providers>
       </body>
     </html>

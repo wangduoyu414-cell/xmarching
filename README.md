@@ -2,6 +2,8 @@
 
 XMarching 把行进艺术赛季、乐团档案和日常训练连在一起。访客通过八语官网发现活动和课程，学生、家长和老师在中文学堂完成入团与练习，运营团队使用独立后台。
 
+在 Codex 打开项目后可用 `$xmarching-ops` 调用[运维技能](.agents/skills/xmarching-ops/SKILL.md)。交付源码时保留隐藏目录 `.agents/`。[香港验收站](.agents/skills/xmarching-ops/references/hk-preview.md)、[服务器登录与部署](.agents/skills/xmarching-ops/references/access-release.md)和[域名解析与备案切换](.agents/skills/xmarching-ops/references/aliyun.md)也可单独阅读。
+
 **当前为本地验收版。** [前后台按钮对照](docs/button-map.md) · [现有功能与权限](docs/current.md) · [功能清单](docs/catalog.md) · [本轮实现与复验](docs/tasks.md) · [分批联测](docs/plan.md) · [对外验收](docs/release.md)
 
 交付方负责开发、运维与技术支持。甲方可在授权范围内自行编辑和发布日常内容。后台「[日常内容编辑](docs/button-map.md#daily)」按待我处理、官网页面、稿件与资料、联系与扫码分组。首版范围按入口分别验收，外部通道、授权素材、真机和生产部署均需另行验证。

@@ -24,7 +24,12 @@ import {
   StampDefinitionInputDto,
   StampDefinitionPatchDto,
 } from '../ecosystem/learning.dto';
-import { CheckInWallQueryDto, CheckInQueryDto, TeamAttendanceDto } from './checkins.dto';
+import {
+  CheckInWallQueryDto,
+  CheckInQueryDto,
+  MyCheckInQueryDto,
+  TeamAttendanceDto,
+} from './checkins.dto';
 import {
   attendanceDays,
   attendanceRate,
@@ -136,7 +141,26 @@ export class CheckIns implements OnModuleInit {
   }
   async create(p: Principal, input: CheckInInputDto, actor: AuditActor) {
     return this.run(p, true, async (tx) => {
+      const videoId = input.practiceVideoId;
+      if (videoId && (input.method !== 'MANUAL' || input.lessonId || input.challengeId))
+        throw new BizException('VALIDATION_FAILED');
       const result = await this.createTx(tx, p.id, input);
+      if (videoId) {
+        const bound = await tx.file.updateMany({
+          where: {
+            id: videoId,
+            ownerType: 'USER',
+            ownerId: p.id,
+            purpose: 'PRACTICE_VIDEO',
+            status: 'READY',
+            bucket: 'PRIVATE',
+            OR: [{ checkInId: null }, { checkInId: result.id }],
+          },
+          data: { checkInId: result.id },
+        });
+        if (!bound.count) throw new BizException('FILE_NOT_READY');
+        result.practiceVideoIds = [videoId];
+      }
       await this.access.log(tx, p, actor, 'checkin.create', 'check_ins', result.id, null, {
         id: result.id,
         date: result.date,
@@ -394,19 +418,42 @@ export class CheckIns implements OnModuleInit {
       );
     }
   }
-  async mine(p: Principal, q: CheckInQueryDto) {
+  async mine(p: Principal, q: MyCheckInQueryDto) {
     return this.run(p, false, async (tx) => {
-      const where = { userId: p.id, ...(q.date ? { date: checkInDate(q.date, 36500) } : {}) };
+      const videos: Prisma.FileWhereInput = {
+        purpose: 'PRACTICE_VIDEO',
+        ownerId: p.id,
+        ownerType: 'USER',
+        status: 'READY',
+        bucket: 'PRIVATE',
+      };
+      const where = {
+        userId: p.id,
+        ...(q.date ? { date: checkInDate(q.date, 36500) } : {}),
+        ...(q.practiceOnly ? { practiceVideos: { some: videos } } : {}),
+      };
       const [rows, total] = await Promise.all([
         tx.checkIn.findMany({
           where,
+          include: {
+            practiceVideos: { where: videos, orderBy: { id: 'desc' }, select: { id: true } },
+          },
           orderBy: [{ date: 'desc' }, { id: 'desc' }],
           skip: (q.page - 1) * q.pageSize,
           take: q.pageSize,
         }),
         tx.checkIn.count({ where }),
       ]);
-      return pageResult(rows.map(checkView), total, q);
+      return pageResult(
+        rows.map((row) => ({
+          ...checkView(row),
+          ...(row.practiceVideos.length
+            ? { practiceVideoIds: row.practiceVideos.map((v) => v.id) }
+            : {}),
+        })),
+        total,
+        q,
+      );
     });
   }
   async stamps(p: Principal, lang = 'zh-CN') {

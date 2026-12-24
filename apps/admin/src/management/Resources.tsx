@@ -453,6 +453,7 @@ function ResourceWorkspace({
   const params = { ...filters, ...(paged ? { page, pageSize: 20 } : {}) };
   const records = useQuery({
     queryKey: ['desk', list, keys, params, locale, owner],
+    refetchInterval: list === 'orders' ? 20000 : false,
     queryFn: () => request('get', list, { keys, query: params }),
   });
   const returnRef = useReturnRow(owner + scope, anchor, !!records.data && !records.isFetching);
@@ -477,6 +478,7 @@ function ResourceWorkspace({
     ],
     gcTime: list === 'users' || list === 'enrollments' ? 0 : undefined,
     enabled: wantsDetail,
+    refetchInterval: list === 'orders' && sheet?.type === 'detail' ? 15000 : false,
     queryFn: () => request<Row>('get', detail!, { keys: keyOf(sheet!.row) }),
   });
   const active = wantsDetail ? one.data : sheet?.row;
@@ -660,6 +662,7 @@ function ResourceWorkspace({
             active.name ??
               active.title ??
               active.homeworkTitle ??
+              active.orderNo ??
               active.no ??
               active.fileName ??
               active.key ??

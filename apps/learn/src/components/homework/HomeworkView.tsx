@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, PlayCircle } from 'lucide-react';
 import Link from 'next/link';
+import { HomeworkImages } from '@/components/homework/HomeworkImages';
 import { AppBar } from '@/components/AppBar';
 import { TaskReturn } from '@/components/me/TaskReturn';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
@@ -82,6 +83,7 @@ function HomeworkWorkspace({
           {h.instructions && (
             <p className="lesson-copy mt-3 whitespace-pre-line">{h.instructions}</p>
           )}
+          <HomeworkImages urls={h.imageUrls} />
           {h.lesson && (
             <Link
               href={practice ?? '/courses/' + encodeURIComponent(h.lesson.courseSlug)}

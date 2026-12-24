@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { Response } from 'express';
 import request from 'supertest';
+import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
 import { ulid } from 'ulid';
 import { createApp, document } from '../src/bootstrap';
@@ -1678,5 +1679,110 @@ describe('homework, private recordings and anchored reviews', () => {
       await db.client.consent.deleteMany({ where: { id: { in: consentIds } } });
       await app.get(RedisStore).client.del(PLAY_KEY(student));
     }
+  });
+
+  async function attachment(actor: string, purpose: 'PRACTICE_VIDEO' | 'HOMEWORK_IMAGE') {
+    const video = purpose === 'PRACTICE_VIDEO';
+    const data = video
+      ? Buffer.from('00000018667479706d703432000000006d70343269736f6d', 'hex')
+      : await sharp({ create: { width: 2, height: 2, channels: 3, background: '#1a3a5c' } })
+          .png()
+          .toBuffer();
+    const contentType = video ? 'video/mp4' : 'image/png';
+    const input = {
+      purpose,
+      fileName: video ? 'practice.mp4' : 'sheet.png',
+      contentType,
+      size: data.length,
+    };
+    const policy = (await http(actor, 'post', 'uploads/policy', input).expect(200)).body.data;
+    files.push(policy.fileId);
+    const form = new FormData();
+    for (const [key, value] of Object.entries(policy.fields)) form.append(key, String(value));
+    form.append('file', new Blob([new Uint8Array(data)], { type: contentType }), input.fileName);
+    expect((await fetch(policy.uploadUrl, { method: 'POST', body: form })).ok).toBe(true);
+    const result = (await http(actor, 'post', 'uploads/' + policy.fileId + '/complete').expect(200))
+      .body.data;
+    expect(result.url).toBeNull();
+    return policy.fileId as string;
+  }
+
+  test('private practice clips attach once per upload, preserve attendance and never appear on the wall', async () => {
+    const [student, other, teacher] = users;
+    const input = {
+      purpose: 'PRACTICE_VIDEO',
+      size: 1024 ** 3,
+      contentType: 'video/mp4',
+      fileName: 'solo.mp4',
+    };
+    await http(student, 'post', 'uploads/policy', { ...input, size: input.size + 1 })
+      .expect(400)
+      .expect((r) => expect(r.body.error.code).toBe('FILE_TOO_LARGE'));
+    await http(student, 'post', 'uploads/policy', { ...input, contentType: 'audio/mp4' }).expect(
+      400,
+    );
+    const policy = (await http(student, 'post', 'uploads/policy', input).expect(200)).body.data;
+    files.push(policy.fileId);
+    const clip = await attachment(student, 'PRACTICE_VIDEO');
+    const url = 'files/' + clip + '/url';
+    await http(student, 'get', url).expect(404);
+    const manual = { method: 'MANUAL', completion: 100, teamId: team };
+    const attendance = (await http(student, 'post', 'check-ins', manual).expect(200)).body.data;
+    const body = { ...manual, practiceVideoId: clip };
+    await http(other, 'post', 'check-ins', body).expect(422);
+    await http(student, 'post', 'check-ins', { ...body, practiceVideoId: policy.fileId }).expect(
+      422,
+    );
+    for (let i = 0; i < 2; i++)
+      expect((await http(student, 'post', 'check-ins', body).expect(200)).body.data.id).toBe(
+        attendance.id,
+      );
+    await http(student, 'post', 'check-ins', { ...body, teamId: undefined }).expect(422);
+    const clip2 = await attachment(student, 'PRACTICE_VIDEO');
+    await http(student, 'post', 'check-ins', { ...body, practiceVideoId: clip2 }).expect(200);
+    const mine = (await http(student, 'get', 'me/check-ins?practiceOnly=true').expect(200)).body
+      .data;
+    expect(mine).toMatchObject({
+      total: 1,
+      items: [{ id: attendance.id, practiceVideoIds: [clip2, clip] }],
+    });
+    const wall = await http(teacher, 'get', 'check-in-walls?scopeType=TEAM&scopeId=' + team).expect(
+      200,
+    );
+    expect(JSON.stringify(wall.body)).not.toContain(clip);
+    for (const who of [other, teacher, admin]) await http(who, 'get', url).expect(404);
+    const signed = (await http(student, 'get', url).expect(200)).body.data.url;
+    expect((await fetch(signed)).ok).toBe(true);
+  });
+
+  test('teacher pictures require assignment scope and only authorized detail views issue links', async () => {
+    const [student, other, teacher, outsider] = users;
+    await http(student, 'post', 'uploads/policy', {
+      purpose: 'HOMEWORK_IMAGE',
+      contentType: 'image/png',
+      fileName: 'a.png',
+      size: 100,
+    }).expect(403);
+    const image = await attachment(teacher, 'HOMEWORK_IMAGE');
+    const input = { ...exercise(), kind: 'CHECKIN', imageFileIds: [image] };
+    await http(outsider, 'post', 'homework', {
+      ...input,
+      scopeType: 'TEAM',
+      sectionCode: undefined,
+      scopeId: otherTeam,
+    }).expect(422);
+    await http(teacher, 'post', 'homework', { ...input, imageFileIds: [image, image] }).expect(400);
+    await http(teacher, 'post', 'homework', { ...input, imageFileIds: [image, ulid()] }).expect(
+      422,
+    );
+    const h = (await http(teacher, 'post', 'homework', input).expect(200)).body.data;
+    await http(teacher, 'post', 'homework', input).expect(422);
+    for (const who of [student, teacher]) {
+      const detail = (await http(who, 'get', 'homework/' + h.id).expect(200)).body.data;
+      expect(detail.imageUrls).toHaveLength(1);
+      expect((await fetch(detail.imageUrls[0])).headers.get('content-type')).toBe('image/png');
+      await http(who, 'get', 'files/' + image + '/url').expect(404);
+    }
+    for (const who of [other, outsider]) await http(who, 'get', 'homework/' + h.id).expect(404);
   });
 });

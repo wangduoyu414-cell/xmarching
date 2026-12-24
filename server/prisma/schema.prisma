@@ -42,6 +42,8 @@ enum FilePurpose {
   RESULT_IMPORT
   REGISTRATION_DOCUMENT
   SHARE_POSTER
+  PRACTICE_VIDEO
+  HOMEWORK_IMAGE
 }
 
 model Space {
@@ -856,6 +858,12 @@ enum OrderStatus {
   REFUNDED
 }
 
+enum OrderPaymentRoute {
+  OFFLINE_CONFIRM
+  BANK_TRANSFER
+  ONLINE_PAYMENT
+}
+
 enum OrderPaymentMethod {
   OFFLINE_WECHAT
   OFFLINE_ALIPAY
@@ -1024,6 +1032,8 @@ model Country {
 }
 
 model File {
+  checkInId    String?       @map("check_in_id") @db.Char(26)
+  checkIn      CheckIn?      @relation(fields: [checkInId], references: [id], onDelete: SetNull)
   id           String        @id @db.Char(26)
   homeworkId   String?       @map("homework_id") @db.Char(26)
   createdAt    DateTime      @default(now()) @map("created_at") @db.DateTime(3)
@@ -1043,6 +1053,8 @@ model File {
   readyAt      DateTime?     @map("ready_at") @db.DateTime(3)
 
   @@index([ownerType, ownerId])
+  @@index([checkInId])
+  @@index([homeworkId])
   @@index([status, createdAt])
   @@index([purpose])
   @@map("files")
@@ -2143,6 +2155,8 @@ model Order {
   confirmedAt       DateTime?           @map("confirmed_at") @db.DateTime(3)
   paymentDeadlineAt DateTime?           @map("payment_deadline_at") @db.DateTime(3)
   paymentRemindedAt DateTime?           @map("payment_reminded_at") @db.DateTime(3)
+  paymentRoute      OrderPaymentRoute?  @map("payment_route")
+  bankTransfer      Json?               @map("bank_transfer")
   paymentMethod     OrderPaymentMethod? @map("payment_method")
   paidAmount        Int?                @map("paid_amount")
   paidAmountBase    Int?                @map("paid_amount_base")
@@ -3732,6 +3746,7 @@ model StageUnlock {
 }
 
 model CheckIn {
+  practiceVideos File[]
   id          String   @id @db.Char(26)
   userId      String   @map("user_id") @db.Char(26)
   date        String   @db.Char(10)

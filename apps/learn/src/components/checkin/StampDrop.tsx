@@ -57,7 +57,10 @@ export function StampDrop({ checkIn, onClose }: { checkIn: CheckIn; onClose: () 
           {today ? '打卡成功' : '补卡成功'}
         </p>
         <p className="mt-1 text-sm text-muted">
-          {dayLabel(checkIn.date)} · {METHOD_LABEL[checkIn.method] ?? '练习'}
+          {dayLabel(checkIn.date)} ·{' '}
+          {checkIn.practiceVideoIds?.length
+            ? '自我提升训练'
+            : (METHOD_LABEL[checkIn.method] ?? '练习')}
         </p>
         {checkIn.stampCodes.length > 0 && (
           <div className="mt-5 border-t border-line pt-4">

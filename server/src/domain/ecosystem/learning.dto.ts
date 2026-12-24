@@ -3,7 +3,7 @@ import { ImageDto } from '../auth/user-response.dto';
 import { IsObject } from 'class-validator';
 import { TIMELINE_SCHEMA } from '../courses/timeline';
 import { IsDefined } from 'class-validator';
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsIn,
@@ -18,6 +18,8 @@ import {
   ValidateNested,
   IsArray,
   ArrayMaxSize,
+  ArrayUnique,
+  Matches,
   IsOptional,
 } from 'class-validator';
 import { PlanRecordDto, PolicyObjectFieldDto } from './shared.dto';
@@ -151,6 +153,10 @@ export class LessonTimelineDto extends PlanRecordDto {
 }
 
 export class CheckInInputDto {
+  @ApiPropertyOptional({ description: '仅自主打卡可关联本人的演奏视频，同日同范围可追加。' })
+  @IsOptional()
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+  practiceVideoId?: string;
   @ApiPropertyOptional({
     type: String,
     format: 'date',
@@ -195,6 +201,8 @@ export class CheckInInputDto {
 }
 
 export class CheckInDto {
+  @ApiPropertyOptional({ type: [String], description: '仅本人打卡记录返回，按上传时间倒序。' })
+  practiceVideoIds?: string[];
   @ApiProperty({ type: 'string', maxLength: 64 })
   id!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
@@ -380,6 +388,13 @@ export const HOMEWORK_OUTCOMES = ['IMPROVED', 'NEEDS_PRACTICE', 'UNDETERMINED'] 
 export const HOMEWORK_FOLLOW_UP = ['SECTION', 'IN_PERSON', 'DONE'] as const;
 
 export class HomeworkInputDto {
+  @ApiPropertyOptional({ type: [String], maxItems: 6, uniqueItems: true })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ArrayUnique()
+  @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/, { each: true })
+  imageFileIds?: string[];
   @ApiPropertyOptional({
     description: 'Require assignment-specific permission for minors to submit audio/video.',
   })
@@ -427,7 +442,9 @@ export class HomeworkInputDto {
   dueAt!: string;
 }
 
-export class HomeworkPatchDto extends PartialType(HomeworkInputDto) {
+export class HomeworkPatchDto extends PartialType(
+  OmitType(HomeworkInputDto, ['imageFileIds'] as const),
+) {
   @ApiPropertyOptional({ enum: ['OPEN', 'CLOSED'] })
   @IsOptional()
   @IsIn(['OPEN', 'CLOSED'])
@@ -448,6 +465,8 @@ export class HomeworkCheckInDto {
   @ApiProperty({ format: 'date' }) date!: string;
 }
 export class HomeworkDto extends PlanRecordDto {
+  @ApiPropertyOptional({ type: [String], description: '仅作业详情返回，图片链接 5 分钟内有效。' })
+  imageUrls?: string[];
   @ApiPropertyOptional({ type: HomeworkCheckInDto }) eligibleCheckIn?: HomeworkCheckInDto;
   @ApiPropertyOptional() requiresRecordingConsent?: boolean;
   @ApiPropertyOptional({ enum: RECORDING_CONSENT_STATES })

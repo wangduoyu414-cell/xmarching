@@ -38,7 +38,11 @@ import { PaginationDto } from '../../common/pagination';
 import { TeamAttendanceRankDto } from '../../domain/courses/checkins.dto';
 import { PlanDecisionDto } from '../../domain/ecosystem/shared.dto';
 import { CheckIns } from '../../domain/courses/checkins';
-import { CheckInQueryDto, TeamAttendanceDto } from '../../domain/courses/checkins.dto';
+import {
+  CheckInQueryDto,
+  MyCheckInQueryDto,
+  TeamAttendanceDto,
+} from '../../domain/courses/checkins.dto';
 import { Curriculum } from '../../domain/courses/curriculum';
 import { LearnCourseStageDto } from '../../domain/courses/curriculum.dto';
 import { Settings } from '../../domain/site/settings';
@@ -530,7 +534,7 @@ export class PlanLearningPublicController {
   @ApiExtension('x-implementation', 'implemented')
   @Header('Cache-Control', 'no-store')
   @ApiDataResponse(CheckInDto, { page: true })
-  getMeCheckIns(@Req() req: HttpRequest, @Query() query: CheckInQueryDto) {
+  getMeCheckIns(@Req() req: HttpRequest, @Query() query: MyCheckInQueryDto) {
     return this.checkins.mine(req.principal!, query);
   }
 

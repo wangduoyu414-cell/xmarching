@@ -60,7 +60,7 @@ export function applyWebsite<T extends Dictionary>(original: T, entries: Entry[]
     Object.assign(out.about, { storyTitle: home.storyTitle, story: structuredClone(home.story) });
     if (nav)
       for (const key of ['events', 'academy', 'community', 'experts', 'about']) {
-        const title = nav[key === 'academy' ? 'aboutAcademy' : key];
+        const title = nav[key];
         if (typeof title === 'string') set(out, 'home.tile.' + key, title);
       }
   }

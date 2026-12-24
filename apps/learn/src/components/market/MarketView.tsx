@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { Download } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
@@ -36,7 +37,21 @@ export function MarketView() {
   const list = (items.data?.items ?? []).filter((i) => kind === 'ALL' || i.kind === kind);
   return (
     <main className="pb-10">
-      <AppBar title="作品市场" back="/me" />
+      <AppBar
+        title="作品市场"
+        back="/me"
+        right={
+          me &&
+          !me.isMinor && (
+            <Link
+              href="/studio"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-navy"
+            >
+              发布作品
+            </Link>
+          )
+        }
+      />
       {loading ? (
         <Skeleton />
       ) : !me ? (

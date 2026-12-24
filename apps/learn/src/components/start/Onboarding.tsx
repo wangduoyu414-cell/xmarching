@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
 import { Check, Search } from 'lucide-react';
+import Link from 'next/link';
+import { IntakeNotice, useIntake } from '@/components/IntakeNotice';
 import { useRouter } from 'next/navigation';
 import { useDeferredValue, useState } from 'react';
 import { Wordmark } from '@/components/AppBar';
@@ -18,6 +20,7 @@ import { useMe } from '@/lib/session';
 export function Onboarding() {
   const { me, loading } = useMe();
   const personas = usePersonas(me);
+  const intake = useIntake({ kind: 'write' });
   const [step, setStep] = useState<'persona' | 'school'>('persona');
 
   if (loading || (me && personas.isPending)) return <Skeleton rows={4} />;
@@ -25,30 +28,42 @@ export function Onboarding() {
     return <LoginCard title="先登录" body="登录后选身份，学堂会按身份给你安排首页和底栏。" />;
   return (
     <main className="min-h-dvh bg-white px-5 pb-10">
-      <header className="flex h-14 items-center">
+      <header className="flex h-14 items-center justify-between">
         <Wordmark />
+        <Link
+          href="/"
+          className="inline-flex min-h-11 items-center text-sm font-semibold text-navy"
+        >
+          返回学堂
+        </Link>
       </header>
-      <ol aria-label="步骤" className="mt-2 flex gap-1.5">
-        {['选身份', '学校或乐团'].map((label, i) => (
-          <li
-            key={label}
-            aria-current={(step === 'persona' ? 0 : 1) === i ? 'step' : undefined}
-            className={clsx(
-              'h-1 flex-1',
-              (step === 'persona' ? 0 : 1) >= i ? 'bg-navy' : 'bg-line',
-            )}
-          >
-            <span className="sr-only">{label}</span>
-          </li>
-        ))}
-      </ol>
-      {step === 'persona' ? (
-        <PersonaStep
-          existing={personas.data?.map((p) => p.persona) ?? []}
-          onDone={(student) => (student ? setStep('school') : undefined)}
-        />
+      {intake.block ? (
+        <IntakeNotice state={intake} />
       ) : (
-        <SchoolStep />
+        <>
+          <ol aria-label="步骤" className="mt-2 flex gap-1.5">
+            {['选身份', '学校或乐团'].map((label, i) => (
+              <li
+                key={label}
+                aria-current={(step === 'persona' ? 0 : 1) === i ? 'step' : undefined}
+                className={clsx(
+                  'h-1 flex-1',
+                  (step === 'persona' ? 0 : 1) >= i ? 'bg-navy' : 'bg-line',
+                )}
+              >
+                <span className="sr-only">{label}</span>
+              </li>
+            ))}
+          </ol>
+          {step === 'persona' ? (
+            <PersonaStep
+              existing={personas.data?.map((p) => p.persona) ?? []}
+              onDone={(student) => (student ? setStep('school') : undefined)}
+            />
+          ) : (
+            <SchoolStep />
+          )}
+        </>
       )}
     </main>
   );

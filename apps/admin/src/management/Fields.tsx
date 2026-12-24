@@ -693,13 +693,28 @@ export function Field({
     (name === 'email' && context.channel === 'SMS')
   )
     return null;
+  if (resource === 'order.config') {
+    if (name === 'fixedShippingFeeBase' && context.shippingMode !== 'FIXED_SHIPPING') return null;
+    if (
+      ['bankName', 'bankAccountName', 'bankAccountNumber'].includes(name) &&
+      !context.bankTransferEnabled
+    )
+      return null;
+    if (['wechatPayEnabled', 'alipayEnabled'].includes(name) && context.mode !== 'ONLINE_PAYMENT')
+      return null;
+    if (
+      name === 'paymentInstructions' &&
+      (context.bankTransferEnabled || context.mode !== 'OFFLINE_CONFIRM')
+    )
+      return null;
+  }
   if (name === 'glossaryTermId' && !can('setting:read')) return null;
   if (f.enum)
     control = (
       <Select
         id={id}
         aria-label={l}
-        allowClear={!required}
+        allowClear={!required && name !== 'shippingMode'}
         value={value ?? undefined}
         options={options(
           name === 'method'
@@ -961,6 +976,19 @@ export function Field({
       <Checkbox id={id} checked={value === true} onChange={(e) => onChange(e.target.checked)}>
         {pick(['启用', 'Enabled'])}
       </Checkbox>
+    );
+  else if (name === 'fixedShippingFeeBase' || name === 'bankPaidYuan')
+    control = (
+      <InputNumber
+        id={id}
+        style={{ width: '100%' }}
+        prefix="¥"
+        min={0.01}
+        max={21474836.47}
+        precision={2}
+        value={typeof value === 'number' ? value / 100 : null}
+        onChange={(v) => onChange(v === null ? undefined : Math.round(v * 100))}
+      />
     );
   else if (f.type === 'integer' || f.type === 'number')
     control = (

@@ -6,6 +6,7 @@ import { useConfirm } from '@xmarching/community-ui';
 import { CheckCircle2 } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 import clsx from 'clsx';
+import { HomeworkImages } from '@/components/homework/HomeworkImages';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Section, Skeleton } from '@/components/States';
 import { sectionLabel } from '@/lib/learn';
@@ -187,6 +188,7 @@ export function HomeworkDetail({
                   {h.instructions}
                 </p>
               )}
+              <HomeworkImages urls={h.imageUrls} />
               {h.practiceTarget && (
                 <p className="mt-2 break-words text-sm font-semibold text-navy">
                   {targetText(h.practiceTarget)}

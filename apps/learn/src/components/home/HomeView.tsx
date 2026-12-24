@@ -15,8 +15,8 @@ import {
   Tent,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { type CSSProperties, useEffect } from 'react';
+import type { CSSProperties } from 'react';
+import { useProfessionalAccess } from '@/lib/academy-navigation';
 import { Wordmark } from '@/components/AppBar';
 import { Seal } from '@/components/checkin/Seal';
 import { CourseMeter, CourseTile } from '@/components/CourseTile';
@@ -51,13 +51,6 @@ export function HomeView() {
   const { me, loading, error } = useMe();
   const siteLocale = useSiteLocale();
   const personas = usePersonas(me);
-  const router = useRouter();
-  const noPersona = Boolean(me) && personas.isSuccess && personas.data.length === 0;
-  // 第一次进入：先选身份（09 §2.5）
-  useEffect(() => {
-    if (noPersona) router.replace('/start');
-  }, [noPersona, router]);
-
   return (
     <main className="pb-10">
       <header className="flex h-14 items-center justify-between gap-2 border-b border-line bg-white pl-4 pr-2 lg:hidden">
@@ -77,15 +70,28 @@ export function HomeView() {
           >
             <Search aria-hidden="true" className="size-5" />
           </Link>
-          {me && <UnreadBell />}
+          {me ? (
+            <UnreadBell />
+          ) : (
+            !loading && (
+              <a
+                href={loginHref('/', siteLocale)}
+                className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-navy"
+              >
+                登录
+              </a>
+            )
+          )}
         </span>
       </header>
       {error ? (
         <ErrorState error={error} />
-      ) : loading || (me && (personas.isPending || noPersona)) ? (
+      ) : loading || (me && personas.isPending) ? (
         <Skeleton rows={4} />
+      ) : me && personas.isError ? (
+        <ErrorState error={personas.error} retry={() => void personas.refetch()} />
       ) : me ? (
-        <MemberHome me={me} persona={primaryPersona(personas.data)?.persona ?? 'ENTHUSIAST'} />
+        <MemberHome me={me} persona={primaryPersona(personas.data)?.persona} />
       ) : (
         <Welcome />
       )}
@@ -116,8 +122,10 @@ function UnreadBell() {
   );
 }
 
-/** 没登录：一句话说明学堂是什么，登录；也可以先看课程 */
+/** 游客可以先选课、看作品，再决定是否登录。 */
 function Welcome() {
+  const locale = useSiteLocale();
+  const features = useFeatures();
   const courses = useCourses();
   const hello = useGreeting();
   return (
@@ -141,29 +149,59 @@ function Welcome() {
               <span aria-hidden="true" className="h-px w-12 bg-teng/60" />
             </p>
             <h1 className="title text-[clamp(1.125rem,5.6vw,1.5rem)] leading-snug text-balance lg:mt-3 lg:text-[clamp(1.75rem,2.55vw,2.25rem)]">
-              行进乐团的<span className="lg:block">课程、练习和乐团生活</span>
+              从第一拍开始<span className="lg:block">练习行进艺术</span>
             </h1>
             <p className="mt-2 text-[0.9375rem] leading-relaxed text-white/85 lg:mt-3 lg:text-base lg:leading-relaxed">
-              跟着拍点学基本功，在乐团里打卡、交作业，老师按拍点评。
-              <span className="inline-block">和官网用同一个账号。</span>
+              按方向和难度选课，标有「可试看」的课时可以直接体验。
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 lg:mt-6 lg:gap-x-6">
-              <a href={loginHref('/')} className="btn btn-flag btn-flag-light">
-                登录进入学堂
-              </a>
-              <Link
-                href="/courses"
-                className="group inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-white hover:text-teng focus-visible:outline-teng"
-              >
-                先看看课程
-                <ArrowRight
-                  aria-hidden="true"
-                  className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
-                />
+              <Link href="/courses" className="btn btn-flag btn-flag-light">
+                浏览课程 <ArrowRight aria-hidden="true" className="size-4" />
               </Link>
+              <a
+                href={loginHref('/', locale)}
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-white hover:text-teng"
+              >
+                登录后继续学习
+              </a>
             </div>
           </div>
         </div>
+        <nav
+          aria-label="探索更多"
+          className="mx-4 mt-4 divide-y divide-line border-y border-line lg:mx-0"
+        >
+          {courses.data?.some((c) => c.level === 'BEGINNER') && (
+            <Link
+              href="/courses?level=BEGINNER"
+              className="flex min-h-12 items-center justify-between gap-3 text-sm font-semibold text-navy hover:text-qing"
+            >
+              零基础入门 <ChevronRight aria-hidden="true" className="size-4" />
+            </Link>
+          )}
+          {isAvailable(features.data, 'live') && (
+            <Link
+              href="/live"
+              className="flex min-h-12 items-center gap-3 text-sm font-semibold text-navy hover:text-qing"
+            >
+              直播与回放{' '}
+              <span className="ml-auto text-xs font-normal text-muted">登录后查看课表</span>
+              <ChevronRight aria-hidden="true" className="size-4" />
+            </Link>
+          )}
+          <a
+            href={siteHref('/learning#activities', locale)}
+            className="flex min-h-12 items-center justify-between gap-3 text-sm font-semibold text-navy hover:text-qing"
+          >
+            培训与研学 <ArrowUpRight aria-hidden="true" className="size-4" />
+          </a>
+          <a
+            href={siteHref('/review', locale)}
+            className="flex min-h-12 items-center justify-between gap-3 text-sm font-semibold text-navy hover:text-qing"
+          >
+            欣赏乐团作品 <ArrowUpRight aria-hidden="true" className="size-4" />
+          </a>
+        </nav>
       </section>
       <Recommended
         courses={courses.data}
@@ -175,7 +213,8 @@ function Welcome() {
   );
 }
 
-function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
+function MemberHome({ me, persona }: { me: Me; persona: PersonaKind | undefined }) {
+  const access = useProfessionalAccess(me);
   // 功能没开放或外部服务没接通时隐藏对应卡片（E2-F）；没返回先当作可用
   const features = useFeatures();
   const featureOn = (key: string) => isAvailable(features.data, key);
@@ -207,9 +246,11 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
           <Link
             href="/me"
             className="ml-1 inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-semibold text-teng-text underline-offset-4 hover:underline"
-            aria-label={`主身份：${PERSONA_LABEL[persona]}，去切换`}
+            aria-label={
+              persona ? `主身份：${PERSONA_LABEL[persona]}，查看个人资料` : '查看个人资料'
+            }
           >
-            {PERSONA_LABEL[persona]}
+            {persona ? PERSONA_LABEL[persona] : '个人资料'}
             <ChevronRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
@@ -257,12 +298,38 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind }) {
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-2 xl:gap-4">
         <div className="academy-columns min-w-0">
+          {isTeaching(persona) && access.teach && <TeacherToday me={me} />}
           {latest?.lastLessonId && <ContinueCard item={latest} />}
+          {(!persona || persona === 'STUDENT') && (
+            <nav
+              aria-label="我的学习"
+              className="mx-4 mt-5 flex flex-wrap items-center gap-x-5 border-y border-line text-sm font-semibold text-navy"
+            >
+              {featureOn('learning') && (
+                <Link
+                  className="inline-flex min-h-11 items-center hover:text-qing"
+                  href="/me#learning"
+                >
+                  我的课程
+                </Link>
+              )}
+              <Link className="inline-flex min-h-11 items-center hover:text-qing" href="/teams">
+                我的乐团
+              </Link>
+              {featureOn('graph') && !me.isMinor && (
+                <Link
+                  className="inline-flex min-h-11 items-center hover:text-qing"
+                  href="/me/resume"
+                >
+                  成长记录
+                </Link>
+              )}
+            </nav>
+          )}
           {persona === 'STUDENT' && <StudentToday me={me} />}
           {persona === 'PARENT' && <ParentToday me={me} />}
-          {isTeaching(persona) && <TeacherToday me={me} />}
           {persona === 'PERFORMER' && <PerformerToday me={me} />}
-          {persona === 'ORG_MEMBER' && <OrgToday me={me} />}
+          {persona === 'ORG_MEMBER' && access.org && <OrgToday me={me} />}
           {persona === 'ENTHUSIAST' && <EnthusiastToday me={me} />}
           {featureOn('live') && nextLive && !activeLive && (
             <Section
@@ -525,14 +592,14 @@ function TeacherToday({ me }: { me: Me }) {
   });
   const count = pending.data?.total ?? 0;
   return (
-    <Section title="工作台">
+    <Section title="教学任务">
       <Link href="/teach" className="card-flat flex items-center gap-3 px-4 py-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-navy font-num text-white">
           {pending.isSuccess ? count : '·'}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[0.9375rem] font-semibold">
-            {count ? `${count} 份作业等你点评` : '进入工作台'}
+            {count ? `${count} 份作业等你点评` : '进入教师工作台'}
           </span>
           <span className="block text-sm text-muted">出勤、请假、布置和点评作业</span>
         </span>

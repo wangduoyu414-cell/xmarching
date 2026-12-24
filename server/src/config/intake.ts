@@ -90,6 +90,9 @@ export function writeRestriction(env: Settings, action: Action) {
   if (limited && /^\/api\/v1\/auth\/oauth(?:\/|$)/.test(path)) return 'TRIAL_REGISTRATION_CLOSED';
   if (['HEAD', 'GET', 'OPTIONS'].includes(action.method)) return;
   if (limited) {
+    // Playback issues a short-lived credential. Course access is checked by Courses.play.
+    if (action.method === 'POST' && /^\/api\/v1\/lessons\/[0-9a-hjkmnp-tv-z]{26}\/play$/.test(path))
+      return;
     if (
       path === '/api/v1/auth/codes' &&
       typeof action.scene === 'string' &&

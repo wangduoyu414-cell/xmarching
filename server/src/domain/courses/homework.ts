@@ -436,12 +436,21 @@ export class HomeworkService implements OnApplicationBootstrap {
       const manages = await this.recording.managed(tx, p, h);
       if (!manages && !(p.typ === 'user' && (await this.recording.member(tx, p.id, h))))
         throw new BizException('NOT_FOUND');
+      const images = await tx.file.findMany({
+        where: { homeworkId: h.id, purpose: 'HOMEWORK_IMAGE', bucket: 'PRIVATE', status: 'READY' },
+        orderBy: { id: 'asc' },
+        select: { objectKey: true },
+      });
+      const imageUrls = await Promise.all(
+        images.map(({ objectKey }) => this.providers.storage.signGetUrl('PRIVATE', objectKey, 300)),
+      );
       const rules = await this.recording.rules(tx, h);
       const canView =
         p.typ === 'admin' ||
         (manages && (h.kind === 'CHECKIN' || (rules.enabled && rules.viewers !== 'PRIVATE')));
       return {
         ...(await this.view(tx, h, p.typ === 'user' ? p.id : undefined, lang, true)),
+        ...(imageUrls.length ? { imageUrls } : {}),
         retentionDays: rules.retentionDays,
         viewers: rules.viewers,
         mediaEnabled: rules.enabled,
@@ -543,9 +552,10 @@ export class HomeworkService implements OnApplicationBootstrap {
       await this.requireTeacher(tx, p, input);
       const snapshot = await this.validate(tx, p, input);
       const target = homeworkTarget(input.practiceTarget);
+      const { imageFileIds, ...assignment } = input;
       const h = await tx.homework.create({
         data: {
-          ...input,
+          ...assignment,
           requiresRecordingConsent: input.requiresRecordingConsent ?? false,
           practiceTarget: target ? { ...target, ...snapshot } : undefined,
           title: input.title.trim(),
@@ -556,6 +566,22 @@ export class HomeworkService implements OnApplicationBootstrap {
           creatorType: p.typ,
         },
       });
+      if (imageFileIds?.length) {
+        if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+        const attached = await tx.file.updateMany({
+          where: {
+            id: { in: imageFileIds },
+            ownerType: 'USER',
+            ownerId: p.id,
+            homeworkId: null,
+            purpose: 'HOMEWORK_IMAGE',
+            bucket: 'PRIVATE',
+            status: 'READY',
+          },
+          data: { homeworkId: h.id },
+        });
+        if (attached.count !== imageFileIds.length) throw new BizException('FILE_NOT_READY');
+      }
       await this.access.log(tx, p, actor, 'homework.create', 'homework', h.id, null, {
         id: h.id,
         scopeType: h.scopeType,

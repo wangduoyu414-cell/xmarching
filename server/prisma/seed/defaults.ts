@@ -149,6 +149,10 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
   'fx.config': { refreshMinutes: 10, locked: false, staleAfterCycles: 3 },
   'order.config': {
     mode: 'OFFLINE_CONFIRM',
+    bankTransferEnabled: false,
+    wechatPayEnabled: true,
+    alipayEnabled: true,
+    shippingMode: 'MANUAL',
     maxItems: 20,
     maxQtyPerItem: 99,
     paymentDeadlineDays: 3,
@@ -198,6 +202,8 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
         20,
         'PRIVATE',
       ],
+      ['PRACTICE_VIDEO', ['video/mp4', 'video/quicktime', 'video/webm'], 1024, 'PRIVATE'],
+      ['HOMEWORK_IMAGE', ['image/jpeg', 'image/png', 'image/webp'], 10, 'PRIVATE'],
       [
         'HOMEWORK_MEDIA',
         [
@@ -211,7 +217,7 @@ export const DEFAULT_SETTINGS: Record<string, Prisma.InputJsonValue> = {
           'audio/webm',
           'audio/wav',
         ],
-        200,
+        1024,
         'PRIVATE',
       ],
       [

@@ -4,6 +4,10 @@
 
 [项目说明](../docs/README.md) · [本机联调](../deploy/LOCAL-FULLSTACK.md) · [接口契约](../contracts/CHANGELOG.md) · [部署维护](../deploy/OPERATIONS.md) · [发布检查](../docs/release.md)
 
+## 文创支付
+
+[收款与运费设置](../docs/current.md#文创收款和运费)由后台管理。[接口升级](../contracts/CHANGELOG.md#文创付款和运费)前先执行数据库迁移。正式通道使用 `PAYMENT_MODE=GATEWAY`，按商户实际开通的能力配置 `WX_PAY_METHODS`、`ALIPAY_METHODS`，相应 `*_BUSINESSES` 需包含 `ORDER`。商户密钥留在服务端。上线按[发布检查](../docs/release.md)核验 HTTPS 通知、支付、查单、原路退款和对账。
+
 ## 本机启动
 
 以下命令从仓库根目录执行。使用 Node.js 24、pnpm 11.25.0、Docker Compose v2。服务端与前端工作区各有锁文件。首次准备服务端时执行以下命令。

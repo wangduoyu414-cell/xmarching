@@ -27,6 +27,7 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
     seasonId = ulid(),
     teamId = ulid(),
     eventId = ulid(),
+    archiveEventId = ulid(),
     linkedWorkId = ulid(),
     registrationId = ulid();
   const run = ulid(),
@@ -196,8 +197,10 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       await db.client.showMusic.deleteMany({ where: { showId: { in: showIds } } });
       await db.client.registration.deleteMany({ where: { id: registrationId } });
       await db.client.statusLog.deleteMany({ where: { entityId: registrationId } });
-      await db.client.eventResult.deleteMany({ where: { eventId } });
-      await db.client.event.deleteMany({ where: { id: eventId } });
+      await db.client.eventResult.deleteMany({
+        where: { eventId: { in: [eventId, archiveEventId] } },
+      });
+      await db.client.event.deleteMany({ where: { id: { in: [eventId, archiveEventId] } } });
       await db.client.show.deleteMany({
         where: { OR: [{ id: { in: showIds } }, { sourceKey: 'registration:' + registrationId }] },
       });
@@ -801,11 +804,11 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       (await http('get', '/api/v1/orgs/' + org.slug, 'outsider').expect(200)).body.data.city,
     ).toBe('北京');
   });
-  test('registration approval links one draft show and confirmed member in the same transaction', async () => {
+  async function createGraphEvent(id: string) {
     await db.client.event.create({
       data: {
-        id: eventId,
-        slug: 'graph-' + run.toLowerCase(),
+        id,
+        slug: 'graph-' + id.toLowerCase(),
         seasonId,
         name: { 'zh-CN': 'Graph event' },
         summary: {},
@@ -825,6 +828,22 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
         seo: {},
       },
     });
+  }
+  test('approval preserves a selected draft without creating a member or releasing private links', async () => {
+    await createGraphEvent(eventId);
+    const draft = await db.client.show.create({
+      data: {
+        id: ulid(),
+        teamId,
+        seasonId,
+        title: { 'zh-CN': '报名时选中的节目' },
+        status: 'DRAFT',
+        source: 'TEAM',
+      },
+    });
+    showIds.push(draft.id);
+    const members = () => db.client.teamMember.count({ where: { teamId, userId: ids.manager } });
+    const count = await members();
     await db.client.registration.create({
       data: {
         id: registrationId,
@@ -833,6 +852,7 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
         targetId: eventId,
         userId: ids.manager,
         teamId,
+        showId: draft.id,
         teamName: 'Graph team',
         teamNameKey: 'graph team',
         country: 'CN',
@@ -867,31 +887,59 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
         action: 'APPROVE',
       }).expect(200)
     ).body.data;
-    if (approved.showId) showIds.push(approved.showId);
-    expect(approved.status).toBe('CONFIRMED');
-    expect(await db.client.show.findUnique({ where: { id: approved.showId } })).toEqual(
+    expect(approved).toMatchObject({
+      status: 'CONFIRMED',
+      teamId,
+      showId: draft.id,
+      publication: { mode: 'NONE' },
+    });
+    expect(await db.client.show.findUnique({ where: { id: draft.id } })).toEqual(
       expect.objectContaining({ status: 'DRAFT', teamId, seasonId }),
     );
-    expect(
-      await db.client.teamMember.count({
-        where: { teamId, userId: ids.manager, status: 'CONFIRMED' },
-      }),
-    ).toBe(1);
-    const results = (
+    expect(await members()).toBe(count);
+    const linked = (
       await http('put', '/api/admin/v1/events/' + eventId + '/results', 'admin', {
         published: false,
         items: [{ teamId, place: 1, totalScore: 90, captions: [] }],
       }).expect(200)
     ).body.data;
-    expect(results[0].showId).toBe(approved.showId);
-    const draft = await db.client.show.findUniqueOrThrow({ where: { id: approved.showId } });
+    expect(linked[0].showId).toBe(draft.id);
+    await publish('shows', draft);
+    await db.client.eventResult.update({ where: { id: linked[0].id }, data: { published: true } });
+    const withheld = (await http('get', '/api/v1/shows/' + draft.id, 'outsider').expect(200)).body
+      .data;
+    expect(withheld.results).toEqual([]);
+    await http('patch', '/api/admin/v1/registrations/' + registrationId, 'admin', {
+      teamId: null,
+    }).expect(422);
+  });
+  test('independent public events expose linked works and results until withdrawn', async () => {
+    await createGraphEvent(archiveEventId);
+    const draft = await db.client.show.create({
+      data: {
+        id: ulid(),
+        teamId,
+        seasonId,
+        title: { 'zh-CN': '独立公开节目' },
+        status: 'DRAFT',
+        source: 'TEAM',
+      },
+    });
+    showIds.push(draft.id);
+    const results = (
+      await http('put', '/api/admin/v1/events/' + archiveEventId + '/results', 'admin', {
+        published: false,
+        items: [{ teamId, showId: draft.id, place: 1, totalScore: 90, captions: [] }],
+      }).expect(200)
+    ).body.data;
+    expect(results[0].showId).toBe(draft.id);
     await publish('shows', draft);
     await db.client.work.create({
       data: {
         id: linkedWorkId,
         showId: draft.id,
         teamId,
-        eventId,
+        eventId: archiveEventId,
         seasonId,
         title: { 'zh-CN': '联调作品' },
         video: { provider: 'MOCK', videoId: linkedWorkId, status: 'READY', durationSec: 30 },
@@ -911,7 +959,7 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       play: { hlsUrl: expect.any(String) },
     });
     expect(view.results[0]).toMatchObject({
-      event: { id: eventId, name: 'Graph event' },
+      event: { id: archiveEventId, name: 'Graph event' },
       totalScore: 90,
       awardLabel: '金奖',
     });
@@ -924,9 +972,6 @@ describe('archive graph: HTTP, permissions, privacy and registration integration
       .data;
     expect(hidden.works).toEqual([]);
     expect(hidden.results).toEqual([]);
-    await http('patch', '/api/admin/v1/registrations/' + registrationId, 'admin', {
-      teamId: null,
-    }).expect(422);
     await db.client.season.update({ where: { id: seasonId }, data: { status: 'DRAFT' } });
     await http('get', '/api/v1/shows/' + draft.id, 'outsider').expect(404);
     expect(

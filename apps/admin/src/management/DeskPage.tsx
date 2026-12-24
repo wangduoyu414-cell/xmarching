@@ -412,7 +412,7 @@ export function DeskPage({ node }: { node: MenuNode }) {
       const id = recordKey(row);
       switch (path) {
         case '/orders':
-          return <PaymentRecords id={id} type="orders" status={String(row.status)} />;
+          return <PaymentRecords id={id} type="orders" status={String(row.status)} order={row} />;
         case '/shop/products':
           return (
             <Tabs

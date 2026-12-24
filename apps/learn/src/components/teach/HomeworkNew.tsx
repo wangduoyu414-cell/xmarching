@@ -4,11 +4,13 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { submissionLifetime } from '@/lib/submission-attempt';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
-import { HOMEWORK_KIND } from '@/lib/homework';
+import { HomeworkImagePicker } from '@/components/homework/HomeworkImages';
+import { HOMEWORK_KIND, uploadMedia, UploadError } from '@/lib/homework';
 import { useCourseDirectory } from '@/lib/use-course-directory';
 import {
   assignmentBlock,
@@ -91,6 +93,14 @@ function HomeworkForm({
 }) {
   const router = useRouter();
   const key = useRef(idempotencyKey());
+  const [lifetime] = useState(submissionLifetime);
+  useEffect(() => {
+    lifetime.start();
+    return lifetime.stop;
+  }, [lifetime]);
+  const [images, setImages] = useState<File[]>([]);
+  const [uploading, setUploading] = useState('');
+  const uploaded = useRef(new WeakMap<File, string>());
   const [kind, setKind] = useState<Kind>('VIDEO');
   const [requiresRecordingConsent, setRequiresRecordingConsent] = useState(true);
   const [section, setSection] = useState('');
@@ -203,12 +213,39 @@ function HomeworkForm({
 
   const create = useMutation({
     mutationFn: async () => {
-      await requireTeachingAccount(userId);
+      const assertSession = async () => {
+        if (!lifetime.active()) throw new TeachingAccountChanged('已离开布置作业页面。');
+        await requireTeachingAccount(userId);
+        if (!lifetime.active()) throw new TeachingAccountChanged('已离开布置作业页面。');
+      };
+      const imageFileIds: string[] = [];
+      for (const [index, file] of images.entries()) {
+        const progress = (ratio: number) =>
+          setUploading(
+            '上传图片 ' + (index + 1) + '/' + images.length + ' · ' + Math.round(ratio * 100) + '%',
+          );
+        progress(0);
+        const id =
+          uploaded.current.get(file) ??
+          (await uploadMedia(
+            file,
+            file.name,
+            progress,
+            'HOMEWORK_IMAGE',
+            undefined,
+            assertSession,
+          ));
+        uploaded.current.set(file, id);
+        imageFileIds.push(id);
+      }
+      setUploading('');
+      await assertSession();
       return call(() =>
         api.POST('/api/v1/homework', {
           params: { header: { 'Idempotency-Key': key.current } },
           body: {
             ...audience,
+            ...(imageFileIds.length ? { imageFileIds } : {}),
             kind,
             ...(kind !== 'CHECKIN' ? { requiresRecordingConsent } : {}),
             title: title.trim(),
@@ -221,13 +258,18 @@ function HomeworkForm({
       );
     },
     onError: (error) => {
+      setUploading('');
+      if (error instanceof ApiError && error.code === 'FILE_NOT_READY')
+        uploaded.current = new WeakMap();
       if (error instanceof ApiError && [400, 403, 404].includes(error.status) && lessonId) {
         void course.refetch();
         if (lesson && lesson.ready && lesson.accessAllowed) void options.refetch();
       }
     },
     // created=1：详情页顶部提示已布置，并给“发到班级群”
-    onSuccess: (homework) => router.replace(`/teach/homework/${homework.id}?created=1`),
+    onSuccess: (homework) => {
+      if (lifetime.active()) router.replace(`/teach/homework/${homework.id}?created=1`);
+    },
   });
   const valid =
     Boolean(title.trim()) &&
@@ -257,6 +299,8 @@ function HomeworkForm({
       </p>
       <form
         className="mx-4 mt-4 max-w-3xl space-y-5"
+        aria-busy={create.isPending}
+        inert={create.isPending}
         onSubmit={(event) => {
           event.preventDefault();
           if (valid && !create.isPending) create.mutate();
@@ -417,6 +461,8 @@ function HomeworkForm({
           />
         </label>
 
+        <HomeworkImagePicker files={images} disabled={create.isPending} change={setImages} />
+
         {kind !== 'CHECKIN' && (!courseSlug || segments.length > 0 || specify) && (
           <fieldset className="card-flat min-w-0 space-y-3 px-4 py-3">
             <label className="flex min-h-9 items-center gap-2 text-sm font-semibold">
@@ -513,12 +559,13 @@ function HomeworkForm({
             <span className="mt-1 block text-sm text-zhu">请选择之后的截止时间。</span>
           )}
         </label>
-
         {create.isError && (
           <p className="text-sm text-zhu">
-            {create.error instanceof TeachingAccountChanged
-              ? create.error.message
-              : (assignmentError ?? errorText(create.error))}
+            {create.error instanceof UploadError
+              ? '图片上传中断，请检查网络后重试。'
+              : create.error instanceof TeachingAccountChanged
+                ? create.error.message
+                : (assignmentError ?? errorText(create.error))}
           </p>
         )}
         <button
@@ -526,7 +573,7 @@ function HomeworkForm({
           disabled={!valid || create.isPending}
           className="btn btn-flag disabled:opacity-50"
         >
-          {create.isPending ? '布置中…' : '布置给学生'}
+          {create.isPending ? uploading || '布置中…' : '布置给学生'}
         </button>
       </form>
     </main>

@@ -28,6 +28,25 @@
     "orders": "View existing orders",
     "retry": "Check again"
   },
+  "shopPayment": {
+    "method": "Payment method",
+    "bank": "Company bank transfer",
+    "holder": "Account holder",
+    "branch": "Bank and branch",
+    "account": "Account number",
+    "memo": "Transfer reference",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyManually": "Select the text to copy it",
+    "bankNote": "Transfer the exact amount and include the order number as the reference. The status updates after receipt is verified. Do not pay twice.",
+    "blocked": "Payment unavailable. Refresh later or contact support.",
+    "manual": "Offline payment",
+    "freightPending": "Check shipping and pay in My orders after confirmation.",
+    "free": "Free shipping",
+    "next": "Place order and pay",
+    "transferNext": "Place order and view bank details",
+    "productNote": "See checkout for shipping and payment options."
+  },
   "onlinePay": {
     "received": "Payment received. Refresh to check the result. Please do not pay again.",
     "lateReceipt": "The payment provider received the funds, but they were not applied. Please contact support and do not pay again.",

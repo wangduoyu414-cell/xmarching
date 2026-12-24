@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Card, Descriptions, Select, Space, Table, Tabs } from 'antd';
 import contract from 'virtual:desk-contract';
 import { useAuth } from '../auth';
-import { downloadExport } from '../api';
+import { call, client, downloadExport } from '../api';
 import { useI18n, type Bilingual } from '../i18n';
 import { payload } from './Fields';
 import { describe, Filters, FormSheet, ResourceTable } from './Resources';
@@ -49,6 +49,96 @@ const settings: Record<string, [string, Bilingual]> = {
   'retention.config': ['RetentionSettingDto', ['数据保留', 'Retention']],
   'moderation.config': ['ModerationSettingDto', ['内容审核', 'Moderation']],
 };
+function orderSummary(config: Row) {
+  const keys = [
+    'mode',
+    ...(config.mode === 'ONLINE_PAYMENT' ? ['wechatPayEnabled', 'alipayEnabled'] : []),
+    'bankTransferEnabled',
+    ...(config.bankTransferEnabled
+      ? ['bankAccountName', 'bankName', 'bankAccountNumber']
+      : config.mode === 'OFFLINE_CONFIRM'
+        ? ['paymentInstructions']
+        : []),
+    'shippingMode',
+    ...(config.shippingMode === 'FIXED_SHIPPING' ? ['fixedShippingFeeBase'] : []),
+    'paymentDeadlineDays',
+    'autoCompleteDays',
+    'maxItems',
+    'maxQtyPerItem',
+    'adminNotifyEmails',
+  ];
+  return Object.fromEntries(
+    keys.map((k) => [k, config[k]]).filter(([, v]) => !Array.isArray(v) || v.length > 0),
+  );
+}
+function OrderPaymentStatus({ config }: { config: Row }) {
+  const { pick } = useI18n();
+  const q = useQuery({
+    queryKey: ['desk', 'settings', 'order-payment-options'],
+    queryFn: () =>
+      call(() => client.GET('/api/admin/v1/payments/order-options', { cache: 'no-store' })),
+  });
+  if (config.mode === 'CONTACT_ONLY')
+    return (
+      <Alert
+        showIcon
+        type="info"
+        message={pick(['仅咨询，文创暂不接单。', 'Enquiries only. Orders are closed.'])}
+      />
+    );
+  if (q.isError) return <Alert type="error" message={q.error.message} />;
+  if (!q.data) return null;
+  const methods = q.data.methods;
+  const routes = [
+    methods.some((m) => ['NATIVE', 'H5', 'JSAPI'].includes(m)) && pick(['微信支付', 'WeChat Pay']),
+    methods.some((m) => ['PC', 'WAP'].includes(m)) && pick(['支付宝', 'Alipay']),
+    config.bankTransferEnabled && pick(['对公转账', 'Bank transfer']),
+    !config.bankTransferEnabled &&
+      config.mode === 'OFFLINE_CONFIRM' &&
+      pick(['线下确认', 'Offline payment']),
+  ].filter(Boolean);
+  const unavailable = config.mode === 'ONLINE_PAYMENT' && !methods.some((m) => m !== 'PAYPAL');
+  return (
+    <Alert
+      showIcon
+      type={unavailable ? 'warning' : 'info'}
+      message={
+        pick(['买家可用的付款方式', 'Available at checkout']) +
+        ' · ' +
+        (routes.join(' / ') || pick(['暂无，无法提交订单', 'None, checkout unavailable']))
+      }
+      description={
+        <>
+          {(q.data.mode === 'MOCK' || q.data.mode === 'SANDBOX') && (
+            <p>
+              {pick([
+                '当前为测试环境，线上付款不收取真实资金。',
+                'Test environment. Online payments are simulated.',
+              ])}
+            </p>
+          )}
+          {unavailable && (
+            <p>
+              {pick([
+                '在线收款暂不可用。请核对功能开关、商户配置和文创业务授权。',
+                'Check the global online payment switch, merchant configuration and order permissions.',
+              ])}
+            </p>
+          )}
+          {config.shippingMode === 'FREE_SHIPPING' || config.shippingMode === 'FIXED_SHIPPING'
+            ? pick([
+                '下单后直接进入待付款，系统自动扣减可售库存。',
+                'Orders go straight to payment and reserve stock.',
+              ])
+            : pick([
+                '订单管理中确认运费后，买家才能付款。',
+                'Confirm shipping in Orders before buyers pay.',
+              ])}
+        </>
+      }
+    />
+  );
+}
 export function SettingsDesk({ only }: { only?: string }) {
   const { pick, locale } = useI18n(),
     { can } = useAuth(),
@@ -79,6 +169,12 @@ export function SettingsDesk({ only }: { only?: string }) {
   const value = q.data?.value;
   const presentSetting = (row: Row) => {
     const fields = { ...(row.value as Row) };
+    if (key === 'order.config') {
+      fields.shippingMode ??= 'MANUAL';
+      fields.wechatPayEnabled ??= true;
+      fields.alipayEnabled ??= true;
+      fields.bankTransferEnabled ??= false;
+    }
     if (key === 'site.basic' && isRow(row.imageUrls)) {
       for (const name of ['logoFileId', 'faviconFileId']) {
         const id = fields[name];
@@ -138,20 +234,30 @@ export function SettingsDesk({ only }: { only?: string }) {
               }
             />
           )}
+          {key === 'order.config' && isRow(value) && <OrderPaymentStatus config={value} />}
           <Descriptions
-            column={1}
+            column={key === 'order.config' ? { xs: 1, sm: 1, md: 2, lg: 2, xl: 2, xxl: 2 } : 1}
+            bordered={key === 'order.config'}
+            style={key === 'order.config' ? { marginTop: 16 } : undefined}
             items={describe(
-              key === 'site.basic' ? presentSetting(q.data) : isRow(value) ? value : {},
+              key === 'order.config'
+                ? orderSummary(presentSetting(q.data))
+                : key === 'site.basic'
+                  ? presentSetting(q.data)
+                  : isRow(value)
+                    ? value
+                    : {},
               locale,
             )}
           />
         </Card>
       )}
-      {key === 'features' && <ChannelStatus />}
+      {(key === 'features' || key === 'order.config') && <ChannelStatus />}
       {editor && (
         <FormSheet
           title={pick(settings[key][1])}
           schema={shape}
+          resource={key === 'order.config' ? key : undefined}
           initial={{
             ...presentSetting(editor),
             version: editor.version,
@@ -166,6 +272,25 @@ export function SettingsDesk({ only }: { only?: string }) {
           }}
           submit={async (draft, baseline) => {
             const clean = payload(shape, draft);
+            if (key === 'order.config') {
+              if (clean.shippingMode !== 'FIXED_SHIPPING') delete clean.fixedShippingFeeBase;
+              else if (!clean.fixedShippingFeeBase)
+                throw new Error(
+                  pick(['请填写每单固定运费。', 'Enter the shipping fee per order.']),
+                );
+              if (
+                clean.bankTransferEnabled &&
+                (!String(clean.bankName ?? '').trim() ||
+                  !String(clean.bankAccountName ?? '').trim() ||
+                  !/^\d{6,34}$/.test(String(clean.bankAccountNumber ?? '').replace(/ /g, '')))
+              )
+                throw new Error(
+                  pick([
+                    '请填写对公户名、开户银行和 6 至 34 位数字账号。',
+                    'Enter the account holder, bank and 6–34 digit account number.',
+                  ]),
+                );
+            }
             await request('put', 'settings/{key}', {
               keys: { key },
               body: { value: clean, version: baseline.version },
@@ -175,6 +300,16 @@ export function SettingsDesk({ only }: { only?: string }) {
               await cache.invalidateQueries({ queryKey: ['website-site'] });
           }}
         >
+          {key === 'order.config' && (
+            <Alert
+              type="info"
+              showIcon
+              message={pick([
+                '在线付款可同时启用对公转账。微信和支付宝还需在功能开关中开启在线收款，并配置商户。包邮或固定运费可直接付款。',
+                'Online payments and company transfers can coexist. Enable online payments and configure the merchant first. Free or fixed shipping permits immediate payment.',
+              ])}
+            />
+          )}
           {key === 'features' && (
             <p>
               {pick([

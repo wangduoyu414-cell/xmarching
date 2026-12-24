@@ -39,10 +39,13 @@ function CourseDirectory() {
   const router = useRouter();
   const params = useSearchParams();
   const track = params.get('track') || null;
-  const setTrack = (code: string | null) =>
-    router.replace(code ? `/courses?track=${encodeURIComponent(code)}` : '/courses', {
-      scroll: false,
-    });
+  const beginner = params.get('level') === 'BEGINNER';
+  const filter = (code: string | null, basic: boolean) => {
+    const next = new URLSearchParams();
+    if (basic) next.set('level', 'BEGINNER');
+    if (code) next.set('track', code);
+    router.replace(next.size ? '/courses?' + next.toString() : '/courses', { scroll: false });
+  };
 
   const tracks = useMemo(() => {
     const map = new Map<string, string>();
@@ -51,7 +54,10 @@ function CourseDirectory() {
   }, [courses.data]);
   const done = new Map(learning.data?.map((item) => [item.course.id, item.completedLessons]));
   const shown = readyCoursesFirst(
-    (courses.data ?? []).filter((course) => !track || course.track.code === track),
+    (courses.data ?? []).filter(
+      (course) =>
+        (!track || course.track.code === track) && (!beginner || course.level === 'BEGINNER'),
+    ),
   );
 
   return (
@@ -61,7 +67,20 @@ function CourseDirectory() {
         <div className="pb-3 lg:pb-5">
           <h2 className="title text-2xl lg:text-[2rem]">从一节课开始练习</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            按方向选课，再从适合你的阶段开始。
+            {beginner ? (
+              <>
+                只看入门课程{' '}
+                <button
+                  type="button"
+                  onClick={() => filter(track, false)}
+                  className="min-h-11 font-semibold text-navy underline"
+                >
+                  查看全部难度
+                </button>
+              </>
+            ) : (
+              '按方向选课，再从适合你的阶段开始。'
+            )}
           </p>
         </div>
         {tracks.length > 1 && (
@@ -73,7 +92,7 @@ function CourseDirectory() {
                   key={code ?? 'all'}
                   type="button"
                   aria-pressed={track === code}
-                  onClick={() => setTrack(code)}
+                  onClick={() => filter(code, beginner)}
                   className="group inline-flex min-h-11 min-w-fit flex-1 flex-col items-center justify-center gap-1 rounded-btn px-1 py-2 text-xs font-semibold whitespace-nowrap text-muted transition-colors hover:bg-surface aria-pressed:bg-navy aria-pressed:text-white lg:flex-none lg:flex-row lg:gap-2 lg:px-3 lg:text-sm"
                 >
                   <Icon
@@ -96,11 +115,11 @@ function CourseDirectory() {
         <ErrorState error={courses.error} retry={() => void courses.refetch()} />
       ) : !shown.length ? (
         <Empty
-          title={track ? '这个方向暂无课程' : '课程正在准备中'}
+          title={track || beginner ? '暂无符合条件的课程' : '课程正在准备中'}
           body="可先看看其他方向，或稍后再来。"
           action={
-            track && (
-              <button type="button" className="btn btn-ghost" onClick={() => setTrack(null)}>
+            (track || beginner) && (
+              <button type="button" className="btn btn-ghost" onClick={() => filter(null, false)}>
                 查看全部课程
               </button>
             )

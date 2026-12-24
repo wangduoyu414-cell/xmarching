@@ -74,6 +74,18 @@ describe('release scope', () => {
     expect(writeRestriction(closed, { ...write('posts'), method: 'GET' })).toBeUndefined();
     expect(writeRestriction(closed, write('posts', 'alpha'))).toBe('TRIAL_WRITE_RESTRICTED');
   });
+  it('allows only lesson playback through the read-only gate, leaving progress and edits closed', () => {
+    const lesson = 'lessons/01ARZ3NDEKTSV4RRFFQ69G5FAV';
+    for (const env of [closed, invite]) {
+      expect(writeRestriction(env, write(lesson + '/play'))).toBeUndefined();
+      expect(writeRestriction(env, write(lesson + '/play', 'other'))).toBeUndefined();
+      for (const path of [lesson + '/progress', lesson + '/play/edit', 'lessons/x/play', 'posts'])
+        expect(writeRestriction(env, write(path, 'other'))).toBe('TRIAL_WRITE_RESTRICTED');
+      expect(writeRestriction(env, { ...write(lesson + '/play'), method: 'DELETE' })).toBe(
+        'TRIAL_WRITE_RESTRICTED',
+      );
+    }
+  });
   it('allows existing sign-in, recovery and deletion, closes every registration channel even to invited users', () => {
     for (const path of [
       'auth/login',

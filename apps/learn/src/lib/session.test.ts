@@ -252,3 +252,13 @@ it('提问只保留来源分区，不转发多值和其他参数', () => {
   expect(ask('space=brass&space=drums')).toBe('/community/ask');
   expect(ask('space=..%2Fadmin')).toBe('/community/ask');
 });
+
+it('入门目录登录后保留难度和方向，不转发重复和未知难度', () => {
+  expect(loginReturnPath('/courses', new URLSearchParams('level=BEGINNER&track=MARCHING'))).toBe(
+    '/courses?level=BEGINNER&track=MARCHING',
+  );
+  expect(loginReturnPath('/courses', new URLSearchParams('level=BEGINNER&level=unknown'))).toBe(
+    '/courses',
+  );
+  expect(loginReturnPath('/courses', new URLSearchParams('level=unknown'))).toBe('/courses');
+});

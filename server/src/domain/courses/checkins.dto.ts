@@ -10,6 +10,12 @@ export class CheckInQueryDto extends PlanListQueryDto {
   @MaxLength(64)
   sectionCode?: string;
 }
+export class MyCheckInQueryDto extends CheckInQueryDto {
+  @ApiPropertyOptional({ enum: ['true'] })
+  @IsOptional()
+  @IsIn(['true'])
+  practiceOnly?: 'true';
+}
 export class AttendanceMemberDto {
   @ApiProperty() userId!: string;
   @ApiProperty() nickname!: string;

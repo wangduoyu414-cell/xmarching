@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { memberDisplayName } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { ArrowUpRight, Check, ChevronRight, PlayCircle, Plus } from 'lucide-react';
@@ -25,7 +25,8 @@ import {
 } from '@/lib/me-menu';
 import { isTeaching } from '@/lib/persona-groups';
 import { siteHref, useLogout, useMe, useSiteLocale } from '@/lib/session';
-import { canManage, useScopes, workScopes } from '@/lib/teach';
+import { useProfessionalAccess } from '@/lib/academy-navigation';
+import { useIntake, IntakeNotice } from '@/components/IntakeNotice';
 
 /** “我的”里各入口对应的平台功能开关（E2-F）：没开放或外部服务没接通时隐藏入口；没列到的保持原样 */
 const FEATURE_BY_ME_KEY: Partial<Record<MeLinkKey, string>> = {
@@ -38,9 +39,7 @@ const FEATURE_BY_ME_KEY: Partial<Record<MeLinkKey, string>> = {
   live: 'live',
   opportunities: 'matching',
   requests: 'matching',
-  org: 'organizations',
   market: 'market',
-  studio: 'market',
   entitlements: 'learning',
 };
 
@@ -55,19 +54,15 @@ export function MeView() {
   const features = useFeatures();
   const learningOn = features.isSuccess && isAvailable(features.data, 'learning');
   const learning = useMyLearning(learningOn ? me : null);
-  const scopes = useScopes(me);
-  const myOrgs = useQuery({
-    queryKey: ['my-orgs', me?.id],
-    queryFn: () => call(() => api.GET('/api/v1/me/org-memberships')),
-    enabled: Boolean(me),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
+  const access = useProfessionalAccess(me);
+  const intake = useIntake({ kind: 'write' });
   const queryClient = useQueryClient();
   // 功能没开放或外部服务没接通时隐藏对应入口（E2-F）；没返回先当作可用
   const linksFor = (keys: readonly MeLinkKey[]): MeLink[] =>
     keys
       .filter((k) => {
+        // 机构与创作入口按实际资格在「专业工具」中列出。
+        if (k === 'studio' || k === 'org') return false;
         const feature = FEATURE_BY_ME_KEY[k];
         return !feature || isAvailable(features.data, feature);
       })
@@ -75,10 +70,7 @@ export function MeView() {
   const doLogout = useLogout();
   const siteLocale = useSiteLocale();
   const primary = primaryPersona(personas.data);
-  const teachFirst = isTeaching(primary?.persona);
-  const hasTeach = workScopes(scopes.data ?? []).length > 0 || teachFirst;
-  const hasManage = canManage(scopes.data ?? []);
-  const hasOrg = (myOrgs.data?.length ?? 0) > 0 || primary?.persona === 'ORG_MEMBER';
+  const teachFirst = access.teach && isTeaching(primary?.persona);
   const switchTo = useMutation({
     mutationFn: (persona: Persona) =>
       call(() =>
@@ -118,14 +110,17 @@ export function MeView() {
     <section className={inside ? 'mt-5' : 'mt-5 px-4'}>
       <div className="mb-2 flex items-center justify-between">
         <h2 className={inside ? 'text-sm font-semibold text-muted' : 'title text-lg'}>身份</h2>
-        <Link
-          href="/start"
-          className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-navy hover:text-qing"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          添加身份
-        </Link>
+        {!intake.block && (
+          <Link
+            href="/start"
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-navy hover:text-qing"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            添加身份
+          </Link>
+        )}
       </div>
+      <IntakeNotice state={intake} />
       {personas.isPending ? (
         <Skeleton rows={1} />
       ) : (
@@ -139,7 +134,7 @@ export function MeView() {
                   <button
                     type="button"
                     aria-pressed={current}
-                    disabled={current || switchTo.isPending}
+                    disabled={!!intake.block || current || switchTo.isPending}
                     onClick={() => switchTo.mutate(persona)}
                     className={clsx(
                       'inline-flex min-h-11 items-center gap-1.5 rounded-btn px-3.5 text-sm font-semibold transition-colors',
@@ -169,24 +164,20 @@ export function MeView() {
   );
 
   const workbenchLinks = [
-    !me.isMinor && isAvailable(features.data, 'schools')
-      ? { label: '孩子与监护授权', href: '/children' }
-      : null,
-    hasTeach ? { label: '教师工作台', href: '/teach' } : null,
-    hasManage ? { label: '学校与乐团管理', href: '/manage' } : null,
-    hasOrg && isAvailable(features.data, 'organizations')
-      ? { label: '机构中心', href: '/org' }
-      : null,
+    access.teach ? { label: '教师工作台', href: '/teach' } : null,
+    access.manage ? { label: '学校与乐团管理', href: '/manage' } : null,
+    access.org ? { label: '机构中心', href: '/org' } : null,
+    access.studio ? ME_LINKS.studio : null,
   ].filter((x): x is MeLink => x !== null);
   const workbench = workbenchLinks.length > 0 && (
     <section className="mt-6 px-4">
-      <h2 className="section-flag title mb-3 text-lg">工作台入口</h2>
+      <h2 className="section-flag title mb-3 text-lg">专业工具</h2>
       <LinkList links={workbenchLinks} />
     </section>
   );
 
   const learningSection = learningOn && (
-    <section className="mt-6 px-4">
+    <section id="learning" className="mt-6 scroll-mt-32 px-4">
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="section-flag title text-lg">我的学习</h2>
         {!me.isMinor && isAvailable(features.data, 'graph') && (
@@ -323,10 +314,16 @@ export function MeView() {
         <>
           {teachFirst && workbench}
           {tasks}
+          {learningSection}
+          {isAvailable(features.data, 'schools') && (
+            <section className="mt-6 px-4">
+              <h2 className="title mb-2 text-lg">家庭</h2>
+              <LinkList links={[{ label: '孩子与监护授权', href: '/children' }]} />
+            </section>
+          )}
           {identity(false)}
           {guardian}
           {!teachFirst && workbench}
-          {learningSection}
           {ME_GROUPS.map((g) => {
             const links = linksFor(g.keys);
             if (!links.length) return null;

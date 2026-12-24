@@ -10,21 +10,17 @@ import { ContentPresentation } from '../content/presentation';
 import { ProductSpec } from '../products/specs';
 import { OrderQuoteDto, OrderQuoteInputDto } from './order.dto';
 import { checkedAmount } from '../registrations/quotes';
-export interface OrderConfig {
-  mode: string;
-  maxItems: number;
-  maxQtyPerItem: number;
-  paymentDeadlineDays: number;
-  autoCompleteDays: number;
-  paymentInstructions: Record<string, string>;
-  adminNotifyEmails: string[];
-}
+import { PaymentChannels } from '../payments/channels';
+import type { OrderSettingDto } from '../site/settings.dto';
+import { orderRoutes } from './payment-routes';
+export type OrderConfig = OrderSettingDto;
 @Injectable()
 export class OrderQuotes {
   constructor(
     private readonly db: Db,
     private readonly settings: Settings,
     private readonly prices: Prices,
+    private readonly channels: PaymentChannels,
     private readonly presentation: ContentPresentation,
   ) {}
   async config(tx: Prisma.TransactionClient = this.db.client) {
@@ -119,7 +115,20 @@ export class OrderQuotes {
     const subtotalBase = checkedAmount(entries.reduce((n, e) => n + e.view.subtotalBase, 0));
     if (entries.some((e) => e.view.unitPrice.display[input.displayCurrency] === undefined))
       throw new BizException('UPSTREAM_UNAVAILABLE');
+    const onlineMethods =
+      config.mode === 'ONLINE_PAYMENT' ? (await this.channels.options('ORDER', tx)).methods : [];
+    const shippingFeeBase =
+      config.shippingMode === 'FREE_SHIPPING'
+        ? 0
+        : config.shippingMode === 'FIXED_SHIPPING'
+          ? config.fixedShippingFeeBase
+          : null;
+    if (shippingFeeBase === undefined) throw new BizException('FEATURE_DISABLED');
     const quote: OrderQuoteDto = {
+      shippingFeeBase,
+      totalBase: shippingFeeBase === null ? null : checkedAmount(subtotalBase + shippingFeeBase),
+      paymentRoutes: orderRoutes(config, onlineMethods),
+      onlineMethods,
       items: entries.map((e) => e.view),
       subtotalBase,
       display: {
@@ -131,9 +140,12 @@ export class OrderQuotes {
           ),
         ),
       },
-      shippingFeeNote: lang.startsWith('zh')
-        ? '运费由客服确认后告知'
-        : 'Shipping will be confirmed by customer service.',
+      shippingFeeNote:
+        shippingFeeBase !== null
+          ? ''
+          : lang.startsWith('zh')
+            ? '运费由客服确认后告知'
+            : 'Shipping will be confirmed by customer service.',
       rateSnapshotId: snapshot.id,
       rateUpdatedAt: snapshot.asOf.toISOString(),
     };

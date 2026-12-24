@@ -28,6 +28,25 @@
     "orders": "Bestellungen ansehen",
     "retry": "Erneut prüfen"
   },
+  "shopPayment": {
+    "method": "Zahlungsart",
+    "bank": "Überweisung auf das Firmenkonto",
+    "holder": "Kontoinhaber",
+    "branch": "Bank und Filiale",
+    "account": "Kontonummer",
+    "memo": "Verwendungszweck",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copyManually": "Zum Kopieren Text auswählen",
+    "bankNote": "Genauen Betrag mit Bestellnummer überweisen. Der Status ändert sich nach Prüfung des Eingangs. Bitte nicht doppelt zahlen.",
+    "blocked": "Zahlung nicht verfügbar. Später aktualisieren oder Support kontaktieren.",
+    "manual": "Offline-Zahlung",
+    "freightPending": "Nach Bestätigung unter Meine Bestellungen Versandkosten prüfen und bezahlen.",
+    "free": "Versandkostenfrei",
+    "next": "Bestellen und bezahlen",
+    "transferNext": "Bestellen und Bankdaten ansehen",
+    "productNote": "Versandkosten und Zahlungsarten stehen an der Kasse."
+  },
   "onlinePay": {
     "received": "Zahlung eingegangen. Bitte aktualisieren und nicht erneut bezahlen.",
     "lateReceipt": "Der Zahlungsdienst hat den Betrag erhalten. Die Zahlung wurde dem Vorgang noch nicht gutgeschrieben. Bitte den Support kontaktieren und nicht erneut zahlen.",

@@ -6,7 +6,6 @@ import {
   BookOpen,
   ChevronRight,
   LibraryBig,
-  Briefcase,
   Building2,
   Compass,
   FileText,
@@ -32,19 +31,14 @@ import { hidesSidebar, hidesTabBar } from '@/components/Shell';
 import { api, call } from '@/lib/client';
 import { isAvailable, useFeatures } from '@/lib/features';
 import { useImUnread } from '@/lib/im';
-import {
-  appPath,
-  DEFAULT_TABS,
-  PERSONA_LABEL,
-  primaryPersona,
-  usePersonas,
-  useTabs,
-} from '@/lib/learn';
+import { appPath, PERSONA_LABEL, primaryPersona, usePersonas, useTabs } from '@/lib/learn';
 import { useMe } from '@/lib/session';
-import { canManage, useScopes, workScopes } from '@/lib/teach';
+import { academyTabs, useProfessionalAccess } from '@/lib/academy-navigation';
 
 const ICONS: Record<string, LucideIcon> = {
   book: BookOpen,
+  tent: Tent,
+  search: Search,
   team: UsersRound,
   flag: Flag,
   message: MessageCircle,
@@ -65,27 +59,20 @@ function isNavActive(pathname: string, path: string): boolean {
 
 /**
  * 响应式导航（09 §2.3）：
- * - <1024px：手机底部五格 TabBar（前两格按主身份后台配置，后三格固定赛事·消息·我的）；
- * - ≥1024px：左侧固定导航栏（主栏目 + 常用学习入口 + 工作台直达 + 消息总未读数）。
+ * - <1024px：游客底栏提供浏览入口，会员按后台配置显示栏目；
+ * - ≥1024px：游客使用横向导航，会员左侧显示学习和已获授权的专业入口。
  */
 export function TabBar() {
   const pathname = usePathname();
   const { me } = useMe();
   const personas = usePersonas(me);
   const primary = primaryPersona(personas.data)?.persona;
-  const tabs = useTabs(me, primary).data ?? DEFAULT_TABS;
-  const scopes = useScopes(me);
+  const access = useProfessionalAccess(me);
+  const configured = useTabs(me, primary);
+  const tabs = academyTabs(!!me, primary ? configured.data : undefined, access);
   // 功能没开放或外部服务没接通时隐藏对应入口（E2-F）；没返回先当作可用，服务端仍会拦
   const features = useFeatures();
   const featureOn = (key: string) => isAvailable(features.data, key);
-  const myOrgs = useQuery({
-    queryKey: ['my-orgs'],
-    queryFn: () => call(() => api.GET('/api/v1/me/org-memberships')),
-    enabled: Boolean(me),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
-
   const hideMobile = hidesTabBar(pathname);
   const hideDesktop = hidesSidebar(pathname);
   const pollUnread = Boolean(me) && (!hideMobile || !hideDesktop);
@@ -102,32 +89,28 @@ export function TabBar() {
 
   const paths = tabs.map((tab) => appPath(tab.path));
   let active = paths.findIndex((path) => isNavActive(pathname, path));
+  if (pathname.startsWith('/lessons/') && paths.includes('/courses'))
+    active = paths.indexOf('/courses');
   if (active < 0 && STUDY_PATHS.some((p) => pathname.startsWith(p))) active = paths.indexOf('/');
 
-  const hasTeach =
-    workScopes(scopes.data ?? []).length > 0 ||
-    (primary && ['TEACHER', 'COACH', 'EXPERT', 'JUDGE'].includes(primary));
-  const hasManage = canManage(scopes.data ?? []);
-  const hasOrg = (myOrgs.data?.length ?? 0) > 0 || primary === 'ORG_MEMBER';
-  const hasStudio = Boolean(me && !me.isMinor);
-
   const workbenches = [
-    hasTeach && { href: '/teach', label: '教师工作台', icon: GraduationCap },
-    hasManage && { href: '/manage', label: '学校与乐团管理', icon: Settings2 },
-    hasOrg && featureOn('organizations') && { href: '/org', label: '机构中心', icon: Building2 },
-    hasStudio && featureOn('market') && { href: '/studio', label: '创作中心', icon: Palette },
+    access.teach && { href: '/teach', label: '教师工作台', icon: GraduationCap },
+    access.manage && { href: '/manage', label: '学校与乐团管理', icon: Settings2 },
+    access.org && { href: '/org', label: '机构中心', icon: Building2 },
+    access.studio && { href: '/studio', label: '创作中心', icon: Palette },
   ].filter(Boolean) as { href: string; label: string; icon: LucideIcon }[];
 
-  const quickLinks = [
-    { href: '/courses', label: '课程目录', icon: LibraryBig, feature: 'learning' },
-    { href: '/live', label: '直播课表', icon: Radio, feature: 'live' },
-    { href: '/companion', label: 'AI 伴学', icon: MessageSquare, feature: 'companion' },
-    { href: '/camps', label: '学习营与挑战', icon: Tent, feature: null },
-    { href: '/requests', label: '需求与对接', icon: Briefcase, feature: 'matching' },
-    { href: '/search', label: '全站搜索', icon: Search, feature: null },
-  ]
-    .filter((q) => !paths.includes(q.href))
-    .filter((q) => !q.feature || featureOn(q.feature));
+  const quickLinks = !me
+    ? []
+    : [
+        { href: '/courses', label: '课程目录', icon: LibraryBig, feature: 'learning' },
+        { href: '/live', label: '直播课表', icon: Radio, feature: 'live' },
+        { href: '/companion', label: 'AI 伴学', icon: MessageSquare, feature: 'companion' },
+        { href: '/camps', label: '学习营与挑战', icon: Tent, feature: null },
+        { href: '/search', label: '全站搜索', icon: Search, feature: null },
+      ]
+        .filter((q) => !paths.includes(q.href))
+        .filter((q) => !q.feature || featureOn(q.feature));
 
   // 桌面侧栏三个分组共用一个选中项。已配置为主栏目的工作台不再重复列出。
   const desktopWorkbenches = workbenches.filter((item) => !paths.includes(item.href));
@@ -149,7 +132,7 @@ export function TabBar() {
           aria-label="学堂导航"
           className="fixed inset-x-0 bottom-0 z-40 bg-night pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_15px_rgb(12_36_61/10%)] lg:hidden"
         >
-          <ul className="mx-auto grid max-w-[36rem] grid-cols-5">
+          <ul className="mx-auto grid max-w-[36rem] grid-flow-col auto-cols-fr">
             {tabs.map((tab, i) => {
               const Icon = ICONS[tab.icon] ?? BookOpen;
               const current = i === active;
@@ -194,7 +177,24 @@ export function TabBar() {
         </nav>
       )}
 
-      {!hideDesktop && (
+      {!me && !hideDesktop && (
+        <nav aria-label="学堂栏目" className="hidden border-b border-line bg-white lg:block">
+          <ul className="mx-auto flex max-w-6xl items-center gap-8 px-8 xl:px-10">
+            {tabs.map((tab, i) => (
+              <li key={tab.key}>
+                <Link
+                  href={paths[i]!}
+                  aria-current={i === active ? 'page' : undefined}
+                  className="inline-flex min-h-12 items-center border-b-2 border-transparent text-sm font-medium text-muted hover:text-navy aria-[current=page]:border-teng-deep aria-[current=page]:font-semibold aria-[current=page]:text-navy"
+                >
+                  {tab.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+      {me && !hideDesktop && (
         <aside
           aria-label="学堂侧栏导航"
           className="hidden bg-night text-white lg:fixed lg:inset-y-0 lg:left-0 lg:top-16 lg:z-40 lg:flex lg:w-56 lg:flex-col xl:w-60"
@@ -204,7 +204,7 @@ export function TabBar() {
               href="/"
               className="section-flag title h-11 text-[1.0625rem] tracking-wide focus-visible:outline-teng"
             >
-              学堂工作区
+              我的学堂
             </Link>
             {primary && (
               <Link
@@ -245,7 +245,7 @@ export function TabBar() {
               )}
               {[
                 { label: '学习与探索', links: quickLinks },
-                { label: '工作台直达', links: desktopWorkbenches },
+                { label: '专业工具', links: desktopWorkbenches },
               ].map(
                 ({ label, links }) =>
                   links.length > 0 && (

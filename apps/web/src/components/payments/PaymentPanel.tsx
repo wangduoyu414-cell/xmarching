@@ -25,11 +25,13 @@ export function PaymentPanel({
   no,
   amountBase,
   readOnly = false,
+  unavailable,
 }: {
   business: Business;
   no: string;
   amountBase: number;
   readOnly?: boolean;
+  unavailable?: string;
 }) {
   const t = useTranslations('onlinePay'),
     locale = useLocale(),
@@ -43,9 +45,13 @@ export function PaymentPanel({
   const options = useQuery({
     queryKey: ['payment-options', business, userId],
     enabled: !readOnly,
+    refetchInterval: business === 'ORDER' ? 15000 : false,
     queryFn: () =>
       call(() =>
-        api.GET('/api/v1/payment-options', { params: { query: { businessType: business } } }),
+        api.GET('/api/v1/payment-options', {
+          cache: 'no-store',
+          params: { query: { businessType: business } },
+        }),
       ),
   });
   const path =
@@ -144,7 +150,7 @@ export function PaymentPanel({
   }
   const refresh = () => {
     void payment.refetch();
-    if (!readOnly && options.isError) void options.refetch();
+    if (!readOnly) void options.refetch();
     void cache.invalidateQueries({
       queryKey: [business === 'ORDER' ? 'order' : 'registration', no],
     });
@@ -188,7 +194,13 @@ export function PaymentPanel({
     typeof navigator === 'undefined' ? '' : navigator.userAgent,
     active ? current.method : undefined,
   );
-  if (!methods.length && !active) return null;
+  if (!methods.length && !active)
+    return unavailable ? (
+      <div className="mt-3 space-y-3">
+        <Alert tone="warning">{unavailable}</Alert>
+        {refreshButton}
+      </div>
+    ) : null;
   return (
     <section className="mt-3 space-y-3" aria-label={t('payment')}>
       {profile.dialog}

@@ -32,6 +32,21 @@ pnpm typecheck
 
 权限选项由[服务端权限表](../server/src/domain/auth/permissions.ts)生成。更新后运行 `node scripts/generate-admin-permissions.mjs`，`pnpm check:docs` 校对前后台。升级前按[发布清单](../docs/release.md)核对迁移、历史待退款和内置角色。先更新服务端，再发布后台、学堂和官网。
 
+## 文创付款和运费
+
+- 后台以 `setting:read` 权限调用 `GET /api/admin/v1/payments/order-options`，与买家订单共用可用通道计算，禁止缓存。管理域继续拒绝用户域的 `/api/v1/payment-options`。
+
+- 先部署[订单迁移](../server/prisma/migrations/20261224110000_order_payment_route/migration.sql)。旧订单的 `paymentRoute` 为空，保留原有流程。旧配置沿用人工核运费。前后台升级完成后再开启对公或自动核价。
+- `order.config` 增加文创微信、支付宝开关，对公开关、户名、银行和账号，以及 `shippingMode`、`fixedShippingFeeBase`。固定运费单位为人民币分。支付平台开关受全站和商户能力限制。`GET /api/v1/payment-options` 禁止缓存。
+- `POST /api/v1/orders/quote` 返回 `paymentRoutes`、`onlineMethods`、`shippingFeeBase` 和 `totalBase`。人工核定时运费及总额为 null。提交订单传报价的 `expectedShippingFeeBase`（人工核价时省略）及 `paymentRoute`（多种可选时必填）。报价过期时刷新并重新确认。服务端重算、校验并在同一事务内锁库存。
+- 订单详情的 `bankTransfer` 仅在启用对公转账且该订单处于有效待付款期时提供。列表和报价不返回银行账号。按确认时的账户快照收款。线下认款须用 `BANK_TRANSFER`、`CNY` 和准确的应付分数。在线收款仅走原支付通道。
+
+## 演奏视频与作业配图
+
+- 用户上传新增私有用途 `PRACTICE_VIDEO`、`HOMEWORK_IMAGE`。先部署 [数据库迁移](../server/prisma/migrations/20261224090000_practice_video_homework_images/migration.sql)，再更新服务端与前端。迁移只将原默认值为 200 MB 的作业文件配置调至 1 GB，保留自定义值。视频和录音分别执行 1 GB、200 MB 的上限，站点设置可以收紧。
+- `POST /api/v1/check-ins` 的 `MANUAL` 可选传 `practiceVideoId`。同一文件只可关联同一条本人打卡，追加不覆盖原凭据。`GET /api/v1/me/check-ins?practiceOnly=true` 筛选含视频的记录，列表中的 `practiceVideoIds` 可由本人通过文件接口获取短期链接。打卡墙不返回文件编号。
+- `POST /api/v1/homework` 可选传 `imageFileIds`。服务端在布置事务内核对任教范围、所有权、用途及未关联状态。授权后的作业详情按需返回 `imageUrls`，有效期 5 分钟。原请求与无附件的历史记录保持兼容。
+
 ## 通用约定
 
 - 官网和学堂使用 `/api/v1`，后台使用 `/api/admin/v1`。写请求按身份带 `X-Requested-With: xmarching-web` 或 `xmarching-admin`。Cookie 写请求还需允许的 `Origin` 或 `Referer`。第三方回调按专用验签规则处理。生成器略去统一传输头，自建客户端仍须按[鉴权规则](../server/src/common/security.ts)发送。

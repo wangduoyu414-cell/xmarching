@@ -38,6 +38,15 @@ interface Limit {
   maxBytes: number;
   bucket: 'PUBLIC' | 'PRIVATE';
 }
+function uploadBytes(purpose: FilePurpose, mime: string, configured: number) {
+  if (purpose === 'MARKET_ASSET' && mime === 'application/json')
+    return Math.min(configured, MARKET_TIMELINE_MAX_BYTES);
+  if (purpose === 'HOMEWORK_IMAGE') return Math.min(configured, 10 * 1024 ** 2);
+  if (purpose === 'PRACTICE_VIDEO' || purpose === 'HOMEWORK_MEDIA')
+    return Math.min(configured, mime.startsWith('video/') ? 1024 ** 3 : 200 * 1024 ** 2);
+  return configured;
+}
+
 export const pendingObjectKey = (key: string) => 'pending/' + key;
 @Injectable()
 export class Files implements OnApplicationBootstrap {
@@ -84,6 +93,27 @@ export class Files implements OnApplicationBootstrap {
   private async limit(purpose: FilePurpose) {
     return (await this.settings.get<Record<FilePurpose, Limit>>('upload.limits'))[purpose];
   }
+  private async learningUpload(tx: Prisma.TransactionClient, p: Principal, purpose: FilePurpose) {
+    if (purpose !== 'PRACTICE_VIDEO' && purpose !== 'HOMEWORK_IMAGE') return;
+    if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+    if (!(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled)
+      throw new BizException('FEATURE_DISABLED');
+    if (
+      purpose === 'HOMEWORK_IMAGE' &&
+      !(await tx.scopeRole.count({
+        where: {
+          userId: p.id,
+          ...activeRoles(),
+          OR: [
+            { scopeType: 'TEAM', role: { in: ['TEAM_ADMIN', 'TEAM_COACH'] } },
+            { scopeType: 'SCHOOL', role: 'SCHOOL_ADMIN' },
+            { scopeType: 'CAMP', role: 'CAMP_HEAD' },
+          ],
+        },
+      }))
+    )
+      throw new BizException('FORBIDDEN');
+  }
   async policy(
     p: Principal,
     purpose: FilePurpose,
@@ -110,6 +140,8 @@ export class Files implements OnApplicationBootstrap {
         'REGISTRATION_ATTACHMENT',
         'VERIFICATION_EVIDENCE',
         'HOMEWORK_MEDIA',
+        'HOMEWORK_IMAGE',
+        'PRACTICE_VIDEO',
         'CLOUD_BAND_MEDIA',
         'HOMEWORK_FEEDBACK',
       ].includes(purpose) &&
@@ -121,26 +153,25 @@ export class Files implements OnApplicationBootstrap {
       });
     if (!limit || !limit.mime.includes(input.contentType) || !MIME_EXT[input.contentType])
       throw new BizException('FILE_TYPE_NOT_ALLOWED');
-    const maxBytes =
-      purpose === 'MARKET_ASSET' && input.contentType === 'application/json'
-        ? Math.min(limit.maxBytes, MARKET_TIMELINE_MAX_BYTES)
-        : limit.maxBytes;
+    const maxBytes = uploadBytes(purpose, input.contentType, limit.maxBytes);
     if (input.size > maxBytes) throw new BizException('FILE_TOO_LARGE');
     const fileId = ulid(),
       day = businessDate();
     const objectKey = `${purpose.toLowerCase()}/${day.slice(0, 4)}/${day.slice(5, 7)}/${fileId}.${MIME_EXT[input.contentType]}`;
+    const expiresInSec = maxBytes >= 1024 ** 3 ? 3600 : 600;
     const policy = await this.providers.storage.createPostPolicy({
       bucket: limit.bucket,
       objectKey: pendingObjectKey(objectKey),
       contentType: input.contentType,
       maxBytes,
-      expiresInSec: 600,
+      expiresInSec,
     });
     await this.db.client.$transaction(
       async (tx) => {
         if (purpose === 'ASSESSMENT_AUDIO' || purpose === 'MARKET_ASSET' || input.homeworkId)
           await lockConfiguration(tx);
         await this.writer(tx, p);
+        await this.learningUpload(tx, p, purpose);
         const homeworkId = input.homeworkId
           ? await this.homeworkAccess.upload(tx, p, input.homeworkId, input.contentType)
           : undefined;
@@ -242,7 +273,7 @@ export class Files implements OnApplicationBootstrap {
       uploadUrl: policy.url,
       method: 'POST',
       fields: policy.fields,
-      expiresAt: new Date(Date.now() + 600000),
+      expiresAt: new Date(Date.now() + expiresInSec * 1000),
     };
   }
   private view(file: StoredFile) {
@@ -279,6 +310,7 @@ export class Files implements OnApplicationBootstrap {
           )
             throw new BizException('NOT_FOUND');
           assertContentFile(p, file);
+          await this.learningUpload(tx, p, file.purpose);
           if (
             p.typ === 'user' &&
             file.purpose === 'COMMUNITY_IMAGE' &&
@@ -303,16 +335,13 @@ export class Files implements OnApplicationBootstrap {
           if (!head) throw new BizException('FILE_NOT_READY');
           const marketTimeline =
               file.purpose === 'MARKET_ASSET' && file.mime === 'application/json',
-            // JSON has its own 2 MiB cap on top of the setting's overall MARKET_ASSET limit.
+            maxBytes = uploadBytes(file.purpose, file.mime, limit.maxBytes),
             rejection: 'FILE_TOO_LARGE' | 'FILE_TYPE_NOT_ALLOWED' =
-              marketTimeline && head.size > Math.min(limit.maxBytes, MARKET_TIMELINE_MAX_BYTES)
-                ? 'FILE_TOO_LARGE'
-                : 'FILE_TYPE_NOT_ALLOWED';
+              head.size > maxBytes ? 'FILE_TOO_LARGE' : 'FILE_TYPE_NOT_ALLOWED';
           let dimensions: { width: number | null; height: number | null } | null = null;
           if (
             head.size > 0 &&
-            head.size <= limit.maxBytes &&
-            (!marketTimeline || head.size <= MARKET_TIMELINE_MAX_BYTES) &&
+            head.size <= maxBytes &&
             head.contentType === file.mime &&
             limit.mime.includes(file.mime) &&
             head.etag
@@ -350,7 +379,7 @@ export class Files implements OnApplicationBootstrap {
               dimensions = null;
             }
           }
-          if (dimensions && file.purpose === 'YEARBOOK_COVER') {
+          if (dimensions && ['YEARBOOK_COVER', 'HOMEWORK_IMAGE'].includes(file.purpose)) {
             const bytes = await this.providers.storage.readRange(
               file.bucket,
               pending,
@@ -414,7 +443,7 @@ export class Files implements OnApplicationBootstrap {
             );
           return { file: ready };
         },
-        { isolationLevel: 'ReadCommitted', timeout: 15000 },
+        { isolationLevel: 'ReadCommitted', timeout: 60000 },
       );
       if ('invalid' in result)
         throw new BizException(
@@ -539,6 +568,14 @@ export class Files implements OnApplicationBootstrap {
   async url(p: Principal, id: string) {
     const file = await this.db.client.file.findFirst({ where: { id, status: 'READY' } });
     if (!file) throw new BizException('NOT_FOUND');
+    if (
+      file.purpose === 'PRACTICE_VIDEO' &&
+      (p.typ !== 'user' ||
+        file.ownerId !== p.id ||
+        !file.checkInId ||
+        !(await this.db.client.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled)
+    )
+      throw new BizException('NOT_FOUND');
     // Homework URLs are issued only after checking submission scope, policy and retention.
     if (
       [
@@ -660,6 +697,17 @@ export class Files implements OnApplicationBootstrap {
       'retention.config',
     );
     const cutoff = new Date(Date.now() - pendingUploadHours * 3600000);
+    await this.db.client.file.updateMany({
+      where: {
+        status: 'READY',
+        readyAt: { lt: cutoff },
+        OR: [
+          { purpose: 'PRACTICE_VIDEO', checkInId: null },
+          { purpose: 'HOMEWORK_IMAGE', homeworkId: null },
+        ],
+      },
+      data: { status: 'DELETED' },
+    });
     // Bound this sweep to the rows present at its start; later uploads belong to the next sweep.
     const last = await this.db.client.file.findFirst({
       orderBy: { id: 'desc' },

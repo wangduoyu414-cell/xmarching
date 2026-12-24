@@ -28,6 +28,25 @@
     "orders": "查看已有訂單",
     "retry": "重新確認"
   },
+  "shopPayment": {
+    "method": "付款方式",
+    "bank": "公司帳戶轉帳",
+    "holder": "收款戶名",
+    "branch": "開戶銀行",
+    "account": "收款帳號",
+    "memo": "轉帳備註",
+    "copy": "複製",
+    "copied": "已複製",
+    "copyManually": "請選取文字複製",
+    "bankNote": "請依應付金額轉帳並備註訂單號。核對入帳後會顯示已付款，請勿重複轉帳。",
+    "blocked": "暫時無法付款，請稍後重新整理或聯絡客服。",
+    "manual": "線下付款",
+    "freightPending": "訂單確認後，請至「我的訂單」查看運費並付款。",
+    "free": "免運費",
+    "next": "送出訂單並付款",
+    "transferNext": "送出訂單並查看轉帳資訊",
+    "productNote": "運費和付款方式以結帳頁為準。"
+  },
   "onlinePay": {
     "received": "已收到款項，請重新整理查看辦理結果，無需重複付款。",
     "lateReceipt": "管道已收款，原業務未確認這筆款項。請勿重複付款，請聯絡客服核對。",

@@ -10,17 +10,13 @@ import { MobileMenu } from './MobileMenu';
 import { NavLinks, type NavItem } from './NavLinks';
 import { CurrencyMenu, LocaleMenu } from './PreferenceMenus';
 
-/**
- * 顶部：字标 · 首页 赛事 学堂 社区 名人堂 文创 关于我们 · 搜索 语言 币种 进入学堂 登录。
- * 手机上右边是“进入学堂”小按钮和菜单。
- * “学堂”到学堂介绍页，“社区”到社区首页（赛季回顾从社区首页进入）；“教育”在页脚。下沿是随滚动前进的码线刻度尺。
- */
+/** 官网和学堂共用同一条主导航，窄屏收起导航时保留学堂快捷入口。 */
 export function SiteHeader({ site }: { site: SiteView }) {
   const t = useTranslations('nav');
   const items: NavItem[] = [
     { href: '/', label: t('home') },
     { href: '/season', label: t('events') },
-    { href: '/learning', label: t('aboutAcademy') },
+    { href: '/learn', label: t('academy') },
     { href: '/community', label: t('community') },
     { href: '/experts', label: t('experts') },
     { href: '/shop', label: t('shop') },
@@ -54,7 +50,7 @@ export function SiteHeader({ site }: { site: SiteView }) {
             href="/learn"
             className="header-academy btn btn-navy btn-sm mx-1 shrink-0 whitespace-nowrap"
           >
-            {t('enterAcademy')}
+            {t('academy')}
           </a>
           <div className="header-tools items-center">
             <UserMenu />

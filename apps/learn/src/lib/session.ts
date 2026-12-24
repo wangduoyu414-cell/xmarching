@@ -264,6 +264,7 @@ export function loginReturnPath(path: string, query: Pick<URLSearchParams, 'get'
     const space = one('space');
     if (space && /^[a-zA-Z0-9_-]{1,64}$/.test(space)) kept.set('space', space);
   } else if (path === '/courses') {
+    if (one('level') === 'BEGINNER') kept.set('level', 'BEGINNER');
     const track = one('track');
     if (track && /^[A-Z][A-Z0-9_]{0,63}$/.test(track)) kept.set('track', track);
   } else if (/^\/lessons\/[^/]+$/.test(path)) {

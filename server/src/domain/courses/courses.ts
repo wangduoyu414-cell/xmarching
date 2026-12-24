@@ -21,6 +21,7 @@ import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
 import { RedisStore } from '../../infra/redis';
 import { Env } from '../../config/env';
+import { canWrite } from '../../config/intake';
 import { Course, Lesson, Locale, Prisma } from '../../generated/prisma/client';
 import { BizException } from '../../common/errors/biz.exception';
 import { HttpRequest } from '../../common/http';
@@ -276,6 +277,7 @@ export class Courses {
       ttl = 1800,
       playToken = ulid();
     const isVideo = ['VIDEO', 'LIVE_REPLAY'].includes(lesson.kind);
+    const progressTracked = !!userId && canWrite(this.env, userId);
     const encrypted =
       isVideo &&
       this.env.get('VOD_COURSE_ENCRYPTION') === 'ALIYUN_PRIVATE' &&
@@ -303,7 +305,7 @@ export class Courses {
           'EX',
           PLAY_TTL_SEC,
         );
-      if (userId && (await analyticsEnabled(tx)))
+      if (userId && progressTracked && (await analyticsEnabled(tx)))
         await recordActivity(tx, {
           type: 'lesson_started',
           userId,
@@ -337,7 +339,7 @@ export class Courses {
       expiresAt: credential.expiresAt,
       playToken,
       watermark: user ? this.watermark(user) : 'XMARCHING',
-      progressTracked: !!userId,
+      progressTracked,
       resumeAt: progress && !progress.completed ? progress.positionSec : 0,
     };
   }

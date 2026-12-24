@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
-import { Loader2 } from 'lucide-react';
+import { ImageOff, Loader2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
@@ -14,6 +14,8 @@ import { z } from 'zod';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { api, call } from '@/lib/client';
 import { formatMoney } from '@/lib/currency';
+import { supportedMethods } from '@/lib/payment-state';
+import type { OrderQuote } from '@/lib/types';
 import { useMe } from '@/lib/session';
 import { useErrorText } from '../account/errors';
 import { CountrySelect, defaultCallingCode, PhoneFields, TextField } from '../account/fields';
@@ -46,6 +48,10 @@ const NEW_ADDRESS = '';
  */
 export function Checkout() {
   const t = useTranslations('shop');
+  const payment = useTranslations('shopPayment');
+  const online = useTranslations('onlinePay');
+  const orders = useTranslations('orders');
+  const [choice, choose] = useState<OrderQuote['paymentRoutes'][number]>();
   const availability = useTranslations('intake');
   const intake = useIntake({ kind: 'order', business: 'ORDER' });
   const tf = useTranslations('form');
@@ -222,8 +228,24 @@ export function Checkout() {
   const exponent = currencies.find((item) => item.code === data.display.currency)?.exponent ?? 2;
   const money = (amount: number) => formatMoney(amount, data.display.currency, exponent, locale);
   const issue = data.items.some((item) => item.issue);
+  const methods = supportedMethods(
+    data.onlineMethods,
+    typeof navigator === 'undefined' ? '' : navigator.userAgent,
+  );
+  const routes = data.paymentRoutes.filter((route) => route !== 'ONLINE_PAYMENT' || methods.length);
+  const selected = choice && routes.includes(choice) ? choice : choice ? undefined : routes[0];
+  const labels = {
+    BANK_TRANSFER: payment('bank'),
+    OFFLINE_CONFIRM: payment('manual'),
+    ONLINE_PAYMENT: methods
+      .map((m) => online(m === 'PC' || m === 'WAP' ? 'alipay' : 'wxpay'))
+      .join(' / '),
+  };
+  const cny = (amount: number) => formatMoney(amount, 'CNY', 2, locale);
+  const immediate = data.shippingFeeBase !== null;
 
   const onSubmit = form.handleSubmit(async (values) => {
+    if (!selected || issue || quote.isFetching) return;
     setFormError(null);
     try {
       const order = await call(() =>
@@ -233,6 +255,8 @@ export function Checkout() {
             items: [{ skuId, quantity }],
             displayCurrency: data.display.currency,
             expectedSubtotalBase: data.subtotalBase,
+            expectedShippingFeeBase: data.shippingFeeBase ?? undefined,
+            paymentRoute: selected,
             contact: {
               name: values.name.trim(),
               phone: values.phone,
@@ -258,8 +282,11 @@ export function Checkout() {
       queryClient.setQueryData(['submitted-order', order.orderNo, me.id], true);
       router.push(`/me/orders/${order.orderNo}`);
     } catch (error) {
-      if (error instanceof ApiError && ['PRICE_CHANGED', 'OUT_OF_STOCK'].includes(error.code))
-        void quote.refetch();
+      if (
+        error instanceof ApiError &&
+        ['PRICE_CHANGED', 'OUT_OF_STOCK', 'FEATURE_DISABLED'].includes(error.code)
+      )
+        await quote.refetch();
       setFormError(errorText(error));
     }
   });
@@ -380,9 +407,13 @@ export function Checkout() {
               {data.items.map((item) => (
                 <li key={item.skuId} className="flex gap-3">
                   <span className="size-16 shrink-0 overflow-hidden bg-surface">
-                    {item.image && (
+                    {item.image ? (
                       // eslint-disable-next-line @next/next/no-img-element -- 商品图来自 CDN
                       <img src={item.image.url} alt="" className="size-full object-cover" />
+                    ) : (
+                      <span className="grid size-full place-items-center">
+                        <ImageOff aria-hidden="true" className="size-5 text-faint" />
+                      </span>
                     )}
                   </span>
                   <span className="min-w-0 flex-1 text-sm">
@@ -403,14 +434,71 @@ export function Checkout() {
             <div className="space-y-2 p-5 text-sm">
               <p className="flex items-baseline justify-between">
                 <span className="text-muted">{t('subtotal')}</span>
-                <span className="font-num text-2xl text-brass-dark">
+                <span
+                  className={immediate ? 'font-num text-ink' : 'font-num text-2xl text-brass-dark'}
+                >
                   {money(data.display.subtotal)}
                 </span>
               </p>
-              {data.shippingFeeNote && <p className="text-xs text-muted">{data.shippingFeeNote}</p>}
+              {data.shippingFeeBase !== null && data.totalBase !== null && (
+                <>
+                  <p className="flex items-baseline justify-between">
+                    <span className="text-muted">{orders('shippingFee')}</span>
+                    <span>
+                      {data.shippingFeeBase === 0 ? payment('free') : cny(data.shippingFeeBase)}
+                    </span>
+                  </p>
+                  <p className="flex items-baseline justify-between gap-2 border-t border-line pt-3">
+                    <strong className="text-navy">{orders('total')}</strong>
+                    <strong className="font-num text-2xl text-brass-dark">
+                      {cny(data.totalBase)}
+                    </strong>
+                  </p>
+                </>
+              )}
+              {!immediate && (
+                <p className="text-sm leading-relaxed text-muted">{payment('freightPending')}</p>
+              )}
               {exchangeRates && <p className="text-xs text-muted">{t('refPrice')}</p>}
             </div>
             <div className="border-t border-line p-5">
+              {routes.length ? (
+                <fieldset className="mb-4 space-y-2">
+                  <legend className="text-sm font-semibold text-navy">{payment('method')}</legend>
+                  {routes.map((route) => (
+                    <label
+                      key={route}
+                      className={clsx(
+                        'flex min-h-12 cursor-pointer items-center gap-3 border px-3 py-2 text-sm font-medium focus-within:ring-2 focus-within:ring-brass',
+                        selected === route
+                          ? 'border-navy bg-surface text-navy'
+                          : 'border-line text-ink',
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="paymentRoute"
+                        className="size-4 shrink-0 accent-navy"
+                        value={route}
+                        checked={selected === route}
+                        onChange={() => choose(route)}
+                      />
+                      {labels[route]}
+                    </label>
+                  ))}
+                </fieldset>
+              ) : (
+                <div className="mb-4">
+                  <Alert tone="warning">{payment('blocked')}</Alert>
+                  <Button
+                    variant="ghost"
+                    loading={quote.isFetching}
+                    onClick={() => void quote.refetch()}
+                  >
+                    {online('refresh')}
+                  </Button>
+                </div>
+              )}
               {formError && (
                 <div className="mb-4">
                   <Alert tone="error">{formError}</Alert>
@@ -420,12 +508,15 @@ export function Checkout() {
                 type="submit"
                 variant="accent"
                 loading={form.formState.isSubmitting}
-                disabled={issue}
+                disabled={issue || !selected || quote.isFetching}
                 className="w-full"
               >
-                {t('placeOrder')}
+                {immediate && selected === 'BANK_TRANSFER'
+                  ? payment('transferNext')
+                  : immediate && selected === 'ONLINE_PAYMENT'
+                    ? payment('next')
+                    : t('placeOrder')}
               </Button>
-              <p className="mt-3 text-xs text-muted">{t('offlineNote')}</p>
             </div>
           </section>
         </aside>

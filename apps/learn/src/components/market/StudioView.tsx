@@ -97,7 +97,7 @@ const SAMPLE_TIMELINE_JSON = JSON.stringify(
 export function StudioView() {
   const { me, loading } = useMe();
   const creators = useQuery({
-    queryKey: ['studio-creators'],
+    queryKey: ['studio-creators', me?.id],
     queryFn: () =>
       call(() => api.GET('/api/v1/studio/creators', { params: { query: { pageSize: 20 } } })),
     enabled: Boolean(me),

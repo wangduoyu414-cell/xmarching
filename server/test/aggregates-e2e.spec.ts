@@ -180,7 +180,7 @@ describe('P1 home and sitemap aggregates', () => {
           id: lesson,
           courseId: course,
           title: text,
-          video: { provider: 'MOCK', status: 'READY', durationSec: 30 },
+          video: { provider: 'MOCK', status: 'READY', videoId: ulid(), durationSec: 30 },
           freePreview: true,
         },
       });

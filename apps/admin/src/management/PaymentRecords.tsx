@@ -11,10 +11,12 @@ export function PaymentRecords({
   id,
   type,
   status,
+  order,
 }: {
   id: string;
   type: 'orders' | 'registrations';
   status: string;
+  order?: Row;
 }) {
   const { pick, locale } = useI18n(),
     { can } = useAuth(),
@@ -24,6 +26,7 @@ export function PaymentRecords({
     [manual, setManual] = useState<'MARK_PAID' | 'REFUND' | null>(null);
   const history = useQuery({
     queryKey: ['desk', 'payment-history', type, id],
+    refetchInterval: type === 'orders' && status === 'AWAITING_PAYMENT' ? 15000 : false,
     queryFn: () => request<Row[]>('get', type + '/{id}/payments', { keys: { id } }),
   });
   const process = can(type === 'orders' ? 'order:process' : 'registration:process');
@@ -31,6 +34,17 @@ export function PaymentRecords({
     shape = fieldsFor(route, 'post');
   const manualRoute = type + '/{id}/transition',
     manualField = manual === 'MARK_PAID' ? 'payment' : 'refund';
+  const bank = order?.paymentRoute === 'BANK_TRANSFER';
+  const online = order?.paymentRoute === 'ONLINE_PAYMENT';
+  const bankReceipt = bank && manual === 'MARK_PAID';
+  const bankShape = {
+    properties: {
+      bankPaidYuan: { type: 'number' },
+      paidAt: { type: 'string', format: 'date-time' },
+      remark: { type: 'string' },
+    },
+    required: ['bankPaidYuan', 'paidAt'],
+  };
   const manualShape = {
     properties: { [manualField]: fieldsFor(manualRoute, 'post').properties?.[manualField] ?? {} },
     required: [manualField],
@@ -53,6 +67,31 @@ export function PaymentRecords({
       <h3>{pick(['支付流水', 'Payment transactions'])}</h3>
       {refreshError && <Alert message={refreshError} type="error" />}
       {history.isError && <Alert type="error" message={history.error.message} />}
+      {bank && status === 'AWAITING_PAYMENT' && (
+        <Alert
+          showIcon
+          type="info"
+          message={
+            pick(['对公转账，待财务核实到账', 'Bank transfer awaiting verification']) +
+            ' · ' +
+            money(Number(order?.totalBase), 'CNY', locale, 2)
+          }
+          description={pick([
+            '按订单号核对银行入账后再确认收款。',
+            'Match the order reference against the bank statement before confirming.',
+          ])}
+        />
+      )}
+      {online && status === 'AWAITING_PAYMENT' && (
+        <Alert
+          showIcon
+          type="info"
+          message={pick([
+            '在线付款，以支付渠道确认的结果为准。',
+            'Payment is confirmed by the online provider.',
+          ])}
+        />
+      )}
       <Table
         size="small"
         scroll={{ x: true }}
@@ -131,7 +170,7 @@ export function PaymentRecords({
       />
       {type === 'orders' && process && history.isSuccess && !holds && (
         <Space>
-          {status === 'AWAITING_PAYMENT' && (
+          {status === 'AWAITING_PAYMENT' && !online && (
             <Button onClick={() => setManual('MARK_PAID')}>
               {pick(['确认线下收款', 'Record offline payment'])}
             </Button>
@@ -185,18 +224,52 @@ export function PaymentRecords({
               ? ['确认线下收款', 'Record offline payment']
               : ['登记线下退款', 'Record offline refund'],
           )}
-          schema={manualShape}
-          initial={{}}
+          schema={bankReceipt ? bankShape : manualShape}
+          hideLanguage
+          initial={bankReceipt ? { paidAt: new Date().toISOString() } : {}}
+          labels={
+            bankReceipt
+              ? {
+                  bankPaidYuan: ['实际到账金额（元）', 'Received amount (CNY)'],
+                  remark: ['银行流水号或备注', 'Bank reference or note'],
+                }
+              : undefined
+          }
           close={() => setManual(null)}
           submit={async (draft) => {
+            if (bankReceipt && draft.bankPaidYuan !== order?.totalBase)
+              throw new Error(
+                pick([
+                  '到账金额与订单应付金额不一致，请核对银行流水。',
+                  'The received amount must match the order total.',
+                ]),
+              );
             await request('post', manualRoute, {
               keys: { id },
-              body: { action: manual, ...payload(manualShape, draft) },
+              body: bankReceipt
+                ? {
+                    action: manual,
+                    payment: {
+                      method: 'BANK_TRANSFER',
+                      currency: 'CNY',
+                      amount: draft.bankPaidYuan,
+                      paidAt: draft.paidAt,
+                      remark: draft.remark,
+                    },
+                  }
+                : { action: manual, ...payload(manualShape, draft) },
               idempotencyKey: crypto.randomUUID(),
             });
             await refresh();
           }}
-        />
+        >
+          {bankReceipt && (
+            <p>
+              {String(order?.orderNo)} · {pick(['应付', 'Amount due'])}{' '}
+              {money(Number(order?.totalBase), 'CNY', locale, 2)}
+            </p>
+          )}
+        </FormSheet>
       )}
     </section>
   );

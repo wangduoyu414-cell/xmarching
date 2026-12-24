@@ -118,6 +118,16 @@ export class SettingsManagement {
         }
 
         const value = structuredClone(input.value) as Record<string, unknown>;
+        if (key === 'order.config') {
+          for (const field of ['bankAccountName', 'bankName', 'bankAccountNumber']) {
+            const text = value[field];
+            if (typeof text === 'string')
+              value[field] = field === 'bankAccountNumber' ? text.replace(/ /g, '') : text.trim();
+            if (value.bankTransferEnabled && !value[field]) fail(field);
+          }
+          if (value.bankAccountNumber && !/^\d{6,34}$/.test(String(value.bankAccountNumber)))
+            fail('bankAccountNumber');
+        }
         const locales = await tx.locale.findMany();
         const textFields: Record<string, string[]> = {
           'site.basic': ['name'],

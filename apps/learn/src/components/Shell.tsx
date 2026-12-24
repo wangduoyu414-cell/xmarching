@@ -3,6 +3,7 @@
 import { clsx } from 'clsx';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { useMe } from '@/lib/session';
 
 /** 工作台（09 §2.1：电脑优先，手机也能处理） */
 export const WORKBENCH = ['/teach', '/manage', '/org', '/studio'];
@@ -61,13 +62,14 @@ export function hidesSidebar(pathname: string): boolean {
  */
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const noSidebar = hidesSidebar(pathname);
+  const { me } = useMe();
+  const noSidebar = !me || hidesSidebar(pathname);
   const wide = isWideDesktop(pathname);
 
   return (
     <div
       className={clsx(
-        'min-h-dvh w-full lg:pt-16',
+        'min-h-dvh w-full',
         !hidesTabBar(pathname) && 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0',
         !noSidebar && 'lg:pl-56 xl:pl-60',
       )}
@@ -77,7 +79,7 @@ export function Shell({ children }: { children: ReactNode }) {
           'mx-auto min-h-dvh w-full min-w-0 lg:min-h-[calc(100dvh-4rem)]',
           isWorkbench(pathname) ? 'max-w-6xl' : 'max-w-[36rem]',
           wide ? 'lg:max-w-6xl' : 'lg:max-w-3xl',
-          !noSidebar && 'lg:px-4 xl:px-6',
+          !hidesSidebar(pathname) && 'lg:px-4 xl:px-6',
         )}
       >
         {children}

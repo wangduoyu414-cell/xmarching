@@ -1,0 +1,3 @@
+ALTER TABLE `orders`
+  ADD COLUMN `payment_route` ENUM('OFFLINE_CONFIRM', 'BANK_TRANSFER', 'ONLINE_PAYMENT') NULL,
+  ADD COLUMN `bank_transfer` JSON NULL;

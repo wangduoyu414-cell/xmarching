@@ -114,6 +114,17 @@ export async function seedAccountFoundation(db: PrismaClient, adminId: string) {
               locale,
               OR: [
                 { body, subject: channel === 'SMS' ? null : subject },
+                ...(key === 'ADMIN_NEW_ORDER'
+                  ? [
+                      {
+                        subject: specific.subject,
+                        body:
+                          locale === 'en'
+                            ? 'Order {{no}} has been submitted. Sign in to administration to confirm the items and shipping.'
+                            : '订单 {{no}} 已提交，请登录后台确认商品和运费。',
+                      },
+                    ]
+                  : []),
                 ...(key === 'MEMBERSHIP_APPROVED'
                   ? [
                       {

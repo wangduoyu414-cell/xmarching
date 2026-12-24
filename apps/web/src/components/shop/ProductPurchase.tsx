@@ -22,6 +22,7 @@ const matches = (sku: Sku, selection: Selection) =>
  */
 export function ProductPurchase({ product }: { product: ProductDetail }) {
   const t = useTranslations('shop');
+  const payment = useTranslations('shopPayment');
   const first = product.skus.find((sku) => sku.available) ?? product.skus[0];
   const [selection, setSelection] = useState<Selection>(() => (first ? specValues(first) : {}));
   const [quantity, setQuantity] = useState(1);
@@ -142,7 +143,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
         )}
       </div>
       <p className="mt-3 text-xs text-muted">
-        {contactOnly ? t('contactOnlyNote') : t('offlineNote')}
+        {contactOnly ? t('contactOnlyNote') : payment('productNote')}
       </p>
     </div>
   );

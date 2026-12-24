@@ -38,7 +38,7 @@ import {
   OfflineRefundDto,
   PAYMENT_METHODS,
 } from '../registrations/registration.dto';
-import { OrderStatus, OrderPaymentMethod } from '../../generated/prisma/client';
+import { OrderStatus, OrderPaymentMethod, OrderPaymentRoute } from '../../generated/prisma/client';
 export const ORDER_STATUSES = [
   'PENDING_CONFIRM',
   'AWAITING_PAYMENT',
@@ -85,11 +85,21 @@ export class OrderAddressIdDto {
 }
 @ApiExtraModels(OrderAddressDto, OrderAddressIdDto)
 export class OrderInputDto extends OrderQuoteInputDto {
+  @ApiPropertyOptional({ enum: OrderPaymentRoute })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsIn(Object.values(OrderPaymentRoute))
+  paymentRoute?: OrderPaymentRoute;
   @ApiProperty({ type: 'integer', minimum: 0, maximum: 2147483647 })
   @IsInt()
   @Min(0)
   @Max(2147483647)
   expectedSubtotalBase!: number;
+  @ApiPropertyOptional({ type: 'integer', minimum: 0, maximum: 2147483647 })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  expectedShippingFeeBase?: number;
   @ApiProperty({ type: OrderContactInputDto })
   @IsDefined()
   @ValidateNested()
@@ -129,10 +139,14 @@ export class OrderQuoteDisplayDto {
   @ApiProperty({ type: 'integer' }) subtotal!: number;
 }
 export class OrderQuoteDto {
+  @ApiProperty({ enum: OrderPaymentRoute, isArray: true }) paymentRoutes!: OrderPaymentRoute[];
+  @ApiProperty({ type: [String] }) onlineMethods!: string[];
   @ApiProperty({ type: [OrderQuoteItemDto] }) items!: OrderQuoteItemDto[];
   @ApiProperty({ type: 'integer' }) subtotalBase!: number;
   @ApiProperty({ type: OrderQuoteDisplayDto }) display!: OrderQuoteDisplayDto;
   @ApiProperty() shippingFeeNote!: string;
+  @ApiProperty({ type: 'integer', nullable: true }) shippingFeeBase!: number | null;
+  @ApiProperty({ type: 'integer', nullable: true }) totalBase!: number | null;
   @ApiProperty() rateSnapshotId!: string;
   @ApiProperty({ type: String, format: 'date-time' }) rateUpdatedAt!: string;
 }
@@ -153,7 +167,16 @@ export class OrderContactDto {
   @ApiProperty({ type: PhoneDto }) phone!: PhoneDto;
   @ApiProperty({ type: String, nullable: true }) email!: string | null;
 }
+export class BankTransferDto {
+  @ApiProperty() bankAccountName!: string;
+  @ApiProperty() bankName!: string;
+  @ApiProperty() bankAccountNumber!: string;
+}
 export class OrderViewDto {
+  @ApiProperty({ type: String, enum: OrderPaymentRoute, nullable: true })
+  paymentRoute!: OrderPaymentRoute | null;
+  @ApiProperty({ type: BankTransferDto, nullable: true })
+  bankTransfer!: BankTransferDto | null;
   @ApiProperty() orderNo!: string;
   @ApiProperty({ enum: ORDER_STATUSES }) status!: OrderStatus;
   @ApiProperty({ type: [OrderViewItemDto] }) items!: OrderViewItemDto[];

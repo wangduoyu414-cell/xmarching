@@ -73680,6 +73680,17 @@
               "maxLength": 64,
               "type": "string"
             }
+          },
+          {
+            "name": "practiceOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
           }
         ],
         "responses": {
@@ -231055,6 +231066,125 @@
         ]
       }
     },
+    "/api/admin/v1/payments/order-options": {
+      "get": {
+        "operationId": "AdminPaymentsController_orderOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOptionsDtoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Standard error envelope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "xm_admin_at": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Online payment administration"
+        ]
+      }
+    },
     "/api/admin/v1/orders/{id}/payments/{paymentId}/refresh": {
       "post": {
         "operationId": "AdminPaymentsController_refreshOrder",
@@ -239094,6 +239224,8 @@
                 "MATCHING_ATTACHMENT",
                 "ORG_PRODUCT_IMAGE",
                 "COMMUNITY_IMAGE",
+                "PRACTICE_VIDEO",
+                "HOMEWORK_IMAGE",
                 "HOMEWORK_MEDIA",
                 "HOMEWORK_FEEDBACK",
                 "AVATAR",
@@ -263189,6 +263321,13 @@
       "CheckInDto": {
         "type": "object",
         "properties": {
+          "practiceVideoIds": {
+            "description": "仅本人打卡记录返回，按上传时间倒序。",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "id": {
             "type": "string",
             "maxLength": 64
@@ -263327,6 +263466,10 @@
       "CheckInInputDto": {
         "type": "object",
         "properties": {
+          "practiceVideoId": {
+            "type": "string",
+            "description": "仅自主打卡可关联本人的演奏视频，同日同范围可追加。"
+          },
           "date": {
             "type": "string",
             "format": "date",
@@ -263688,6 +263831,13 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "imageUrls": {
+            "description": "仅作业详情返回，图片链接 5 分钟内有效。",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "eligibleCheckIn": {
             "$ref": "#/components/schemas/HomeworkCheckInDto"
           },
@@ -263834,6 +263984,14 @@
       "HomeworkInputDto": {
         "type": "object",
         "properties": {
+          "imageFileIds": {
+            "maxItems": 6,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "requiresRecordingConsent": {
             "type": "boolean",
             "description": "Require assignment-specific permission for minors to submit audio/video."
@@ -292303,6 +292461,37 @@
               "ONLINE_PAYMENT"
             ]
           },
+          "bankTransferEnabled": {
+            "type": "boolean"
+          },
+          "wechatPayEnabled": {
+            "type": "boolean"
+          },
+          "alipayEnabled": {
+            "type": "boolean"
+          },
+          "shippingMode": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "FREE_SHIPPING",
+              "FIXED_SHIPPING"
+            ]
+          },
+          "fixedShippingFeeBase": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "bankAccountName": {
+            "type": "string"
+          },
+          "bankName": {
+            "type": "string"
+          },
+          "bankAccountNumber": {
+            "type": "string"
+          },
           "maxItems": {
             "type": "integer",
             "minimum": 1,
@@ -292536,6 +292725,12 @@
           "COMMUNITY_IMAGE": {
             "$ref": "#/components/schemas/UploadLimitSettingDto"
           },
+          "PRACTICE_VIDEO": {
+            "$ref": "#/components/schemas/UploadLimitSettingDto"
+          },
+          "HOMEWORK_IMAGE": {
+            "$ref": "#/components/schemas/UploadLimitSettingDto"
+          },
           "HOMEWORK_MEDIA": {
             "$ref": "#/components/schemas/UploadLimitSettingDto"
           },
@@ -292586,6 +292781,8 @@
           "ORG_INVOICE",
           "GEAR_MODEL_3D",
           "COMMUNITY_IMAGE",
+          "PRACTICE_VIDEO",
+          "HOMEWORK_IMAGE",
           "HOMEWORK_MEDIA",
           "CLOUD_BAND_MEDIA",
           "HOMEWORK_FEEDBACK",
@@ -309933,6 +310130,8 @@
               "MATCHING_ATTACHMENT",
               "ORG_PRODUCT_IMAGE",
               "COMMUNITY_IMAGE",
+              "PRACTICE_VIDEO",
+              "HOMEWORK_IMAGE",
               "HOMEWORK_MEDIA",
               "HOMEWORK_FEEDBACK",
               "AVATAR",
@@ -311610,6 +311809,23 @@
       "OrderQuoteDto": {
         "type": "object",
         "properties": {
+          "paymentRoutes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "OFFLINE_CONFIRM",
+                "BANK_TRANSFER",
+                "ONLINE_PAYMENT"
+              ]
+            }
+          },
+          "onlineMethods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "items": {
             "type": "array",
             "items": {
@@ -311625,6 +311841,14 @@
           "shippingFeeNote": {
             "type": "string"
           },
+          "shippingFeeBase": {
+            "type": "integer",
+            "nullable": true
+          },
+          "totalBase": {
+            "type": "integer",
+            "nullable": true
+          },
           "rateSnapshotId": {
             "type": "string"
           },
@@ -311634,10 +311858,14 @@
           }
         },
         "required": [
+          "paymentRoutes",
+          "onlineMethods",
           "items",
           "subtotalBase",
           "display",
           "shippingFeeNote",
+          "shippingFeeBase",
+          "totalBase",
           "rateSnapshotId",
           "rateUpdatedAt"
         ]
@@ -311691,6 +311919,25 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "BankTransferDto": {
+        "type": "object",
+        "properties": {
+          "bankAccountName": {
+            "type": "string"
+          },
+          "bankName": {
+            "type": "string"
+          },
+          "bankAccountNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bankAccountName",
+          "bankName",
+          "bankAccountNumber"
         ]
       },
       "OrderViewItemDto": {
@@ -311809,6 +312056,24 @@
       "OrderViewDto": {
         "type": "object",
         "properties": {
+          "paymentRoute": {
+            "type": "string",
+            "enum": [
+              "OFFLINE_CONFIRM",
+              "BANK_TRANSFER",
+              "ONLINE_PAYMENT"
+            ],
+            "nullable": true
+          },
+          "bankTransfer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BankTransferDto"
+              }
+            ]
+          },
           "orderNo": {
             "type": "string"
           },
@@ -311934,6 +312199,8 @@
           }
         },
         "required": [
+          "paymentRoute",
+          "bankTransfer",
           "orderNo",
           "status",
           "items",
@@ -312002,7 +312269,20 @@
           "displayCurrency": {
             "type": "string"
           },
+          "paymentRoute": {
+            "type": "string",
+            "enum": [
+              "OFFLINE_CONFIRM",
+              "BANK_TRANSFER",
+              "ONLINE_PAYMENT"
+            ]
+          },
           "expectedSubtotalBase": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "expectedShippingFeeBase": {
             "type": "integer",
             "minimum": 0,
             "maximum": 2147483647
@@ -312099,6 +312379,24 @@
       "AdminOrderDto": {
         "type": "object",
         "properties": {
+          "paymentRoute": {
+            "type": "string",
+            "enum": [
+              "OFFLINE_CONFIRM",
+              "BANK_TRANSFER",
+              "ONLINE_PAYMENT"
+            ],
+            "nullable": true
+          },
+          "bankTransfer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BankTransferDto"
+              }
+            ]
+          },
           "orderNo": {
             "type": "string"
           },
@@ -312259,6 +312557,8 @@
           }
         },
         "required": [
+          "paymentRoute",
+          "bankTransfer",
           "orderNo",
           "status",
           "items",

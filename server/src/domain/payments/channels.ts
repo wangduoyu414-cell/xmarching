@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Env } from '../../config/env';
 import { BizException } from '../../common/errors/biz.exception';
-import { Payment, PaymentBusinessType } from '../../generated/prisma/client';
+import { Payment, PaymentBusinessType, Prisma } from '../../generated/prisma/client';
+import type { OrderSettingDto } from '../site/settings.dto';
 import { Settings } from '../site/settings';
 import { WechatPayGateway } from './wechat-pay';
 import { AlipayGateway } from './alipay';
@@ -47,27 +48,37 @@ export class PaymentChannels {
       businesses: this.list(this.prefix(g) + '_BUSINESSES'),
     }));
   }
-  async options(type: PaymentBusinessType) {
-    const enabled = (await this.settings.get<{ onlinePayment: boolean }>('features')).onlinePayment;
+  async options(type: PaymentBusinessType, tx?: Prisma.TransactionClient) {
+    const enabled = (await this.settings.get<{ onlinePayment: boolean }>('features', tx))
+      .onlinePayment;
     if (!enabled || this.mode === 'OFF') return { mode: 'OFF', methods: [] };
-    if (this.mode === 'MOCK') return { mode: 'MOCK', methods: [...ONLINE_METHODS] };
-    if (
-      type === 'ORDER' &&
-      (await this.settings.get<{ mode: string }>('order.config')).mode !== 'ONLINE_PAYMENT'
-    )
-      return { mode: 'OFF', methods: [] };
+    const order =
+      type === 'ORDER' ? await this.settings.get<OrderSettingDto>('order.config', tx) : null;
+    if (order && order.mode !== 'ONLINE_PAYMENT') return { mode: 'OFF', methods: [] };
+    const methods =
+      this.mode === 'MOCK'
+        ? [...ONLINE_METHODS]
+        : this.describe()
+            .filter(
+              (c) =>
+                (!['MARKET_ORDER', 'MATCHING_DEAL'].includes(type) ||
+                  (c.provider === 'WECHAT_PAY'
+                    ? this.wx.platformReady()
+                    : this.ali.platformReady())) &&
+                c.configured &&
+                c.businesses.includes(type) &&
+                this.env.get('APP_BASE_URL').startsWith('https://'),
+            )
+            .flatMap((c) => c.methods);
     return {
       mode: this.ali.mode === 'SANDBOX' ? 'SANDBOX' : this.mode,
-      methods: this.describe()
-        .filter(
-          (c) =>
-            (!['MARKET_ORDER', 'MATCHING_DEAL'].includes(type) ||
-              (c.provider === 'WECHAT_PAY' ? this.wx.platformReady() : this.ali.platformReady())) &&
-            c.configured &&
-            c.businesses.includes(type) &&
-            this.env.get('APP_BASE_URL').startsWith('https://'),
-        )
-        .flatMap((c) => c.methods),
+      methods: !order
+        ? methods
+        : methods.filter((m) =>
+            ['PC', 'WAP'].includes(m)
+              ? order.alipayEnabled !== false
+              : m === 'PAYPAL' || order.wechatPayEnabled !== false,
+          ),
     };
   }
   forMethod(method: string) {

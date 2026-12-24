@@ -28,6 +28,25 @@
     "orders": "Ver pedidos anteriores",
     "retry": "Volver a comprobar"
   },
+  "shopPayment": {
+    "method": "Forma de pago",
+    "bank": "Transferencia bancaria a la empresa",
+    "holder": "Titular de la cuenta",
+    "branch": "Banco y sucursal",
+    "account": "Número de cuenta",
+    "memo": "Referencia",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyManually": "Selecciona el texto para copiarlo",
+    "bankNote": "Transfiere el importe exacto e indica el número de pedido. El estado cambiará cuando verifiquemos el ingreso. No pagues dos veces.",
+    "blocked": "Pago no disponible. Actualiza más tarde o contacta con soporte.",
+    "manual": "Pago fuera de línea",
+    "freightPending": "Tras la confirmación, consulta el envío y paga en Mis pedidos.",
+    "free": "Envío gratuito",
+    "next": "Pedir y pagar",
+    "transferNext": "Pedir y ver datos bancarios",
+    "productNote": "Consulta los gastos de envío y las formas de pago al finalizar la compra."
+  },
   "onlinePay": {
     "received": "Pago recibido. Actualiza para consultar el resultado. No vuelvas a pagar.",
     "lateReceipt": "El proveedor recibió el pago, pero no se aplicó. Contacta con soporte y no vuelvas a pagar.",

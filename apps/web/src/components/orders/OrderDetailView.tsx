@@ -1,10 +1,11 @@
 'use client';
+import { BankTransfer } from './BankTransfer';
 import { PaymentPanel } from '../payments/PaymentPanel';
 import { AskLink } from '@/components/account/AskLink';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { clsx } from 'clsx';
-import { ArrowLeft, Loader2, Truck } from 'lucide-react';
+import { ArrowLeft, ImageOff, Loader2, Truck } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { Link } from '@/i18n/navigation';
@@ -28,6 +29,8 @@ import { ORDER_STEPS, ORDER_TONE, canCancel, canReceive } from './order-status';
 /** 订单详情：状态、付款说明、商品与金额、联系人和收货地址、物流、时间线；可取消或确认收货 */
 export function OrderDetailView({ orderNo }: { orderNo: string }) {
   const t = useTranslations('orders');
+  const payment = useTranslations('shopPayment');
+  const online = useTranslations('onlinePay');
   const pages = useTranslations('pages');
   const { id: userId } = useCurrentUser();
   const locale = useLocale();
@@ -49,6 +52,12 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
     queryFn: ({ signal }) =>
       call(() => api.GET('/api/v1/orders/{orderNo}', { params: { path: { orderNo } }, signal })),
     gcTime: 0,
+    refetchInterval: (q) =>
+      ['PENDING_CONFIRM', 'AWAITING_PAYMENT', 'PAID', 'SHIPPED'].includes(
+        q.state.data?.status ?? '',
+      )
+        ? 15000
+        : false,
   });
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
@@ -137,20 +146,57 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
         )}
         {data.status === 'AWAITING_PAYMENT' && (
           <div className="mt-6 border-l-4 border-brass bg-surface p-4 text-sm">
-            <p className="font-semibold text-navy">{t('paymentTitle')}</p>
+            <p className="font-serif text-lg font-bold text-navy">
+              {data.paymentRoute === 'BANK_TRANSFER'
+                ? payment('bank')
+                : data.paymentRoute === 'ONLINE_PAYMENT'
+                  ? online('payment')
+                  : t('paymentTitle')}
+            </p>
             {data.paymentDeadlineAt && (
               <p className="mt-1 text-muted">
                 {t('deadline', { time: date(data.paymentDeadlineAt) })}
               </p>
             )}
-            <PaymentPanel business="ORDER" no={orderNo} amountBase={data.totalBase} />
+            {data.paymentRoute === 'BANK_TRANSFER' ? (
+              data.bankTransfer ? (
+                <BankTransfer
+                  account={data.bankTransfer}
+                  orderNo={data.orderNo}
+                  amount={cny(data.totalBase)}
+                />
+              ) : (
+                <Alert tone="warning">{payment('blocked')}</Alert>
+              )
+            ) : data.paymentRoute === 'OFFLINE_CONFIRM' ? (
+              !data.paymentInstructions && <p className="mt-2">{payment('blocked')}</p>
+            ) : (
+              <PaymentPanel
+                business="ORDER"
+                no={orderNo}
+                amountBase={data.totalBase}
+                unavailable={
+                  data.paymentRoute === 'ONLINE_PAYMENT' ? payment('blocked') : undefined
+                }
+              />
+            )}
+            {(data.paymentRoute === 'BANK_TRANSFER' || data.paymentRoute === 'OFFLINE_CONFIRM') && (
+              <Button
+                variant="outline"
+                className="mt-3"
+                disabled={order.isFetching}
+                onClick={() => void order.refetch()}
+              >
+                {online('refresh')}
+              </Button>
+            )}
             {data.paymentInstructions && (
               <p className="mt-2 whitespace-pre-line leading-relaxed">{data.paymentInstructions}</p>
             )}
           </div>
         )}
         {data.status === 'PENDING_CONFIRM' && (
-          <p className="mt-6 text-sm text-muted">{t('pendingNote')}</p>
+          <p className="mt-6 text-sm text-muted">{payment('freightPending')}</p>
         )}
         {(data.shippingCarrier || data.trackingNo) && (
           <p className="mt-6 flex items-center gap-2 text-sm">
@@ -185,9 +231,13 @@ export function OrderDetailView({ orderNo }: { orderNo: string }) {
           {data.items.map((item) => (
             <li key={`${item.productSlug}-${item.specText}`} className="flex gap-3 py-3">
               <span className="size-16 shrink-0 overflow-hidden bg-surface">
-                {item.image && (
+                {item.image ? (
                   // eslint-disable-next-line @next/next/no-img-element -- 商品图来自 CDN
                   <img src={item.image.url} alt="" className="size-full object-cover" />
+                ) : (
+                  <span className="grid size-full place-items-center">
+                    <ImageOff aria-hidden="true" className="size-5 text-faint" />
+                  </span>
                 )}
               </span>
               <span className="min-w-0 flex-1 text-sm">

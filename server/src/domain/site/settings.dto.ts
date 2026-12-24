@@ -280,6 +280,46 @@ export class OrderSettingDto {
   @ApiProperty({ enum: ['CONTACT_ONLY', 'OFFLINE_CONFIRM', 'ONLINE_PAYMENT'] })
   @IsIn(['CONTACT_ONLY', 'OFFLINE_CONFIRM', 'ONLINE_PAYMENT'])
   mode!: 'CONTACT_ONLY' | 'OFFLINE_CONFIRM' | 'ONLINE_PAYMENT';
+  @ApiPropertyOptional()
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsBoolean()
+  bankTransferEnabled?: boolean;
+  @ApiPropertyOptional()
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsBoolean()
+  wechatPayEnabled?: boolean;
+  @ApiPropertyOptional()
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsBoolean()
+  alipayEnabled?: boolean;
+  @ApiPropertyOptional({ enum: ['MANUAL', 'FREE_SHIPPING', 'FIXED_SHIPPING'] })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsIn(['MANUAL', 'FREE_SHIPPING', 'FIXED_SHIPPING'])
+  shippingMode?: 'MANUAL' | 'FREE_SHIPPING' | 'FIXED_SHIPPING';
+  @ApiPropertyOptional({ type: 'integer', minimum: 1, maximum: 2147483647 })
+  @ValidateIf((o, v) => o.shippingMode === 'FIXED_SHIPPING' || v !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  fixedShippingFeeBase?: number;
+  @ApiPropertyOptional()
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsString()
+  @MaxLength(120)
+  @Matches(/^[^\r\n]*$/)
+  bankAccountName?: string;
+  @ApiPropertyOptional()
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsString()
+  @MaxLength(120)
+  @Matches(/^[^\r\n]*$/)
+  bankName?: string;
+  @ApiPropertyOptional()
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsString()
+  @MaxLength(50)
+  @Matches(/^[0-9 ]*$/)
+  bankAccountNumber?: string;
   @ApiProperty({ type: 'integer', minimum: 1, maximum: 500 })
   @IsInt()
   @Min(1)
@@ -464,6 +504,18 @@ export class UploadLimitsSettingDto {
   @ValidateNested()
   @Type(() => UploadLimitSettingDto)
   COMMUNITY_IMAGE!: UploadLimitSettingDto;
+  @ApiProperty({ type: UploadLimitSettingDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => UploadLimitSettingDto)
+  PRACTICE_VIDEO!: UploadLimitSettingDto;
+  @ApiProperty({ type: UploadLimitSettingDto })
+  @IsDefined()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => UploadLimitSettingDto)
+  HOMEWORK_IMAGE!: UploadLimitSettingDto;
   @ApiProperty({ type: UploadLimitSettingDto })
   @IsDefined()
   @IsObject()

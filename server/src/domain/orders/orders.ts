@@ -20,8 +20,10 @@ import { CustomerServices } from '../content/customer-services';
 import { ContentPresentation } from '../content/presentation';
 import { TranslationStore } from '../content/translation-store';
 import { Addresses } from './addresses';
+import { confirmOrder } from './confirmation';
 import { OrderQuotes, OrderConfig } from './quotes';
 import {
+  BankTransferDto,
   OrderInputDto,
   OrderAddressDto,
   OrderAddressIdDto,
@@ -51,7 +53,7 @@ export class Orders {
     private readonly rate: RateLimit,
     private readonly env: Env,
   ) {}
-  async view(row: Order, lang: string, admin = false) {
+  async view(row: Order, lang: string, admin = false, detail = false) {
     const [items, locales, logs, config, customerServices] = await Promise.all([
       this.db.client.orderItem.findMany({ where: { orderId: row.id }, orderBy: { id: 'asc' } }),
       this.db.client.locale.findMany(),
@@ -73,7 +75,20 @@ export class Orders {
         at: l.createdAt,
         remark: publicOnly && ['MARK_PAID', 'REFUND'].includes(l.action) ? null : l.remark,
       }));
+    const payable =
+      row.status === 'AWAITING_PAYMENT' &&
+      row.paymentDeadlineAt &&
+      row.paymentDeadlineAt > new Date();
     const value = {
+      paymentRoute: row.paymentRoute,
+      bankTransfer:
+        detail &&
+        payable &&
+        row.paymentRoute === 'BANK_TRANSFER' &&
+        config.bankTransferEnabled &&
+        config.mode !== 'CONTACT_ONLY'
+          ? (row.bankTransfer as unknown as BankTransferDto | null)
+          : null,
       orderNo: row.orderNo,
       status: row.status,
       items: await Promise.all(
@@ -96,7 +111,7 @@ export class Orders {
       buyerRemark: row.buyerRemark,
       paymentDeadlineAt: row.paymentDeadlineAt,
       paymentInstructions:
-        row.status === 'AWAITING_PAYMENT'
+        payable && (!row.paymentRoute || row.paymentRoute === 'OFFLINE_CONFIRM')
           ? resolveText(config.paymentInstructions, lang, locales).value
           : null,
       paidAmount:
@@ -142,7 +157,7 @@ export class Orders {
       where: userId ? { orderNo: key, userId } : { id: key },
     });
     if (!row) throw new BizException('NOT_FOUND');
-    return this.view(row, lang, !userId);
+    return this.view(row, lang, !userId, true);
   }
   filter(q: OrderQueryDto, userId?: string): Prisma.OrderWhereInput {
     const date = (s: string, end = false) =>
@@ -242,14 +257,20 @@ export class Orders {
       tx.currency.findUniqueOrThrow({ where: { code: row.displayCurrency } }),
       this.settings.get<OrderConfig>('order.config', tx),
     ]);
+    const settleCny = row.paymentRoute === 'BANK_TRANSFER' || row.paymentRoute === 'ONLINE_PAYMENT';
     const params = {
       no: row.orderNo,
       orderNo: row.orderNo,
       amount: new Intl.NumberFormat(user.locale, {
         style: 'currency',
-        currency: currency.code,
-      }).format(row.displayTotal / 10 ** currency.exponent),
-      paymentInstructions: resolveText(config.paymentInstructions, user.locale, locales).value,
+        currency: settleCny ? 'CNY' : currency.code,
+      }).format(settleCny ? row.totalBase / 100 : row.displayTotal / 10 ** currency.exponent),
+      paymentInstructions:
+        !row.paymentRoute || row.paymentRoute === 'OFFLINE_CONFIRM'
+          ? resolveText(config.paymentInstructions, user.locale, locales).value
+          : user.locale.startsWith('zh')
+            ? '请到「我的订单」查看付款详情。'
+            : 'See My orders for payment details.',
       paymentDeadlineAt: row.paymentDeadlineAt
         ? new Intl.DateTimeFormat(user.locale, {
             timeZone: 'Asia/Shanghai',
@@ -308,8 +329,17 @@ export class Orders {
               })),
             },
           );
-        if (result.quote.subtotalBase !== input.expectedSubtotalBase)
+        if (
+          result.quote.subtotalBase !== input.expectedSubtotalBase ||
+          result.quote.shippingFeeBase !== (input.expectedShippingFeeBase ?? null)
+        )
           throw new BizException('PRICE_CHANGED', 409, result.quote);
+        const routes = result.quote.paymentRoutes;
+        const paymentRoute = input.paymentRoute ?? (routes.length === 1 ? routes[0] : undefined);
+        if (!paymentRoute || !routes.includes(paymentRoute))
+          throw new BizException('FEATURE_DISABLED', 409, {
+            reason: 'ORDER_PAYMENT_ROUTE_UNAVAILABLE',
+          });
         let address: OrderAddressDto;
         if ('addressId' in shipping) {
           const saved = await tx.userAddress.findFirst({
@@ -331,6 +361,7 @@ export class Orders {
             orderNo: await nextNumber(tx, 'order', new Date()),
             userId: p.id,
             status: 'PENDING_CONFIRM',
+            paymentRoute,
             subtotalBase: result.quote.subtotalBase,
             shippingFeeBase: 0,
             discountBase: 0,
@@ -365,11 +396,25 @@ export class Orders {
           })),
         });
         await this.log(tx, row, null, 'SUBMIT', 'USER', p.id);
+        if (result.quote.shippingFeeBase !== null) {
+          const data = await confirmOrder(
+            tx,
+            row,
+            { type: 'SYSTEM', id: null },
+            result.config,
+            result.quote.shippingFeeBase,
+          );
+          const confirmed = await tx.order.update({ where: { id: row.id }, data });
+          await this.log(tx, confirmed, row.status, 'CONFIRM', 'SYSTEM', null);
+          await this.notify(tx, confirmed, 'ORDER_CONFIRMED', true);
+          return confirmed;
+        }
         await this.notify(tx, row, 'ORDER_SUBMITTED', true);
         return row;
       },
       { isolationLevel: 'ReadCommitted', timeout: 15000 },
     );
+    if (row.stockLocked) await this.changed(row.id);
     return this.view(row, lang);
   }
 }

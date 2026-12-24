@@ -75,7 +75,7 @@ export function ContentDoors({
     {
       key: 'academy',
       index: '02',
-      title: t('nav.aboutAcademy'),
+      title: t('nav.academy'),
       en: 'Academy',
       photo: '/art/doors/academy.webp',
       kicker: lesson ? t('home.door.todayLesson') : undefined,
@@ -95,7 +95,7 @@ export function ContentDoors({
             .join(' · ')
         : undefined,
       fallback: t('home.door.fallbackLesson'),
-      more: '/learning',
+      more: '/learn',
     },
     {
       key: 'community',
@@ -139,81 +139,86 @@ export function ContentDoors({
         as="ol"
         className="grid gap-y-6 sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-5 lg:gap-x-5 lg:gap-y-0"
       >
-        {items.map((d) => (
-          <li key={d.key} className="group/door flex items-start gap-4 sm:flex-col sm:gap-0">
-            <Link
-              href={d.more}
-              tabIndex={-1}
-              aria-hidden="true"
-              className="relative aspect-[16/10] w-28 shrink-0 overflow-hidden bg-navy/5 sm:w-full"
-            >
-              <WebsiteImage
-                slotKey={'home.' + d.key}
-                src={d.photo}
-                alt=""
-                width={640}
-                height={400}
-                loading="lazy"
-                decoding="async"
-                className="size-full object-cover transition-transform duration-500 ease-march group-hover/door:scale-[1.04]"
-              />
-              <span className="door-index pointer-events-none absolute left-0 top-0 font-num font-semibold">
-                {d.index}
-              </span>
-            </Link>
-
-            <div className="min-w-0 flex-1 sm:mt-3.5 sm:w-full">
-              <Link
+        {items.map((d) => {
+          const Open = d.more === '/learn' ? 'a' : Link;
+          return (
+            <li key={d.key} className="group/door flex items-start gap-4 sm:flex-col sm:gap-0">
+              <Open
                 href={d.more}
-                className="group inline-flex min-h-11 max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 text-navy [overflow-wrap:anywhere] transition-transform duration-200 ease-march hover:translate-x-1"
+                tabIndex={-1}
+                aria-hidden="true"
+                className="relative aspect-[16/10] w-28 shrink-0 overflow-hidden bg-navy/5 sm:w-full"
               >
-                <span className="font-display text-lg font-bold tracking-[0.025em]">
-                  {slots.text('home.tile.' + d.key, d.title)}
-                </span>
-                {showEnglish && (
-                  <span
-                    lang="en"
-                    className="font-num text-[13px] font-semibold tracking-wide text-faint"
-                  >
-                    {slots.text('home.tileEn.' + d.key, d.en, { year: String(year) })}
-                  </span>
-                )}
-                <ArrowRight
-                  className="size-3.5 self-center opacity-60 transition-transform group-hover:translate-x-1"
-                  aria-hidden="true"
+                <WebsiteImage
+                  slotKey={'home.' + d.key}
+                  src={d.photo}
+                  alt=""
+                  width={640}
+                  height={400}
+                  loading="lazy"
+                  decoding="async"
+                  className="size-full object-cover transition-transform duration-500 ease-march group-hover/door:scale-[1.04]"
                 />
-              </Link>
-              {d.main ? (
-                <>
-                  {d.kicker && (
-                    <span className="mt-2 block text-[13px] font-semibold text-zhu-text">
-                      {d.kicker}
+                <span className="door-index pointer-events-none absolute left-0 top-0 font-num font-semibold">
+                  {d.index}
+                </span>
+              </Open>
+
+              <div className="min-w-0 flex-1 sm:mt-3.5 sm:w-full">
+                <Open
+                  href={d.more}
+                  className="group inline-flex min-h-11 max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 text-navy [overflow-wrap:anywhere] transition-transform duration-200 ease-march hover:translate-x-1"
+                >
+                  <span className="font-display text-lg font-bold tracking-[0.025em]">
+                    {slots.text('home.tile.' + d.key, d.title)}
+                  </span>
+                  {showEnglish && (
+                    <span
+                      lang="en"
+                      className="font-num text-[13px] font-semibold tracking-wide text-faint"
+                    >
+                      {slots.text('home.tileEn.' + d.key, d.en, { year: String(year) })}
                     </span>
                   )}
-                  {d.main.external ? (
-                    // 学堂是同域的另一个应用，整页跳转
-                    <a
-                      href={d.main.href}
-                      className="mt-0.5 block text-sm font-semibold leading-snug text-ink hover:text-navy hover:underline"
-                    >
-                      <span className="line-clamp-2">{d.main.text}</span>
-                    </a>
-                  ) : (
-                    <Link
-                      href={d.main.href}
-                      className="mt-0.5 block text-sm font-semibold leading-snug text-ink hover:text-navy hover:underline"
-                    >
-                      <span className="line-clamp-2">{d.main.text}</span>
-                    </Link>
-                  )}
-                  {d.meta && <span className="mt-1 block text-xs text-muted">{d.meta}</span>}
-                </>
-              ) : (
-                <span className="mt-2 block text-sm leading-relaxed text-muted">{d.fallback}</span>
-              )}
-            </div>
-          </li>
-        ))}
+                  <ArrowRight
+                    className="size-3.5 self-center opacity-60 transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                </Open>
+                {d.main ? (
+                  <>
+                    {d.kicker && (
+                      <span className="mt-2 block text-[13px] font-semibold text-zhu-text">
+                        {d.kicker}
+                      </span>
+                    )}
+                    {d.main.external ? (
+                      // 学堂是同域的另一个应用，整页跳转
+                      <a
+                        href={d.main.href}
+                        className="mt-0.5 block text-sm font-semibold leading-snug text-ink hover:text-navy hover:underline"
+                      >
+                        <span className="line-clamp-2">{d.main.text}</span>
+                      </a>
+                    ) : (
+                      <Link
+                        href={d.main.href}
+                        className="mt-0.5 block text-sm font-semibold leading-snug text-ink hover:text-navy hover:underline"
+                      >
+                        <span className="line-clamp-2">{d.main.text}</span>
+                      </Link>
+                    )}
+                    {d.meta && <span className="mt-1 block text-xs text-muted">{d.meta}</span>}
+                  </>
+                ) : (
+                  <span className="mt-2 block text-sm leading-relaxed text-muted">
+                    {d.fallback}
+                  </span>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </Reveal>
     </section>
   );

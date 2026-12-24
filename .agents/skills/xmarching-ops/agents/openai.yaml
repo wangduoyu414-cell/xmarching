@@ -1,0 +1,4 @@
+interface:
+  display_name: "XMarching 部署与运维"
+  short_description: "核对行进艺术平台的部署、日常维护、代码兼容、文档同步和发布回退"
+  default_prompt: "请用 $xmarching-ops 只读核对本次变更、部署环境与文档同步情况，列出发布步骤、验收条件和回退方案。"

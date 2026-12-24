@@ -62,20 +62,21 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
             <ul className="divide-y divide-line border-y border-line">
               {items.map((item) => {
                 const active = isActive(pathname, item.href);
+                const Open = item.href === '/learn' ? 'a' : Link;
                 const linkClass = clsx(
                   'flex items-baseline gap-4 py-3.5 text-base font-medium',
                   active ? 'text-accent' : 'text-ink',
                 );
                 return (
                   <li key={item.href}>
-                    <Link
+                    <Open
                       href={item.href}
                       onClick={() => setOpen(false)}
                       aria-current={active ? 'page' : undefined}
                       className={linkClass}
                     >
                       {item.label}
-                    </Link>
+                    </Open>
                   </li>
                 );
               })}

@@ -1,0 +1,11 @@
+# Existing acceptance environment only: run migrations explicitly after backup.
+# Never rerun installation seeds over operator-managed content during an upgrade.
+services:
+  init:
+    # Validate the actual env_file in the candidate API image without touching data.
+    command:
+      - node
+      - -e
+      - |
+        const env = require('./dist/src/config/env').validateEnv(process.env);
+        console.log('USER_WRITE_MODE=%s COMMUNITY_READ_ONLY=%s', env.USER_WRITE_MODE, env.COMMUNITY_READ_ONLY);

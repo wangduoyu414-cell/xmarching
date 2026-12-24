@@ -223,6 +223,10 @@ export class Payments implements OnApplicationBootstrap {
     const row = await this.db.client.$transaction(
       async (tx) => {
         const b = await this.lockBusiness(tx, type, id, req);
+        if (b.type === 'ORDER' && b.row.paymentRoute && b.row.paymentRoute !== 'ONLINE_PAYMENT')
+          throw new BizException('INVALID_STATE_TRANSITION', 422, {
+            reason: 'ORDER_PAYMENT_ROUTE_UNAVAILABLE',
+          });
         requireStudentName(
           await tx.user.findUniqueOrThrow({
             where: { id: req.principal!.id },

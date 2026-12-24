@@ -26,6 +26,7 @@ describe('P4 local online payment receipt, refund and reconciliation', () => {
     api: ReturnType<typeof contractRequest>,
     admin: string[],
     original: Prisma.JsonValue,
+    orderConfig: Prisma.JsonValue,
     snapshotId: string;
   const run = ulid(),
     users: string[] = [],
@@ -152,6 +153,13 @@ describe('P4 local online payment receipt, refund and reconciliation', () => {
     await seed(db.client);
     await app.init();
     api = contractRequest(app);
+    orderConfig = (
+      await db.client.siteSetting.findUniqueOrThrow({ where: { key: 'order.config' } })
+    ).value;
+    await db.client.siteSetting.update({
+      where: { key: 'order.config' },
+      data: { value: { ...(orderConfig as object), mode: 'ONLINE_PAYMENT' } },
+    });
     original = (await db.client.siteSetting.findUniqueOrThrow({ where: { key: 'features' } }))
       .value;
     await db.client.siteSetting.update({
@@ -283,6 +291,10 @@ describe('P4 local online payment receipt, refund and reconciliation', () => {
   });
   afterAll(async () => {
     if (db) {
+      await db.client.siteSetting.update({
+        where: { key: 'order.config' },
+        data: { value: orderConfig as Prisma.InputJsonValue },
+      });
       await db.client.siteSetting.update({
         where: { key: 'features' },
         data: { value: original as Prisma.InputJsonValue },

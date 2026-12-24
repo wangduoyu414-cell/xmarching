@@ -247,9 +247,19 @@ export const resources: Record<string, Resource> = {
   '/orders': {
     list: 'orders',
     detail: 'orders/{id}',
+    labels: {
+      shippingFeeBase: ['运费', 'Shipping fee'],
+      subtotalBase: ['商品金额', 'Subtotal'],
+      contact: ['联系人', 'Contact'],
+      shipping: ['收货信息', 'Delivery address'],
+      display: ['显示金额', 'Display amount'],
+      timeline: ['订单进度', 'Timeline'],
+      customerServices: ['客服', 'Support'],
+      restocked: ['已回补库存', 'Restocked'],
+    },
     write: 'order:process',
     exports: 'order:export',
-    columns: ['orderNo', 'user', 'status', 'totalBase', 'paidAt', 'createdAt'],
+    columns: ['orderNo', 'user', 'status', 'paymentRoute', 'totalBase', 'paidAt', 'createdAt'],
     filters: ['q', 'status', 'from', 'to', 'paymentMethod'],
     actions: [
       orderAction(

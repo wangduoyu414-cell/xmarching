@@ -50,7 +50,7 @@ export function primaryPersona(personas: Persona[] | undefined): Persona | null 
   return active.find((p) => p.primary) ?? active[0] ?? null;
 }
 
-/** 没登录时的底栏：和学员一样 */
+/** 未配置主身份时的会员底栏 */
 export const DEFAULT_TABS: TabItem[] = [
   { key: 'study', label: '学习', icon: 'book', path: '/learn' },
   { key: 'teams', label: '乐团', icon: 'team', path: '/learn/teams' },

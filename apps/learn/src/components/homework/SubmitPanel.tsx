@@ -12,6 +12,7 @@ import {
   baseType,
   type Homework,
   isPastDue,
+  MAX_VIDEO_BYTES,
   recordingAllowed,
   recordingScope,
   UploadError,
@@ -22,8 +23,7 @@ import { targetText } from '@/lib/review-timing';
 import { AudioRecorder } from './AudioRecorder';
 import { submissionAttempt, submissionLifetime } from '@/lib/submission-attempt';
 
-/** 和后台“上传限制”的默认值一致（作业录像、录音 200 MB） */
-const MAX_BYTES = 200 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 200 * 1024 * 1024;
 
 /** 重交的内容和被退回的那份一样（后端按同一请求返回了旧的那份） */
 class SameAsReturned extends Error {}
@@ -247,7 +247,7 @@ function MediaSubmit({ homework, again, me }: { homework: Homework; again: boole
 
   const take = (blob: Blob, name: string) => {
     uploaded.current = null;
-    setTooBig(blob.size > MAX_BYTES);
+    setTooBig(blob.size > (video ? MAX_VIDEO_BYTES : MAX_AUDIO_BYTES));
     setMedia({ blob, name });
     upload.reset();
   };
@@ -305,7 +305,7 @@ function MediaSubmit({ homework, again, me }: { homework: Homework; again: boole
           video ? (
             <>
               <p className="mt-1 text-sm leading-relaxed text-muted">
-                手机横着拍，全身入镜。录完先看一遍再交。
+                建议横拍并保持全身入镜。支持 MP4、MOV、WebM，单个不超过 1 GB。
               </p>
               <div className="mt-4 flex flex-wrap gap-3">
                 <button type="button" onClick={() => void openCapture()} className="btn btn-flag">
@@ -383,7 +383,12 @@ function MediaSubmit({ homework, again, me }: { homework: Homework; again: boole
               ))}
             <p className="mt-2 text-xs text-muted">
               {(media.blob.size / 1024 / 1024).toFixed(1)} MB
-              {tooBig && <span className="text-zhu-text"> · 超过 200 MB，剪短一点再交</span>}
+              {tooBig && (
+                <span className="text-zhu-text">
+                  {' '}
+                  · 超过 {video ? '1 GB' : '200 MB'}，剪短一点再交
+                </span>
+              )}
             </p>
             <label className="mt-4 block text-sm font-semibold">
               想对老师说（可以不写）

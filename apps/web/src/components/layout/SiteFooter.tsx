@@ -60,7 +60,7 @@ export function SiteFooter({
   const qr = services.find((item) => item.wechatQr)?.wechatQr ?? null;
   const links = [
     { href: '/season', label: t('seasonRegistration', { year }) },
-    { href: '/learning', label: local.text('quick.academy', nav('academy')) },
+    { href: '/learn', label: local.text('quick.academy', nav('academy')) },
     { href: '/community', label: local.text('quick.community', nav('community')) },
     { href: '/experts', label: local.text('quick.experts', nav('experts')) },
     { href: '/education', label: local.text('quick.education', nav('education')) },
@@ -87,17 +87,20 @@ export function SiteFooter({
         <nav aria-label={t('quickLinks')}>
           <h2 className="mb-4 font-serif font-bold tracking-wider text-white">{t('quickLinks')}</h2>
           <ul className="space-y-2.5 text-sm">
-            {links.map((link) => (
-              <li key={link.href} className="flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-2.5 bg-teng [clip-path:polygon(0_0,100%_50%,0_100%)]"
-                />
-                <Link href={link.href} className="hover:text-white">
-                  {link.label}
-                </Link>
-              </li>
-            ))}
+            {links.map((link) => {
+              const Open = link.href === '/learn' ? 'a' : Link;
+              return (
+                <li key={link.href} className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-2.5 bg-teng [clip-path:polygon(0_0,100%_50%,0_100%)]"
+                  />
+                  <Open href={link.href} className="hover:text-white">
+                    {link.label}
+                  </Open>
+                </li>
+              );
+            })}
           </ul>
         </nav>
         <div>

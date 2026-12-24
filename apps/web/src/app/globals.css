@@ -750,7 +750,8 @@
   .header-tools {
     display: flex;
   }
-  .header-menu {
+  .header-menu,
+  .header-academy {
     display: none;
   }
   /* 矮屏的社交入口仍在页头，长译文和登录昵称需要同时容纳。 */
@@ -774,7 +775,8 @@
     .header-tools {
       display: flex;
     }
-    .header-menu {
+    .header-menu,
+    .header-academy {
       display: none;
     }
     .header-nav ul {

@@ -28,6 +28,25 @@
     "orders": "Voir mes commandes",
     "retry": "Vérifier à nouveau"
   },
+  "shopPayment": {
+    "method": "Moyen de paiement",
+    "bank": "Virement au compte de l’entreprise",
+    "holder": "Titulaire du compte",
+    "branch": "Banque et agence",
+    "account": "Numéro de compte",
+    "memo": "Référence du virement",
+    "copy": "Copier",
+    "copied": "Copié",
+    "copyManually": "Sélectionnez le texte pour le copier",
+    "bankNote": "Virez le montant exact en indiquant le numéro de commande. Le statut change après vérification. Ne payez pas deux fois.",
+    "blocked": "Paiement indisponible. Actualisez plus tard ou contactez le service client.",
+    "manual": "Paiement hors ligne",
+    "freightPending": "Après confirmation, consultez les frais de port et payez dans Mes commandes.",
+    "free": "Livraison gratuite",
+    "next": "Commander et payer",
+    "transferNext": "Commander et voir les coordonnées bancaires",
+    "productNote": "Consultez les frais de port et les modes de paiement à la commande."
+  },
   "onlinePay": {
     "received": "Paiement reçu. Actualisez pour voir le résultat. Ne payez pas à nouveau.",
     "lateReceipt": "Le prestataire a reçu le paiement, mais celui-ci n’a pas été appliqué. Contactez l’assistance sans payer à nouveau.",

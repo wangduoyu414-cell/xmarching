@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { ApiHeader, ApiTags } from '@nestjs/swagger';
 import { Public, ProviderCallback, RequireConsents } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
@@ -19,6 +30,7 @@ export class PaymentsController {
   constructor(private readonly payments: Payments) {}
   @Public()
   @Get('payment-options')
+  @Header('Cache-Control', 'no-store')
   @ApiDataResponse(PaymentOptionsDto)
   options(@Query() q: PaymentOptionsQuery) {
     return this.payments.channels.options(q.businessType);

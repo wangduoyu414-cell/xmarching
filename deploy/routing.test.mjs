@@ -4,6 +4,22 @@ import test from 'node:test';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r', '');
 
+for (const [site, file] of [
+  ['Beijing', './beijing-acceptance/nginx.conf'],
+  ['Hong Kong', '../.agents/skills/xmarching-ops/assets/hk-preview/nginx.conf'],
+]) {
+  test(site + ' only allows large multipart requests on the private learner upload path', () => {
+    const config = read(file);
+    const start = config.indexOf('location ~ ^/xmarching-private/?$ {');
+    assert.ok(start > 0 && start < config.indexOf('location = /learn '));
+    const upload = config.slice(start, config.indexOf('\n    }', start));
+    assert.ok(upload.includes('limit_except POST OPTIONS { deny all; }'));
+    assert.ok(upload.includes('client_max_body_size 1025m;'));
+    assert.ok(upload.includes('proxy_request_buffering off;'));
+    assert.equal(config.match(/client_max_body_size 1025m;/g)?.length, 1);
+  });
+}
+
 for (const name of ['admin', 'production']) {
   test(name + ' admin proxy permits only exact public lookup GETs beside admin routes', () => {
     const config = read('./nginx/' + name + '.conf');
