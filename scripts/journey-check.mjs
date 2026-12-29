@@ -184,6 +184,7 @@ async function hero({ page, visit, check }) {
   assert.equal(await view(), original);
   await check();
   await page.locator('main a[href="/zh-cn/season"]').first().click();
+  await page.waitForURL((url) => url.pathname === '/zh-cn/season');
   const event = page.locator('main a[href^="/zh-cn/events/"]').first();
   await check(event);
   const target = await event.getAttribute('href');
@@ -271,18 +272,13 @@ async function activities({ page, visit, check }, authenticate = false) {
 
 async function academy({ page, visit, check }) {
   await visit('/zh-cn');
-  await page.locator('main a[href="/zh-cn/learning"]').first().click();
-  const enter = page.locator('main a[href^="/learn"]').first();
+  const enter = page.locator('header a[href="/learn"]:visible').first();
   await check(enter);
-  const home = await enter.getAttribute('href');
-  assert.ok(/^\/learn(?:\/lessons\/[\w-]+)?$/.test(home));
-  const courseIndex = page.locator('main a[href="/learn/courses"]');
-  if (await courseIndex.count()) {
-    await courseIndex.first().click();
-  } else {
-    await page.locator('header a[href="/learn"]').first().click();
-    await page.locator('main a[href="/learn/courses"]').first().click();
-  }
+  await enter.click();
+  await page.waitForURL((url) => url.pathname === '/learn');
+  const courseIndex = page.locator('main a[href="/learn/courses"]:visible').first();
+  await check(courseIndex);
+  await courseIndex.click();
   await page.waitForURL((url) => url.pathname === '/learn/courses');
   const track = page.getByRole('button', { name: '行进', exact: true });
   await track.click();

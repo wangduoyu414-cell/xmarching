@@ -47,3 +47,80 @@
     font-size: 18px;
   }
 }
+
+.admin-find {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 4px 9px;
+  background: #f5f7fa;
+  color: var(--sheet-navy);
+  border: 1px solid #dce3e9;
+  border-radius: 6px;
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+}
+.admin-find kbd {
+  color: var(--sheet-muted);
+  font: 12px var(--admin-font);
+  margin-inline-start: 12px;
+}
+.admin-find-list {
+  margin-block-start: 12px;
+  max-height: min(49dvh, 410px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.admin-find-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  width: 100%;
+  border: 0;
+  border-radius: 5px;
+  min-height: 44px;
+  background: transparent;
+  color: var(--sheet-ink);
+  font: inherit;
+  padding: 8px 10px;
+  cursor: pointer;
+  gap: 12px;
+}
+.admin-find-list small {
+  color: var(--sheet-muted);
+  font-size: 13px;
+  text-align: end;
+}
+.admin-find-list button:hover,
+.admin-find:hover {
+  background: #eef3f7;
+}
+.admin-find-list [aria-selected='true'] {
+  background: #fff4d9;
+  box-shadow: inset 3px 0 var(--sheet-brass);
+}
+.admin-find-list .anticon {
+  margin-inline-start: 6px;
+}
+@media (max-width: 767px) {
+  .admin-find {
+    justify-content: center;
+    min-width: 42px;
+    min-height: 42px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-size: 18px;
+  }
+}
+@media (max-width: 767px), (max-height: 620px) {
+  .admin-find-dialog {
+    top: 12px;
+  }
+  .admin-find-dialog .admin-find-list {
+    max-height: calc(100dvh - 184px);
+  }
+}

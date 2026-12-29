@@ -102,6 +102,24 @@ export function nextTaskStatus(status: string, action: OpsTaskActionDto['action'
   if (action === 'REOPEN' && ['DONE', 'DISMISSED'].includes(status)) return 'OPEN';
   throw new BizException('INVALID_STATE_TRANSITION');
 }
+function validateDecision(task: OpsTask, command: OpsTaskActionDto) {
+  const { decision } = command;
+  if (
+    command.action !== 'DONE' ||
+    (task.source === 'DEAL' && task.refType === 'MATCHING_SETTLEMENT')
+  ) {
+    if (decision !== undefined) throw new BizException('VALIDATION_FAILED');
+    return;
+  }
+  const decisions =
+    task.source === 'MODERATION' && task.refType === 'MODERATION_CASE'
+      ? ['APPROVE', 'HIDE']
+      : task.source === 'CONTENT' && task.refType === 'CONTENT_PACK'
+        ? ['APPROVE']
+        : ['APPROVE', 'REJECT'];
+  if (!decision || !decisions.includes(decision))
+    throw new BizException('VALIDATION_FAILED', 400, { field: 'decision' });
+}
 export async function requireOperator(tx: Tx, id: string, write = false) {
   const admin = await tx.admin.findUnique({
     where: { id },
@@ -158,13 +176,17 @@ export class EcosystemOperations {
   }
   private view(
     task: OpsTask,
-    names: Map<string, string> = new Map(),
-    now = new Date(),
+    permissions: string[],
+    names: Map<string, string>,
+    now: Date,
   ): OpsTaskDto {
     const manual = this.manual(task),
       handler = this.handler(task);
-    const actions: string[] = task.status === 'OPEN' ? ['ASSIGN'] : [];
-    if (manual || handler) {
+    const canWrite = permissions.includes('ecosystem_operations:write');
+    const canProcess =
+      canWrite && (manual || (!!handler && permissions.includes(handler.permission)));
+    const actions: string[] = canWrite && task.status === 'OPEN' ? ['ASSIGN'] : [];
+    if (canProcess) {
       const allowed = manual ? ['DONE', 'DISMISS', 'REOPEN'] : handler!.actions;
       actions.push(
         ...allowed.filter(
@@ -187,14 +209,27 @@ export class EcosystemOperations {
       ...(task.assigneeAdminId
         ? { assigneeAdminId: task.assigneeAdminId, assigneeName: names.get(task.assigneeAdminId) }
         : {}),
-      canProcess: manual || !!handler,
+      canProcess,
       availableActions: actions,
       overdue: task.status === 'OPEN' && task.slaDueAt <= now,
     };
   }
+  private async views(tx: Tx, rows: OpsTask[], permissions: string[]) {
+    const ids = [...new Set(rows.flatMap((r) => (r.assigneeAdminId ? [r.assigneeAdminId] : [])))];
+    const [flag, assignees] = await Promise.all([
+      tx.featureFlag.findUnique({ where: { key: 'operations' } }),
+      ids.length ? this.findAssignees(tx, ids) : [],
+    ]);
+    const names = new Map(assignees.map((a) => [a.id, a.displayName]));
+    const now = new Date();
+    return rows.map((row) => this.view(row, flag?.enabled ? permissions : [], names, now));
+  }
   async assignees() {
-    const admins = await this.db.client.admin.findMany({
-      where: { status: 'ACTIVE', deletedAt: null },
+    return this.findAssignees(this.db.client);
+  }
+  private async findAssignees(tx: Tx, ids?: string[]) {
+    const admins = await tx.admin.findMany({
+      where: { status: 'ACTIVE', deletedAt: null, ...(ids ? { id: { in: ids } } : {}) },
       include: { roles: { include: { role: true } } },
       orderBy: { displayName: 'asc' },
     });
@@ -204,7 +239,7 @@ export class EcosystemOperations {
       )
       .map((a) => ({ id: a.id, displayName: a.displayName }));
   }
-  async list(query: OpsListQueryDto) {
+  async list(query: OpsListQueryDto, permissions: string[]) {
     if (query.status && !['OPEN', 'DONE', 'DISMISSED'].includes(query.status))
       throw new BizException('VALIDATION_FAILED');
     const where: Prisma.OpsTaskWhereInput = {
@@ -218,7 +253,7 @@ export class EcosystemOperations {
         ? { OR: [{ title: { contains: query.q } }, { refId: { contains: query.q } }] }
         : {}),
     };
-    const [rows, total, assignees] = await Promise.all([
+    const [rows, total] = await Promise.all([
       this.db.client.opsTask.findMany({
         where,
         skip: (query.page - 1) * query.pageSize,
@@ -226,18 +261,13 @@ export class EcosystemOperations {
         orderBy: [{ priority: 'desc' }, { slaDueAt: 'asc' }, { id: 'asc' }],
       }),
       this.db.client.opsTask.count({ where }),
-      this.assignees(),
     ]);
-    return pageResult(
-      rows.map((r) => this.view(r, new Map(assignees.map((a) => [a.id, a.displayName])))),
-      total,
-      query,
-    );
+    return pageResult(await this.views(this.db.client, rows, permissions), total, query);
   }
-  async detail(id: string) {
+  async detail(id: string, permissions: string[]) {
     const row = await this.db.client.opsTask.findUnique({ where: { id } });
     if (!row) throw new BizException('NOT_FOUND');
-    return this.view(row, new Map((await this.assignees()).map((a) => [a.id, a.displayName])));
+    return (await this.views(this.db.client, [row], permissions))[0];
   }
   async enqueue(
     tx: Tx,
@@ -263,9 +293,13 @@ export class EcosystemOperations {
     if (input.assigneeAdminId !== undefined && input.assigneeAdminId !== null)
       await requireOperator(tx, input.assigneeAdminId);
     const { slaDueAt, ...rest } = input;
-    const slaRule = await tx.automationRule.findUnique({ where: { key: 'ops.sla' } });
+    const slaRule = slaDueAt
+      ? null
+      : await tx.automationRule.findUnique({ where: { key: 'ops.sla' } });
     const configured =
-      slaRule?.enabled && Array.isArray(slaRule.params)
+      slaRule?.enabled &&
+      Array.isArray(slaRule.params) &&
+      (await tx.featureFlag.findUnique({ where: { key: 'operations' } }))?.enabled
         ? (slaRule.params as { key: string; value: string }[]).find((p) => p.key === input.source)
             ?.value
         : undefined;
@@ -318,11 +352,22 @@ export class EcosystemOperations {
     );
   }
   async createManual(input: OpsTaskInputDto, actor: AuditActor) {
-    if (input.source !== 'SYSTEM' || input.refType !== 'MANUAL')
+    if (
+      input.source !== 'SYSTEM' ||
+      input.refType !== 'MANUAL' ||
+      !input.refId.trim() ||
+      input.refId !== input.refId.trim() ||
+      /^(event|knowledge):/i.test(input.refId)
+    )
       throw new BizException('VALIDATION_FAILED');
     return this.db.client.$transaction(async (tx) => {
       await lockConfiguration(tx);
-      await requireOperator(tx, actor.adminId, true);
+      const acting = await requireOperator(tx, actor.adminId, true);
+      if (
+        input.assigneeAdminId != null &&
+        !(await tx.featureFlag.findUnique({ where: { key: 'operations' } }))?.enabled
+      )
+        throw new BizException('FEATURE_DISABLED', 403, { feature: 'operations' });
       if (
         await tx.opsTask.findUnique({
           where: {
@@ -346,7 +391,7 @@ export class EcosystemOperations {
         },
         tx,
       );
-      return this.view(row);
+      return (await this.views(tx, [row], permissionsForRoles(acting.roles.map((r) => r.role))))[0];
     });
   }
   async transition(id: string, input: OpsTaskActionDto, actor: AuditActor) {
@@ -355,72 +400,89 @@ export class EcosystemOperations {
     )[0];
   }
   async batch(input: OpsTaskBatchDto, actor: AuditActor) {
+    const { command, tasks } = input;
+    const assigning = command.action === 'ASSIGN';
     if (
-      !input.command.reason?.trim() ||
-      new Set(input.tasks.map((t) => t.id)).size !== input.tasks.length
+      !command.reason?.trim() ||
+      new Set(tasks.map((t) => t.id.toUpperCase())).size !== tasks.length ||
+      (assigning &&
+        (command.decision !== undefined ||
+          (command.assigneeAdminId !== null && !command.assigneeAdminId?.trim()))) ||
+      (!assigning && command.assigneeAdminId !== undefined)
     )
       throw new BizException('VALIDATION_FAILED');
     return this.db.client.$transaction(
       async (tx) => {
         await lockConfiguration(tx);
-        await requireOperator(tx, actor.adminId, true);
+        const acting = await requireOperator(tx, actor.adminId, true);
+        const permissions = permissionsForRoles(acting.roles.map((r) => r.role));
         if (!(await tx.featureFlag.findUnique({ where: { key: 'operations' } }))?.enabled)
           throw new BizException('FEATURE_DISABLED', 403, { feature: 'operations' });
-        if (input.command.action === 'ASSIGN' && input.command.assigneeAdminId === undefined)
-          throw new BizException('VALIDATION_FAILED');
-        if (input.command.assigneeAdminId !== undefined && input.command.assigneeAdminId !== null)
-          await requireOperator(tx, input.command.assigneeAdminId);
-        const result: OpsTaskDto[] = [];
-        // Stable lock order; a failed domain decision rolls back the entire batch.
-        for (const item of [...input.tasks].sort((a, b) => a.id.localeCompare(b.id))) {
+        const assignee = command.assigneeAdminId
+          ? await requireOperator(tx, command.assigneeAdminId)
+          : null;
+        const locked = new Map<string, OpsTask>();
+        // Lock in stable order and validate the complete batch before invoking a domain handler.
+        for (const item of [...tasks].sort((a, b) => a.id.localeCompare(b.id))) {
           await tx.$queryRaw`SELECT id FROM ops_tasks WHERE id=${item.id} FOR UPDATE`;
           const old = await tx.opsTask.findUnique({ where: { id: item.id } });
           if (!old) throw new BizException('NOT_FOUND');
           if (old.version !== item.version) throw new BizException('VERSION_CONFLICT');
-          const status = nextTaskStatus(old.status, input.command.action);
-          if (input.command.action !== 'ASSIGN') {
-            if (this.manual(old)) {
-              if (input.command.decision) throw new BizException('VALIDATION_FAILED');
-            } else {
-              const handler = this.handler(old);
-              if (!handler?.actions.includes(input.command.action))
-                throw new BizException('INVALID_STATE_TRANSITION', 422, {
-                  reason: 'Process this task in its owning domain.',
-                });
-              const acting = await requireOperator(tx, actor.adminId, true);
-              if (
-                !permissionsForRoles(acting.roles.map((r) => r.role)).includes(handler.permission)
-              )
-                throw new BizException('FORBIDDEN');
-              await handler.apply(tx, old, { ...input.command, version: item.version }, actor);
-            }
+          locked.set(item.id, old);
+        }
+        const rows = tasks.map((item) => locked.get(item.id)!);
+        if (
+          !assigning &&
+          rows.some((row) => row.source !== rows[0].source || row.refType !== rows[0].refType)
+        )
+          throw new BizException('VALIDATION_FAILED', 400, { reason: 'MIXED_TASK_TYPES' });
+        const changes = rows.map((old) => {
+          const status = nextTaskStatus(old.status, command.action);
+          if (assigning || this.manual(old)) {
+            if (command.decision !== undefined) throw new BizException('VALIDATION_FAILED');
+            return { old, status, handler: undefined };
           }
+          const handler = this.handler(old);
+          if (!handler?.actions.includes(command.action))
+            throw new BizException('INVALID_STATE_TRANSITION', 422, {
+              reason: 'Process this task in its owning domain.',
+            });
+          if (!permissions.includes(handler.permission)) throw new BizException('FORBIDDEN');
+          validateDecision(old, command);
+          return { old, status, handler };
+        });
+        const result: OpsTask[] = [];
+        for (const { old, status, handler } of changes) {
+          await handler?.apply(
+            tx,
+            old,
+            { ...command, reason: command.reason.trim(), version: old.version },
+            actor,
+          );
           const saved = await tx.opsTask.update({
-            where: { id: item.id },
+            where: { id: old.id },
             data: {
               status,
               ...(status !== old.status ? { closedAt: status === 'OPEN' ? null : new Date() } : {}),
               version: { increment: 1 },
-              ...(input.command.action === 'ASSIGN'
-                ? { assigneeAdminId: input.command.assigneeAdminId }
-                : {}),
+              ...(assigning ? { assigneeAdminId: assignee?.id ?? null } : {}),
             },
           });
           await this.audit.write(
             {
               ...actor,
-              action: 'ops.' + input.command.action.toLowerCase(),
+              action: 'ops.' + command.action.toLowerCase(),
               resourceType: 'ops_tasks',
-              resourceId: item.id,
+              resourceId: old.id,
               before: old,
               after: saved,
-              reason: input.command.reason.trim(),
+              reason: command.reason.trim(),
             },
             tx,
           );
-          result.push(this.view(saved));
+          result.push(saved);
         }
-        return result;
+        return this.views(tx, result, permissions);
       },
       { timeout: 30000 },
     );

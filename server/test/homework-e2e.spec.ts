@@ -1566,6 +1566,15 @@ describe('homework, private recordings and anchored reviews', () => {
         state: 'OK',
         segments: [],
       });
+      const sectionOptions = (code: string) =>
+        options.replace('scopeType=TEAM', 'scopeType=SECTION&sectionCode=' + code);
+      await http(users[3], 'get', sectionOptions(section)).expect(403);
+      expect(
+        (await http(teacher, 'get', sectionOptions(section)).expect(200)).body.data.state,
+      ).toBe('OK');
+      expect(
+        (await http(teacher, 'get', sectionOptions('EMPTY_' + run)).expect(200)).body.data,
+      ).toEqual({ state: 'EMPTY_SCOPE', segments: [] });
       const task = (
         await http(teacher, 'post', 'homework', {
           scopeType: 'TEAM',
@@ -1784,5 +1793,86 @@ describe('homework, private recordings and anchored reviews', () => {
       await http(who, 'get', 'files/' + image + '/url').expect(404);
     }
     for (const who of [other, outsider]) await http(who, 'get', 'homework/' + h.id).expect(404);
+  });
+
+  test('assigns to a roster section without a specialty and rechecks the audience after a transfer', async () => {
+    const [student, peer, teacher, outsider] = users;
+    const member = await db.client.teamMember.findFirstOrThrow({
+      where: { teamId: team, userId: student, status: 'CONFIRMED' },
+    });
+    const where = { id: member.id };
+    const input = { ...exercise(), kind: 'CHECKIN', sectionCode: 'BRASS' };
+    const empty = { field: 'sectionCode', reason: 'EMPTY_SCOPE' };
+    const roster = 'manage/teams/' + team + '/members?status=CONFIRMED';
+    try {
+      await db.client.teamMember.update({ where, data: { sectionCode: input.sectionCode } });
+      expect((await http(teacher, 'get', roster).expect(200)).body.data.items).toContainEqual(
+        expect.objectContaining({ userId: student, sectionCode: input.sectionCode }),
+      );
+      await http(outsider, 'post', 'homework', input).expect(403);
+      await http(student, 'post', 'homework', input).expect(403);
+      for (const patch of [{ sectionCode: '' }, { sectionCode: '  ' }, { scopeType: 'TEAM' }])
+        await http(teacher, 'post', 'homework', { ...input, ...patch }).expect(400);
+      const image = await attachment(teacher, 'HOMEWORK_IMAGE');
+      const withImage = { ...input, imageFileIds: [image] };
+      const invalid = await http(teacher, 'post', 'homework', {
+        ...withImage,
+        sectionCode: section,
+      }).expect(400);
+      expect(invalid.body.error.details).toEqual(empty);
+      const task = (await http(teacher, 'post', 'homework', withImage).expect(200)).body.data;
+      expect(task).toMatchObject({ scopeType: 'SECTION', scopeId: team, sectionCode: 'BRASS' });
+      const path = 'homework/' + task.id;
+      expect((await teacherDetail(task.id)).missingStudents).toEqual([
+        expect.objectContaining({ userId: student }),
+      ]);
+      expect((await http(student, 'get', path).expect(200)).body.data.imageUrls).toHaveLength(1);
+      await http(peer, 'get', path).expect(404);
+      await http(outsider, 'get', path).expect(404);
+      await http(teacher, 'patch', path, { version: task.version, sectionCode: null }).expect(400);
+      await http(teacher, 'patch', path, { version: task.version, scopeType: 'TEAM' }).expect(400);
+
+      await db.client.teamMember.update({ where, data: { sectionCode: member.sectionCode } });
+      await http(student, 'get', path).expect(404);
+      await http(student, 'post', path + '/submissions', { checkInId: ulid() }).expect(403);
+      expect((await teacherDetail(task.id)).missingStudents).toEqual([]);
+      expect(
+        (await http(teacher, 'post', 'homework', input).expect(400)).body.error.details,
+      ).toEqual(empty);
+      const closed = await http(teacher, 'patch', path, {
+        version: task.version,
+        status: 'CLOSED',
+      }).expect(200);
+      const reopen = { version: closed.body.data.version, status: 'OPEN' };
+      expect((await http(teacher, 'patch', path, reopen).expect(400)).body.error.details).toEqual(
+        empty,
+      );
+      await http(teacher, 'patch', path, { ...reopen, sectionCode: section }).expect(200);
+      await http(student, 'get', path).expect(200);
+      await http(peer, 'get', path).expect(404);
+    } finally {
+      await db.client.teamMember.update({ where, data: { sectionCode: member.sectionCode } });
+    }
+  });
+
+  test('rejects a section when only non-learners or former members remain', async () => {
+    const member = await db.client.teamMember.findFirstOrThrow({
+      where: { teamId: team, userId: users[0] },
+    });
+    const where = { id: member.id };
+    const original = { role: member.role, status: member.status, graduatedAt: member.graduatedAt };
+    try {
+      for (const change of [
+        { role: 'STAFF' },
+        { status: 'PENDING' },
+        { graduatedAt: new Date() },
+      ]) {
+        await db.client.teamMember.update({ where, data: { ...original, ...change } });
+        const result = await http(users[2], 'post', 'homework', exercise()).expect(400);
+        expect(result.body.error.details).toEqual({ field: 'sectionCode', reason: 'EMPTY_SCOPE' });
+      }
+    } finally {
+      await db.client.teamMember.update({ where, data: original });
+    }
   });
 });

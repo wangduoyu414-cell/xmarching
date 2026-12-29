@@ -3,8 +3,19 @@ import { useI18n } from '../../i18n';
 import { label, type Row } from '../model';
 import { resultChanges } from '../resultChanges';
 import { resultValue } from './resultValue';
+import type { ResultNames } from './ResultTables';
 
-export function ResultDiff({ official, next }: { official: Row[]; next: Row[] }) {
+export function ResultDiff({
+  official,
+  next,
+  names,
+  compareDraft,
+}: {
+  official: Row[];
+  next: Row[];
+  names: ResultNames;
+  compareDraft?: boolean;
+}) {
   const { pick, locale } = useI18n();
   const changes = resultChanges(official, next);
   return (
@@ -21,10 +32,24 @@ export function ResultDiff({ official, next }: { official: Row[]; next: Row[] })
         columns={[
           {
             title: pick(['组别 / 团队', 'Division / Team']),
-            render: (_, c) => <span style={{ overflowWrap: 'anywhere' }}>{c.key}</span>,
+            render: (_, c) => {
+              const r = c.to ?? c.from;
+              const teamId = String(r?.teamId ?? '');
+              const code = String(r?.divisionCode ?? '');
+              return (
+                <span style={{ overflowWrap: 'anywhere' }}>
+                  <strong>{names.teams.get(teamId) || teamId}</strong>
+                  <div className="admin-meta">
+                    {names.divisions.get(code) || code || pick(['不分组别', 'Overall'])}
+                  </div>
+                </span>
+              );
+            },
           },
           {
-            title: pick(['当前公开', 'Public']),
+            title: compareDraft
+              ? pick(['最新工作稿', 'Latest draft'])
+              : pick(['当前公开', 'Public']),
             render: (_, c) =>
               c.from
                 ? c.changed.map((k) => (
@@ -35,7 +60,7 @@ export function ResultDiff({ official, next }: { official: Row[]; next: Row[] })
                 : pick(['新增', 'New']),
           },
           {
-            title: pick(['本次提交', 'Proposed']),
+            title: compareDraft ? pick(['我的输入', 'My edits']) : pick(['本次提交', 'Proposed']),
             render: (_, c) =>
               c.to
                 ? c.changed.map((k) => (

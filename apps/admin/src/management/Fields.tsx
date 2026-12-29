@@ -1,3 +1,4 @@
+import { AssetPreview } from './AssetPreview';
 import { useExchangeRates } from '../exchange-rates';
 import { translationTargets } from './translationTargets';
 import { createContext, useContext, useId, useState } from 'react';
@@ -492,7 +493,8 @@ export function FileInput({
           }}
           loading={files.isFetching || choosing}
           disabled={choosing || undefined}
-          options={rowsOf(files.data).map((r) => ({ value: String(r.id), label: String(r.name) }))}
+          popupClassName="asset-options"
+          options={rowsOf(files.data).map((r) => ({ value: String(r.id), label: <AssetPreview row={r}/> }))}
           onChange={(id) => {
             const r = rowsOf(files.data).find((f) => f.id === id);
             if (r)

@@ -17,6 +17,7 @@ import { WEB_ORIGIN } from './config';
 import { ADMIN_EN_ENABLED, useI18n } from './i18n';
 import type { MenuNode } from './menu';
 import { workspaceNavigation } from './workspaces/navigation';
+import { WorkspaceSearch } from './workspaces/WorkspaceSearch';
 import { WorkspaceNav } from './workspaces/WorkspaceNav';
 import './admin-header.css';
 
@@ -30,7 +31,7 @@ export function AdminLayout() {
   const site = useQuery(siteQuery);
   const exchangeRates = site.data?.features.exchangeRates === true;
   const ratesPage = useMatch('/settings/currencies');
-  const { sidebar, workspace, active } = workspaceNavigation(can, location.pathname, exchangeRates);
+  const { sidebar, groups, workspace, active } = workspaceNavigation(can, location.pathname, exchangeRates);
 
   const toMenuData = (nodes: MenuNode[]): MenuDataItem[] =>
     nodes.map((node) => ({
@@ -66,6 +67,7 @@ export function AdminLayout() {
         },
       }}
       actionsRender={() => [
+        <WorkspaceSearch key="search" groups={groups} active={active?.path} compact={compact} />,
         <a
           key="site"
           href={`${WEB_ORIGIN}/zh-cn`}

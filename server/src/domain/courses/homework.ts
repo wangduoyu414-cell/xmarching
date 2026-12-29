@@ -493,25 +493,17 @@ export class HomeworkService implements OnApplicationBootstrap {
   async lessonOptions(p: Principal, query: HomeworkLessonQueryDto) {
     return this.run(p, false, async (tx) => {
       await this.requireTeacher(tx, p, query);
-      await this.validateSection(tx, query);
+      this.validateSection(query);
       const { state, segments } = await this.options(tx, p, query);
       return { state, segments };
     });
   }
 
-  private async validateSection(
-    tx: GraphTx,
-    input: Pick<HomeworkInputDto, 'scopeType' | 'sectionCode'>,
-  ) {
-    if (input.scopeType === 'SECTION') {
-      if (
-        !input.sectionCode ||
-        !(await tx.expertSpecialty.count({
-          where: { code: input.sectionCode, enabled: true, track: true },
-        }))
-      )
-        throw new BizException('VALIDATION_FAILED');
-    } else if (input.sectionCode) throw new BizException('VALIDATION_FAILED');
+  private validateSection(input: Pick<HomeworkInputDto, 'scopeType' | 'sectionCode'>) {
+    if (
+      input.scopeType === 'SECTION' ? !input.sectionCode?.trim() : input.sectionCode !== undefined
+    )
+      throw new BizException('VALIDATION_FAILED', 400, { field: 'sectionCode' });
   }
 
   private async validate(
@@ -519,7 +511,7 @@ export class HomeworkService implements OnApplicationBootstrap {
     p: Principal,
     input: HomeworkInputDto,
     requireFuture = true,
-    checkLesson = true,
+    checkTarget = true,
   ) {
     if (
       (input.kind === 'CHECKIN' && input.requiresRecordingConsent) ||
@@ -533,13 +525,28 @@ export class HomeworkService implements OnApplicationBootstrap {
       new Date(input.dueAt) > (await this.access.camp(tx, input.scopeId)).endAt
     )
       throw new BizException('VALIDATION_FAILED');
-    await this.validateSection(tx, input);
-    if (!checkLesson || input.lessonId == null) return;
+    this.validateSection(input);
+    if (!checkTarget) return;
+    if (input.lessonId == null) {
+      if (
+        input.scopeType === 'SECTION' &&
+        !(await this.activeStudents(tx, { ...input, sectionCode: input.sectionCode ?? null }))
+          .length
+      )
+        throw new BizException('VALIDATION_FAILED', 400, {
+          field: 'sectionCode',
+          reason: 'EMPTY_SCOPE',
+        });
+      return;
+    }
     const options = await this.options(tx, p, { ...input, lessonId: input.lessonId });
     if (options.state === 'UNAVAILABLE') throw new BizException('NOT_FOUND');
     if (options.state !== 'OK')
       throw new BizException('VALIDATION_FAILED', 400, {
-        field: 'lessonId',
+        field:
+          options.state === 'EMPTY_SCOPE' && input.scopeType === 'SECTION'
+            ? 'sectionCode'
+            : 'lessonId',
         reason: options.state,
       });
     const target = homeworkTarget(input.practiceTarget);
@@ -599,7 +606,8 @@ export class HomeworkService implements OnApplicationBootstrap {
       const merged = {
         ...old,
         ...input,
-        sectionCode: input.sectionCode ?? old.sectionCode ?? undefined,
+        sectionCode:
+          input.sectionCode === undefined ? (old.sectionCode ?? undefined) : input.sectionCode,
         lessonId: input.lessonId ?? old.lessonId ?? undefined,
         dueAt: input.dueAt ?? old.dueAt.toISOString(),
       } as HomeworkInputDto;
@@ -611,8 +619,8 @@ export class HomeworkService implements OnApplicationBootstrap {
         input.dueAt !== undefined || (input.status === 'OPEN' && old.status !== 'OPEN'),
         // Unavailable content must not prevent closing an existing assignment.
         (input.status ?? old.status) === 'OPEN' ||
-          ['scopeType', 'scopeId', 'sectionCode', 'lessonId', 'practiceTarget'].some(
-            (field) => input[field as keyof HomeworkPatchDto] !== undefined,
+          (['scopeType', 'scopeId', 'sectionCode', 'lessonId', 'practiceTarget'] as const).some(
+            (field) => input[field] !== undefined && !isDeepStrictEqual(input[field], old[field]),
           ),
       );
       // This field cannot be switched off after assignment to bypass the family decision.
@@ -1557,27 +1565,9 @@ export class HomeworkService implements OnApplicationBootstrap {
             +current.dueAt > Date.now() + 86400000
           )
             return;
-          const members =
-            current.scopeType === 'CAMP'
-              ? await tx.campEnrollment.findMany({
-                  where: { campId: current.scopeId, status: 'ENROLLED' },
-                  select: { userId: true },
-                })
-              : await tx.teamMember.findMany({
-                  where: {
-                    teamId: current.scopeId,
-                    role: { in: homeworkLearners },
-                    status: 'CONFIRMED',
-                    graduatedAt: null,
-                    ...(current.sectionCode ? { sectionCode: current.sectionCode } : {}),
-                  },
-                  select: { userId: true },
-                });
-          for (const userId of [
-            ...new Set(members.map((r) => r.userId).filter((id): id is string => !!id)),
-          ]) {
+          for (const { id: userId } of await this.activeStudents(tx, current)) {
             if (
-              !(await this.recording.member(tx, userId, current)) ||
+              !(await this.recording.member(tx, userId, current, true)) ||
               (await tx.homeworkSubmission.count({ where: { homeworkId: h.id, userId } })) ||
               (await this.recording.expiredAttempt(tx, h.id, userId)) ||
               (current.requiresRecordingConsent &&

@@ -65,7 +65,11 @@ export class UploadError extends Error {}
  * 上传文件：向后端要签名 → 直接传到对象存储 → 通知后端核验。
  * 只有核验通过（complete）的文件才能被内容引用（P1 交接单“前端联调”）。
  */
-export async function uploadFile(file: File, purpose: UploadPurpose): Promise<UploadedFile> {
+export async function uploadFile(
+  file: File,
+  purpose: UploadPurpose,
+  report?: (phase: 'sending' | 'verifying', fileId: string) => void,
+): Promise<UploadedFile> {
   const policy = await call(() =>
     client.POST('/api/admin/v1/uploads/policy', {
       body: {
@@ -80,11 +84,17 @@ export async function uploadFile(file: File, purpose: UploadPurpose): Promise<Up
   for (const [key, value] of Object.entries(policy.fields)) form.append(key, value);
   // 对象存储要求文件是表单的最后一项
   form.append('file', file);
+  report?.('sending', policy.fileId);
   const response = await fetch(policy.uploadUrl, { method: policy.method, body: form });
   if (!response.ok) throw new UploadError(`upload ${response.status}`);
+  report?.('verifying', policy.fileId);
+  return completeUpload(policy.fileId);
+}
+
+export function completeUpload(fileId: string): Promise<UploadedFile> {
   return call(() =>
     client.POST('/api/admin/v1/uploads/{fileId}/complete', {
-      params: { path: { fileId: policy.fileId } },
+      params: { path: { fileId } },
     }),
   );
 }

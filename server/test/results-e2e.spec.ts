@@ -50,13 +50,79 @@ describe('P3 result entry, Excel import and rankings', () => {
       .set(back)
       .set('Cookie', admin)
       .send({ items, published });
-  const revision = async (id: string) =>
+  const workspace = async (id: string, cookies = admin) =>
     (
       await api
         .get('/api/admin/v1/events/' + id + '/results/workspace')
-        .set('Cookie', admin)
+        .set('Cookie', cookies)
         .expect(200)
-    ).body.data.revision as string;
+    ).body.data;
+  const revision = async (id: string) => (await workspace(id)).revision as string;
+  const importFile = (id: string, fileId: string, expectedRevision: string, cookies = admin) =>
+    api
+      .post('/api/admin/v1/events/' + id + '/results/import')
+      .set(back)
+      .set('Cookie', cookies)
+      .send({ fileId, expectedRevision });
+  async function createEvent(i: number) {
+    const event = ulid();
+    events.push(event);
+    await db.client.event.create({
+      data: {
+        id: event,
+        seasonId,
+        slug: 'result-event-' + run.toLowerCase() + '-' + i,
+        name: { 'zh-CN': '赛事' + i, en: 'Event ' + i },
+        summary: {},
+        description: {},
+        startAt: new Date(`${2010 + i}-01-01T00:00:00Z`),
+        endAt: new Date(`${2010 + i}-01-02T00:00:00Z`),
+        timezone: 'Asia/Shanghai',
+        country: 'CN',
+        city: {},
+        venue: { name: {}, address: {}, lat: null, lng: null },
+        divisions: [{ code: 'OPEN', name: { 'zh-CN': '公开组', en: 'Open' } }],
+        priceOverrides: {},
+        allowInvitationLetter: false,
+        notes: {},
+        featured: false,
+        status: 'ARCHIVED',
+        seo: {},
+      },
+    });
+    return event;
+  }
+  async function privateWorkbook(book: Workbook) {
+    const bytes = Buffer.from(await book.xlsx.writeBuffer()),
+      id = ulid(),
+      key = 'test/results/' + run + '/' + id + '.xlsx';
+    files.push(id);
+    await app.get(Providers).s3.send(
+      new PutObjectCommand({
+        Bucket: app.get(Env).get('STORAGE_PRIVATE_BUCKET'),
+        Key: key,
+        Body: bytes,
+        ContentType: XLSX_MIME,
+      }),
+    );
+    await db.client.file.create({
+      data: {
+        id,
+        bucket: 'PRIVATE',
+        objectKey: key,
+        purpose: 'RESULT_IMPORT',
+        originalName: 'results.xlsx',
+        mime: XLSX_MIME,
+        size: bytes.length,
+        ownerType: 'ADMIN',
+        ownerId: adminId,
+        status: 'READY',
+        readyAt: new Date(),
+        alt: {},
+      },
+    });
+    return id;
+  }
   async function publish(id: string, items: object[]) {
     const expectedRevision = await revision(id);
     return api
@@ -129,31 +195,7 @@ describe('P3 result entry, Excel import and rankings', () => {
           status: 'PUBLISHED',
         },
       });
-      const event = ulid();
-      events.push(event);
-      await db.client.event.create({
-        data: {
-          id: event,
-          seasonId,
-          slug: 'result-event-' + run.toLowerCase() + '-' + i,
-          name: { 'zh-CN': '赛事' + i, en: 'Event ' + i },
-          summary: {},
-          description: {},
-          startAt: new Date(`${2010 + i}-01-01T00:00:00Z`),
-          endAt: new Date(`${2010 + i}-01-02T00:00:00Z`),
-          timezone: 'Asia/Shanghai',
-          country: 'CN',
-          city: {},
-          venue: { name: {}, address: {}, lat: null, lng: null },
-          divisions: [{ code: 'OPEN', name: { 'zh-CN': '公开组', en: 'Open' } }],
-          priceOverrides: {},
-          allowInvitationLetter: false,
-          notes: {},
-          featured: false,
-          status: 'ARCHIVED',
-          seo: {},
-        },
-      });
+      const event = await createEvent(i);
       const work = ulid();
       works.push(work);
       await db.client.work.create({
@@ -326,46 +368,31 @@ describe('P3 result entry, Excel import and rankings', () => {
     sheet.addRow(['', teams[1], 4, 80, '{']);
     sheet.addRow(['', teams[2], 5, 82, '[]']);
     sheet.addRow(['', teams[1], 4, ' ', '[]']);
-    const bytes = Buffer.from(await book.xlsx.writeBuffer()),
-      id = ulid(),
-      key = 'test/results/' + run + '.xlsx';
-    files.push(id);
-    await app.get(Providers).s3.send(
-      new PutObjectCommand({
-        Bucket: app.get(Env).get('STORAGE_PRIVATE_BUCKET'),
-        Key: key,
-        Body: bytes,
-        ContentType: XLSX_MIME,
-      }),
-    );
-    await db.client.file.create({
-      data: {
-        id,
-        bucket: 'PRIVATE',
-        objectKey: key,
-        purpose: 'RESULT_IMPORT',
-        originalName: 'results.xlsx',
-        mime: XLSX_MIME,
-        size: bytes.length,
-        ownerType: 'ADMIN',
-        ownerId: adminId,
-        status: 'READY',
-        readyAt: new Date(),
-        alt: {},
-      },
-    });
+    const id = await privateWorkbook(book);
     const expectedRevision = await revision(events[0]);
-    const result = (
-      await api
-        .post(`/api/admin/v1/events/${events[0]}/results/import`)
-        .set(back)
-        .set('Cookie', admin)
-        .send({ fileId: id, expectedRevision })
-        .expect(200)
-    ).body.data;
+    const official = (await workspace(events[0])).official;
+    const result = (await importFile(events[0], id, expectedRevision).expect(200)).body.data;
     expect(result.imported).toBe(1);
     expect(result.errors.map((e: { row: number }) => e.row)).toEqual([3, 4, 5, 6, 7]);
     expect(result.errors.every((e: { message: string }) => e.message.length > 0)).toBe(true);
+    expect(result.errors.map((e: { code: string }) => e.code)).toEqual([
+      'TEAM_MISSING',
+      'SCORE',
+      'CAPTIONS',
+      'DUPLICATE',
+      'SCORE',
+    ]);
+    const reloaded = await workspace(events[0]);
+    expect(reloaded.lastImport).toEqual({ ...result, createdAt: expect.any(String) });
+    expect(reloaded.official).toEqual(official);
+    expect(await workspace(events[1])).not.toHaveProperty('lastImport');
+    const publicView = (
+      await api.get('/api/v1/events/result-event-' + run.toLowerCase() + '-0/results').expect(200)
+    ).body.data;
+    expect(publicView).not.toHaveProperty('lastImport');
+    expect(publicView.divisions.flatMap((d: { entries: unknown[] }) => d.entries)).toHaveLength(
+      official.length,
+    );
     const rows = (
       await api.get(`/api/admin/v1/events/${events[0]}/results`).set('Cookie', admin).expect(200)
     ).body.data;
@@ -382,6 +409,124 @@ describe('P3 result entry, Excel import and rankings', () => {
       totalScore: 90.125,
       divisionCode: null,
     });
+  });
+  test('A3-10 a first import retains a private receipt, rejects stale invalid-only files and safely retries corrected rows', async () => {
+    const eventId = await createEvent(3);
+    const template = await app.get(Results).template();
+    const fileWith = async (rows: unknown[][]) => {
+      const book = new Workbook();
+      await book.xlsx.load(template as never);
+      book.worksheets[0].addRows(rows);
+      return privateWorkbook(book);
+    };
+    const initial = await revision(eventId);
+    const fileId = await fileWith([
+      ['OPEN', teams[0], 1, 86.25, '[]'],
+      ['OPEN', ulid(), 2, 84, '[]'],
+      ['open', teams[0], 1, 92, '[]'],
+      ['OPEN', teams[1], 2, 'private-cell-text', '[]'],
+      ['OPEN', teams[2], 3, 81, '[]', 'GOLD', '{"unsupported":"private-label"}'],
+    ]);
+    const first = (await importFile(eventId, fileId, initial).expect(200)).body.data;
+    expect(first).toMatchObject({
+      imported: 1,
+      errors: [
+        { row: 3, code: 'TEAM_MISSING' },
+        { row: 4, code: 'DUPLICATE' },
+        { row: 5, code: 'SCORE' },
+        { row: 6, code: 'LOCALE' },
+      ],
+    });
+    const loaded = await workspace(eventId);
+    expect(loaded.revision).not.toBe(initial);
+    expect(loaded.official).toEqual([]);
+    expect(loaded.working).toMatchObject([
+      { teamId: teams[0], totalScore: 86.25, published: false },
+    ]);
+    expect(loaded.lastImport).toEqual({ ...first, createdAt: expect.any(String) });
+    const audit = await db.client.auditLog.findFirstOrThrow({
+      where: { resourceId: eventId, action: 'event_results.import' },
+    });
+    expect(JSON.stringify(audit.after)).not.toContain('private-');
+    expect(JSON.stringify(audit.after)).not.toContain(teams[0]);
+    expect(JSON.stringify(loaded.lastImport)).not.toContain('private-');
+    expect(JSON.stringify(loaded.lastImport)).not.toContain(fileId);
+    const english = await api
+      .get('/api/admin/v1/events/' + eventId + '/results/workspace')
+      .set('Cookie', admin)
+      .set('Accept-Language', 'en')
+      .expect(200);
+    expect(english.body.data.publication).toMatchObject([{ teamId: teams[0], name: 'Team 0' }]);
+    expect(english.body.data.lastImport).toEqual(loaded.lastImport);
+
+    const readerId = ulid(),
+      roleId = ulid();
+    const reader: string[] = [];
+    try {
+      await db.client.admin.create({
+        data: {
+          id: readerId,
+          username: 'reader_' + readerId,
+          displayName: 'Result reader',
+          passwordHash: 'unused',
+          status: 'ACTIVE',
+          mustChangePassword: false,
+          totpEnabled: false,
+          roles: {
+            create: {
+              role: {
+                create: {
+                  id: roleId,
+                  code: 'read_' + roleId,
+                  name: 'Read events',
+                  builtIn: false,
+                  permissions: ['event:read'],
+                },
+              },
+            },
+          },
+        },
+      });
+      await app
+        .get(Sessions)
+        .issue(
+          'admin',
+          readerId,
+          { cookie: (n: string, v: string) => reader.push(n + '=' + v) } as unknown as Response,
+          '127.0.0.1',
+          'Read events',
+        );
+      expect(await workspace(eventId, reader)).not.toHaveProperty('lastImport');
+      await importFile(eventId, fileId, loaded.revision, reader).expect(403);
+    } finally {
+      await db.client.adminSession.deleteMany({ where: { adminId: readerId } });
+      await db.client.adminRole.deleteMany({ where: { adminId: readerId } });
+      await db.client.role.deleteMany({ where: { id: roleId } });
+      await db.client.admin.deleteMany({ where: { id: readerId } });
+    }
+    const bad = await fileWith([['OPEN', teams[1], 2, 'bad', '[]']]);
+    await importFile(eventId, bad, initial).expect(409);
+    expect((await workspace(eventId)).lastImport).toEqual(loaded.lastImport);
+    const readEvent = () => db.client.event.findUniqueOrThrow({ where: { id: eventId } });
+    const version = (await readEvent()).version;
+    const rejected = (await importFile(eventId, bad, loaded.revision).expect(200)).body.data;
+    expect(rejected).toMatchObject({ imported: 0, errors: [{ row: 2, code: 'SCORE' }] });
+    const unchanged = await workspace(eventId);
+    expect(unchanged.lastImport).toEqual({ ...rejected, createdAt: expect.any(String) });
+    expect(unchanged.revision).toBe(loaded.revision);
+    expect(unchanged.working).toEqual(loaded.working);
+    expect((await readEvent()).version).toBe(version);
+    const fixed = await fileWith([['OPEN', teams[1], 2, 84.125, '[]', 'SILVER', '银奖']]);
+    await importFile(eventId, fixed, loaded.revision).expect(200);
+    const final = await workspace(eventId);
+    expect(final.lastImport).toEqual({ imported: 1, errors: [], createdAt: expect.any(String) });
+    expect(final.working).toMatchObject([
+      { teamId: teams[0], totalScore: 86.25 },
+      { teamId: teams[1], totalScore: 84.125, award: 'SILVER' },
+    ]);
+    expect(final.official).toEqual([]);
+    await put(eventId, [item(teams[0], 88, 'OPEN')], false).expect(200);
+    expect(await workspace(eventId)).not.toHaveProperty('lastImport');
   });
   test('revisions preserve public standings, require a current revision and keep the first release clock', async () => {
     const event = events[0];
@@ -413,6 +558,7 @@ describe('P3 result entry, Excel import and rankings', () => {
     const first = current.revision as string;
     await update(items, false, first).expect(200);
     const draft = await get();
+    expect(draft).not.toHaveProperty('lastImport');
     expect(draft.hasDraft).toBe(true);
     expect(draft.working[0].totalScore).toBe(89.7);
     expect(draft.official[0].totalScore).not.toBe(89.7);

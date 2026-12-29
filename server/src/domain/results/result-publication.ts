@@ -10,28 +10,38 @@ export async function resultPublicationPreview(
   tx: Prisma.TransactionClient,
   eventId: string,
   items: { teamId: string }[],
+  language?: string,
 ) {
   const registrations = await tx.registration.findMany({
     where: { targetType: 'EVENT', targetId: eventId, teamId: { not: null } },
     orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
+    select: { teamId: true, teamName: true, status: true, publication: true },
   });
-  const ids = [...new Set([...items.map((i) => i.teamId), ...registrations.map((r) => r.teamId!)])];
-  const teams = await tx.team.findMany({ where: { id: { in: ids }, deletedAt: null } });
+  const withResults = new Set(items.map((i) => i.teamId));
+  const ids = [...new Set([...withResults, ...registrations.map((r) => r.teamId!)])];
+  const teams = await tx.team.findMany({
+    where: { id: { in: ids }, deletedAt: null },
+    select: { id: true, name: true, status: true, logoFileId: true },
+  });
+  const byId = new Map(teams.map((team) => [team.id, team]));
+  const byTeam = new Map(registrations.reverse().map((r) => [r.teamId, r]));
   const mode = await resultPublication(tx, [eventId]);
   return ids.map((teamId) => {
-    const team = teams.find((t) => t.id === teamId);
-    const registration = registrations.find((r) => r.teamId === teamId);
+    const team = byId.get(teamId);
+    const registration = byTeam.get(teamId);
+    const names = (team?.name ?? {}) as Record<string, string>;
     return {
       teamId,
       name:
-        (team?.name as Record<string, string> | undefined)?.['zh-CN'] ??
-        Object.values((team?.name ?? {}) as Record<string, string>)[0] ??
-        registration?.teamName ??
+        (language && names[language]) ||
+        names['zh-CN'] ||
+        Object.values(names).find(Boolean) ||
+        registration?.teamName ||
         teamId,
       registrationStatus: registration?.status ?? null,
       mode: mode(eventId, teamId) ?? 'EXISTING_PROFILE',
       visible: !!team && resultTeamVisible(mode(eventId, teamId), team.status),
-      hasResult: items.some((i) => i.teamId === teamId),
+      hasResult: withResults.has(teamId),
       photoVisible:
         !!team?.logoFileId && mode(eventId, teamId) === null && team.status === 'PUBLISHED',
       reference:

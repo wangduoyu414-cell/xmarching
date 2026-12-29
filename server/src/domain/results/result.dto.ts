@@ -19,6 +19,7 @@ import {
 } from 'class-validator';
 import { PublicShowRefDto, TeamRefDto, TeamResultEventDto } from '../review/review.dto';
 import { RESULT_AWARDS } from './result-awards';
+import { IMPORT_MESSAGES } from './result-import';
 export class ResultCaptionInputDto {
   @ApiProperty() @Matches(/^[A-Za-z0-9_-]{1,30}$/) code!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
@@ -120,7 +121,24 @@ export class AdminResultDto {
 export class ResultRevisionDto {
   @ApiProperty() @Matches(/^[a-f0-9]{64}$/) expectedRevision!: string;
 }
+export class ImportResultErrorDto {
+  @ApiProperty({ type: 'integer' }) row!: number;
+  @ApiProperty({ enum: Object.keys(IMPORT_MESSAGES) }) code!: keyof typeof IMPORT_MESSAGES;
+  @ApiProperty() message!: string;
+}
+export class ImportResultsResultDto {
+  @ApiProperty({ type: 'integer' }) imported!: number;
+  @ApiProperty({ type: [ImportResultErrorDto] }) errors!: ImportResultErrorDto[];
+}
+export class ResultImportReceiptDto extends ImportResultsResultDto {
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
+}
 export class ResultWorkspaceDto {
+  @ApiPropertyOptional({
+    type: () => ResultImportReceiptDto,
+    description: 'Latest import for this revision. Requires result:write.',
+  })
+  lastImport?: ResultImportReceiptDto;
   @ApiPropertyOptional({ type: () => [ResultPublicationPreviewDto] })
   publication?: ResultPublicationPreviewDto[];
   @ApiProperty({ type: [AdminResultDto] }) working!: AdminResultDto[];
@@ -141,14 +159,6 @@ export class ResultPublicationPreviewDto {
 export class ImportResultsDto {
   @ApiPropertyOptional() @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedRevision?: string;
   @ApiProperty() @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) fileId!: string;
-}
-export class ImportResultErrorDto {
-  @ApiProperty({ type: 'integer' }) row!: number;
-  @ApiProperty() message!: string;
-}
-export class ImportResultsResultDto {
-  @ApiProperty({ type: 'integer' }) imported!: number;
-  @ApiProperty({ type: [ImportResultErrorDto] }) errors!: ImportResultErrorDto[];
 }
 export class ResultCaptionDto {
   @ApiProperty() code!: string;

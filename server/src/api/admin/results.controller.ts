@@ -45,8 +45,12 @@ export class AdminResultsController {
   @Get(':id/results/workspace')
   @RequirePermissions('event:read')
   @ApiDataResponse(ResultWorkspaceDto)
-  workspace(@Param('id') id: string) {
-    return this.results.workspace(id);
+  workspace(@Param('id') id: string, @Req() req: HttpRequest) {
+    return this.results.workspace(
+      id,
+      req.principal!.permissions.includes('result:write'),
+      req.acceptsLanguages('zh-CN', 'en') || 'zh-CN',
+    );
   }
   @Post(':id/results/discard')
   @HttpCode(200)

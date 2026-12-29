@@ -1,14 +1,13 @@
 import { SocialDesk } from './SocialDesk';
 import { PaymentRecords, Reconciliation } from './PaymentRecords';
-import { useImageCrop } from '@xmarching/image-editor';
-import { imageAccept } from '../content/ImageUpload';
-import { useRef, useState } from 'react';
-import { Alert, App, Button, Descriptions, Select, Space, Tabs } from 'antd';
+import { AssetUploads } from './AssetUploads';
+import { useState } from 'react';
+import { Alert, App, Button, Descriptions, Space, Tabs } from 'antd';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../auth';
-import { uploadFile, openPreview } from '../content/content';
+import { openPreview } from '../content/content';
 import { useI18n } from '../i18n';
 import type { MenuNode } from '../menu';
 import { lessonResource, resources, skuResource, voteItems, voteRecords } from './catalog';
@@ -123,64 +122,6 @@ function TranslationDesk() {
         />
       )}
     </>
-  );
-}
-function FilePicker() {
-  const { can } = useAuth(),
-    { pick, locale } = useI18n(),
-    cache = useQueryClient(),
-    { message } = App.useApp();
-  const [purpose, setPurpose] = useState<'CONTENT_IMAGE' | 'QR_CODE' | 'DOCUMENT' | 'BANNER_IMAGE'>(
-      'CONTENT_IMAGE',
-    ),
-    [busy, setBusy] = useState(false);
-  const crop = useImageCrop(locale, 'admin'),
-    input = useRef<HTMLInputElement>(null);
-  if (!can('file:write')) return null;
-  return (
-    <Space wrap>
-      {crop.dialog}
-      <Select
-        disabled={busy}
-        aria-label={pick(['文件用途', 'File purpose'])}
-        value={purpose}
-        onChange={setPurpose}
-        options={[
-          { value: 'CONTENT_IMAGE', label: pick(['内容图片', 'Content image']) },
-          { value: 'BANNER_IMAGE', label: pick(['轮播图片', 'Banner image']) },
-          { value: 'QR_CODE', label: pick(['客服二维码', 'QR code']) },
-          { value: 'DOCUMENT', label: pick(['文档', 'Document']) },
-        ]}
-      />
-      <Button loading={busy} onClick={() => input.current?.click()}>
-        {pick(['上传素材', 'Upload file'])}
-      </Button>
-      <input
-        ref={input}
-        hidden
-        accept={purpose === 'DOCUMENT' ? '.pdf' : imageAccept(purpose)}
-        type="file"
-        disabled={busy}
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (!f) return;
-          setBusy(true);
-          try {
-            const file =
-              purpose === 'DOCUMENT' ? f : await crop.editFile(f, { qr: purpose === 'QR_CODE' });
-            if (!file) return;
-            await uploadFile(file, purpose);
-            await cache.invalidateQueries({ queryKey: ['desk', 'files'] });
-            message.success(pick(['素材已入库', 'File saved']));
-          } catch (error) {
-            message.error((error as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      />
-    </Space>
   );
 }
 function Preview({
@@ -515,7 +456,7 @@ export function DeskPage({ node }: { node: MenuNode }) {
         case '/about/bases':
           return <Preview type="base" row={row} />;
         case '/settings/files':
-          return typeof row.url === 'string' ? (
+          return row.visibility === 'PUBLIC' && typeof row.url === 'string' ? (
             <a href={row.url} target="_blank" rel="noreferrer">
               {pick(['打开公开素材', 'Open public asset'])}
             </a>
@@ -531,7 +472,7 @@ export function DeskPage({ node }: { node: MenuNode }) {
         initialFilters={initialFilters}
         rowChildren={detail}
         rowAction={path === '/learning/courses' ? (row) => workshop(String(row.id)) : undefined}
-        extra={path === '/settings/files' ? <FilePicker /> : undefined}
+        extra={path === '/settings/files' && can('file:write') ? <AssetUploads /> : undefined}
       />
     );
   }

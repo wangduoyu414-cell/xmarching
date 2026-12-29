@@ -1,3 +1,5 @@
+import { FilterOutlined, SearchOutlined } from '@ant-design/icons';
+import { useResourceLabels, columnRole } from './resource-overview';
 import { useExchangeRates } from '../exchange-rates';
 import { useTableReturn, useReturnRow } from '../useListReturn';
 import { navigationOwner, resourceListScope } from '../navigation-memory';
@@ -14,12 +16,12 @@ import {
   Descriptions,
   Drawer,
   Form,
+  Grid,
   Input,
   Select,
   Space,
   Spin,
   Table,
-  Tag,
 } from 'antd';
 import { useAuth } from '../auth';
 import { call, client, downloadExport } from '../api';
@@ -200,7 +202,7 @@ export function FormSheet({
   const fields = Object.keys(schema.properties ?? {}).filter(
     (k) => k !== 'version' && !omit?.includes(k),
   );
-  const edited = !!onEditState && JSON.stringify(draft) !== JSON.stringify(baseline);
+  const edited = result === undefined && draft !== baseline && JSON.stringify(draft) !== JSON.stringify(baseline);
   const editingState = busy || uploads ? 'busy' : edited ? 'dirty' : 'idle';
   useEffect(() => {
     onEditState?.(editingState);
@@ -391,7 +393,8 @@ export function Filters({
             <Input
               key={k}
               aria-label={name}
-              placeholder={name}
+              prefix={k==='q' ? <SearchOutlined/> : undefined}
+              placeholder={k==='q' && path==='files'?pick(['搜索文件名','Search by filename']):name}
               value={String(values[k] ?? '')}
               allowClear
               onChange={(e) => change(e.target.value)}
@@ -400,6 +403,34 @@ export function Filters({
         })}
     </Space>
   );
+}
+
+function ResourceFilters({path,keys,values,onChange,defaults}:Parameters<typeof Filters>[0] & {defaults?:Params}) {
+  const {pick}=useI18n();
+  const compact=!Grid.useBreakpoint().md;
+  const [draft,setDraft]=useState<Params | null>(null);
+  const fields = keys.filter(k=>k in queryFor(path));
+  const secondary=fields.filter(k=>k!=='q');
+  const count=(keys:string[])=>keys.filter(k=>values[k]!==undefined && values[k]!=='').length;
+  const reset=(keys:string[],current:Params)=>({...current,...Object.fromEntries(keys.map(k=>[k,path==='translations/overview' && k==='locale'?defaults?.locale:undefined]))});
+  if(!fields.length) return null;
+  const sheet=compact && secondary.length>0;
+  const inline=sheet ? fields.filter(k=>k==='q'):fields;
+  return <div className="desk-filter-row">
+    {inline.length>0 && <Filters path={path} keys={inline} values={values} onChange={onChange}/>}
+    {sheet && <Button icon={<FilterOutlined/>} onClick={()=>setDraft(values)}>
+      {pick(['筛选','Filters'])}{count(secondary)>0?' · '+count(secondary):''}
+    </Button>}
+    {!!count(fields) && <Button type="link" onClick={()=>onChange(reset(fields,values))}>{pick(['重置','Reset'])}</Button>}
+    {draft && <Drawer rootClassName="desk-filter-sheet" open placement="bottom" height="min(74dvh, 490px)" title={pick(['筛选条件','Filter records'])}
+      onClose={()=>setDraft(null)}
+      footer={<div>
+        <Button onClick={()=>setDraft(reset(secondary,draft))}>{pick(['重置','Reset'])}</Button>
+        <Button type="primary" onClick={()=>{onChange(draft);setDraft(null);}}>{pick(['应用筛选','Apply filters'])}</Button>
+      </div>}>
+      <Filters path={path} keys={secondary} values={draft} onChange={setDraft}/>
+    </Drawer>}
+  </div>;
 }
 
 type Sheet = {
@@ -525,7 +556,7 @@ function ResourceWorkspace({
         permission: resource.write!,
       });
     return (
-      <Space wrap size={[8, 2]}>
+      <Space wrap className="desk-row-actions" size={[8,2]}>
         {!row.deletedAt && rowAction?.(row)}
         <Button type="link" size="small" onClick={() => editOrView(row, 'detail')}>
           {pick(['详情', 'Details'])}
@@ -559,8 +590,14 @@ function ResourceWorkspace({
     );
   }
   const selected = sheet?.row;
+  const {heading,cell}=useResourceLabels(list,owner);
+  const visibleColumns=columns.filter(k=>exchangeRates || k!=='defaultCurrency');
+  const total=paged && isRow(records.data)?Number(records.data.total ?? rows.length):rows.length;
+  const filtered=Object.values(filters).some(v=>v!==undefined && v!=='');
+
   return (
-    <div className="desk-resource" ref={returnRef}>
+    <div className="desk-resource" data-resource={list} ref={returnRef}>
+      <div className="desk-controls">
       <Space wrap className="desk-toolbar">
         {write && supports(list, 'post') && !filters.deleted && (
           <Button
@@ -583,7 +620,8 @@ function ResourceWorkspace({
         )}
         {extra}
       </Space>
-      <Filters
+      <ResourceFilters
+        defaults={initialFilters}
         path={list}
         keys={resource.filters ?? ['q', 'status', 'enabled', 'deleted']}
         values={filters}
@@ -592,6 +630,12 @@ function ResourceWorkspace({
           setSheet(null);
         }}
       />
+      </div>
+      {records.data!=null && !records.isError && <div className="desk-total" role="status">
+        {pick([`共 ${total} 条`,`${total} records`])}
+        {paged && total>20 && rows.length>0 && <> · {20*(page-1)+1}–{20*(page-1)+rows.length}</>}
+        {paged && page>1 && !rows.length && <Button type="link" onClick={()=>setPage(1)}>{pick(['返回第一页','Return to first page'])}</Button>}
+      </div>}
       {records.isError && (
         <Alert
           type="error"
@@ -601,6 +645,9 @@ function ResourceWorkspace({
         />
       )}
       <Table<Row>
+        className="resource-table"
+        tableLayout="fixed"
+        locale={{emptyText:records.isError ? null: filtered ? pick(['没有匹配的记录，请调整筛选条件。','No matching records. Adjust the filters.']) : pick(['暂无记录','No records yet'])}}
         size="middle"
         loading={records.isFetching}
         dataSource={rows}
@@ -611,39 +658,33 @@ function ResourceWorkspace({
                 current: page,
                 pageSize: 20,
                 showSizeChanger: false,
-                total: isRow(records.data) ? Number(records.data.total ?? 0) : 0,
+                hideOnSinglePage:true,
+                responsive:true,
+                total,
                 onChange: setPage,
               }
             : false
         }
-        scroll={{ x: 'max-content' }}
         columns={[
-          ...columns
-            .filter((k) => exchangeRates || k !== 'defaultCurrency')
-            .map((k) => ({
-              title: resource.labels?.[k]
-                ? pick(resource.labels[k])
-                : k === 'priceBase'
-                  ? pick(['人民币价', 'Price in CNY'])
-                  : label(k, locale),
-              key: k,
-              render: (_: unknown, row: Row) =>
-                k === 'status' ? (
-                  <Tag>{display(row[k], locale)}</Tag>
-                ) : (
-                  <span className="desk-cell">
-                    {k.endsWith('Base') && typeof row[k] === 'number' ? (
-                      <Money amount={row[k]} />
-                    ) : (
-                      display((resource.presentation?.(row) ?? row)[k], locale)
-                    )}
-                  </span>
-                ),
-            })),
+          ...visibleColumns.map((k,i) => {
+            const title=heading(k,resource.labels?.[k]);
+            return {
+              title,
+              key:k,
+              width:i===0 && visibleColumns.length>3 ? list==='files'?'29%':'22%':undefined,
+              className:columnRole(list,visibleColumns,k),
+              render:(_:unknown,row:Row)=><span className="desk-cell">
+                <span className="desk-field-caption">{title}</span>
+                {k.endsWith('Base') && typeof row[k] === 'number' ? <Money amount={row[k]}/> :cell(k,resource.presentation?.(row)??row)}
+              </span>
+            };
+          }),
           {
             title: pick(['操作', 'Actions']),
-            key: 'actions',
-            render: (_: unknown, row: Row) => rowActions(row),
+            key:'actions',
+            className:'desk-action-cell',
+            width:'20%',
+            render: (_:unknown,row:Row) => rowActions(row),
           },
         ]}
       />
@@ -670,6 +711,7 @@ function ResourceWorkspace({
             locale,
           )}
         >
+          {detail && write && !active.deletedAt && supports(detail,'patch') && <Button className="desk-detail-edit" onClick={()=>editOrView(active,'edit')}>{pick(['编辑','Edit'])}</Button>}
           {rowChildren?.(active)}
           <Descriptions
             bordered

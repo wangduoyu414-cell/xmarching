@@ -160,8 +160,8 @@ export class PlanOperationsAdminController {
   @ApiExtension('x-implementation', 'implemented')
   @RequirePermissions('ecosystem_operations:read')
   @ApiDataResponse(OpsTaskDto, { page: true })
-  getOpsTasks(@Query() query: OpsListQueryDto) {
-    return this.ops.list(query);
+  getOpsTasks(@Query() query: OpsListQueryDto, @Req() req: HttpRequest) {
+    return this.ops.list(query, req.principal!.permissions);
   }
 
   @Get('ops/tasks/:id')
@@ -173,8 +173,8 @@ export class PlanOperationsAdminController {
   @RequirePermissions('ecosystem_operations:read')
   @ApiParam({ name: 'id', type: String })
   @ApiDataResponse(OpsTaskDto)
-  getOpsTasksId(@Param('id') id: string) {
-    return this.ops.detail(id);
+  getOpsTasksId(@Param('id') id: string, @Req() req: HttpRequest) {
+    return this.ops.detail(id, req.principal!.permissions);
   }
 
   @Post('ops/tasks/:id/transition')
