@@ -74,6 +74,15 @@ export class EventChildren {
         const event = await this.parent(eventId, tx, true);
         const old = id ? await tx.eventScheduleItem.findFirst({ where: { id, eventId } }) : null;
         if (id && !old) throw new BizException('NOT_FOUND');
+        if (
+          old &&
+          'expectedUpdatedAt' in input &&
+          input.expectedUpdatedAt !== undefined &&
+          new Date(input.expectedUpdatedAt).getTime() !== old.updatedAt.getTime()
+        )
+          throw new BizException('VERSION_CONFLICT', 409, {
+            updatedAt: old.updatedAt.toISOString(),
+          });
         const title = { ...((old?.title as LText) ?? {}), ...input.title };
         validateLText(title, locales, true, 'title');
         const startAt = input.startAt ? new Date(input.startAt) : old!.startAt,
@@ -105,7 +114,13 @@ export class EventChildren {
           sort: input.sort ?? old?.sort ?? 0,
         };
         const row = old
-          ? await tx.eventScheduleItem.update({ where: { id }, data })
+          ? await tx.eventScheduleItem.update({
+              where: { id },
+              data: {
+                ...data,
+                updatedAt: new Date(Math.max(Date.now(), old.updatedAt.getTime() + 1)),
+              },
+            })
           : await tx.eventScheduleItem.create({ data: { ...data, id: ulid(), eventId } });
         await this.scheduleChanges.record(tx, event, old, row);
         await this.audit.write(
@@ -235,7 +250,10 @@ export class EventChildren {
           if (type === 'schedule')
             await tx.eventScheduleItem.update({
               where: { id: item.id },
-              data: { sort: item.sort },
+              data: {
+                sort: item.sort,
+                updatedAt: new Date(Math.max(Date.now(), row.updatedAt.getTime() + 1)),
+              },
             });
           else await tx.eventMedia.update({ where: { id: item.id }, data: { sort: item.sort } });
         }

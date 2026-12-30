@@ -130,17 +130,22 @@ export async function uploadMedia(
   homeworkId?: string,
   /** Recheck the owning account at each asynchronous upload boundary. */
   assertSession?: () => Promise<void>,
+  signal?: AbortSignal,
 ): Promise<string> {
+  signal?.throwIfAborted();
   await assertSession?.();
   const contentType = baseType(file.type) || 'application/octet-stream';
   const policy = await call(() =>
     api.POST('/api/v1/uploads/policy', {
+      signal,
       body: {
         fileName,
         contentType,
         size: file.size,
         purpose,
-        ...(purpose === 'HOMEWORK_MEDIA' && homeworkId ? { homeworkId } : {}),
+        ...((purpose === 'HOMEWORK_MEDIA' || purpose === 'HOMEWORK_FEEDBACK') && homeworkId
+          ? { homeworkId }
+          : {}),
       },
     }),
   );
@@ -150,8 +155,13 @@ export async function uploadMedia(
   // 对象存储要求文件是表单的最后一项
   form.append('file', file, fileName);
   await new Promise<void>((resolve, reject) => {
+    signal?.throwIfAborted();
     const xhr = new XMLHttpRequest();
     xhr.open(policy.method, policy.uploadUrl);
+    const abort = () => xhr.abort();
+    xhr.onabort = () => reject(new DOMException('Aborted', 'AbortError'));
+    xhr.onloadend = () => signal?.removeEventListener('abort', abort);
+    signal?.addEventListener('abort', abort, { once: true });
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total);
     };
@@ -162,9 +172,11 @@ export async function uploadMedia(
     xhr.onerror = () => reject(new UploadError('network'));
     xhr.send(form);
   });
+  signal?.throwIfAborted();
   await assertSession?.();
   const done = await call(() =>
     api.POST('/api/v1/uploads/{fileId}/complete', {
+      signal,
       params: { path: { fileId: policy.fileId } },
     }),
   );

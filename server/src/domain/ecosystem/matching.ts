@@ -26,7 +26,13 @@ import {
   MatchingQuotePatchDto,
   RfqFieldDto,
 } from './matching.dto';
-import { rfqTemplate, rfqAnswers, requestFileIds, terminalRequest } from './matching-rules';
+import {
+  rfqTemplate,
+  rfqAnswers,
+  requestFileIds,
+  storedAnswers,
+  terminalRequest,
+} from './matching-rules';
 import { comparisonPdf } from './matching-export';
 import { schoolName, schoolRecord, schoolNotice } from './school-access';
 import { recordActivity } from './activity-facts';
@@ -138,15 +144,21 @@ export class Matching implements OnApplicationBootstrap {
     });
   }
   async requestView(tx: GraphTx, r: MatchingRequest, buyer: boolean, reveal: boolean) {
+    const snapshot = r.templateSnapshot as Prisma.JsonObject | null;
+    const fields = storedAnswers(r.fields);
+    const templateFields = Array.isArray(snapshot?.fields) ? snapshot.fields : [];
+    const requiredAttachments = Array.isArray(snapshot?.requiredAttachments)
+      ? snapshot.requiredAttachments
+      : [];
     return {
       ...schoolRecord(r),
       buyerType: r.buyerType,
       ...(reveal ? { buyerId: r.buyerId, createdBy: r.createdBy } : {}),
       categoryCode: r.categoryCode,
       templateVersion: r.templateVersion,
-      fields: r.fields,
-      templateFields: (r.templateSnapshot as Prisma.JsonObject).fields,
-      requiredAttachments: (r.templateSnapshot as Prisma.JsonObject).requiredAttachments,
+      fields,
+      templateFields,
+      requiredAttachments,
       quantity: r.quantity,
       deliveryDate: r.deliveryDate.toISOString().slice(0, 10),
       ...(r.budgetMin !== null ? { budgetMin: r.budgetMin } : {}),

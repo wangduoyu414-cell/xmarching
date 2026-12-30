@@ -26,7 +26,7 @@ import { api, call, type Me, type MyCourse, type PersonaKind } from '@/lib/clien
 import { isAvailable, useFeatures } from '@/lib/features';
 import { actionableTasks, myTasks, taskLabel } from '@/lib/homework-pages';
 import { readyCoursesFirst } from '@/lib/home-today';
-import { awaitingMyDecision } from '@/lib/guardians';
+import { awaitingMyDecision, isCurrentConsent } from '@/lib/guardians';
 import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
 import {
   courseArt,
@@ -126,7 +126,7 @@ function UnreadBell() {
 function Welcome() {
   const locale = useSiteLocale();
   const features = useFeatures();
-  const courses = useCourses();
+  const courses = useCourses('recommendations');
   const hello = useGreeting();
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-2 lg:pt-8 xl:gap-4 xl:pt-10">
@@ -225,7 +225,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind | undefined 
     { href: '/checkin', label: '打卡印章', icon: CalendarCheck, feature: null },
   ].filter((item) => !item.feature || featureOn(item.feature));
   const learning = useMyLearning(me);
-  const courses = useCourses();
+  const courses = useCourses('recommendations');
   const live = useLiveList(me);
   const hello = useGreeting();
   const latest = [...(learning.data ?? [])].sort((a, b) =>
@@ -239,7 +239,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind | undefined 
 
   return (
     <>
-      <section className="px-4 pt-4 lg:pt-7">
+      <section className="home-identity px-4 pt-4 lg:pt-7">
         <p className="text-sm font-medium text-muted">{hello}</p>
         <div className="mt-0.5 flex items-center gap-2">
           <h1 className="title truncate text-2xl lg:text-3xl">{me.nickname}</h1>
@@ -257,7 +257,10 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind | undefined 
       </section>
 
       {/* 手机端高频学习快捷入口（<1024px 补足桌面侧栏的伴学、学习营、直播与打卡入口） */}
-      <nav aria-label="快捷入口" className="mx-4 mt-3 border-y border-line lg:hidden">
+      <nav
+        aria-label="快捷入口"
+        className="home-shortcuts mx-4 mt-3 border-y border-line lg:hidden"
+      >
         <ul
           className={`grid gap-2 ${shortcuts.length === 2 ? 'grid-cols-2' : shortcuts.length === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}
         >
@@ -380,7 +383,7 @@ function MemberHome({ me, persona }: { me: Me; persona: PersonaKind | undefined 
 function ContinueCard({ item }: { item: MyCourse }) {
   const { course, completedLessons } = item;
   return (
-    <section className="mt-5 px-4">
+    <section className="home-continue mt-5 px-4">
       <Link
         href={`/lessons/${item.lastLessonId}?course=${encodeURIComponent(course.slug)}`}
         className="group block overflow-hidden rounded-card bg-navy-deep text-white"
@@ -415,15 +418,17 @@ function StudentToday({ me }: { me: Me }) {
   const day = useDayCheckIns(me, today);
   const memberships = useMemberships(me);
   const homework = useQuery({
-    queryKey: ['my-homework', 'OPEN'],
+    queryKey: ['my-homework', 'OPEN', me.id],
     queryFn: ({ signal }) => myTasks(undefined, signal),
   });
   const requests = useQuery({
-    queryKey: ['guardian-requests'],
+    queryKey: ['guardian-requests', me.id],
     queryFn: () => call(() => api.GET('/api/v1/me/guardian-requests')),
     enabled: me.isMinor,
   });
-  const pending = awaitingMyDecision(requests.data, me.id).filter((r) => r.kind === 'BIND');
+  const pending = awaitingMyDecision(requests.data, me.id).filter(
+    (r) => r.kind === 'BIND' && isCurrentConsent(r),
+  );
   const items = actionableTasks(homework.data?.items ?? []);
   const checked = (day.data?.items.length ?? 0) > 0;
   return (
@@ -451,21 +456,29 @@ function StudentToday({ me }: { me: Me }) {
             {day.isError
               ? '打卡状态读取失败'
               : day.isPending
-                ? '　'
+                ? '正在核对今天的打卡…'
                 : checked
                   ? '今天已打卡'
                   : '今天还没打卡'}
           </span>
           <span className="block text-sm text-muted">
-            {checked ? '看看本团打卡墙和印章册' : '学完一节课会自动打卡'}
+            {day.isError
+              ? '打开打卡页重试'
+              : checked
+                ? '看看本团打卡墙和印章册'
+                : '学完一节课会自动打卡'}
           </span>
         </span>
         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
       </Link>
-      {pending.length > 0 && (
-        <Link className="card-flat mt-3 flex p-4 text-navy" href="/me#guardian">
-          有 {pending.length} 个家长绑定请求待你确认
-        </Link>
+      {requests.isError ? (
+        <ErrorState error={requests.error} retry={() => void requests.refetch()} />
+      ) : (
+        pending.length > 0 && (
+          <Link className="card-flat mt-3 flex p-4 text-navy" href="/me#guardian">
+            有 {pending.length} 个家长绑定请求待你确认
+          </Link>
+        )
       )}
       {homework.isError ? (
         <ErrorState error={homework.error} retry={() => void homework.refetch()} />
@@ -486,7 +499,7 @@ function StudentToday({ me }: { me: Me }) {
                     {HOMEWORK_KIND[item.kind]} ·{' '}
                     {item.campTitle ?? localText(item.teamName) ?? '作业'}
                   </span>
-                  <span className="mt-0.5 block truncate text-[0.9375rem] font-semibold">
+                  <span className="mt-0.5 line-clamp-2 text-[0.9375rem] font-semibold [overflow-wrap:anywhere]">
                     {item.title}
                   </span>
                   <span className="mt-0.5 block text-sm text-muted">{dueText(item.dueAt)}</span>
@@ -530,25 +543,33 @@ function StudentToday({ me }: { me: Me }) {
 /** 家长：孩子和待处理的同意（09 §4.9） */
 function ParentToday({ me }: { me: Me }) {
   const children = useQuery({
-    queryKey: ['children'],
+    queryKey: ['children', me.id],
     queryFn: () => call(() => api.GET('/api/v1/me/children')),
   });
   const requests = useQuery({
-    queryKey: ['guardian-requests'],
+    queryKey: ['guardian-requests', me.id],
     queryFn: () => call(() => api.GET('/api/v1/me/guardian-requests')),
   });
   const list = children.data ?? [];
-  const pending = awaitingMyDecision(requests.data, me.id).length;
+  const pending = awaitingMyDecision(requests.data, me.id).filter((r) =>
+    isCurrentConsent(r),
+  ).length;
   return (
     <Section title="孩子">
-      {pending > 0 && (
-        <Link href="/children" className="card-flat mb-3 flex items-center gap-3 px-4 py-3">
-          <span aria-hidden="true" className="size-2 rounded-full bg-zhu" />
-          <span className="flex-1 text-[0.9375rem] font-semibold">{pending} 件事等你同意</span>
-          <ChevronRight aria-hidden="true" className="size-5 text-faint" />
-        </Link>
+      {requests.isError ? (
+        <ErrorState error={requests.error} retry={() => void requests.refetch()} />
+      ) : (
+        pending > 0 && (
+          <Link href="/children" className="card-flat mb-3 flex items-center gap-3 px-4 py-3">
+            <span aria-hidden="true" className="size-2 rounded-full bg-zhu" />
+            <span className="flex-1 text-[0.9375rem] font-semibold">{pending} 件事等你同意</span>
+            <ChevronRight aria-hidden="true" className="size-5 text-faint" />
+          </Link>
+        )
       )}
-      {children.isPending ? (
+      {children.isError ? (
+        <ErrorState error={children.error} retry={() => void children.refetch()} />
+      ) : children.isPending ? (
         <Skeleton rows={1} />
       ) : list.length ? (
         <ul className="space-y-2">
@@ -561,7 +582,9 @@ function ParentToday({ me }: { me: Me }) {
                 <span className="grid size-10 place-items-center rounded-full bg-surface font-semibold text-navy">
                   {[...child.nickname][0]}
                 </span>
-                <span className="flex-1 text-[0.9375rem] font-semibold">{child.nickname}</span>
+                <span className="min-w-0 flex-1 text-[0.9375rem] font-semibold [overflow-wrap:anywhere]">
+                  {child.nickname}
+                </span>
                 <ChevronRight aria-hidden="true" className="size-5 text-faint" />
               </Link>
             </li>
@@ -582,7 +605,7 @@ function ParentToday({ me }: { me: Me }) {
 /** 老师：待点评的作业，一键进工作台（WP2.14）；下面再列待批的请假、等你回复的学员提问（B2） */
 function TeacherToday({ me }: { me: Me }) {
   const pending = useQuery({
-    queryKey: ['submissions', 'manage', 'SUBMITTED', 'count'],
+    queryKey: ['submissions', 'manage', 'SUBMITTED', 'count', me.id],
     queryFn: () =>
       call(() =>
         api.GET('/api/v1/manage/homework-submissions', {
@@ -590,21 +613,34 @@ function TeacherToday({ me }: { me: Me }) {
         }),
       ),
   });
-  const count = pending.data?.total ?? 0;
+  const count = pending.isSuccess ? pending.data.total : undefined;
   return (
     <Section title="教学任务">
       <Link href="/teach" className="card-flat flex items-center gap-3 px-4 py-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-navy font-num text-white">
-          {pending.isSuccess ? count : '·'}
+          {count ?? '—'}
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[0.9375rem] font-semibold">
-            {count ? `${count} 份作业等你点评` : '进入教师工作台'}
+            {count
+              ? `${count} 份作业等你点评`
+              : pending.isPending
+                ? '正在核对待办…'
+                : '进入教师工作台'}
           </span>
           <span className="block text-sm text-muted">出勤、请假、布置和点评作业</span>
         </span>
         <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-faint" />
       </Link>
+      {pending.isError && (
+        <button
+          type="button"
+          className="mt-2 min-h-11 text-sm text-zhu-text underline"
+          onClick={() => void pending.refetch()}
+        >
+          待点评数量读取失败，重新读取
+        </button>
+      )}
       <TeacherWaiting me={me} />
     </Section>
   );

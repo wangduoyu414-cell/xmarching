@@ -103,6 +103,13 @@ export function teachingTargetFromQuery(query: Pick<URLSearchParams, 'getAll'>) 
   return teachingTarget({ team: value('team'), camp: value('camp') }) ?? null;
 }
 
+export function teachingLiveTarget(query: Pick<URLSearchParams, 'getAll'>) {
+  const tabs = query.getAll('tab');
+  const sessions = query.getAll('live');
+  if (tabs.length !== 1 || tabs[0] !== 'live' || sessions.length !== 1) return undefined;
+  return /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/.test(sessions[0]) ? sessions[0] : undefined;
+}
+
 export class TeachingAccountChanged extends Error {}
 
 export function teachingError(error: unknown) {

@@ -5,10 +5,12 @@ import Form from 'next/form';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { DrillX } from '@/components/brand/DrillX';
 import { EmptyState } from '@/components/brand/EmptyState';
-import { SEARCH_TYPES, SearchHit, TYPE_ICON } from '@/components/search/SearchHit';
+import { SearchHit, TYPE_ICON } from '@/components/search/SearchHit';
 import { getPathname, Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
 import { getSearch } from '@/lib/api';
+import { LEARN_COURSES } from '@/lib/academy-catalog';
+import { searchOptions, WEB_SEARCH_TYPES } from '@/lib/web-search';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 import type { SearchResult, SearchType } from '@/lib/types';
 
@@ -26,6 +28,8 @@ const GROUP_SIZE = 5;
 const BROWSE: Partial<Record<SearchType, string>> = {
   EVENT: '/season',
   TEAM: '/teams',
+  ORG: '/orgs',
+  COURSE: LEARN_COURSES,
   QUESTION: '/community/questions',
   GEAR: '/gear',
   ARTICLE: '/learning',
@@ -54,9 +58,16 @@ export default async function SearchPage({ params, searchParams }: Props) {
   setRequestLocale(locale);
   const query = await searchParams;
   const q = one(query.q).trim().slice(0, 50);
-  const type = SEARCH_TYPES.find((item) => item === one(query.type));
-  const page = Math.max(1, Math.floor(Number(one(query.page))) || 1);
-  const [t, tp] = await Promise.all([getTranslations('search'), getTranslations('pages')]);
+  const { type, page, academyHref, academyType } = searchOptions(
+    q,
+    one(query.type),
+    one(query.page),
+  );
+  const [t, tp, nav] = await Promise.all([
+    getTranslations('search'),
+    getTranslations('pages'),
+    getTranslations('nav'),
+  ]);
 
   let result: SearchResult | null = null;
   let overall: SearchResult | null = null;
@@ -68,13 +79,14 @@ export default async function SearchPage({ params, searchParams }: Props) {
           locale,
           type ? { q, type, page, pageSize: PAGE_SIZE } : { q, pageSize: ALL_SIZE },
         ),
-        type ? getSearch(locale, { q, pageSize: 1 }) : null,
+        type ? getSearch(locale, { q, pageSize: 1 }).catch(() => null) : null,
       ]);
     } catch {
       result = null;
     }
   }
   const summary = overall ?? result;
+  const partial = !!type && !overall;
   const counts = summary?.facets.types ?? {};
   const total = summary?.total ?? 0;
   const pages = result && type ? Math.ceil(result.total / PAGE_SIZE) : 1;
@@ -82,23 +94,27 @@ export default async function SearchPage({ params, searchParams }: Props) {
   const browse = (
     <section>
       <h2 className="font-serif text-xl font-bold text-navy">{t('browse')}</h2>
-      <ul className="mt-5 grid gap-4 sm:grid-cols-3">
-        {SEARCH_TYPES.filter((item) => BROWSE[item]).map((item) => {
+      <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-4">
+        {(Object.keys(BROWSE) as SearchType[]).map((item) => {
+          const Open = item === 'COURSE' ? 'a' : Link;
           const Icon = TYPE_ICON[item];
           return (
             <li key={item}>
-              <Link
+              <Open
                 href={BROWSE[item]!}
-                className="group flex items-center gap-4 card p-5 transition-shadow hover:shadow-lift"
+                className="group card flex h-full min-h-14 items-center gap-2 px-2 py-3 transition-shadow hover:shadow-lift sm:gap-4 sm:p-5"
               >
-                <span className="grid size-10 place-items-center rounded-full bg-navy text-white">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-navy text-white sm:size-10">
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
-                <span className="flex-1 font-serif text-lg font-bold text-ink group-hover:text-navy">
+                <span className="min-w-0 flex-1 font-serif text-base font-bold text-ink [overflow-wrap:anywhere] group-hover:text-navy sm:text-lg">
                   {t(`type.${item}`)}
                 </span>
-                <ArrowRight className="size-4 text-brass" aria-hidden="true" />
-              </Link>
+                <ArrowRight
+                  className="hidden size-4 shrink-0 text-brass md:block"
+                  aria-hidden="true"
+                />
+              </Open>
             </li>
           );
         })}
@@ -110,15 +126,16 @@ export default async function SearchPage({ params, searchParams }: Props) {
     <>
       <section className="relative overflow-hidden bg-card text-navy">
         <DrillX className="pointer-events-none absolute -right-6 top-1/2 hidden h-[120%] -translate-y-1/2 text-navy/10 md:block" />
-        <div className="container-content relative py-14 md:py-20">
+        <div className="container-content relative py-7 md:py-12">
           <h1 className="font-serif text-3xl font-bold md:text-[2.75rem]">{tp('search')}</h1>
           <Form
             action={getPathname({ href: '/search', locale })}
             role="search"
-            className="mt-8 flex max-w-3xl items-center gap-3 border-b-2 border-line-strong transition-colors focus-within:border-navy"
+            className="mt-5 flex max-w-3xl items-center gap-3 border-b-2 border-line-strong transition-colors focus-within:border-navy"
           >
             <SearchIcon className="size-6 shrink-0 text-navy" aria-hidden="true" />
             <input
+              key={q}
               type="search"
               name="q"
               defaultValue={q}
@@ -132,31 +149,64 @@ export default async function SearchPage({ params, searchParams }: Props) {
               {t('submit')}
             </button>
           </Form>
-          <p className="mt-4 text-sm text-muted">{tp('searchSub')}</p>
+          <div className="mt-2 flex max-w-3xl flex-wrap items-center justify-between gap-x-5 gap-y-1 text-sm">
+            <p className="text-muted">{tp('searchSub')}</p>
+            {q && (
+              <a
+                href={academyHref}
+                className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-navy underline-offset-4 hover:underline"
+              >
+                {nav('academy')} · {academyType ? t(`type.${academyType}`) : t('submit')}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </a>
+            )}
+          </div>
         </div>
         <div aria-hidden="true" className="yard-ruler h-2.5" />
       </section>
 
-      <div className="container-content py-10 md:py-14">
+      <div className="container-content py-6 [overflow-wrap:anywhere] md:py-10">
         {!q ? (
           browse
         ) : !result ? (
           // 搜索服务不可用（WP4.2）：说明暂不可用，不当成“没有结果”；给出可以直接逛的入口
           <>
-            <EmptyState text={t('failed')} />
+            <EmptyState
+              text={t('failed')}
+              action={
+                <a
+                  href={getPathname({
+                    locale,
+                    href: { pathname: '/search', query: type ? { q, type, page } : { q } },
+                  })}
+                  className="btn btn-navy"
+                >
+                  {tp('retry')}
+                </a>
+              }
+            />
             <div className="mt-10">{browse}</div>
           </>
-        ) : total === 0 ? (
-          <EmptyState illustration="search" text={t('empty', { q })} />
+        ) : total === 0 && !type ? (
+          <>
+            <EmptyState illustration="search" text={t('empty', { q })} />
+            <div className="mt-8">{browse}</div>
+          </>
         ) : (
           <>
-            <p className="text-sm text-muted">{t('resultCount', { count: total, q })}</p>
+            <p className="text-sm text-muted">
+              {partial && type && (
+                <span className="mr-2 font-semibold text-navy">{t(`type.${type}`)}</span>
+              )}
+              {t('resultCount', { count: total, q })}
+            </p>
             <nav
               aria-label={t('filter')}
               className="mt-4 flex flex-wrap gap-2 border-b border-line pb-5"
             >
-              {[undefined, ...SEARCH_TYPES].map((item) => {
-                const count = item ? (counts[item] ?? 0) : total;
+              {[undefined, ...WEB_SEARCH_TYPES].map((item) => {
+                const count = item ? (counts[item] ?? 0) : partial ? undefined : total;
+                if (item && item !== type && !count) return null;
                 const Icon = item ? TYPE_ICON[item] : null;
                 return (
                   <Link
@@ -164,22 +214,45 @@ export default async function SearchPage({ params, searchParams }: Props) {
                     href={{ pathname: '/search', query: item ? { q, type: item } : { q } }}
                     aria-current={item === type ? 'page' : undefined}
                     className={clsx(
-                      'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-colors',
+                      'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm transition-colors',
                       item === type
                         ? 'border-navy bg-navy text-white'
                         : 'border-line bg-card text-ink hover:border-navy',
-                      !count && item !== type && 'pointer-events-none opacity-40',
                     )}
                   >
                     {Icon && <Icon className="size-3.5" aria-hidden="true" />}
                     {item ? t(`type.${item}`) : t('all')}
-                    <span className="font-num text-xs opacity-70">{count}</span>
+                    {count !== undefined && (
+                      <span className="font-num text-xs opacity-80">{count}</span>
+                    )}
                   </Link>
                 );
               })}
             </nav>
 
-            {type ? (
+            {type && !result.items.length ? (
+              <EmptyState
+                illustration="search"
+                text={
+                  result.total > 0
+                    ? t('resultCount', { count: result.total, q })
+                    : t('empty', { q })
+                }
+                action={
+                  <Link
+                    href={{
+                      pathname: '/search',
+                      query: result.total > 0 && page > 1 ? { q, type } : { q },
+                    }}
+                    className="btn btn-navy"
+                  >
+                    {result.total > 0 && page > 1
+                      ? t('viewAll', { count: result.total })
+                      : t('all')}
+                  </Link>
+                }
+              />
+            ) : type ? (
               <>
                 <ul>
                   {result.items.map((item) => (
@@ -187,7 +260,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
                   ))}
                 </ul>
                 {pages > 1 && (
-                  <nav className="mt-8 flex items-center justify-between gap-4 text-sm">
+                  <nav className="mt-8 flex flex-wrap items-center justify-between gap-2 text-sm">
                     {page > 1 ? (
                       <Link
                         href={{ pathname: '/search', query: { q, type, page: page - 1 } }}
@@ -213,7 +286,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
                 )}
               </>
             ) : (
-              SEARCH_TYPES.filter((item) => (counts[item] ?? 0) > 0).map((item) => {
+              WEB_SEARCH_TYPES.filter((item) => (counts[item] ?? 0) > 0).map((item) => {
                 const Icon = TYPE_ICON[item];
                 const hits = result.items.filter((hit) => hit.type === item).slice(0, GROUP_SIZE);
                 const count = counts[item] ?? 0;
@@ -234,7 +307,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
                     {count > hits.length && (
                       <Link
                         href={{ pathname: '/search', query: { q, type: item } }}
-                        className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-navy hover:text-accent"
+                        className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy hover:text-accent"
                       >
                         {t('viewAll', { count })}
                         <ArrowRight className="size-4" aria-hidden="true" />

@@ -130,7 +130,7 @@ export function TabBar() {
       {!hideMobile && (
         <nav
           aria-label="学堂导航"
-          className="fixed inset-x-0 bottom-0 z-40 bg-night pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_15px_rgb(12_36_61/10%)] lg:hidden"
+          className="academy-bottom fixed inset-x-0 bottom-0 z-40 bg-night pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_15px_rgb(12_36_61/10%)] lg:hidden"
         >
           <ul className="mx-auto grid max-w-[36rem] grid-flow-col auto-cols-fr">
             {tabs.map((tab, i) => {
@@ -197,7 +197,7 @@ export function TabBar() {
       {me && !hideDesktop && (
         <aside
           aria-label="学堂侧栏导航"
-          className="hidden bg-night text-white lg:fixed lg:inset-y-0 lg:left-0 lg:top-16 lg:z-40 lg:flex lg:w-56 lg:flex-col xl:w-60"
+          className="academy-sidebar hidden bg-night text-white lg:fixed lg:inset-y-0 lg:left-0 lg:top-16 lg:z-40 lg:flex lg:w-56 lg:flex-col xl:w-60"
         >
           <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-white/15 px-5">
             <Link

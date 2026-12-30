@@ -4,26 +4,36 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
-const args = process.argv.slice(2);
+const isolated = process.argv[2] === '--isolated';
+const args = process.argv.slice(isolated ? 3 : 2);
 const apply = args.length === 1 && args[0] === '--apply';
 if ((!apply && args.length) || process.env.NODE_ENV === 'production')
   throw Error('Local preview only');
 const server = new URL('../../server/', import.meta.url);
 const req = createRequire(new URL('package.json', server));
-const env = req('dotenv').parse(await readFile(new URL('../../.local/qa/qa.env', import.meta.url)));
-const url = new URL(env.TEST_DATABASE_URL);
+const env = isolated
+  ? process.env
+  : req('dotenv').parse(await readFile(new URL('../../.local/qa/qa.env', import.meta.url)));
+const url = new URL(isolated ? env.DATABASE_URL : env.TEST_DATABASE_URL);
 assert.equal(url.protocol, 'mysql:');
-assert.equal(url.host, '127.0.0.1:43307');
-assert.equal(url.pathname, '/xmarching_test');
+assert.equal(url.host, isolated ? '127.0.0.1:53307' : '127.0.0.1:43307');
+assert.equal(url.pathname, isolated ? '/xmarching_showcase' : '/xmarching_test');
+assert.equal(url.search + url.hash, '');
 assert.equal(env.NODE_ENV, 'development');
 assert.equal(env.STORAGE_PUBLIC_BUCKET, 'xmarching-public');
-assert.equal(env.STORAGE_ENDPOINT, 'http://127.0.0.1:49000');
+assert.equal(env.STORAGE_ENDPOINT, isolated ? 'http://127.0.0.1:39170' : 'http://127.0.0.1:49000');
 assert.equal(env.STORAGE_PUBLIC_ENDPOINT, env.STORAGE_ENDPOINT);
-assert.equal(env.MEILI_HOST, 'http://127.0.0.1:47700');
-assert.equal(env.REDIS_URL, 'redis://127.0.0.1:46379/0');
+assert.equal(env.MEILI_HOST, isolated ? 'http://127.0.0.1:57700' : 'http://127.0.0.1:47700');
+assert.equal(env.REDIS_URL, isolated ? 'redis://127.0.0.1:56379/0' : 'redis://127.0.0.1:46379/0');
+if (isolated) {
+  assert.equal(env.STORAGE_PROVIDER, 'MOCK');
+  assert.equal(env.VOD_PROVIDER, 'MOCK');
+  assert.equal(env.SEED_DEMO, 'false');
+  assert.equal(env.SEED_PUBLIC_CONTENT, 'false');
+}
 url.pathname = '/xmarching_showcase';
 process.chdir(fileURLToPath(server));
-Object.assign(process.env, env, {
+if (!isolated) Object.assign(process.env, env, {
   DATABASE_URL: url.href,
   REDIS_URL: 'redis://127.0.0.1:46379/13',
   REVALIDATE_URL: 'http://127.0.0.1:37603/api/revalidate',

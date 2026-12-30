@@ -41,9 +41,9 @@ export function StampDrop({ checkIn, onClose }: { checkIn: CheckIn; onClose: () 
       role="dialog"
       aria-modal="true"
       aria-labelledby="stamp-drop-title"
-      className="fixed inset-0 z-50 grid place-items-center bg-paper/90 px-6 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-paper/90 px-6 py-4 backdrop-blur-[2px]"
     >
-      <div className="card w-full max-w-xs px-6 pb-6 pt-8 text-center">
+      <div className="card w-full max-w-xs px-6 pb-6 pt-8 text-center [@media(max-height:420px)]:py-3">
         <div className="relative mx-auto grid size-28 place-items-center">
           <span
             aria-hidden="true"

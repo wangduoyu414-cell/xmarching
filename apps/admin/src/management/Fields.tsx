@@ -1,8 +1,12 @@
+import { AssetPreview } from './AssetPreview';
+import { navigationOwner } from '../navigation-memory';
+import { optionKey, useSearchReady } from './option-search';
 import { useExchangeRates } from '../exchange-rates';
 import { translationTargets } from './translationTargets';
 import { createContext, useContext, useId, useState } from 'react';
 import { type CropOptions, useImageCrop } from '@xmarching/image-editor';
 import {
+  Alert,
   App,
   Button,
   Checkbox,
@@ -143,15 +147,7 @@ export function payload(schema: FieldSchema, draft: Row, old?: Row): Row {
   }
   return out;
 }
-export function ReferenceSelect({
-  resource,
-  value,
-  onChange,
-  multiple = false,
-  labelText,
-  code = false,
-  fixedQuery = {},
-}: {
+type ReferenceProps = {
   resource: string;
   value: unknown;
   onChange: (v: unknown) => void;
@@ -159,16 +155,39 @@ export function ReferenceSelect({
   labelText: string;
   code?: boolean;
   fixedQuery?: Params;
-}) {
-  const { locale } = useI18n();
+};
+
+export function ReferenceSelect(props: ReferenceProps) {
+  const scope = JSON.stringify([props.resource, props.fixedQuery, props.code]);
+  return <ReferenceOptions key={scope} {...props} />;
+}
+
+function ReferenceOptions({
+  resource,
+  value,
+  onChange,
+  multiple = false,
+  labelText,
+  code = false,
+  fixedQuery = {},
+}: ReferenceProps) {
+  const { locale, pick } = useI18n();
+  const { me } = useAuth();
   const [search, setSearch] = useState(''),
+    [open, setOpen] = useState(false),
     [page, setPage] = useState(1);
   const publicList = ['countries', 'currencies', 'course-tracks', 'active-specialties'].includes(
     resource,
   );
   const paged = !publicList && 'page' in queryFor(resource);
+  const remote = !publicList && 'q' in queryFor(resource);
+  const ready = useSearchReady(search);
+  const selected = Array.isArray(value) ? value.length > 0 : value != null && value !== '';
   const q = useQuery({
-    queryKey: ['desk-options', resource, locale, publicList ? '' : search, page, fixedQuery],
+    queryKey: optionKey(resource, locale, search, page, fixedQuery, navigationOwner(me)),
+    enabled: ready && (open || selected),
+    retry: false,
+    staleTime: ['seasons', 'product-categories'].includes(resource) ? 60000 : 0,
     queryFn: async () => {
       if (resource === 'course-tracks' || resource === 'active-specialties') {
         const options = await call(() =>
@@ -185,13 +204,15 @@ export function ReferenceSelect({
       return request('get', resource, {
         query: {
           ...(paged ? { page, pageSize: 100 } : {}),
-          ...('q' in queryFor(resource) ? { q: search } : {}),
+          ...(remote ? { q: search } : {}),
           ...fixedQuery,
         },
       });
     },
   });
-  const rows = rowsOf(q.data);
+  const waiting = !ready || q.fetchStatus !== 'idle';
+  const current = !waiting && q.isSuccess;
+  const rows = current ? rowsOf(q.data) : [];
   const options = rows.map((r) => ({
     value: String(
       (code ? r.code : null) ??
@@ -222,28 +243,67 @@ export function ReferenceSelect({
         (multiple ? (Array.isArray(value) ? value : []) : (value ?? undefined)) as
           string | string[] | undefined
       }
-      onChange={(v) => onChange(v ?? null)}
+      onChange={(v) => {
+        const before = Array.isArray(value) ? value : [value];
+        const after = Array.isArray(v) ? v : v == null ? [] : [v];
+        if (after.every((item) => before.includes(item) || options.some((o) => o.value === item)))
+          onChange(v ?? null);
+      }}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          setSearch('');
+          setPage(1);
+        }
+      }}
       onSearch={(v) => {
+        if (!remote) return;
         setSearch(v);
         setPage(1);
       }}
       optionFilterProp="label"
-      filterOption={!publicList && 'q' in queryFor(resource) ? false : undefined}
-      loading={q.isFetching}
-      status={q.isError ? 'error' : undefined}
+      filterOption={remote ? false : undefined}
+      loading={waiting}
+      status={!waiting && q.isError ? 'error' : undefined}
       options={options}
-      notFoundContent={q.isError ? q.error.message : undefined}
+      notFoundContent={
+        waiting ? (
+          <span role="status">{pick(['正在读取选项…', 'Loading options…'])}</span>
+        ) : q.isError ? (
+          <Alert
+            type="error"
+            message={pick(['选项读取失败', 'Could not load options'])}
+            description={q.error.message}
+            action={
+              <Button
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => void q.refetch({ cancelRefetch: false })}
+              >
+                {pick(['重试', 'Retry'])}
+              </Button>
+            }
+          />
+        ) : (
+          pick(['未找到匹配的选项', 'No matching options'])
+        )
+      }
       popupRender={(menu) => (
         <>
           {menu}
-          {paged && isRow(q.data) && Number(q.data.total) > 100 && (
-            <Space>
-              <Button size="small" disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
+          {paged && current && isRow(q.data) && (page > 1 || Number(q.data.total) > 100) && (
+            <Space onMouseDown={(event) => event.preventDefault()}>
+              <Button
+                aria-label={pick(['上一页', 'Previous page'])}
+                size="small"
+                disabled={page === 1}
+                onClick={() => setPage((p) => p - 1)}
+              >
                 ‹
               </Button>
               {page}
               <Button
                 size="small"
+                aria-label={pick(['下一页', 'Next page'])}
                 disabled={page * 100 >= Number(q.data.total)}
                 onClick={() => setPage((p) => p + 1)}
               >
@@ -388,7 +448,7 @@ export function FileInput({
   onRemove?: () => void;
 }) {
   const onBusy = useContext(UploadActivity);
-  const { can } = useAuth(),
+  const { can, me } = useAuth(),
     { pick, locale } = useI18n(),
     [search, setSearch] = useState(''),
     [open, setOpen] = useState(false),
@@ -430,11 +490,16 @@ export function FileInput({
       onBusy?.(false);
     }
   };
+  const ready = useSearchReady(search);
   const files = useQuery({
-    queryKey: ['desk-asset-options', purpose, search, page],
-    enabled: open && (can('file:read') || displayUpload),
+    queryKey: ['desk-asset-options', purpose, search, page, navigationOwner(me)],
+    enabled: ready && open && (can('file:read') || displayUpload),
+    retry: false,
     queryFn: () => request('get', 'files', { query: { purpose, q: search, page, pageSize: 50 } }),
   });
+  const waiting = !ready || files.isFetching;
+  const selectable = open && !waiting && files.isSuccess;
+  const assets = selectable ? rowsOf(files.data) : [];
   const entry: ImageValue | null =
     isRow(value) && typeof value.id === 'string'
       ? { id: value.id, url: typeof value.url === 'string' ? value.url : null }
@@ -485,24 +550,56 @@ export function FileInput({
           value={undefined}
           showSearch
           filterOption={false}
-          onOpenChange={setOpen}
+          onOpenChange={(next) => {
+            setOpen(next);
+            if (!next) {
+              setSearch('');
+              setPage(1);
+            }
+          }}
           onSearch={(q) => {
             setSearch(q);
             setPage(1);
           }}
-          loading={files.isFetching || choosing}
+          loading={waiting || choosing}
+          status={files.isError ? 'error' : undefined}
+          notFoundContent={
+            waiting ? (
+              <span role="status">{pick(['正在读取素材…', 'Loading files…'])}</span>
+            ) : files.isError ? (
+              <Alert
+                type="error"
+                message={pick(['素材读取失败', 'Could not load files'])}
+                description={files.error.message}
+                action={
+                  <Button
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => void files.refetch({ cancelRefetch: false })}
+                  >
+                    {pick(['重试', 'Retry'])}
+                  </Button>
+                }
+              />
+            ) : (
+              pick(['未找到可用素材', 'No matching files'])
+            )
+          }
           disabled={choosing || undefined}
-          options={rowsOf(files.data).map((r) => ({ value: String(r.id), label: String(r.name) }))}
+          classNames={{ popup: { root: 'asset-options' } }}
+          options={assets.map((r) => ({
+            value: String(r.id),
+            label: <AssetPreview row={r} />,
+          }))}
           onChange={(id) => {
-            const r = rowsOf(files.data).find((f) => f.id === id);
+            const r = assets.find((f) => f.id === id);
             if (r)
               void chooseAsset({ id: String(r.id), url: typeof r.url === 'string' ? r.url : null });
           }}
           popupRender={(menu) => (
             <>
               {menu}
-              {isRow(files.data) && Number(files.data.total) > 50 && (
-                <Space>
+              {selectable && isRow(files.data) && (page > 1 || Number(files.data.total) > 50) && (
+                <Space onMouseDown={(event) => event.preventDefault()}>
                   <Button disabled={page === 1} onClick={() => setPage((p) => p - 1)}>
                     ‹
                   </Button>

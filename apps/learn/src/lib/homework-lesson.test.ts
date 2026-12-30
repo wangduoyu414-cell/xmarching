@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import {
   canSyncLesson,
+  checkInHref,
+  returnToHomework,
   lessonPreset,
   practiceHref,
   practiceReviews,
@@ -57,4 +59,19 @@ it('只在北京当天完成指定课且缺少范围内打卡时才提供同步�
   expect(canSyncLesson({ ...task, eligibleCheckIn: { id: 'a', date: '2026-12-01' } }, now)).toBe(
     false,
   );
+});
+
+it('打卡后回原作业确认提交，跨团、冲突和非法作业编号不生成返回地址', () => {
+  expect(checkInHref({ id: 'work-1', scopeType: 'SECTION', scopeId: 'A', teamId: 'A' })).toBe(
+    '/checkin?team=A&homework=work-1',
+  );
+  expect(checkInHref({ id: 'work-2', scopeType: 'CAMP', scopeId: 'B' })).toBe(
+    '/checkin?camp=B&homework=work-2',
+  );
+  expect(returnToHomework('work-1', 'TEAM:A', 'TEAM:A')).toBe('/homework/work-1#submit-practice');
+  for (const id of ['/other', '../', 'work?id=1', ['work-1', 'work-2']])
+    expect(returnToHomework(id, 'TEAM:A', 'TEAM:A')).toBeUndefined();
+  expect(returnToHomework('work-1', 'TEAM:A', 'TEAM:B')).toBeUndefined();
+  expect(returnToHomework('work-1', 'TEAM:A', 'CAMP:A')).toBeUndefined();
+  expect(returnToHomework('work-1', 'INVALID', 'INVALID')).toBeUndefined();
 });

@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { resultPublication, restrictedWorkTeams } from '../registrations/publication';
+import {
+  resultPublication,
+  resultTeamVisible,
+  restrictedWorkTeams,
+} from '../registrations/publication';
 import { Db } from '../../infra/prisma';
 import { Providers } from '../../infra/providers';
 import { Env } from '../../config/env';
@@ -10,6 +14,7 @@ import { pageResult, parseSort } from '../../common/pagination';
 import { ContentPresentation, availableLocales, localizedInfo } from '../content/presentation';
 import {
   PublicShowRefDto,
+  TeamRefDto,
   PublicTeamsQueryDto,
   PublicWorksQueryDto,
   StoredVideo,
@@ -27,6 +32,7 @@ export const publishedWork = (): Prisma.WorkWhereInput => ({
   publishedAt: { lte: new Date() },
 });
 type ShowLink = Pick<Work, 'id' | 'teamId' | 'seasonId' | 'showId' | 'eventId'>;
+type TeamSummary = Pick<Team, 'id' | 'name' | 'logoFileId' | 'country' | 'slug' | 'status'>;
 type Publication = Awaited<ReturnType<typeof resultPublication>>;
 @Injectable()
 export class PublicReview {
@@ -90,27 +96,73 @@ export class PublicReview {
     }
     return refs;
   }
+  async teamRefs(
+    eventId: string,
+    teamIds: string[],
+    lang: string,
+    locales: Locale[],
+    publication: Publication,
+  ) {
+    const unique = [...new Set(teamIds)];
+    const refs = new Map<string, TeamRefDto>();
+    const batch = 500;
+    for (let i = 0; i < unique.length; i += batch) {
+      const teams = await this.db.client.team.findMany({
+        where: { id: { in: unique.slice(i, i + batch) }, deletedAt: null },
+        select: { id: true, name: true, slug: true, status: true, logoFileId: true, country: true },
+      });
+      const visible = teams.filter((t) => resultTeamVisible(publication(eventId, t.id), t.status));
+      const logos = await this.presentation.images(
+        visible.flatMap((t) =>
+          publication(eventId, t.id) === null && t.logoFileId ? [t.logoFileId] : [],
+        ),
+        lang,
+        locales,
+      );
+      for (const team of visible) {
+        const nameOnly = publication(eventId, team.id) === 'NAME';
+        const logo = team.logoFileId && !nameOnly ? (logos.get(team.logoFileId) ?? null) : null;
+        refs.set(team.id, this.presentTeam(team, lang, locales, nameOnly, logo));
+      }
+    }
+    return refs;
+  }
   async teamRef(row: Team, lang: string, locales: Locale[], nameOnly = false) {
+    const logo = nameOnly ? null : await this.presentation.image(row.logoFileId, lang, locales);
+    return this.presentTeam(row, lang, locales, nameOnly, logo);
+  }
+  private presentTeam(
+    row: TeamSummary,
+    lang: string,
+    locales: Locale[],
+    nameOnly: boolean,
+    logo: TeamRefDto['logo'],
+  ) {
     if (nameOnly)
       return { publicProfile: false, name: resolveText(row.name, lang, locales).value, logo: null };
     return {
       publicProfile: row.status === 'PUBLISHED',
-      ...(await this.teamFields(row, lang, locales)),
+      ...this.teamFields(row, lang, locales, logo),
     };
   }
-  private async teamFields(row: Team, lang: string, locales: Locale[]) {
+  private teamFields(row: TeamSummary, lang: string, locales: Locale[], logo: TeamRefDto['logo']) {
     return {
       id: row.id,
       slug: row.slug,
       name: resolveText(row.name, lang, locales).value,
-      logo: await this.presentation.image(row.logoFileId, lang, locales),
+      logo,
       countryCode: row.country,
     };
   }
   async teamCard(row: Team, lang: string, locales: Locale[]) {
     const country = await this.db.client.country.findUnique({ where: { code: row.country } });
     return {
-      ...(await this.teamFields(row, lang, locales)),
+      ...this.teamFields(
+        row,
+        lang,
+        locales,
+        await this.presentation.image(row.logoFileId, lang, locales),
+      ),
       country: { code: row.country, name: resolveText(country?.name, lang, locales).value },
       city: resolveText(row.city, lang, locales).value,
       type: row.type,

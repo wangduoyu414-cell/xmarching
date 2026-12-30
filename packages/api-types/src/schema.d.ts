@@ -5793,6 +5793,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/manage/homework-audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /api/v1/manage/homework-audience */
+        get: operations["PlanLearningPublicController_getHomeworkAudience"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/manage/homework/lesson-options": {
         parameters: {
             query?: never;
@@ -6224,6 +6241,23 @@ export interface paths {
         put?: never;
         /** POST /api/admin/v1/homework */
         post: operations["PlanLearningAdminController_postHomework"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/v1/homework-audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /api/admin/v1/homework-audience */
+        get: operations["PlanLearningAdminController_getHomeworkAudience"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -23866,6 +23900,8 @@ export interface components {
             status: "OPEN" | "CLOSED";
         };
         HomeworkInputDto: {
+            /** @description Revision from the audience preview. The selected scope must still contain the same learners. */
+            audienceRevision?: string;
             imageFileIds?: string[];
             /** @description Require assignment-specific permission for minors to submit audio/video. */
             requiresRecordingConsent?: boolean;
@@ -24015,6 +24051,8 @@ export interface components {
             bpm: number;
         };
         HomeworkSubmissionDto: {
+            /** @description 学堂提交详情中当前账号是否具备点评资格。 */
+            canReview?: boolean;
             /** Format: date-time */
             lessonPassedAt?: string;
             lessonTimelineVersion?: number;
@@ -24400,6 +24438,13 @@ export interface components {
         HomeworkDtoPageResponse: {
             data: components["schemas"]["HomeworkDtoPageDto"];
         };
+        HomeworkAudienceDto: {
+            count: number;
+            revision: string;
+        };
+        HomeworkAudienceDtoResponse: {
+            data: components["schemas"]["HomeworkAudienceDto"];
+        };
         HomeworkSegmentDto: {
             id: string;
             counts: number;
@@ -24423,6 +24468,8 @@ export interface components {
             data: components["schemas"]["HomeworkSubmissionDtoPageDto"];
         };
         HomeworkPatchDto: {
+            /** @description Revision from the audience preview. The selected scope must still contain the same learners. */
+            audienceRevision?: string;
             /** @description Require assignment-specific permission for minors to submit audio/video. */
             requiresRecordingConsent?: boolean;
             practiceTarget?: components["schemas"]["HomeworkPracticeTargetDto"];
@@ -26798,6 +26845,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             appealStatus?: string;
+            /** @description 作者本人当前是否可申诉 */
+            canAppeal?: boolean;
             version: number;
         };
         ModerationCaseDtoPageDto: {
@@ -26843,6 +26892,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             appealStatus?: string;
+            /** @description 作者本人当前是否可申诉 */
+            canAppeal?: boolean;
             version: number;
             author: components["schemas"]["ModerationCaseAuthorDto"] | null;
             reportCount: number;
@@ -28871,8 +28922,23 @@ export interface components {
         AdminResultDtoListResponse: {
             data: components["schemas"]["AdminResultDto"][];
         };
+        ImportResultErrorDto: {
+            row: number;
+            /** @enum {string} */
+            code: "CELL_TYPE" | "DIVISION" | "TEAM_ID" | "TEAM_MISSING" | "PLACE" | "SCORE" | "CAPTIONS" | "AWARD" | "AWARD_LABEL" | "LOCALE" | "DUPLICATE" | "LIMIT" | "PROGRAMME";
+            message: string;
+        };
+        ResultImportReceiptDto: {
+            imported: number;
+            errors: components["schemas"]["ImportResultErrorDto"][];
+            receiptId: string;
+            resultRevision: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         ResultPublicationPreviewDto: {
             teamId: string;
+            suggestedShowId?: string | null;
             name: string;
             registrationStatus: string | null;
             /** @enum {string} */
@@ -28883,6 +28949,10 @@ export interface components {
             reference: string | null;
         };
         ResultWorkspaceDto: {
+            /** @description Latest import for this revision. Requires result:write. */
+            lastImport?: components["schemas"]["ResultImportReceiptDto"];
+            /** @description Latest import by the current operator for this revision. Requires result:write. */
+            myImport?: components["schemas"]["ResultImportReceiptDto"];
             publication?: components["schemas"]["ResultPublicationPreviewDto"][];
             working: components["schemas"]["AdminResultDto"][];
             official: components["schemas"]["AdminResultDto"][];
@@ -28921,13 +28991,28 @@ export interface components {
             items: components["schemas"]["ResultInputDto"][];
             published: boolean;
         };
-        ImportResultErrorDto: {
-            row: number;
+        ErrorDetailDto: {
+            /** @enum {string} */
+            code: "VALIDATION_FAILED" | "CAPTCHA_REQUIRED" | "CAPTCHA_FAILED" | "VERIFY_CODE_INVALID" | "FILE_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "LOCALE_NOT_SUPPORTED" | "CURRENCY_NOT_SUPPORTED" | "UNAUTHENTICATED" | "LOGIN_FAILED" | "FORBIDDEN" | "ACCOUNT_DISABLED" | "ACCOUNT_DELETION_PENDING" | "CONSENT_REQUIRED" | "FEATURE_DISABLED" | "POLICY_DENIED" | "MINOR_RESTRICTED" | "SCHOOL_UNAVAILABLE" | "SCHOOL_EXISTS" | "SCHOOL_SCOPE_CHANGE_REQUIRES_REVIEW" | "SCHOOL_MERGE_CONFLICT" | "SCHOOL_MERGE_REVIEW_REQUIRED" | "INVITE_UNAVAILABLE" | "INVITE_ALREADY_USED" | "GUARDIAN_AGE_INVALID" | "GUARDIAN_INVITATION_INVALID" | "GUARDIAN_LIMIT_REACHED" | "GUARDIAN_REQUEST_EXPIRED" | "GUARDIAN_CONSENT_REQUIRED" | "PENDING_REVIEW" | "MEMBERSHIP_REQUIRED" | "NOT_FOUND" | "PHONE_TAKEN" | "EMAIL_TAKEN" | "SLUG_TAKEN" | "ALREADY_REGISTERED" | "ALREADY_VOTED" | "MEMBERSHIP_EXISTS" | "ID_NUMBER_IN_USE" | "VERSION_CONFLICT" | "PRICE_CHANGED" | "IDEMPOTENCY_CONFLICT" | "IDEMPOTENCY_IN_PROGRESS" | "PLAYBACK_TAKEN_OVER" | "CONSENT_OUTDATED" | "MINOR_CONSENT_REQUIRED" | "USERNAME_TAKEN" | "PROFILE_INCOMPLETE" | "MINOR_NOT_ALLOWED" | "CONTACT_NOT_VERIFIED" | "REGISTRATION_CLOSED" | "REGISTRATION_FULL" | "MEMBER_NO_INVALID" | "OUT_OF_STOCK" | "PRODUCT_UNAVAILABLE" | "INVALID_STATE_TRANSITION" | "VOTE_NOT_ACTIVE" | "VOTE_LIMIT_REACHED" | "FILE_NOT_READY" | "ACCOUNT_DELETION_BLOCKED" | "EXPORT_TOO_LARGE" | "CODE_SEND_TOO_FREQUENT" | "TOO_MANY_LOGIN_ATTEMPTS" | "RATE_LIMITED" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE";
             message: string;
+            /** @description Error-specific object or validation field list */
+            details?: {
+                [key: string]: unknown;
+            } | {
+                [key: string]: unknown;
+            }[];
+        };
+        ErrorResponseDto: {
+            error: components["schemas"]["ErrorDetailDto"];
+            requestId: string;
         };
         ImportResultsResultDto: {
             imported: number;
             errors: components["schemas"]["ImportResultErrorDto"][];
+            receiptId: string;
+            resultRevision: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         ImportResultsDto: {
             expectedRevision?: string;
@@ -29577,6 +29662,7 @@ export interface components {
             expiresAt: string;
         };
         VideoUploadDto: {
+            version?: number;
             fileName: string;
             size: number;
         };
@@ -31733,6 +31819,8 @@ export interface components {
             teamId?: string | null;
             /** @default 0 */
             sort: number;
+            /** Format: date-time */
+            expectedUpdatedAt?: string;
         };
         AdminEventMediaDto: {
             id: string;
@@ -32584,6 +32672,7 @@ export interface components {
             quota: number | null;
             remainingQuota: number | null;
             allowInvitationLetter: boolean;
+            maxAttachments: number;
             notes: string;
             scheduleItems: components["schemas"]["EventScheduleViewDto"][];
             gallery: components["schemas"]["EventPhotoDto"][];
@@ -35097,7 +35186,7 @@ export interface components {
             fileName: string;
             contentType: string;
             size: number;
-            /** @description Required for HOMEWORK_MEDIA and forbidden for other purposes. Upload completion and submission recheck access to this assignment. */
+            /** @description Required for HOMEWORK_MEDIA and HOMEWORK_FEEDBACK on user uploads. Other purposes must omit it. Completion and assignment use recheck access. */
             homeworkId?: string;
             /** @enum {string} */
             purpose: "CLOUD_BAND_MEDIA" | "MARKET_ASSET" | "ASSESSMENT_AUDIO" | "IM_MEDIA" | "OPPORTUNITY_ATTACHMENT" | "MATCHING_ATTACHMENT" | "ORG_PRODUCT_IMAGE" | "COMMUNITY_IMAGE" | "PRACTICE_VIDEO" | "HOMEWORK_IMAGE" | "HOMEWORK_MEDIA" | "HOMEWORK_FEEDBACK" | "AVATAR" | "REGISTRATION_ATTACHMENT" | "VERIFICATION_EVIDENCE" | "YEARBOOK_COVER";
@@ -35198,6 +35287,8 @@ export interface components {
             memberCount: number;
             memberNo?: string;
             displayCurrency: string;
+            /** @description 修改或重提本场本人报名时传入原报名号 */
+            registrationNo?: string;
         };
         RegistrationQuoteDtoResponse: {
             data: components["schemas"]["RegistrationQuoteDto"];
@@ -35886,21 +35977,6 @@ export interface components {
         };
         SubscriberDtoPageResponse: {
             data: components["schemas"]["SubscriberDtoPageDto"];
-        };
-        ErrorDetailDto: {
-            /** @enum {string} */
-            code: "VALIDATION_FAILED" | "CAPTCHA_REQUIRED" | "CAPTCHA_FAILED" | "VERIFY_CODE_INVALID" | "FILE_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "LOCALE_NOT_SUPPORTED" | "CURRENCY_NOT_SUPPORTED" | "UNAUTHENTICATED" | "LOGIN_FAILED" | "FORBIDDEN" | "ACCOUNT_DISABLED" | "ACCOUNT_DELETION_PENDING" | "CONSENT_REQUIRED" | "FEATURE_DISABLED" | "POLICY_DENIED" | "MINOR_RESTRICTED" | "SCHOOL_UNAVAILABLE" | "SCHOOL_EXISTS" | "SCHOOL_SCOPE_CHANGE_REQUIRES_REVIEW" | "SCHOOL_MERGE_CONFLICT" | "SCHOOL_MERGE_REVIEW_REQUIRED" | "INVITE_UNAVAILABLE" | "INVITE_ALREADY_USED" | "GUARDIAN_AGE_INVALID" | "GUARDIAN_INVITATION_INVALID" | "GUARDIAN_LIMIT_REACHED" | "GUARDIAN_REQUEST_EXPIRED" | "GUARDIAN_CONSENT_REQUIRED" | "PENDING_REVIEW" | "MEMBERSHIP_REQUIRED" | "NOT_FOUND" | "PHONE_TAKEN" | "EMAIL_TAKEN" | "SLUG_TAKEN" | "ALREADY_REGISTERED" | "ALREADY_VOTED" | "MEMBERSHIP_EXISTS" | "ID_NUMBER_IN_USE" | "VERSION_CONFLICT" | "PRICE_CHANGED" | "IDEMPOTENCY_CONFLICT" | "IDEMPOTENCY_IN_PROGRESS" | "PLAYBACK_TAKEN_OVER" | "CONSENT_OUTDATED" | "MINOR_CONSENT_REQUIRED" | "USERNAME_TAKEN" | "PROFILE_INCOMPLETE" | "MINOR_NOT_ALLOWED" | "CONTACT_NOT_VERIFIED" | "REGISTRATION_CLOSED" | "REGISTRATION_FULL" | "MEMBER_NO_INVALID" | "OUT_OF_STOCK" | "PRODUCT_UNAVAILABLE" | "INVALID_STATE_TRANSITION" | "VOTE_NOT_ACTIVE" | "VOTE_LIMIT_REACHED" | "FILE_NOT_READY" | "ACCOUNT_DELETION_BLOCKED" | "EXPORT_TOO_LARGE" | "CODE_SEND_TOO_FREQUENT" | "TOO_MANY_LOGIN_ATTEMPTS" | "RATE_LIMITED" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED" | "UPSTREAM_UNAVAILABLE";
-            message: string;
-            /** @description Error-specific object or validation field list */
-            details?: {
-                [key: string]: unknown;
-            } | {
-                [key: string]: unknown;
-            }[];
-        };
-        ErrorResponseDto: {
-            error: components["schemas"]["ErrorDetailDto"];
-            requestId: string;
         };
     };
     responses: never;
@@ -81465,13 +81541,117 @@ export interface operations {
             };
         };
     };
-    PlanLearningPublicController_getHomeworkLessonOptions: {
+    PlanLearningPublicController_getHomeworkAudience: {
         parameters: {
             query: {
-                kind?: "VIDEO" | "AUDIO" | "CHECKIN";
                 scopeType: "TEAM" | "SECTION" | "CAMP";
                 scopeId: string;
                 sectionCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkAudienceDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLearningPublicController_getHomeworkLessonOptions: {
+        parameters: {
+            query: {
+                scopeType: "TEAM" | "SECTION" | "CAMP";
+                scopeId: string;
+                sectionCode?: string;
+                kind?: "VIDEO" | "AUDIO" | "CHECKIN";
                 lessonId: string;
             };
             header?: never;
@@ -84697,6 +84877,110 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeworkDtoResponse"];
+                };
+            };
+            /** @description Standard error envelope */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            /** @description Standard error envelope */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PlanLearningAdminController_getHomeworkAudience: {
+        parameters: {
+            query: {
+                scopeType: "TEAM" | "SECTION" | "CAMP";
+                scopeId: string;
+                sectionCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkAudienceDtoResponse"];
                 };
             };
             /** @description Standard error envelope */
@@ -141245,6 +141529,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponseDto"];
                 };
             };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
             /** @description Standard error envelope */
             422: {
                 headers: {
@@ -141552,6 +141844,14 @@ export interface operations {
             };
             /** @description Standard error envelope */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponseDto"];
+                };
+            };
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

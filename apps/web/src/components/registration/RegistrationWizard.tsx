@@ -2,21 +2,20 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isImageFile, useImageCrop } from '@xmarching/image-editor';
 import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
-import { FileText, Loader2, Paperclip, X } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { Link, usePathname } from '@/i18n/navigation';
 import { isValidEmail, isValidPhone } from '@/lib/account-rules';
 import { api, call, type Me } from '@/lib/client';
-import { fileSize } from '@/lib/file-size';
-import { useMe } from '@/lib/session';
+import { isActiveMembership } from '@/lib/membership';
+import { useAccountTask, useMe } from '@/lib/session';
+import { QueryRetry } from '../account/QueryRetry';
 import type { EventDetail, RegistrationView } from '@/lib/types';
-import { uploadFile } from '@/lib/upload';
 import { useErrorText } from '../account/errors';
 import { useCompleteProfile } from '../account/CompleteProfile';
 import { CountrySelect, defaultCallingCode, PhoneFields, TextField } from '../account/fields';
@@ -28,11 +27,12 @@ import { useMembership } from '../membership/hooks';
 import { Price } from '../Price';
 import { Alert, Button, Field, inputClass } from '../ui/form';
 import { canEditEntry } from './entry-status';
+import { RegistrationFiles, useRegistrationFiles } from './RegistrationFiles';
 import { QuoteLines } from './QuoteLines';
 
 export type RegistrationEvent = Pick<
   EventDetail,
-  'id' | 'slug' | 'name' | 'divisions' | 'feeUnit' | 'allowInvitationLetter'
+  'id' | 'slug' | 'name' | 'divisions' | 'feeUnit' | 'allowInvitationLetter' | 'maxAttachments'
 >;
 
 interface Values {
@@ -51,8 +51,6 @@ interface Values {
   teamIntro: string;
   remark: string;
 }
-type Attachment = { id: string; name: string; size: number };
-type TeamPhoto = { id: string; url: string };
 
 /** 每一步要校验的字段；第 4 步只核对，不再有输入 */
 const STEP_FIELDS: (keyof Values)[][] = [
@@ -71,11 +69,6 @@ const STEP_FIELDS: (keyof Values)[][] = [
   ],
   ['remark'],
 ];
-/** 与后端默认设置一致（registration.config.maxAttachments）；超过时后端也会拒绝 */
-const MAX_FILES = 5;
-/** 后端允许的报名材料：PDF、JPG/PNG 图片、Word（.docx）、Excel（.xlsx） */
-const ACCEPT = '.pdf,.jpg,.jpeg,.png,.docx,.xlsx';
-
 function Spinner() {
   return (
     <div className="flex justify-center py-16 text-navy/50">
@@ -99,7 +92,8 @@ export function RegistrationWizard({
   const pathname = usePathname();
   const locale = useLocale();
   const errorText = useErrorText();
-  const { me, loading } = useMe({ required: true });
+  const identity = useMe({ required: true });
+  const { me, loading } = identity;
   const existing = useQuery({
     queryKey: ['registration', editNo, me?.id, locale],
     queryFn: ({ signal }) =>
@@ -111,19 +105,23 @@ export function RegistrationWizard({
     retry: false,
   });
 
+  if (identity.error) return <QueryRetry query={identity} />;
   if (loading || (editNo && me && existing.isLoading)) return <Spinner />;
   if (!me)
     return (
       <EmptyState
         text={t('loginRequired')}
         action={
-          <Link href={`/login?from=${encodeURIComponent(pathname)}`} className="btn btn-flag">
+          <Link
+            href={`/login?from=${encodeURIComponent(editNo ? pathname + '?' + new URLSearchParams({ edit: editNo }) : pathname)}`}
+            className="btn btn-flag"
+          >
             {t('login')}
           </Link>
         }
       />
     );
-  if (!editNo) return <WizardForm key={me.id} event={event} me={me} />;
+  if (!editNo) return <WizardForm key={me.id + ':' + event.id} event={event} me={me} />;
 
   const entry = existing.isSuccess ? existing.data : undefined;
   if (!entry || entry.event.id !== event.id || !canEditEntry(entry.status))
@@ -140,7 +138,9 @@ export function RegistrationWizard({
         }
       />
     );
-  return <WizardForm key={me.id + ':' + editNo} event={event} me={me} entry={entry} />;
+  return (
+    <WizardForm key={[me.id, event.id, entry.no].join(':')} event={event} me={me} entry={entry} />
+  );
 }
 
 function WizardForm({
@@ -157,7 +157,6 @@ function WizardForm({
   const pages = useTranslations('pages');
   const tf = useTranslations('form');
   const locale = useLocale();
-  const crop = useImageCrop(locale, 'web');
   const errorText = useErrorText();
   const queryClient = useQueryClient();
   const membership = useMembership(true);
@@ -166,21 +165,9 @@ function WizardForm({
   const [step, setStep] = useState(0);
   const [checkingStep, setCheckingStep] = useState(false);
   const profile = useCompleteProfile();
-  const [files, setFiles] = useState<Attachment[]>(
-    () => entry?.attachments.map(({ id, name, size }) => ({ id, name, size })) ?? [],
-  );
-  const [uploading, setUploading] = useState(false);
-  // 队伍照片使用私有报名附件，仅供报名人和审核人员查看。
-  const [teamPhoto, setTeamPhoto] = useState<TeamPhoto | null>(() =>
-    entry?.teamPhoto ? { id: entry.teamPhoto.id, url: entry.teamPhoto.url } : null,
-  );
-  const [photoUploading, setPhotoUploading] = useState(false);
-  useEffect(
-    () => () => {
-      if (teamPhoto?.url.startsWith('blob:')) URL.revokeObjectURL(teamPhoto.url);
-    },
-    [teamPhoto?.url],
-  );
+  const currentTask = useAccountTask(me.id);
+  const uploads = useRegistrationFiles(currentTask, event.maxAttachments, entry);
+  const { files, teamPhoto, photoUploading, uploading, pickTeamPhoto } = uploads;
   const [formError, setFormError] = useState<string | null>(null);
   const [result, setResult] = useState<RegistrationView | null>(null);
   // 失败时后端会释放这个键，原样重试是安全的；成功后整个表单换成结果页
@@ -231,6 +218,7 @@ function WizardForm({
 
   const verifiedPhone = me.phone?.verified ? me.phone : null;
   const form = useForm<Values>({
+    mode: 'onChange',
     resolver: zodResolver(schema) as never,
     defaultValues: entry
       ? {
@@ -276,17 +264,22 @@ function WizardForm({
 
   const quoteKey = [
     'registration-quote',
+    me.id,
     event.id,
+    entry?.no,
+    entry?.status,
     divisionCode,
     memberCount.trim(),
     memberNo.trim(),
     currency,
   ];
-  const fetchQuote = () =>
+  const fetchQuote = ({ signal }: { signal: AbortSignal }) =>
     call(() =>
       api.POST('/api/v1/registrations/quote', {
+        signal,
         body: {
           eventId: event.id,
+          ...(entry ? { registrationNo: entry.no } : {}),
           ...(divisionCode ? { divisionCode } : {}),
           memberCount: Number(memberCount),
           ...(memberNo.trim() ? { memberNo: memberNo.trim() } : {}),
@@ -297,8 +290,14 @@ function WizardForm({
   const quote = useQuery({
     queryKey: quoteKey,
     queryFn: fetchQuote,
-    enabled: step === 3,
-    retry: false,
+    enabled: step === 3 && !result,
+    gcTime: 0,
+    staleTime: 0,
+    // 报价只读，代理中断后允许再核对一次。提交仍需用户操作。
+    retry: (count, error) =>
+      count === 0 &&
+      error instanceof ApiError &&
+      (error.code === 'NETWORK_ERROR' || error.status >= 500),
   });
 
   if (result)
@@ -341,7 +340,8 @@ function WizardForm({
   };
 
   const next = async () => {
-    if (checkingStep || uploading || photoUploading || step >= 3) return;
+    if (checkingStep || uploading || photoUploading || (step === 2 && uploads.blocked) || step >= 3)
+      return;
     setFormError(null);
     setCheckingStep(true);
     try {
@@ -349,7 +349,12 @@ function WizardForm({
       // 会员编号在第一步就核对，免得到最后一步才发现填错。
       if (step === 0 && memberNo.trim()) {
         try {
-          await queryClient.fetchQuery({ queryKey: quoteKey, queryFn: fetchQuote });
+          await queryClient.fetchQuery({
+            queryKey: quoteKey,
+            queryFn: fetchQuote,
+            gcTime: 0,
+            staleTime: 0,
+          });
         } catch (error) {
           if (error instanceof ApiError && error.code === 'MEMBER_NO_INVALID') {
             form.setError('memberNo', { message: errorText(error) }, { shouldFocus: true });
@@ -364,52 +369,12 @@ function WizardForm({
     }
   };
 
-  const addFiles = async (list: FileList | null) => {
-    if (!list) return;
-    setFormError(null);
-    setUploading(true);
-    try {
-      let remaining = MAX_FILES - files.length;
-      for (const source of Array.from(list)) {
-        if (remaining <= 0) break;
-        const file = isImageFile(source) ? await crop.editFile(source) : source;
-        if (!file) continue;
-        const uploaded = await uploadFile(file, 'REGISTRATION_ATTACHMENT');
-        remaining--;
-        setFiles((current) => [
-          ...current,
-          { id: uploaded.id, name: uploaded.name, size: uploaded.size },
-        ]);
-      }
-    } catch (error) {
-      setFormError(errorText(error));
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const pickTeamPhoto = async (list: FileList | null) => {
-    const source = list?.[0];
-    if (!source || !isImageFile(source)) return;
-    setFormError(null);
-    setPhotoUploading(true);
-    try {
-      const file = await crop.editFile(source);
-      if (!file) return;
-      const uploaded = await uploadFile(file, 'REGISTRATION_ATTACHMENT');
-      setTeamPhoto({ id: uploaded.id, url: uploaded.url ?? URL.createObjectURL(file) });
-    } catch (error) {
-      setFormError(errorText(error));
-    } finally {
-      setPhotoUploading(false);
-    }
-  };
-
   const canSubmit =
     step === 3 &&
     quote.isSuccess &&
     !!quote.data &&
     !quote.isFetching &&
+    !uploads.blocked &&
     !uploading &&
     !photoUploading;
   const onSubmit = form.handleSubmit(async (values) => {
@@ -437,19 +402,23 @@ function WizardForm({
       teamIntro: values.teamIntro || null,
     };
     try {
+      const task = currentTask();
       const saved = entry
-        ? await call(() =>
-            api.PUT('/api/v1/registrations/{no}', {
+        ? await call(() => {
+            task.assertCurrent();
+            return api.PUT('/api/v1/registrations/{no}', {
               params: { path: { no: entry.no }, header: { 'Idempotency-Key': idempotencyKey } },
               body,
-            }),
-          )
-        : await call(() =>
-            api.POST('/api/v1/registrations', {
+            });
+          })
+        : await call(() => {
+            task.assertCurrent();
+            return api.POST('/api/v1/registrations', {
               params: { header: { 'Idempotency-Key': idempotencyKey } },
               body: { eventId: event.id, ...body },
-            }),
-          );
+            });
+          });
+      task.assertCurrent();
       queryClient.setQueryData(['registration', saved.no, me.id, locale], saved);
       void queryClient.invalidateQueries({ queryKey: ['my-registrations'] });
       setResult(saved);
@@ -460,14 +429,15 @@ function WizardForm({
     }
   });
 
-  const ownNumber = membership.data?.status === 'APPROVED' ? membership.data.memberNo : null;
+  const ownNumber =
+    membership.data && isActiveMembership(membership.data) ? membership.data.memberNo : null;
   const division = event.divisions.find((item) => item.code === divisionCode);
   const values = form.getValues();
   const errors = form.formState.errors;
 
   return (
     <FormProvider {...form}>
-      {crop.dialog}
+      {uploads.dialog}
       {profile.dialog}
       <form
         ref={top}
@@ -484,7 +454,7 @@ function WizardForm({
         <StepBar steps={[t('step1'), t('step2'), t('step3'), t('step4')]} current={step} />
 
         {step === 0 && (
-          <fieldset className="space-y-6 card p-5 sm:p-6">
+          <fieldset className="min-w-0 space-y-6 card p-4 sm:p-6">
             <legend className="px-1 font-serif text-lg font-bold text-navy">{t('step1')}</legend>
             {event.divisions.length > 0 && (
               <div>
@@ -537,6 +507,7 @@ function WizardForm({
               label={t('memberCount')}
               hint={t('memberCountHint')}
             />
+            {membership.isError && <QueryRetry query={membership} />}
             <TextField
               name="memberNo"
               label={t('memberNo')}
@@ -547,7 +518,7 @@ function WizardForm({
         )}
 
         {step === 1 && (
-          <fieldset className="space-y-5 card p-5 sm:p-6">
+          <fieldset className="min-w-0 space-y-5 card p-4 sm:p-6">
             <legend className="px-1 font-serif text-lg font-bold text-navy">{t('step2')}</legend>
             <TextField name="teamName" label={t('teamName')} />
             <TextField name="organization" label={t('organization')} optional />
@@ -574,12 +545,21 @@ function WizardForm({
               autoComplete="email"
             />
             <TextField name="programTitle" label={t('programTitle')} optional />
-            <Field label={t('teamPhoto')} htmlFor="registration-team-photo" optional>
+            <Field
+              label={t('teamPhoto')}
+              htmlFor="registration-team-photo"
+              optional
+              error={uploads.photoError}
+            >
               <div className="flex flex-wrap items-center gap-4">
-                <span className="grid aspect-video w-40 place-items-center overflow-hidden rounded-card bg-surface ring-1 ring-line">
+                <span className="grid h-24 w-40 place-items-center overflow-hidden rounded-card bg-surface ring-1 ring-line">
                   {teamPhoto ? (
                     // eslint-disable-next-line @next/next/no-img-element -- 刚上传的图片
-                    <img src={teamPhoto.url} alt="" className="size-full object-cover" />
+                    <img
+                      src={teamPhoto.url}
+                      alt={t('teamPhoto')}
+                      className="h-24 w-40 object-contain"
+                    />
                   ) : (
                     <span className="text-xs text-faint">{t('teamPhotoNone')}</span>
                   )}
@@ -605,7 +585,8 @@ function WizardForm({
                   {teamPhoto && (
                     <button
                       type="button"
-                      onClick={() => setTeamPhoto(null)}
+                      onClick={uploads.removeTeamPhoto}
+                      disabled={photoUploading}
                       className="text-xs text-muted underline underline-offset-4 hover:text-accent"
                     >
                       {t('teamPhotoRemove')}
@@ -640,61 +621,9 @@ function WizardForm({
         )}
 
         {step === 2 && (
-          <fieldset className="space-y-5 card p-5 sm:p-6">
+          <fieldset className="min-w-0 space-y-5 card p-4 sm:p-6">
             <legend className="px-1 font-serif text-lg font-bold text-navy">{t('step3')}</legend>
-            <Field
-              label={t('attachments')}
-              optional
-              hint={t('attachmentsHint', { max: MAX_FILES })}
-            >
-              <div>
-                <label
-                  className={clsx(
-                    'btn btn-ghost cursor-pointer',
-                    (uploading || files.length >= MAX_FILES) && 'pointer-events-none opacity-50',
-                  )}
-                >
-                  {uploading ? (
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Paperclip className="size-4" aria-hidden="true" />
-                  )}
-                  {t('addFiles')}
-                  <input
-                    type="file"
-                    multiple
-                    accept={ACCEPT}
-                    className="sr-only"
-                    disabled={uploading || files.length >= MAX_FILES}
-                    onChange={(change) => {
-                      void addFiles(change.target.files);
-                      change.target.value = '';
-                    }}
-                  />
-                </label>
-                {files.length > 0 && (
-                  <ul className="mt-3 divide-y divide-line border-y border-line text-sm">
-                    {files.map((file) => (
-                      <li key={file.id} className="flex items-center gap-3 py-2">
-                        <FileText className="size-4 shrink-0 text-brass" aria-hidden="true" />
-                        <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                        <span className="font-num text-xs text-muted">{fileSize(file.size)}</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setFiles((current) => current.filter((item) => item.id !== file.id))
-                          }
-                          aria-label={t('removeFile', { name: file.name })}
-                          className="text-muted hover:text-accent"
-                        >
-                          <X className="size-4" aria-hidden="true" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </Field>
+            <RegistrationFiles uploads={uploads} />
             <Field
               label={t('remark')}
               optional
@@ -799,7 +728,11 @@ function WizardForm({
             <span />
           )}
           {step < 3 ? (
-            <Button onClick={next} disabled={uploading || photoUploading} loading={checkingStep}>
+            <Button
+              onClick={next}
+              disabled={uploading || photoUploading || (step === 2 && uploads.blocked)}
+              loading={checkingStep}
+            >
               {t('next')}
             </Button>
           ) : (

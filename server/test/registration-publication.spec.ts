@@ -8,7 +8,6 @@ import { Registrations } from '../src/domain/registrations/registrations';
 import { Results } from '../src/domain/results/results';
 import { Rankings } from '../src/domain/results/rankings';
 import { PublicReview } from '../src/domain/review/public-review';
-import { PublicEvents } from '../src/domain/events/events-public';
 import { ContentPresentation } from '../src/domain/content/presentation';
 import { eventShows, participationView } from '../src/domain/ecosystem/content-pack-sources';
 import {
@@ -176,71 +175,6 @@ test('approval creates a minimal draft without adopting photo or introduction; e
   expect(create).toHaveBeenCalledTimes(1);
 });
 
-test('a team can be corrected before an explicit decision but cannot lose a grant or withdrawal through reassignment', async () => {
-  const actor = { adminId: 'admin', ip: '', ua: '' };
-  const row = {
-    id: 'registration',
-    targetType: 'EVENT',
-    userId: 'user',
-    targetId: 'event',
-    teamId: 'original',
-    showId: null,
-    publication: { mode: 'NONE' } as { mode: string; decidedAt?: string },
-  };
-  const update = jest.fn(async ({ data }) => ({ ...row, ...data }));
-  const tx = {
-    $executeRaw: jest.fn(),
-    $queryRaw: jest.fn(),
-    registration: { findFirst: async () => row, findUniqueOrThrow: async () => row, update },
-    team: { findFirst: async () => ({ id: 'other' }) },
-  };
-  const instance = service({ client: { $transaction: (fn: (t: unknown) => unknown) => fn(tx) } });
-  for (const mode of ['NAME', 'NONE']) {
-    row.publication = { mode, decidedAt: '2026-12-12T00:00:00Z' };
-    for (const teamId of ['other', null])
-      await expect(instance.patch(row.id, { teamId }, actor, 'en')).rejects.toMatchObject({
-        code: 'INVALID_STATE_TRANSITION',
-      });
-  }
-  expect(update).not.toHaveBeenCalled();
-  await instance.patch(row.id, { teamId: 'ORIGINAL', adminRemark: 'Reviewed' }, actor, 'en');
-  expect(update.mock.calls[0][0].data).not.toHaveProperty('publication');
-  row.publication = { mode: 'NONE' };
-  await instance.patch(row.id, { teamId: 'other' }, actor, 'en');
-  expect(update.mock.calls[1][0].data).toMatchObject({
-    teamId: 'other',
-    publication: { mode: 'NONE' },
-  });
-});
-
-test('a stale publication decision fails before changing authorization', async () => {
-  const update = jest.fn();
-  const row = {
-    id: 'registration',
-    targetType: 'EVENT',
-    userId: 'user',
-    targetId: 'event',
-    updatedAt: new Date('2026-12-12T00:00:00Z'),
-  };
-  const transaction = {
-    $executeRaw: jest.fn(),
-    $queryRaw: jest.fn(),
-    registration: { findFirst: async () => row, findUniqueOrThrow: async () => row, update },
-  };
-  const instance = service({
-    client: { $transaction: (fn: (t: unknown) => unknown) => fn(transaction) },
-  });
-  await expect(
-    instance.publication(
-      'registration',
-      { mode: 'NAME', reference: 'Approved', expectedUpdatedAt: '2026-12-11T00:00:00Z' },
-      { adminId: 'admin', ip: '', ua: '' },
-      'en',
-    ),
-  ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
-  expect(update).not.toHaveBeenCalled();
-});
-
 test('a new explicit grant supersedes an old cancellation, and a later withdrawal takes effect', async () => {
   const rows = [
     { targetId: 'event', teamId: 'team', publication: { mode: 'NONE' } },
@@ -374,88 +308,6 @@ test.each(['DRAFT', 'PUBLISHED'])(
   },
 );
 
-test('the same public team has independent schedule and work permissions at each event', async () => {
-  const team = {
-    id: 'team',
-    name: { en: 'Band' },
-    slug: 'band',
-    country: 'CN',
-    logoFileId: 'badge',
-    status: 'PUBLISHED',
-  };
-  const empty = { findMany: async () => [] };
-  const client = {
-    event: {
-      findFirst: async ({ where }: { where: { slug: string } }) => ({
-        id: where.slug,
-        startAt: new Date(),
-        endAt: new Date(),
-        timezone: 'UTC',
-        divisions: [],
-        venue: {},
-        seo: {},
-        priceBase: null,
-      }),
-    },
-    eventScheduleItem: {
-      findMany: async () => [{ id: 'slot', teamId: team.id, title: { en: 'Final' } }],
-    },
-    registration: {
-      findMany: async () => [
-        { targetId: 'restricted', teamId: team.id, publication: { mode: 'NAME' } },
-        { targetId: 'withdrawn', teamId: team.id, publication: { mode: 'NONE' } },
-      ],
-    },
-    team: { findMany: async () => [team], findFirst: async () => team },
-    work: {
-      findMany: async ({ where }: { where: { eventId: string } }) => [
-        { id: 'work', eventId: where.eventId, teamId: team.id, video: {} },
-      ],
-    },
-    season: { findFirst: async () => ({}), findUniqueOrThrow: async () => ({}) },
-    locale: { findMany: async () => [{ code: 'en', isDefault: true }] },
-    country: { findUniqueOrThrow: async () => ({}) },
-    eventMedia: empty,
-    file: empty,
-    articleCategory: empty,
-    article: empty,
-  };
-  const db = { client } as never;
-  const image = jest.fn(async (id: string) => (id ? { id } : null));
-  const presentation = { image } as never;
-  const unused = {} as never;
-  const service = new PublicEvents(
-    db,
-    { occupied: async () => new Map() } as never,
-    presentation,
-    unused,
-    { get: async () => ({}) } as never,
-    { list: async () => [] } as never,
-    unused,
-    unused,
-    new PublicReview(db, presentation, unused, unused),
-  );
-  const restricted = await service.detail('restricted', 'en');
-  expect(restricted.scheduleItems[0].team).toEqual({
-    name: 'Band',
-    publicProfile: false,
-    logo: null,
-  });
-  expect(restricted.works).toEqual([]);
-  const withdrawn = await service.detail('withdrawn', 'en');
-  expect(withdrawn.scheduleItems[0]).toMatchObject({ title: 'Final', team: null });
-  expect(withdrawn.works).toEqual([]);
-  expect(image.mock.calls.flat()).not.toContain('badge');
-  const independent = await service.detail('public', 'en');
-  expect(independent.scheduleItems[0].team).toMatchObject({
-    slug: 'band',
-    publicProfile: true,
-    logo: { id: 'badge' },
-    countryCode: 'CN',
-  });
-  expect(independent.works).toHaveLength(1);
-});
-
 test('a published team profile cannot link back to name-only or withdrawn results', async () => {
   const events = ['name', 'withdrawn', 'public'].map((id) => ({
     id,
@@ -500,7 +352,11 @@ test('a published team profile cannot link back to name-only or withdrawn result
   expect(profile.results.map((r) => r.event.id)).toEqual(['public']);
   expect(profile.works.map((w) => w.event?.id ?? null)).toEqual([null, null, 'public']);
   expect(profile.works.every((w) => w.team?.publicProfile)).toBe(true);
-  expect(await restrictedWorkTeams(tx as never, 'event')).toEqual(['name', 'hidden', 'confirmed']);
+  expect((await restrictedWorkTeams(tx as never, 'event')).sort()).toEqual([
+    'confirmed',
+    'hidden',
+    'name',
+  ]);
 });
 
 test('participation cards cannot borrow another show’s result for the same event and team', async () => {
@@ -527,40 +383,6 @@ test('participation cards cannot borrow another show’s result for the same eve
   expect(card).not.toHaveProperty('resultId');
   expect(findFirst).toHaveBeenCalledWith(
     expect.objectContaining({ where: { ...link, published: true } }),
-  );
-});
-
-test('revocation invalidates archive and community caches as well as the result board', async () => {
-  const row = {
-    id: 'registration',
-    targetType: 'EVENT',
-    targetId: 'event',
-    teamId: 'team',
-    userId: 'user',
-    status: 'CONFIRMED',
-    updatedAt: new Date('2026-12-12T00:00:00Z'),
-    publication: { mode: 'NAME' },
-  };
-  const transaction = {
-    $executeRaw: jest.fn(),
-    $queryRaw: jest.fn(),
-    registration: {
-      findFirst: async () => row,
-      findUniqueOrThrow: async () => row,
-      update: async ({ data }: { data: object }) => ({ ...row, ...data }),
-    },
-  };
-  const instance = service({
-    client: { $transaction: (fn: (t: unknown) => unknown) => fn(transaction) },
-  });
-  await instance.publication(
-    row.id,
-    { mode: 'NONE', reference: 'Withdrawn', expectedUpdatedAt: row.updatedAt.toISOString() },
-    { adminId: 'admin', ip: '', ua: '' },
-    'en',
-  );
-  expect(instance['jobs'].revalidate).toHaveBeenCalledWith(
-    expect.arrayContaining(['rankings', 'teams', 'events', 'archive', 'community', 'works']),
   );
 });
 

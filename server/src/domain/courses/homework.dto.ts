@@ -30,16 +30,24 @@ export class HomeworkConfirmOfflineInputDto extends PlanVersionDto {
   userId!: string;
 }
 
-export class HomeworkLessonQueryDto {
-  @ApiPropertyOptional({ enum: ['VIDEO', 'AUDIO', 'CHECKIN'] })
-  @IsOptional()
-  @IsIn(['VIDEO', 'AUDIO', 'CHECKIN'])
-  kind?: string;
+export class HomeworkAudienceQueryDto {
   @ApiProperty({ enum: ['TEAM', 'SECTION', 'CAMP'] })
   @IsIn(['TEAM', 'SECTION', 'CAMP'])
   scopeType!: 'TEAM' | 'SECTION' | 'CAMP';
   @ApiProperty() @IsString() @MaxLength(64) scopeId!: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) sectionCode?: string;
+}
+
+export class HomeworkAudienceDto {
+  @ApiProperty({ type: 'integer', minimum: 0 }) count!: number;
+  @ApiProperty({ pattern: '^[a-f0-9]{64}$' }) revision!: string;
+}
+
+export class HomeworkLessonQueryDto extends HomeworkAudienceQueryDto {
+  @ApiPropertyOptional({ enum: ['VIDEO', 'AUDIO', 'CHECKIN'] })
+  @IsOptional()
+  @IsIn(['VIDEO', 'AUDIO', 'CHECKIN'])
+  kind?: string;
   @ApiProperty() @IsString() @MaxLength(64) lessonId!: string;
 }
 

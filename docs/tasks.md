@@ -72,6 +72,8 @@
 
 ### T07　按作业类型核对提交权限
 
+操作复验同时覆盖[弱网与人工核对](current.md)、[视频替换](../server/src/domain/review/videos.ts)和[点评回执](../apps/learn/src/components/teach/review-comment.ts)。断线期间停止提交，恢复后先重新核对当前操作人和教学权限。
+
 [提交与教师读取](../server/src/domain/courses/homework.ts)先核成员、期限与次数。仅录制类追加[录制授权](../server/src/domain/courses/homework-recording-access.ts)，[上传](../server/src/domain/files/files.ts)申请须绑定作业，完成和提交时重验。
 
 **验收**　[禁录时打卡可交可批](../server/test/homework-e2e.spec.ts)，线下不扣次。用合成文件验证缺作业号、错用途或上传中撤权均不能收件。旧暂存文件不得转为公开。
@@ -79,6 +81,8 @@
 [E07](catalog.md#e07) · [外验 X05](release.md#x05)
 
 ## 集中联调
+
+按序应用[同日新练习](../server/prisma/migrations/20261229090000_checkin_practice/migration.sql)与[作业目标生效时间](../server/prisma/migrations/20261229093000_homework_evidence/migration.sql)。新增时间列允许为空，旧记录沿用布置或出勤时间。服务端与两端编辑器同步更新[接口契约](../contracts/CHANGELOG.md)。
 
 先在隔离库按顺序应用[作业绑定](../server/prisma/migrations/20261213140000_homework_media_binding/migration.sql)、[时间轴与退款](../server/prisma/migrations/20261213150000_timeline_draft_enrollment_refund/migration.sql)、[日常资料权限](../server/prisma/migrations/20261213160000_daily_catalog/migration.sql)迁移，再更新 API 和调用端。回退保留新增列和已有收件，参照[升级及回退步骤](../deploy/beijing-acceptance/README.md)。
 

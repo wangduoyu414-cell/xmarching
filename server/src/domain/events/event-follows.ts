@@ -96,13 +96,7 @@ export class EventFollows implements OnApplicationBootstrap {
     });
     const occupied = await this.events.occupied(rows.map((r) => r.id));
     const ordered = favorites.flatMap((f) => rows.find((r) => r.id === f.targetId) ?? []);
-    return pageResult(
-      await Promise.all(
-        ordered.map((r) => this.publicEvents.card(r, lang, occupied.get(r.id) ?? 0)),
-      ),
-      total,
-      q,
-    );
+    return pageResult(await this.publicEvents.cards(ordered, lang, occupied, new Date()), total, q);
   }
   private async deliver(
     event: Event,

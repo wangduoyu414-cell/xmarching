@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Link } from '@/i18n/navigation';
 import { api, call } from '@/lib/client';
 import { AccountPager } from '../account/AccountPager';
-import { useErrorText } from '../account/errors';
+import { QueryRetry } from '../account/QueryRetry';
 import { MePanel, useCurrentUser } from '../account/MeShell';
 import { EmptyState } from '../brand/EmptyState';
 import { PageSkeleton } from '../brand/PageSkeleton';
@@ -19,7 +19,6 @@ const PAGE_SIZE = 20;
 export function MyFollowedEvents() {
   const t = useTranslations('event');
   const tm = useTranslations('me');
-  const errorText = useErrorText();
   const user = useCurrentUser();
   const { features } = useSite();
   const [page, setPage] = useState(1);
@@ -37,9 +36,7 @@ export function MyFollowedEvents() {
       {events.isLoading ? (
         <PageSkeleton />
       ) : events.isError ? (
-        <p role="alert" className="py-6 text-accent">
-          {errorText(events.error)}
-        </p>
+        <QueryRetry query={events} />
       ) : !events.data || events.data.items.length === 0 ? (
         <EmptyState
           text={t('followedEmpty')}

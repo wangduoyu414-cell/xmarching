@@ -75,7 +75,7 @@ export default async function PersonPage({ params }: Props) {
           <span className="tracking-normal [overflow-wrap:anywhere]">{place || t('person')}</span>
         }
       />
-      <div className="container-content grid gap-10 py-12 [overflow-wrap:anywhere] md:py-16 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="container-content grid gap-6 py-8 [overflow-wrap:anywhere] md:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-10 lg:py-16">
         <aside className="min-w-0 space-y-4 lg:sticky lg:top-24 lg:self-start">
           <ArchiveFace name={person.displayName} image={person.avatar} />
           <ArchiveActions targetType="PERSON" targetId={person.id} title={person.displayName} />
@@ -85,7 +85,7 @@ export default async function PersonPage({ params }: Props) {
             </dl>
           )}
         </aside>
-        <div className="min-w-0 space-y-14">
+        <div className="min-w-0 space-y-7 lg:space-y-14">
           {!person.claimed && (
             <ClaimNote
               text={t('unclaimedPerson')}

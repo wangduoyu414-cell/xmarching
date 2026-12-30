@@ -50,6 +50,9 @@ export function useReviewQueue(scope: WorkScope, userId: string) {
 export function ReviewQueue({ queue }: { queue: ReturnType<typeof useReviewQueue> }) {
   const { submissions, scope, userId, items, retry, onlyRetry, toggle } = queue;
   const target = useRef<HTMLDivElement>(null);
+  const [showAll, setShowAll] = useState(false);
+  const work = onlyRetry ? retry : items;
+  const limit = 4;
   useEffect(() => {
     // 登录与教学范围是异步加载的，返回时浏览器可能还找不到锚点。
     if (window.location.hash === '#review-queue') target.current?.scrollIntoView();
@@ -82,14 +85,17 @@ export function ReviewQueue({ queue }: { queue: ReturnType<typeof useReviewQueue
                   )}
                   aria-pressed={onlyRetry}
                   type="button"
-                  onClick={toggle}
+                  onClick={() => {
+                    setShowAll(false);
+                    toggle();
+                  }}
                 >
                   <ListFilter aria-hidden="true" className="size-4" />
                   只看重交 · {retry.length}
                 </button>
               )}
-              <ul className="divide-y divide-line border-y border-line">
-                {(onlyRetry ? retry : items).map((s) => {
+              <ul id="pending-submissions" className="divide-y divide-line border-y border-line">
+                {(showAll ? work : work.slice(0, limit)).map((s) => {
                   const issue =
                     s.mediaStatus === 'FAILED'
                       ? '素材处理失败'
@@ -150,6 +156,17 @@ export function ReviewQueue({ queue }: { queue: ReturnType<typeof useReviewQueue
                   );
                 })}
               </ul>
+              {work.length > limit && (
+                <button
+                  type="button"
+                  className="min-h-11 w-full border-b border-line bg-white text-sm font-semibold text-navy hover:bg-surface"
+                  aria-expanded={showAll}
+                  aria-controls="pending-submissions"
+                  onClick={() => setShowAll(!showAll)}
+                >
+                  {showAll ? '收起名单' : '展开全部 ' + work.length + ' 份'}
+                </button>
+              )}
               {onlyRetry && !retry.length && (
                 <p role="status" className="text-sm text-muted">
                   重交队列已处理完。{items.length > 0 && '可取消筛选查看首交。'}
@@ -198,8 +215,9 @@ function FollowUpList({
   if (result.isSuccess && !items.length) return null;
   return (
     <Section
-      title={followUpLabels[kind] + ' · ' + rows.length}
+      title={result.isSuccess ? followUpLabels[kind] + ' · ' + rows.length : followUpLabels[kind]}
       more={
+        result.isSuccess &&
         codes.length > 0 && (
           <select
             aria-label={followUpLabels[kind] + '按声部筛选'}

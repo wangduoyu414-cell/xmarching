@@ -29,6 +29,7 @@ export async function request<T = unknown>(
     query?: Params;
     body?: unknown;
     idempotencyKey?: string;
+    signal?: AbortSignal;
   } = {},
 ): Promise<T> {
   if (!supports(route, method))
@@ -46,6 +47,7 @@ export async function request<T = unknown>(
     if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
     const response = await fetch('/api/admin/v1/' + urlFor(route, options.keys) + suffix, {
       method: method.toUpperCase(),
+      signal: options.signal,
       credentials: 'include',
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -63,7 +65,7 @@ export async function request<T = unknown>(
           : '未收到完整的操作回执，请先核对记录。',
       );
     return response.ok ? { data: result as { data: T }, response } : { error: result, response };
-  })) as T;
+  }, options.signal)) as T;
 }
 export function rowsOf(data: unknown): Row[] {
   const rows = Array.isArray(data) ? data : isRow(data) ? data.items : undefined;

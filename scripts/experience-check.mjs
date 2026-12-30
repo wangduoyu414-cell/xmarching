@@ -7,6 +7,11 @@ import { loopback } from './local-origin.mjs';
 
 const site = loopback(process.env.EXPERIENCE_SITE ?? 'http://localhost:3001');
 const admin = loopback(process.env.EXPERIENCE_ADMIN ?? 'http://localhost:3002');
+const registration =
+  process.env.EXPERIENCE_REGISTRATION ??
+  (process.env.EXPERIENCE_READ_ONLY === '1' ? 'closed' : undefined);
+if (registration && !['open', 'closed', 'unpublished'].includes(registration))
+  throw new Error('Expected open, closed or unpublished registration');
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright');
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || undefined,
@@ -69,18 +74,33 @@ async function check(origin, path, width, network = 'local') {
     await page.waitForFunction(() => document.body?.innerText.trim().length > 10, undefined, {
       timeout: 16000,
     });
-    if (path.endsWith('/register') && process.env.EXPERIENCE_READ_ONLY === '1') {
+    if (path.endsWith('/register') && ['closed', 'unpublished'].includes(registration)) {
       const locale = path.split('/')[1];
       const filename = locale === 'zh-cn' ? 'zh-CN' : locale === 'zh-tw' ? 'zh-TW' : locale;
-      const labels = createRequire(import.meta.url)(
-        '../apps/web/messages/' + filename + '.json',
-      ).intake;
+      const labels = createRequire(import.meta.url)('../apps/web/messages/' + filename + '.json');
+      const notice =
+        registration === 'closed' ? labels.intake.registration : labels.account.termsUnavailable;
       await page
-        .getByText(labels.registration, { exact: false })
+        .getByText(notice, { exact: false })
         .first()
         .waitFor({ state: 'visible', timeout: 10000 });
+      const back = page.locator('main a[href*="/login?from="]').first();
+      await back.waitFor({ state: 'visible' });
+      const url = new URL(await back.getAttribute('href'), site);
+      if (
+        url.origin !== site ||
+        url.pathname !== '/' + locale + '/login' ||
+        url.searchParams.get('from') !== '/me'
+      )
+        row.errors.push('Incorrect login return path');
       if (await page.locator('input[type=password]:visible').count())
         row.errors.push('Read-only registration form visible');
+    }
+    if (path.endsWith('/register') && registration === 'open') {
+      const form = page.locator('main form').filter({ has: page.locator('input[name=nickname]') });
+      await form.locator('input[name=password]').waitFor({ state: 'visible', timeout: 10000 });
+      if (!(await form.locator('button[type=submit]').isVisible()))
+        row.errors.push('Registration submit button missing');
     }
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(network === 'slow' ? 900 : 350);
@@ -180,7 +200,7 @@ try {
   ]) {
     for (const width of [320, 1440]) await check(origin, path, width);
   }
-  if (process.env.EXPERIENCE_READ_ONLY === '1') {
+  if (registration) {
     for (const locale of ['zh-cn', 'zh-tw', 'en', 'ja', 'ko', 'es', 'fr', 'de'])
       await check(site, '/' + locale + '/register', 375);
   }

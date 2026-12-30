@@ -20,21 +20,6 @@ import { Link } from '@/i18n/navigation';
 import { highlightParts } from '@/lib/highlight';
 import type { SearchItem, SearchType } from '@/lib/types';
 
-/** 结果分组的顺序：赛事、社区档案（乐团、节目、人物、机构，10 号计划 WP1.7）、文章、文创、名人堂 */
-export const SEARCH_TYPES: SearchType[] = [
-  'EVENT',
-  'TEAM',
-  'SHOW',
-  'PERSON',
-  'ORG',
-  'QUESTION',
-  'GEAR',
-  'COURSE',
-  'LESSON',
-  'ARTICLE',
-  'PRODUCT',
-  'EXPERT',
-];
 export const TYPE_ICON: Record<SearchType, LucideIcon> = {
   EVENT: CalendarDays,
   TEAM: UsersRound,
@@ -92,7 +77,8 @@ export function SearchHit({ item, showType = true }: { item: SearchItem; showTyp
       : null,
   ].filter(Boolean);
   const href = HREF[item.type]?.(item);
-  const className = 'group flex gap-4 border-b border-line py-5 sm:gap-6';
+  const className =
+    'group flex gap-3 border-b border-line py-4 [overflow-wrap:anywhere] sm:gap-6 sm:py-5';
   const content = (
     <>
       <span className="min-w-0 flex-1">
@@ -117,7 +103,7 @@ export function SearchHit({ item, showType = true }: { item: SearchItem; showTyp
           src={item.cover.url}
           alt=""
           loading="lazy"
-          className="h-20 w-28 shrink-0 bg-surface sm:h-24 sm:w-36"
+          className="h-16 w-20 shrink-0 bg-surface sm:h-24 sm:w-36"
           style={{
             objectFit:
               item.type === 'EXPERT' || item.type === 'ARTICLE'

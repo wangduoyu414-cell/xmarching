@@ -1,8 +1,9 @@
 import { PageSkeleton } from '@/components/brand/PageSkeleton';
 import { Suspense } from 'react';
+import { ArrowRight, CirclePlay } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import type { BannerItem, EventCard, PartnerItem } from '@/lib/types';
+import type { BannerItem, EventCard, HomeView, PartnerItem } from '@/lib/types';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { websiteReader } from '@/i18n/website-reader';
 import { EducationGlimpse } from '@/components/home/EducationGlimpse';
@@ -18,7 +19,9 @@ import { StandHero } from '@/components/home/StandHero';
 import { StoryTimeline } from '@/components/home/StoryTimeline';
 import { UpcomingEvents } from '@/components/home/UpcomingEvents';
 import type { AppLocale } from '@/i18n/routing';
-import { getCurrentSeason, getEvent, getHome, getSite } from '@/lib/api';
+import { getCourseCatalog, getCurrentSeason, getEvent, getHome, getSite } from '@/lib/api';
+import { academyTrialHref, LEARN_COURSES } from '@/lib/academy-catalog';
+import { findFormationPreview } from '@/lib/academy-preview';
 
 /**
  * 首页：看台视角首屏 → 焦点轮播 → 五项入口 → 近期赛事 → 赛季回顾 → 最新资讯 → 走进基地 →
@@ -47,7 +50,15 @@ async function PageContent({ params }: { params: Promise<{ locale: AppLocale }> 
 
   return (
     <>
-      <HomeOpening stand={<StandHero year={year} hero={home.hero} />}>
+      <HomeOpening
+        stand={
+          <StandHero year={year} hero={home.hero}>
+            <Suspense fallback={<PracticeLink />}>
+              <HomePractice locale={locale} doors={home.contentDoors} />
+            </Suspense>
+          </StandHero>
+        }
+      >
         <HomeBanners locale={locale} banners={home.banners} events={home.upcomingEvents} />
       </HomeOpening>
       <ContentDoors year={year} doors={home.contentDoors} expert={home.featuredExperts[0]} />
@@ -72,6 +83,46 @@ async function PageContent({ params }: { params: Promise<{ locale: AppLocale }> 
         />
       </Suspense>
     </>
+  );
+}
+
+async function HomePractice({
+  locale,
+  doors,
+}: {
+  locale: AppLocale;
+  doors: HomeView['contentDoors'];
+}) {
+  const lesson = doors?.recommendedLesson;
+  let catalog;
+  try {
+    catalog = await getCourseCatalog(locale);
+  } catch {
+    catalog = null;
+  }
+  const preview = await findFormationPreview(locale, catalog, lesson);
+  return (
+    <PracticeLink
+      href={preview?.href ?? academyTrialHref(catalog?.courses, lesson)}
+      seconds={preview?.seconds}
+    />
+  );
+}
+
+function PracticeLink({ href, seconds }: { href?: string; seconds?: number }) {
+  const t = useTranslations('learning');
+  return (
+    <a
+      href={href ?? LEARN_COURSES}
+      className="stand-practice group mt-2 inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-semibold tabular-nums underline-offset-4 hover:underline"
+    >
+      {href && <CirclePlay className="size-5 shrink-0" aria-hidden="true" />}
+      {seconds ? t('formationTrial', { seconds }) : href ? t('heroCta') : t('browseCourses')}
+      <ArrowRight
+        className="size-4 shrink-0 transition-transform motion-safe:group-hover:translate-x-1"
+        aria-hidden="true"
+      />
+    </a>
   );
 }
 

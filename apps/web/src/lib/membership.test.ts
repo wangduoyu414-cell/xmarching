@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   blocksNewRegistration,
   discountText,
+  effectiveMembershipStatus,
   isValidIdNumber,
   needsOrganization,
   type Membership,
@@ -31,6 +32,17 @@ describe('会员登记', () => {
     expect(blocksNewRegistration(record({ validTo: '2999-01-01T00:00:00Z' }))).toBe(true);
     expect(blocksNewRegistration(record({ validTo: '2000-01-01T00:00:00Z' }))).toBe(false);
     expect(blocksNewRegistration(record({ status: 'REJECTED' }))).toBe(false);
+  });
+
+  it('过期任务执行前，权益、徽标和重新登记仍使用同一有效期', () => {
+    const value = record({ validTo: '2026-01-01T00:00:00Z' });
+    const end = Date.parse(value.validTo!);
+    expect(effectiveMembershipStatus(value, end)).toBe('APPROVED');
+    expect(blocksNewRegistration(value, end)).toBe(true);
+    expect(effectiveMembershipStatus(value, end + 1)).toBe('EXPIRED');
+    expect(blocksNewRegistration(value, end + 1)).toBe(false);
+    expect(effectiveMembershipStatus({ ...value, status: 'REVOKED' }, end + 1)).toBe('REVOKED');
+    expect(effectiveMembershipStatus(record({}), end + 1)).toBe('APPROVED');
   });
 
   it('团体或乐团负责人要填单位，折扣按语言显示', () => {

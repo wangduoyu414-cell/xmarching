@@ -10,7 +10,10 @@ export interface NavItem {
 
 export function isActive(pathname: string, href: string): boolean {
   if (href === '/review' && /^\/(works|teams)(\/|$)/.test(pathname)) return true;
-  if (href === '/season' && pathname.startsWith('/events/')) return true;
+  if (href === '/season' && /^\/(events|seasons|review|works)(\/|$)/.test(pathname)) return true;
+  if (href === '/learn' && /^\/(learning|education)(\/|$)/.test(pathname)) return true;
+  if (href === '/community' && /^\/(gear|teams|orgs|people|shows)(\/|$)/.test(pathname))
+    return true;
   return href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
 }
 

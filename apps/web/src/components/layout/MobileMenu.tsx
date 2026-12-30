@@ -44,8 +44,8 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(22rem,88vw)] flex-col overflow-y-auto bg-paper p-5 shadow-xl">
-          <div className="mb-4 flex items-center justify-between">
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(22rem,90vw)] flex-col overflow-y-auto overscroll-contain bg-paper px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl landscape:sm:w-[min(34rem,85vw)]">
+          <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between bg-paper py-2">
             <Dialog.Title className="flex items-center gap-3 font-serif text-lg font-bold text-navy">
               <DrillX animated className="size-8" />
               {t('main')}
@@ -59,13 +59,13 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
           </div>
           <Dialog.Description className="sr-only">{t('main')}</Dialog.Description>
           <nav aria-label={t('main')}>
-            <ul className="divide-y divide-line border-y border-line">
+            <ul className="grid border-t border-line landscape:sm:grid-cols-2 landscape:sm:gap-x-5">
               {items.map((item) => {
                 const active = isActive(pathname, item.href);
                 const Open = item.href === '/learn' ? 'a' : Link;
                 const linkClass = clsx(
-                  'flex items-baseline gap-4 py-3.5 text-base font-medium',
-                  active ? 'text-accent' : 'text-ink',
+                  'flex min-h-11 items-center border-b border-line py-2.5 text-base [overflow-wrap:anywhere]',
+                  active ? 'font-bold text-accent' : 'font-medium text-ink hover:text-navy',
                 );
                 return (
                   <li key={item.href}>

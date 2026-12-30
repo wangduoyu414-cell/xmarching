@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { api, call, isUnauthenticated, type Me } from './client';
-import { TEACH_TAB_KEYS } from './teach';
+import { TEACH_TAB_KEYS, teachingLiveTarget } from './teach';
 
 /**
  * 当前用户，未登录为 null。学堂是会员端，每次进入都向后端确认一次登录状态。
@@ -257,8 +257,8 @@ export function loginReturnPath(path: string, query: Pick<URLSearchParams, 'get'
     if (path === '/teach') {
       const tab = one('tab');
       if (TEACH_TAB_KEYS.some((key) => key === tab)) kept.set('tab', tab!);
-      const live = one('live');
-      if (live && id.test(live) && tab === 'live') kept.set('live', live);
+      const live = teachingLiveTarget(query);
+      if (live) kept.set('live', live);
     }
   } else if (path === '/community/ask') {
     const space = one('space');

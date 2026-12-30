@@ -80,7 +80,12 @@ describe('post-event content pack and private participation cards', () => {
         id: role,
         code: ua,
         name: 'Pack test',
-        permissions: ['ecosystem_season:read', 'ecosystem_season:write'],
+        permissions: [
+          'ecosystem_season:read',
+          'ecosystem_season:write',
+          'ecosystem_operations:read',
+          'ecosystem_operations:write',
+        ],
         builtIn: false,
       },
     });
@@ -331,11 +336,23 @@ describe('post-event content pack and private participation cards', () => {
       200,
     );
     expect(unchanged.body.data.version).toBe(pack.version);
+    const task = await db.client.opsTask.findUniqueOrThrow({
+      where: { source_refType_refId: { source: 'CONTENT', refType: 'CONTENT_PACK', refId: event } },
+    });
+    const taskView = async () =>
+      (await http(admin, 'get', 'ops/tasks/' + task.id).expect(200)).body.data;
+    const approve = (version: number) =>
+      http(admin, 'post', 'ops/tasks/batch', {
+        tasks: [{ id: task.id, version }],
+        command: { action: 'DONE', decision: 'APPROVE', reason: '逐项核对稿件', version },
+      });
+    const oldTask = await taskView();
     await http(admin, 'put', `events/${event}/content-pack`, {
       items: pack.items,
       newsDrafts: { en: 2 },
       version: pack.version,
     }).expect(400);
+    expect((await taskView()).version).toBe(oldTask.version);
     const newsDrafts = Object.fromEntries(
       Object.keys(pack.newsDrafts).map((lang) => [lang, 'Human reviewed ' + lang]),
     );
@@ -349,6 +366,16 @@ describe('post-event content pack and private participation cards', () => {
         version: pack.version,
       }).expect(200)
     ).body.data;
+    expect(await taskView()).toMatchObject({ status: 'OPEN', version: oldTask.version + 1 });
+    await approve(oldTask.version).expect(409);
+    expect(
+      (await http(admin, 'get', `events/${event}/content-pack`).expect(200)).body.data,
+    ).toMatchObject({ status: 'DRAFT', version: pack.version, newsDrafts });
+    await http(null, 'get', `events/${event}/content-pack`).expect(404);
+    expect(await db.client.participationCard.count({ where: { eventId: event } })).toBe(0);
+    expect(
+      await db.client.notification.count({ where: { userId: user, key: 'participation_card' } }),
+    ).toBe(0);
     pack = (
       await http(admin, 'post', `events/${event}/content-pack/publish`, {
         version: pack.version,
@@ -404,6 +431,26 @@ describe('post-event content pack and private participation cards', () => {
     await http(admin, 'post', `events/${event}/content-pack/publish`, {
       version: pack.version,
     }).expect(200);
+    const current = (await http(admin, 'get', `events/${event}/content-pack`).expect(200)).body
+      .data;
+    const reopened = (
+      await http(admin, 'post', `events/${event}/content-pack/unpublish`, {
+        version: current.version,
+      }).expect(200)
+    ).body.data;
+    const beforeChange = await taskView();
+    await http(admin, 'put', `events/${event}/content-pack`, {
+      version: reopened.version,
+      items: reopened.items,
+      newsDrafts: { ...newsDrafts, en: 'Reviewed again' },
+    }).expect(200);
+    await approve(beforeChange.version).expect(409);
+    expect((await approve((await taskView()).version).expect(200)).body.data).toMatchObject([
+      { id: task.id, status: 'DONE' },
+    ]);
+    expect(
+      (await http(null, 'get', `events/${event}/content-pack?lang=en`).expect(200)).body.data.news,
+    ).toBe('Reviewed again');
     expect(await db.client.participationCard.count({ where: { eventId: event } })).toBe(1);
     expect(
       await db.client.notification.count({ where: { userId: user, key: 'participation_card' } }),

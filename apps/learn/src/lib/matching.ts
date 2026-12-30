@@ -71,7 +71,11 @@ export function useCategories() {
     queryKey: ['org-categories'],
     queryFn: () =>
       call(() => api.GET('/api/v1/org-categories', { params: { query: { lang: 'zh-CN' } } })),
-    select: (rows) => new Map(rows.map((c) => [c.code, c.name] as const)),
+    select: (rows) => {
+      const categories = new Map(rows.map((c) => [c.code, c.name] as const));
+      if (!categories.has('UNIFORM')) categories.set('UNIFORM', '演出服装');
+      return categories;
+    },
     staleTime: 10 * 60_000,
   });
 }

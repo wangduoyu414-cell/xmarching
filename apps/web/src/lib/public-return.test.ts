@@ -10,6 +10,13 @@ const from = (path: string, search = '', hash = '') =>
   ).searchParams.get('from');
 
 describe('公共页登录与活动列表返回', () => {
+  it.each(['teams', 'shows', 'people', 'orgs', 'gear'])('%s 档案操作登录后只返回原档案', (kind) => {
+    const page = `/${kind}/indoor-brass-instructor`;
+    const destination = safeRedirect(from(page, 'ticket=private', '#private'));
+    expect(destination).toBe(page);
+    expect(loginSection(destination)).toBe('community');
+    expect(from(page + '/edit')).toBeNull();
+  });
   it('活动列表、详情报名和返回沿用同一分类页码，丢弃其他参数', () => {
     const query = activityListQuery('TRAINING', '2');
     expect(activityListHref(query)).toEqual({
@@ -46,6 +53,17 @@ describe('公共页登录与活动列表返回', () => {
     );
     expect(from('/review/rankings', 'type=LIKES&order=123')).toBe('/review/rankings?type=LIKES');
     expect(from('/season', 'scope=alien&year=abcd', '#ticket')).toBe('/season');
+  });
+  it('报名修改和会员重新登记保留单一有效业务目标', () => {
+    const register = '/events/drum-2026/register';
+    const edit = 'edit=R20261229000951';
+    expect(from(register, edit + '&ticket=private')).toBe(register + '?' + edit);
+    expect(from(register, edit + '&' + edit)).toBe(register);
+    expect(from(register, 'edit=next%2Fpage')).toBe(register);
+    expect(from('/events/drum-2026', edit)).toBe('/events/drum-2026');
+    expect(from('/about/join', 'reapply=1&token=secret')).toBe('/about/join?reapply=1');
+    expect(from('/about/join', 'reapply=1&reapply=0')).toBe('/about/join');
+    expect(from('/about/join', 'reapply=yes')).toBe('/about/join');
   });
   it('不会套娃、带走账号凭据或进入支付页', () => {
     for (const path of [

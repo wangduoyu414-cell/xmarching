@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import { ChevronLeft, ChevronRight, Clock, Play, RotateCcw, Video } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { communityApi, communityCall } from './api';
+import { hlsBuffer, pauseOutsideVideo, releaseHlsWhenIdle, releaseMedia } from './media-budget';
 import { clinicSkillLabel } from './clinic-skills';
 import { IdentityBar, isPersonaKey, PERSONA_LABELS } from './IdentityBar';
 
@@ -215,7 +216,8 @@ export function CritiquePlayer({
 
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || !playUrl) return;
+    if (!el || !playUrl || err) return;
+    const detach = pauseOutsideVideo(el);
     let cancelled = false;
     let destroy: (() => void) | undefined;
 
@@ -240,13 +242,13 @@ export function CritiquePlayer({
             setErr(true);
             return;
           }
-          const hls = new Hls();
+          const hls = new Hls(hlsBuffer('review'));
+          destroy = releaseHlsWhenIdle(el, hls);
           hls.loadSource(playUrl);
           hls.attachMedia(el);
           hls.on(Hls.Events.ERROR, (_, data) => {
-            if (data.fatal) setErr(true);
+            if (!cancelled && data.fatal) setErr(true);
           });
-          destroy = () => hls.destroy();
         })
         .catch(() => {
           if (!cancelled) setErr(true);
@@ -256,9 +258,11 @@ export function CritiquePlayer({
     return () => {
       cancelled = true;
       el.removeEventListener('loadedmetadata', applySeekAndPlay);
+      detach();
       destroy?.();
+      releaseMedia(el);
     };
-  }, [playUrl]);
+  }, [playUrl, err]);
 
   const loadVideo = async (seekMs?: number, forceReload = false) => {
     if (playUrl && !forceReload && !err) {

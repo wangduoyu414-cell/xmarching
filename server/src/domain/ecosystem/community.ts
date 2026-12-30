@@ -1,7 +1,6 @@
 import { Env } from '../../config/env';
 import { communityWrites } from '../../config/intake';
 import { questionSummaries } from './community-summary';
-import { TopAnswerDto } from './community-feed.dto';
 import { Injectable } from '@nestjs/common';
 import { requestLocale, resolveText } from '../../common/i18n';
 import { ulid } from 'ulid';
@@ -299,205 +298,200 @@ export class Community {
       };
     });
   }
-  async postViews(tx: GraphTx, p: Principal | undefined, rows: CommunityPost[], lang?: string) {
+  async postViews(
+    tx: GraphTx,
+    p: Principal | undefined,
+    rows: CommunityPost[],
+    lang?: string,
+    visible?: Prisma.CommunityPostWhereInput,
+  ) {
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.id);
     const reactions =
-      p?.typ === 'user' && rows.length
+      p?.typ === 'user'
         ? await tx.reaction.findMany({
             where: {
               userId: p.id,
               targetType: 'POST',
-              targetId: { in: rows.map((r) => r.id) },
+              targetId: { in: ids },
               kind: { in: ['USEFUL', 'LIKE', 'EXPERT_ENDORSE'] },
             },
             select: { targetId: true, kind: true },
           })
         : [];
-    const summaries = await questionSummaries(
-      tx,
-      this.access,
-      p,
-      rows.filter((r) => r.type === 'QUESTION'),
-    );
-    return Promise.all(
-      rows.map((r) =>
-        this.postView(
-          tx,
-          p,
-          r,
-          lang,
-          reactions.filter((v) => v.targetId === r.id).map((v) => v.kind),
-          summaries.get(r.id)?.topAnswer ?? null,
-        ),
-      ),
-    );
-  }
-  async postView(
-    tx: GraphTx,
-    p: Principal | undefined,
-    r: CommunityPost,
-    lang?: string,
-    viewerReactions?: string[],
-    topAnswer?: TopAnswerDto | null,
-  ) {
-    viewerReactions ??=
-      p?.typ === 'user'
-        ? (
-            await tx.reaction.findMany({
-              where: {
-                userId: p.id,
-                targetType: 'POST',
-                targetId: r.id,
-                kind: { in: ['USEFUL', 'LIKE', 'EXPERT_ENDORSE'] },
-              },
-              select: { kind: true },
-            })
-          ).map((v) => v.kind)
-        : [];
-    if (topAnswer === undefined)
-      topAnswer =
-        r.type === 'QUESTION'
-          ? ((await questionSummaries(tx, this.access, p, [r])).get(r.id)?.topAnswer ?? null)
-          : null;
-    const own = p?.typ === 'user' && p.id === r.authorUserId;
-    const isAdmin = p?.typ === 'admin';
-    const files = await tx.file.findMany({
-      where: {
-        id: { in: r.fileIds as string[] },
-        status: 'READY',
-        bucket: 'PRIVATE',
-        purpose: 'COMMUNITY_IMAGE',
-      },
-    });
-    const images = await Promise.all(
-      files.map(async (f) => ({
-        id: f.id,
-        url: await this.providers.storage.signGetUrl('PRIVATE', f.objectKey, 60),
-        expiresAt: new Date(Date.now() + 60000).toISOString(),
-      })),
-    );
-    const allTags = await tx.entityTag.findMany({
-      where: { contentType: 'POST', contentId: r.id },
+    const questions = rows.filter((r) => r.type === 'QUESTION');
+    const scope = questions.length
+      ? { visible: visible ?? (await this.access.postWhere(tx, p)), count: 'visible' as const }
+      : undefined;
+    const summaries = await questionSummaries(tx, this.access, p, questions, scope);
+    const fileIds = [...new Set(rows.flatMap((r) => r.fileIds as string[]))];
+    const files = fileIds.length
+      ? await tx.file.findMany({
+          where: {
+            id: { in: fileIds },
+            status: 'READY',
+            bucket: 'PRIVATE',
+            purpose: 'COMMUNITY_IMAGE',
+          },
+          select: { id: true, objectKey: true },
+        })
+      : [];
+    const byId = new Map(files.map((f) => [f.id, f]));
+    const tagsForPage = await tx.entityTag.findMany({
+      where: { contentType: 'POST', contentId: { in: ids } },
       orderBy: { id: 'asc' },
     });
-    const tags = [];
-    const locales = allTags.length ? await tx.locale.findMany() : [];
-    lang = requestLocale(locales, lang);
-    for (const tag of allTags) {
-      if (!isAdmin && !(await this.targetExists(tx, tag.entityType, tag.entityId))) continue;
-      const where = { id: tag.entityId };
-      let ref: { slug: string; name: unknown } | null = null;
-      if (tag.entityType === 'TEAM')
-        ref = await tx.team.findUnique({ where, select: { slug: true, name: true } });
-      else if (tag.entityType === 'ORG')
-        ref = await tx.organization.findUnique({ where, select: { slug: true, name: true } });
-      else if (tag.entityType === 'EVENT')
-        ref = await tx.event.findUnique({ where, select: { slug: true, name: true } });
-      else if (tag.entityType === 'PERSON') {
-        const person = await tx.person.findUnique({
-          where,
-          select: { slug: true, displayName: true, names: true },
-        });
-        if (person)
-          ref = {
-            slug: person.slug,
-            name: {
-              'zh-CN': person.displayName,
-              ...(person.names as Record<string, string> | null),
-            },
-          };
-      } else if (tag.entityType === 'SHOW' || tag.entityType === 'MUSIC') {
-        const entity =
-          tag.entityType === 'SHOW'
-            ? await tx.show.findUnique({ where, select: { id: true, title: true } })
-            : await tx.musicPiece.findUnique({ where, select: { id: true, title: true } });
-        if (entity) ref = { slug: entity.id, name: entity.title };
-      }
-      tags.push({
-        ...tag,
-        slug: ref?.slug ?? null,
-        name: ref
-          ? typeof ref.name === 'string'
-            ? ref.name
-            : resolveText(ref.name, lang, locales).value
-          : null,
+    const locales = tagsForPage.length ? await tx.locale.findMany() : [];
+    const locale = requestLocale(locales, lang);
+    const writableSpaces = new Map<string, Promise<Space>>();
+    const writable = (user: Principal, id: string) => {
+      const existing = writableSpaces.get(id);
+      if (existing) return existing;
+      const check = this.access.space(tx, user, id).then(async (space) => {
+        await this.access.writeSpace(tx, user, space);
+        return space;
       });
-    }
-    const structured = { ...(r.structured as Record<string, unknown>) };
-    for (const [key, type] of [
-      ['workId', 'WORK'],
-      ['eventId', 'EVENT'],
-    ])
-      if (
-        typeof structured[key] === 'string' &&
-        !isAdmin &&
-        !(await this.targetExists(tx, type, structured[key] as string))
-      )
-        delete structured[key];
-    const c =
-      own || isAdmin
-        ? await tx.moderationCase.findFirst({
-            where: { targetType: 'POST', targetId: r.id, status: { not: 'SUPERSEDED' } },
-            orderBy: { createdAt: 'desc' },
-          })
-        : null;
-    let canReply = false;
-    if (p?.typ === 'user' && r.status === 'PUBLISHED' && r.type === 'QUESTION') {
-      try {
-        const s = await this.access.space(tx, p, r.spaceId);
-        await this.access.writeSpace(tx, p, s);
-        await this.access.replyTo(tx, p, r.authorUserId, s);
-        canReply = communityWrites(this.env, p.id);
-      } catch (e) {
-        if (!(e instanceof BizException)) throw e;
-      }
-    }
-    const where = r.type === 'QUESTION' ? await this.access.postWhere(tx, p) : {};
-    return {
-      ...schoolRecord(r),
-      spaceId: r.spaceId,
-      type: r.type,
-      ...(r.title ? { title: r.title } : {}),
-      body: r.body,
-      structured,
-      visibility: r.visibility,
-      isBrandContent: r.isBrandContent,
-      ...(r.sponsorOrgId ? { sponsorOrgId: r.sponsorOrgId } : {}),
-      locale: r.locale,
-      ...(r.parentId ? { parentId: r.parentId } : {}),
-      authorUserId: r.authorUserId,
-      personaSnapshot: r.personaSnapshot,
-      status: r.status,
-      ...(r.acceptedAnswerId ? { acceptedAnswerId: r.acceptedAnswerId } : {}),
-      ...(r.expertCheckedBy ? { expertCheckedBy: r.expertCheckedBy } : {}),
-      ...(r.expertCheckedAt ? { expertCheckedAt: r.expertCheckedAt.toISOString() } : {}),
-      usefulCount: r.usefulCount,
-      viewerReactions,
-      topAnswer,
-      answerCount:
-        r.type === 'QUESTION'
-          ? await tx.communityPost.count({ where: { AND: [where, { parentId: r.id }] } })
-          : 0,
-      entityTags: tags.map((t) => ({
-        entityType: t.entityType,
-        entityId: t.entityId,
-        slug: t.slug,
-        name: t.name,
-        source: t.source,
-        confirmed: t.confirmed,
-      })),
-      images,
-      ...(c ? { moderationCaseId: c.id } : {}),
-      canEdit:
-        own &&
-        communityWrites(this.env, p?.id) &&
-        ['DRAFT', 'PENDING_REVIEW', 'PUBLISHED'].includes(r.status),
-      canReply,
-      canAccept:
-        own &&
-        communityWrites(this.env, p?.id) &&
-        r.status === 'PUBLISHED' &&
-        r.type === 'QUESTION',
+      writableSpaces.set(id, check);
+      return check;
     };
+    return Promise.all(
+      rows.map(async (r) => {
+        const viewerReactions = reactions.filter((v) => v.targetId === r.id).map((v) => v.kind);
+        const summary = summaries.get(r.id);
+        const own = p?.typ === 'user' && p.id === r.authorUserId;
+        const isAdmin = p?.typ === 'admin';
+        const images = await Promise.all(
+          [...new Set(r.fileIds as string[])].flatMap((id) => {
+            const file = byId.get(id);
+            if (!file) return [];
+            return [this.signImage(file)];
+          }),
+        );
+        const allTags = tagsForPage.filter((tag) => tag.contentId === r.id);
+        const tags = [];
+        for (const tag of allTags) {
+          if (!isAdmin && !(await this.targetExists(tx, tag.entityType, tag.entityId))) continue;
+          const where = { id: tag.entityId };
+          let ref: { slug: string; name: unknown } | null = null;
+          if (tag.entityType === 'TEAM')
+            ref = await tx.team.findUnique({ where, select: { slug: true, name: true } });
+          else if (tag.entityType === 'ORG')
+            ref = await tx.organization.findUnique({ where, select: { slug: true, name: true } });
+          else if (tag.entityType === 'EVENT')
+            ref = await tx.event.findUnique({ where, select: { slug: true, name: true } });
+          else if (tag.entityType === 'PERSON') {
+            const person = await tx.person.findUnique({
+              where,
+              select: { slug: true, displayName: true, names: true },
+            });
+            if (person)
+              ref = {
+                slug: person.slug,
+                name: {
+                  'zh-CN': person.displayName,
+                  ...(person.names as Record<string, string> | null),
+                },
+              };
+          } else if (tag.entityType === 'SHOW' || tag.entityType === 'MUSIC') {
+            const entity =
+              tag.entityType === 'SHOW'
+                ? await tx.show.findUnique({ where, select: { id: true, title: true } })
+                : await tx.musicPiece.findUnique({ where, select: { id: true, title: true } });
+            if (entity) ref = { slug: entity.id, name: entity.title };
+          }
+          tags.push({
+            ...tag,
+            slug: ref?.slug ?? null,
+            name: ref
+              ? typeof ref.name === 'string'
+                ? ref.name
+                : resolveText(ref.name, locale, locales).value
+              : null,
+          });
+        }
+        const structured = { ...(r.structured as Record<string, unknown>) };
+        for (const [key, type] of [
+          ['workId', 'WORK'],
+          ['eventId', 'EVENT'],
+        ])
+          if (
+            typeof structured[key] === 'string' &&
+            !isAdmin &&
+            !(await this.targetExists(tx, type, structured[key] as string))
+          )
+            delete structured[key];
+        const c =
+          own || isAdmin
+            ? await tx.moderationCase.findFirst({
+                where: { targetType: 'POST', targetId: r.id, status: { not: 'SUPERSEDED' } },
+                orderBy: { createdAt: 'desc' },
+              })
+            : null;
+        let canReply = false;
+        if (p?.typ === 'user' && r.status === 'PUBLISHED' && r.type === 'QUESTION') {
+          try {
+            const s = await writable(p, r.spaceId);
+            await this.access.replyTo(tx, p, r.authorUserId, s);
+            canReply = communityWrites(this.env, p.id);
+          } catch (e) {
+            if (!(e instanceof BizException)) throw e;
+          }
+        }
+        return {
+          ...schoolRecord(r),
+          spaceId: r.spaceId,
+          type: r.type,
+          ...(r.title ? { title: r.title } : {}),
+          body: r.body,
+          structured,
+          visibility: r.visibility,
+          isBrandContent: r.isBrandContent,
+          ...(r.sponsorOrgId ? { sponsorOrgId: r.sponsorOrgId } : {}),
+          locale: r.locale,
+          ...(r.parentId ? { parentId: r.parentId } : {}),
+          authorUserId: r.authorUserId,
+          personaSnapshot: r.personaSnapshot,
+          status: r.status,
+          ...(r.acceptedAnswerId ? { acceptedAnswerId: r.acceptedAnswerId } : {}),
+          ...(r.expertCheckedBy ? { expertCheckedBy: r.expertCheckedBy } : {}),
+          ...(r.expertCheckedAt ? { expertCheckedAt: r.expertCheckedAt.toISOString() } : {}),
+          usefulCount: r.usefulCount,
+          viewerReactions,
+          topAnswer: summary?.topAnswer ?? null,
+          answerCount: summary?.answers ?? 0,
+          entityTags: tags.map((t) => ({
+            entityType: t.entityType,
+            entityId: t.entityId,
+            slug: t.slug,
+            name: t.name,
+            source: t.source,
+            confirmed: t.confirmed,
+          })),
+          images,
+          ...(c ? { moderationCaseId: c.id } : {}),
+          canEdit:
+            own &&
+            communityWrites(this.env, p?.id) &&
+            ['DRAFT', 'PENDING_REVIEW', 'PUBLISHED'].includes(r.status),
+          canReply,
+          canAccept:
+            own &&
+            communityWrites(this.env, p?.id) &&
+            r.status === 'PUBLISHED' &&
+            r.type === 'QUESTION',
+        };
+      }),
+    );
+  }
+  private async signImage(file: { id: string; objectKey: string }) {
+    return {
+      id: file.id,
+      url: await this.providers.storage.signGetUrl('PRIVATE', file.objectKey, 60),
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+    };
+  }
+  async postView(tx: GraphTx, p: Principal | undefined, r: CommunityPost, lang?: string) {
+    return (await this.postViews(tx, p, [r], lang))[0]!;
   }
   async answersTx(
     tx: GraphTx,
@@ -547,9 +541,10 @@ export class Community {
   list(p: Principal | undefined, q: CommunityQueryDto, code?: string) {
     return this.access.run(p, false, async (tx) => {
       const space = code || q.spaceId ? await this.access.space(tx, p, code ?? q.spaceId!) : null;
+      const visible = await this.access.postWhere(tx, p);
       const where: Prisma.CommunityPostWhereInput = {
         AND: [
-          await this.access.postWhere(tx, p),
+          visible,
           {
             parentId: null,
             ...(space ? { spaceId: space.id } : {}),
@@ -568,7 +563,7 @@ export class Community {
         }),
         tx.communityPost.count({ where }),
       ]);
-      return pageResult(await this.postViews(tx, p, rows, q.lang), total, q);
+      return pageResult(await this.postViews(tx, p, rows, q.lang, visible), total, q);
     });
   }
   similar(p: Principal | undefined, q: CommunityQueryDto) {
@@ -577,10 +572,11 @@ export class Community {
       if (!terms.length) return pageResult([], 0, q);
       const space = q.spaceId ? await this.access.space(tx, p, q.spaceId) : null;
       // Suggestions rank the most recent 200 matching visible questions.
+      const visible = await this.access.postWhere(tx, p);
       const rows = await tx.communityPost.findMany({
         where: {
           AND: [
-            await this.access.postWhere(tx, p),
+            visible,
             {
               type: 'QUESTION',
               parentId: null,
@@ -609,6 +605,7 @@ export class Community {
           p,
           ranked.slice((q.page - 1) * q.pageSize, q.page * q.pageSize).map((item) => item.row),
           q.lang,
+          visible,
         ),
         ranked.length,
         q,
@@ -977,7 +974,7 @@ export class Community {
   }
   async feedTx(tx: GraphTx, p: Principal, q: PlanListQueryDto) {
     const follows = await tx.follow.findMany({ where: { userId: p.id } });
-    const spaces = await this.access.spaces(tx, p);
+    const { spaces, where: visible } = await this.access.postScope(tx, p);
     const selectedSpaces = spaces.filter((s) =>
       follows.some(
         (f) =>
@@ -987,7 +984,7 @@ export class Community {
     );
     const where: Prisma.CommunityPostWhereInput = {
       AND: [
-        await this.access.postWhere(tx, p),
+        visible,
         {
           status: 'PUBLISHED',
           parentId: null,
@@ -1007,7 +1004,7 @@ export class Community {
     const hasMore = rows.length > q.pageSize,
       items = rows.slice(0, q.pageSize);
     return {
-      items: await this.postViews(tx, p, items, q.lang),
+      items: await this.postViews(tx, p, items, q.lang, visible),
       hasMore,
       end: !hasMore,
       ...(hasMore ? { nextCursor: items[items.length - 1].id } : {}),

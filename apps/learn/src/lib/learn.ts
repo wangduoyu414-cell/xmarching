@@ -1,3 +1,4 @@
+import { collectPages } from './homework-pages';
 import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import {
@@ -75,12 +76,28 @@ export function appPath(path: string): string {
   return rest === '' ? '/' : rest;
 }
 
-export function useCourses() {
+export function useCourses(view: 'directory' | 'recommendations' = 'directory') {
   return useQuery({
-    queryKey: ['courses'],
-    queryFn: async () =>
-      (await call(() => api.GET('/api/v1/courses', { params: { query: { pageSize: 100 } } })))
-        .items,
+    queryKey: ['courses', view],
+    queryFn: async ({ signal }) =>
+      view === 'recommendations'
+        ? (
+            await call(() =>
+              api.GET('/api/v1/courses', { params: { query: { pageSize: 100 } }, signal }),
+            )
+          ).items
+        : (
+            await collectPages(
+              (page) =>
+                call(() =>
+                  api.GET('/api/v1/courses', {
+                    params: { query: { page, pageSize: 100 } },
+                    signal,
+                  }),
+                ),
+              signal,
+            )
+          ).items,
   });
 }
 

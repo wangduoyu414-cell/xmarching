@@ -1,5 +1,7 @@
 'use client';
 
+import { audioOptions } from '@/lib/media-budget';
+
 import { useEffect, useRef, useState } from 'react';
 import { alignmentOffset } from '@/lib/alignment';
 import { scheduleClicks } from '@/lib/audio-capture';
@@ -98,7 +100,7 @@ export function BandRecorder({ bpm, maxSeconds, confirmed, uploading, submit }: 
       });
       if (discarded) return release();
       const clock = ctx;
-      recorder = new MediaRecorder(stream, { mimeType: mime });
+      recorder = new MediaRecorder(stream, audioOptions(mime, 'music'));
       recorder.ondataavailable = (event) => {
         if (event.data.size) chunks.push(event.data);
       };

@@ -23,8 +23,9 @@ export function Logo({
       slotKey={position + '.logo'}
       src="/brand/logo.png"
       alt=""
-      width={720}
-      height={247}
+      loading={position === 'nav' ? 'eager' : 'lazy'}
+      width={105}
+      height={36}
       className={clsx('block h-8 w-auto', tone === 'light' && 'brightness-0 invert', className)}
     />
   );

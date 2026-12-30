@@ -18,7 +18,7 @@ export function BeatPlayer({
   const action = [dirLabel(beat.dir), phaseLabel(beat.phase)].filter(Boolean).join(' · ');
 
   return (
-    <div className="bg-linear-to-b from-paper via-white to-[#e1eee6]">
+    <div data-flat-stage="" className="bg-linear-to-b from-paper via-white to-[#e1eee6]">
       <div
         className="relative flex h-[22rem] w-full flex-col items-center justify-center overflow-hidden sm:h-[26rem] lg:h-[clamp(20rem,53dvh,31rem)]"
         style={{

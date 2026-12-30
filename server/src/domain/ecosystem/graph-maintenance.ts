@@ -13,6 +13,7 @@ import { GraphCatalog } from './graph-catalog';
 import { Gear } from './gear';
 import { EntityMergeInputDto } from './graph.dto';
 import { PlanListQueryDto } from './shared.dto';
+import { advanceOpenTaskVersions } from './task-versions';
 
 const kinds = { PERSON: 'people', SHOW: 'shows', ORG: 'orgs', MUSIC: 'music' } as const;
 const tables = {
@@ -268,6 +269,14 @@ export class GraphMaintenance {
 
             await mergeMatchingParty(tx, kind, source, target);
             if (kind === 'TEAM' || kind === 'ORG') await this.scope(tx, kind, source, target);
+            await advanceOpenTaskVersions(
+              tx,
+              'CLAIM',
+              'CLAIM',
+              claims
+                .filter((claim) => ['PENDING', 'DISPUTED'].includes(claim.status))
+                .map((claim) => claim.id),
+            );
             for (const claim of claims) {
               const grant = grants.get(claim.id)!;
               await tx.claim.update({
@@ -280,6 +289,16 @@ export class GraphMaintenance {
                 },
               });
             }
+            const pendingVerifications = await tx.verification.findMany({
+              where: { subjectType: kind, subjectId: source, status: 'PENDING' },
+              select: { id: true },
+            });
+            await advanceOpenTaskVersions(
+              tx,
+              'VERIFICATION',
+              'VERIFICATION',
+              pendingVerifications.map((v) => v.id),
+            );
             await tx.verification.updateMany({
               where: { subjectType: kind, subjectId: source },
               data: { subjectId: target, version: { increment: 1 } },

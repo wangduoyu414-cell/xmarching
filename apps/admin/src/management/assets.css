@@ -1,0 +1,148 @@
+.asset-upload {
+  box-sizing: border-box;
+  width: 100%;
+  background: #fff;
+  border: 1px solid #dfe4e8;
+  border-radius: 6px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.asset-upload-actions,
+.asset-queue-head,
+.asset-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.asset-upload-actions .ant-select {
+  min-width: 8rem;
+}
+.asset-upload-actions .admin-meta {
+  margin-inline-start: 4px;
+}
+.asset-queue {
+  margin-block-start: 14px;
+  padding-block-start: 14px;
+  border-top: 1px solid #e3e7ea;
+  font-variant-numeric: tabular-nums;
+}
+.asset-queue-head strong {
+  margin-inline-end: auto;
+  color: var(--sheet-navy);
+  line-height: 1.6;
+}
+.asset-queue .ant-pagination {
+  justify-content: end;
+  margin-block-start: 10px;
+}
+.asset-queue ol {
+  margin: 4px 0 0;
+  padding: 0;
+  max-height: min(48dvh, 28rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.asset-queue li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block: 10px;
+  border-block-end: 1px solid #e3e7ea;
+}
+.asset-queue li > div:first-of-type {
+  grid-column: 2;
+}
+.asset-queue li > canvas,
+.asset-queue li > .anticon {
+  width: 48px;
+  height: 42px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.asset-queue li > .anticon {
+  justify-content: center;
+  color: var(--sheet-muted);
+  font-size: 24px;
+}
+.asset-queue li:last-child {
+  border: 0;
+}
+.asset-queue li .ant-tag {
+  margin: 0;
+  white-space: normal;
+}
+.asset-issue {
+  color: #965204;
+}
+.asset-row-actions .ant-btn {
+  padding-inline: 6px;
+}
+.asset-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.asset-thumbnail {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 48px;
+  flex: none;
+  overflow: hidden;
+  background: #f1f4f6;
+  border-radius: 4px;
+  color: var(--sheet-muted);
+  font-size: 18px;
+}
+.asset-thumbnail canvas {
+  width: 100%;
+  height: 100%;
+  max-height: 48px;
+  object-fit: contain;
+}
+.asset-preview small {
+  display: block;
+  color: var(--sheet-muted);
+  font-size: 12px;
+}
+.asset-preview strong {
+  font-weight: 600;
+}
+.asset-options .ant-select-item-option-content {
+  white-space: normal;
+}
+@container desk (max-width: 700px) {
+  .asset-upload {
+    padding: 12px;
+  }
+  .asset-upload-actions .admin-meta {
+    margin-inline-start: 0;
+    width: 100%;
+  }
+  .asset-upload-actions .ant-select {
+    min-width: 0;
+    flex: 1;
+  }
+  .asset-queue li {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    column-gap: 8px;
+  }
+  .asset-queue li > canvas {
+    width: 42px;
+  }
+  .asset-queue li .ant-tag {
+    max-width: 6em;
+  }
+  .asset-row-actions {
+    grid-column: 1 / -1;
+    justify-content: end;
+  }
+  .asset-queue-head strong {
+    width: 100%;
+  }
+}

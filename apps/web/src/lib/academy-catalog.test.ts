@@ -1,9 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { academyTrialHref, formationTrial, isCatalogReady } from './academy-catalog';
+import {
+  academyTrialHref,
+  formationCandidateSlugs,
+  formationTrial,
+  isCatalogReady,
+} from './academy-catalog';
 
 describe('官网招生页', () => {
   const course = { slug: 'brass', lessonCount: 4, catalogReady: true };
   const trial = { id: 'l1', courseSlug: 'brass', learnHref: '/learn/lessons/l1' };
+  it('首页和学堂按推荐、免费角色课、队形课顺序选取，跳过重复和无效路径', () => {
+    const drill = { ...course, track: { code: 'DRILL_DESIGN' } };
+    const avatar = { ...drill, slug: 'avatar', learning: { avatarId: 'a', access: 'FREE' } };
+    const candidates = [
+      { ...drill, slug: 'empty', lessonCount: 0 },
+      drill,
+      { ...avatar, slug: 'paid', learning: { avatarId: 'b', access: 'PAID' } },
+      avatar,
+    ];
+    expect(formationCandidateSlugs(candidates, 'today')).toEqual(['today', 'avatar', 'brass']);
+    expect(formationCandidateSlugs(candidates, 'brass')).toEqual(['brass', 'avatar']);
+    expect(formationCandidateSlugs(candidates, '../me')).toEqual(['avatar', 'brass']);
+    expect(formationCandidateSlugs(undefined, 'today')).toEqual(['today']);
+    expect(formationCandidateSlugs([])).toEqual([]);
+  });
   it('只有明确达标且有课时的课程可以展示或试练', () => {
     expect(isCatalogReady(course)).toBe(true);
     expect(academyTrialHref([course], trial)).toBe(trial.learnHref);

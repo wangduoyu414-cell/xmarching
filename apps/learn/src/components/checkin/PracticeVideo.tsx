@@ -1,5 +1,8 @@
 'use client';
 
+import { useMediaSource } from '@/components/review/useMediaSource';
+import { previewFile } from '@/lib/media-budget';
+
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { PlayCircle, Video } from 'lucide-react';
@@ -49,10 +52,9 @@ export function PracticeVideo({
   useEffect(() => {
     const video = preview.current;
     if (!file || !video) return;
-    const url = URL.createObjectURL(file);
-    video.src = url;
+    const release = previewFile(video, file);
     actions.current?.scrollIntoView({ block: 'nearest' });
-    return () => URL.revokeObjectURL(url);
+    return release;
   }, [file]);
   const checkIn = useCheckIn(onCheckedIn);
   const upload = useMutation({
@@ -276,16 +278,7 @@ function PracticeHistory({ userId, scopes }: { userId: string; scopes: Scope[] }
                     ? '收起'
                     : '回看'}
               </button>
-              {play.variables === id && play.isSuccess && (
-                <video
-                  controls
-                  playsInline
-                  preload="metadata"
-                  src={play.data.url}
-                  aria-label="回看演奏视频"
-                  className="max-h-[50dvh] w-full rounded-[4px] bg-navy-deep"
-                />
-              )}
+              {play.variables === id && play.isSuccess && <PracticePlayback url={play.data.url} />}
               {play.variables === id && play.isError && (
                 <p role="alert" className="text-sm text-zhu-text">
                   {errorText(play.error)}
@@ -305,5 +298,30 @@ function PracticeHistory({ userId, scopes }: { userId: string; scopes: Scope[] }
         </button>
       )}
     </div>
+  );
+}
+
+function PracticePlayback({ url }: { url: string }) {
+  const [element, setElement] = useState<HTMLVideoElement | null>(null);
+  const [failed, setFailed] = useState(false);
+  useMediaSource(element, { url });
+  return (
+    <>
+      <video
+        ref={setElement}
+        controls
+        playsInline
+        preload="metadata"
+        aria-label="回看演奏视频"
+        onError={() => setFailed(true)}
+        onLoadedMetadata={() => setFailed(false)}
+        className="max-h-[50dvh] w-full rounded-[4px] bg-navy-deep"
+      />
+      {failed && (
+        <p role="alert" className="mt-2 text-sm text-zhu-text">
+          视频暂时无法播放，请收起后重新打开。
+        </p>
+      )}
+    </>
   );
 }

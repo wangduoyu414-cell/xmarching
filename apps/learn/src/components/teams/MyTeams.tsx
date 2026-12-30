@@ -7,9 +7,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AppBar } from '@/components/AppBar';
-import { LoginCard, Skeleton } from '@/components/States';
-import { useMemberships } from '@/lib/checkin';
-import { api, call } from '@/lib/client';
+import { ErrorState, LoginCard, Skeleton } from '@/components/States';
+import { membershipPages, useMemberships } from '@/lib/checkin';
 import { useMe } from '@/lib/session';
 import { TeamHome } from './TeamHome';
 
@@ -38,17 +37,18 @@ export function MyTeams({ initialTeam, focus }: { initialTeam?: string; focus?: 
   const { me, loading } = useMe();
   const joined = useMemberships(me);
   const all = useQuery({
-    queryKey: ['my-teams'],
-    queryFn: () => call(() => api.GET('/api/v1/me/team-members')),
+    queryKey: ['my-teams', me?.id],
+    queryFn: ({ signal }) => membershipPages(signal),
     enabled: Boolean(me),
   });
   const [picked, setPicked] = useState<string | null>(initialTeam ?? null);
   const list = joined.data ?? [];
-  const current = list.find((m) => m.teamId === picked) ?? list[0];
+  const current = picked == null ? list[0] : list.find((m) => m.teamId === picked);
+  if (current && picked == null) setPicked(current.teamId);
   const others = (all.data?.items ?? []).filter((m) => !list.some((j) => j.id === m.id));
 
   return (
-    <main className="pb-8">
+    <main className="academy-columns pb-8 [overflow-wrap:anywhere]">
       <AppBar title="乐团" />
       {loading ? (
         <Skeleton />
@@ -56,31 +56,56 @@ export function MyTeams({ initialTeam, focus }: { initialTeam?: string; focus?: 
         <LoginCard body="登录后用老师给的邀请码入团，就能看到本团的任务、打卡墙和队形名册。" />
       ) : joined.isPending ? (
         <Skeleton rows={3} />
+      ) : joined.isError ? (
+        <ErrorState error={joined.error} retry={() => void joined.refetch()} />
       ) : (
         <>
-          {list.length > 1 && (
-            <div
-              role="group"
-              aria-label="我的乐团"
-              className="flex gap-2 overflow-x-auto px-4 pt-3"
-            >
-              {list.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  aria-pressed={m === current}
-                  onClick={() => setPicked(m.teamId)}
-                  className={clsx(
-                    'h-9 shrink-0 rounded-[3px] px-3 text-sm font-semibold',
-                    m === current
-                      ? 'bg-navy text-white'
-                      : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
-                  )}
-                >
-                  {m.team?.name}
-                </button>
-              ))}
-            </div>
+          {picked && !current && (
+            <p role="alert" className="mx-4 mt-4 border-l-4 border-teng bg-teng-soft p-3 text-sm">
+              原乐团已不可用。{list.length ? '请重新选择乐团。' : '请核对入团状态。'}
+            </p>
+          )}
+          {list.length > 2 ? (
+            <label className="mx-4 mt-3 flex items-center gap-3 text-sm font-semibold">
+              我的乐团
+              <select
+                className="h-11 min-w-0 flex-1 rounded-btn border border-line bg-white px-2 text-base"
+                value={current?.teamId ?? ''}
+                onChange={(e) => setPicked(e.currentTarget.value)}
+              >
+                {!current && (
+                  <option disabled value="">
+                    请选择
+                  </option>
+                )}
+                {list.map((member) => (
+                  <option key={member.id} value={member.teamId}>
+                    {member.team?.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            (list.length > 1 || !current) && (
+              <div role="group" aria-label="我的乐团" className="flex flex-wrap gap-2 px-4 pt-3">
+                {list.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={m === current}
+                    onClick={() => setPicked(m.teamId)}
+                    className={clsx(
+                      'min-h-11 max-w-full rounded-btn px-3 text-sm font-semibold',
+                      m === current
+                        ? 'bg-navy text-white'
+                        : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
+                    )}
+                  >
+                    {m.team?.name}
+                  </button>
+                ))}
+              </div>
+            )
           )}
           {current && (
             <TeamHome
@@ -89,8 +114,10 @@ export function MyTeams({ initialTeam, focus }: { initialTeam?: string; focus?: 
               focus={current.teamId === initialTeam ? focus : undefined}
             />
           )}
-          <JoinByCode first={!current} />
-          {!current && (
+          <div id="join-team" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+            <JoinByCode first={!current} />
+          </div>
+          {list.length === 0 && (
             <section className="mt-4 px-4">
               <Link href="/camps" className="card-flat flex items-center gap-3 px-4 py-4">
                 <Tent aria-hidden="true" className="size-5 shrink-0 text-navy" />

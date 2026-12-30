@@ -25,6 +25,7 @@ import { CommunityReportInputDto } from './moderation.dto';
 import { schoolRecord } from './school-access';
 import { MatchingAccess } from './matching-access';
 import { MatchingDeals } from './matching-deals';
+import { advanceModerationDependents } from './task-versions';
 
 type Target = {
   authorUserId: string | null;
@@ -610,11 +611,12 @@ export class CommunityInteractions {
         const target = await this.target(tx, p, input.targetType, input.targetId, true);
         if (target.authorUserId === p.id) throw new BizException('FORBIDDEN');
         await this.access.unsanctioned(tx, p.id, target.space?.id);
-        let c = await tx.moderationCase.findFirst({
+        const existing = await tx.moderationCase.findFirst({
           where: { targetType: input.targetType, targetId: input.targetId, status: 'OPEN' },
         });
         const subject = await this.moderation.subject(tx, input.targetType, input.targetId);
-        if (!c) c = await this.moderation.open(tx, subject, 'REPORT', true, actor);
+        const c = existing ?? (await this.moderation.open(tx, subject, 'REPORT', true, actor));
+        if (existing) await advanceModerationDependents(tx, [c.id]);
         const qualified =
           ((await tx.trustLevel.findUnique({ where: { userId: p.id } }))?.level ?? 0) >= 2;
         const row = await tx.communityReport.create({
@@ -633,17 +635,22 @@ export class CommunityInteractions {
         const rule = await tx.automationRule.findUnique({
           where: { key: 'moderation.autoHideReports' },
         });
-        if (
+        const autoHide =
           rule?.enabled === true &&
+          subject.status === 'PUBLISHED' &&
           (await tx.communityReport.count({
             where: { caseId: c.id, qualified: true, OR: [{ valid: null }, { valid: true }] },
-          })) >= threshold &&
-          subject.status === 'PUBLISHED'
-        ) {
-          const v = await this.moderation.setStatus(tx, subject, 'HIDDEN');
+          })) >= threshold;
+        if (existing || autoHide) {
+          const hidden = autoHide
+            ? {
+                targetVersion: await this.moderation.setStatus(tx, subject, 'HIDDEN'),
+                requiresHuman: true,
+              }
+            : {};
           await tx.moderationCase.update({
             where: { id: c.id },
-            data: { targetVersion: v, requiresHuman: true, version: { increment: 1 } },
+            data: { ...hidden, version: { increment: 1 } },
           });
         }
         await recordActivity(tx, {

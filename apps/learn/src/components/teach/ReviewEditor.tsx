@@ -1,16 +1,22 @@
 'use client';
+import { RecordingPreview } from '@/components/homework/RecordingPreview';
+import { useHomeworkAction, useHomeworkConnection } from '@/components/homework/HomeworkConnection';
 import { submissionReviews, submissionsFor } from '@/lib/homework-pages';
-import { submissionLifetime } from '@/lib/submission-attempt';
+import { homeworkAction, temporaryHomeworkError } from '@/lib/homework-recovery';
+import type { PositionDraft, RecheckDraft } from '@/lib/review-recheck';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { ApiError, unwrap } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { Eraser, MessageSquarePlus, Undo2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, useTransition } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { AudioRecorder } from '@/components/homework/AudioRecorder';
+import { voiceCommentState, type AudioRecorderState } from '@/components/homework/audio-recording';
 import { DrawLayer, TOOL_LABEL, type Tool } from '@/components/review/DrawLayer';
 import { ReviewList } from '@/components/review/ReviewPlayer';
+import { canReviewSubmission } from '@/components/review/review-access';
 import { ReviewTimeline } from '@/components/review/ReviewTimeline';
 import { ShapeLayer } from '@/components/review/ShapeLayer';
 import { useMediaSource } from '@/components/review/useMediaSource';
@@ -24,8 +30,17 @@ import {
   isPastDue,
   SUBMISSION_STATUS,
   uploadMedia,
+  type Homework,
   type Review,
+  type Submission,
 } from '@/lib/homework';
+import {
+  editGrade,
+  gradeFields,
+  gradePlan,
+  keepGradeEdits,
+  type GradeDraft,
+} from '@/lib/review-grade';
 import {
   beatMs,
   commentWindow,
@@ -39,8 +54,10 @@ import {
   validCount,
   type Timing,
 } from '@/lib/review-timing';
+import { commentEditorState, reviewCommentAttempt, ReviewReceiptExpired } from './review-comment';
 import { TimingInputs } from './TimingInputs';
-import { ReviewComparison } from './ReviewComparison';
+import { useReviewMetadata } from './useReviewMetadata';
+import { ReviewComparison, useReviewPair } from './ReviewComparison';
 import {
   mediaMs,
   nextToReview,
@@ -75,56 +92,168 @@ export function ReviewEditor({ id, context }: { id: string; context?: ReviewCont
   return <ReviewWorkspace key={`${me.id}:${id}`} id={id} me={me} context={context} />;
 }
 
-function ReviewWorkspace({
-  id,
-  me,
-  context,
-}: {
+type WorkspaceProps = {
   id: string;
   me: Me;
   context?: ReviewContext | null;
-}) {
-  const queryClient = useQueryClient();
-  const [lifetime] = useState(submissionLifetime);
-  useEffect(() => {
-    lifetime.start();
-    return lifetime.stop;
-  }, [lifetime]);
-  const assertSession = useCallback(async () => {
-    if (!lifetime.active()) throw new ReviewSessionChanged();
-    const current = await call(() => api.GET('/api/v1/me'));
-    if (!lifetime.active() || current.id !== me.id) throw new ReviewSessionChanged();
-  }, [lifetime, me.id]);
-  const assertReview = useCallback(async () => {
-    await assertSession();
-    await call(() => api.GET('/api/v1/homework-submissions/{id}', { params: { path: { id } } }));
-    await assertSession();
-  }, [assertSession, id]);
+};
+
+function reviewUnavailable(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    ([401, 403, 404, 410].includes(error.status) || error.code === 'FEATURE_DISABLED')
+  );
+}
+
+function ReviewWorkspace(props: WorkspaceProps) {
+  const { id, me } = props;
+  const [denied, setDenied] = useState(false);
+  const deny = useCallback(() => setDenied(true), []);
   const submission = useQuery({
     queryKey: ['submission', id, me.id],
     queryFn: ({ signal }) =>
       call(() =>
-        api.GET('/api/v1/homework-submissions/{id}', { params: { path: { id } }, signal }),
+        api.GET('/api/v1/homework-submissions/{id}', {
+          params: { path: { id } },
+          signal,
+          cache: 'no-store',
+        }),
       ),
-    enabled: Boolean(me),
+    enabled: !denied && Boolean(me),
+    refetchOnMount: 'always',
+    refetchOnReconnect: false,
     refetchInterval: (query) =>
-      ['PENDING', 'IMPORTING', 'UNKNOWN', 'TRANSCODING'].includes(
-        query.state.data?.mediaStatus ?? '',
-      )
-        ? 20000
-        : query.state.data?.mediaStatus === 'READY'
-          ? 5000
-          : false,
+      query.state.data?.canReview === false
+        ? false
+        : ['PENDING', 'IMPORTING', 'UNKNOWN', 'TRANSCODING'].includes(
+              query.state.data?.mediaStatus ?? '',
+            )
+          ? 20000
+          : query.state.data?.mediaStatus === 'READY'
+            ? 5000
+            : false,
   });
   const homeworkId = submission.data?.homeworkId;
+  const unavailable = denied || submission.data?.canReview === false;
   const homework = useQuery({
     queryKey: ['homework', homeworkId, me.id],
     queryFn: ({ signal }) =>
       call(() =>
-        api.GET('/api/v1/homework/{id}', { params: { path: { id: homeworkId! } }, signal }),
+        api.GET('/api/v1/homework/{id}', {
+          params: { path: { id: homeworkId! } },
+          signal,
+          cache: 'no-store',
+        }),
       ),
-    enabled: Boolean(me && homeworkId),
+    enabled: !unavailable && Boolean(me && homeworkId),
+    refetchOnReconnect: false,
   });
+  const retry = submission.data?.attempt === 2;
+  const pair = useReviewPair(
+    id,
+    me.id,
+    !unavailable && retry && submission.isSuccess && homework.isSuccess,
+  );
+  const connection = useHomeworkConnection(me.id, async (signal) => {
+    if (unavailable) return;
+    const current = await submission.refetch({ throwOnError: true });
+    signal.throwIfAborted();
+    if (!homeworkId || current.data?.canReview !== true) return;
+    await homework.refetch({ throwOnError: true });
+    signal.throwIfAborted();
+    if (current.data?.attempt === 2) await pair.refetch({ throwOnError: true });
+  });
+  if (unavailable)
+    return (
+      <main>
+        <AppBar title="点评作业" back="/teach" />
+        <section className="card mx-4 mt-4 p-4" role="alert">
+          <p>当前账号或点评权限已变化，本页草稿已清空。请重新核对账号和已有点评。</p>
+          <button
+            type="button"
+            className="btn btn-ghost mt-3"
+            onClick={() => window.location.reload()}
+          >
+            重新核对
+          </button>
+        </section>
+      </main>
+    );
+  if (connection.denied) return connection.message;
+  if (submission.isError && !temporaryHomeworkError(submission.error))
+    return <ErrorState error={submission.error} retry={() => void submission.refetch()} />;
+  if (homework.isError && !temporaryHomeworkError(homework.error))
+    return <ErrorState error={homework.error} retry={() => void homework.refetch()} />;
+  if (retry && pair.isError && !temporaryHomeworkError(pair.error))
+    return <ErrorState error={pair.error} retry={() => void pair.refetch()} />;
+  return (
+    <ReviewDesk
+      key={homeworkId}
+      {...props}
+      onDenied={deny}
+      connection={connection}
+      submission={submission}
+      homework={homework}
+      pair={pair}
+    />
+  );
+}
+
+type ReturnDraft = { id?: string; text: string };
+
+function ReviewDesk({
+  id,
+  me,
+  context,
+  onDenied,
+  connection,
+  submission,
+  homework,
+  pair,
+}: WorkspaceProps & {
+  onDenied: () => void;
+  connection: ReturnType<typeof useHomeworkConnection>;
+  submission: UseQueryResult<Submission>;
+  homework: UseQueryResult<Homework>;
+  pair: ReturnType<typeof useReviewPair>;
+}) {
+  const queryClient = useQueryClient();
+  const blocked =
+    connection.paused ||
+    submission.isPaused ||
+    homework.isPaused ||
+    (submission.data?.attempt === 2 && pair.isPaused);
+  const lifetime = useHomeworkAction(
+    !blocked &&
+      submission.isSuccess &&
+      homework.isSuccess &&
+      (submission.data.attempt !== 2 || pair.isSuccess),
+  );
+  const assertSession = useCallback(async () => {
+    const signal = lifetime.signal();
+    const current = await call(() => api.GET('/api/v1/me', { signal, cache: 'no-store' }));
+    signal.throwIfAborted();
+    if (!lifetime.active() || current.id !== me.id) throw new ReviewSessionChanged();
+  }, [lifetime, me.id]);
+  const homeworkId = submission.data?.homeworkId;
+  const refetchSubmission = submission.refetch;
+  const assertReview = useCallback(async () => {
+    const signal = lifetime.signal();
+    try {
+      // 同时发生的页面刷新与录音核验共用一次读取，不能把团内共享查阅权当成点评权。
+      const { data } = await refetchSubmission({ cancelRefetch: false, throwOnError: true });
+      signal.throwIfAborted();
+      if (!canReviewSubmission(data, me.id, homeworkId, id)) throw new ReviewSessionChanged();
+      await assertSession();
+      signal.throwIfAborted();
+    } catch (error) {
+      if (!signal.aborted && (reviewUnavailable(error) || error instanceof ReviewSessionChanged)) {
+        lifetime.stop();
+        onDenied();
+      }
+      throw error;
+    }
+  }, [assertSession, homeworkId, id, lifetime, me.id, onDenied, refetchSubmission]);
   const kind = homework.data?.kind;
   const ready = Boolean(
     me && submission.data?.mediaStatus === 'READY' && kind && kind !== 'CHECKIN',
@@ -135,13 +264,13 @@ function ReviewWorkspace({
       call(() =>
         api.GET('/api/v1/homework-submissions/{id}/media', { params: { path: { id } }, signal }),
       ),
-    enabled: ready && !submission.isError,
+    enabled: !blocked && ready && !submission.isError,
     staleTime: 4 * 60_000,
   });
   const reviews = useQuery({
     queryKey: ['submission-reviews', id, me.id],
     queryFn: ({ signal }) => submissionReviews(id, signal),
-    enabled: Boolean(me && submission.isSuccess),
+    enabled: !blocked && Boolean(me && submission.isSuccess),
   });
   // 同一作业里还没点评的提交，用来找“下一份”。只取待点评的：服务端按交上来的时间倒序分页，
   // 不加筛选时超过一页会漏掉最早交的
@@ -166,25 +295,45 @@ function ReviewWorkspace({
       me.id,
     ],
     queryFn: ({ signal }) => submissionsFor(scope ? undefined : homeworkId!, true, signal, scope),
-    enabled: Boolean(homework.isSuccess),
+    enabled: !blocked && Boolean(homework.isSuccess),
   });
 
   // 播放
   const ref = useRef<HTMLMediaElement | null>(null);
   const [element, setElement] = useState<HTMLMediaElement | null>(null);
-  const attach = useCallback((node: HTMLMediaElement | null) => {
-    ref.current = node;
-    setElement(node);
-  }, []);
-  const playable = ready && !media.isError && Boolean(media.data?.url || media.data?.hlsUrl);
+  const metadata = useReviewMetadata();
+  const { duration, failed: mediaError, reset: resetMetadata } = metadata;
+  const attach = useCallback(
+    (node: HTMLMediaElement | null) => {
+      ref.current = node;
+      setElement(node);
+      if (!node) resetMetadata();
+    },
+    [resetMetadata],
+  );
+  const playable =
+    !blocked &&
+    ready &&
+    (submission.data?.attempt !== 2 || pair.isSuccess) &&
+    submission.isSuccess &&
+    homework.isSuccess &&
+    !media.isError &&
+    Boolean(media.data?.url || media.data?.hlsUrl);
   useMediaSource(element, playable ? media.data : undefined);
   const [ms, setMs] = useState(0);
-  const [duration, setDuration] = useState<number | undefined>();
-  const [mediaError, setMediaError] = useState(false);
   const [aspect, setAspect] = useState(16 / 9);
   const list = reviews.isSuccess ? reviews.data.items : [];
   const [primaryId, setPrimaryId] = useState<string>();
-  const [returning, setReturning] = useState(false);
+  const [gradeDraft, setGradeDraft] = useState<GradeDraft>();
+  const [recheckDraft, setRecheckDraft] = useState<RecheckDraft>();
+  const [positionDraft, setPositionDraft] = useState<PositionDraft>();
+  const [reasonDraft, setReasonDraft] = useState<ReturnDraft>();
+  const [returnVersion, setReturnVersion] = useState<number>();
+  const returning = returnVersion !== undefined;
+  const setReturning = (open: boolean) => {
+    setReturnVersion(open ? submission.data?.version : undefined);
+    if (!open) setPrimaryId(undefined);
+  };
   const primary = list.find((r) => r.id === primaryId);
   const [fixedSpeed, setFixedSpeed] = useState(false);
   const [timingFields, setTimingFields] = useState(emptyTiming);
@@ -236,7 +385,17 @@ function ReviewWorkspace({
   const [body, setBody] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [voice, setVoice] = useState<Blob | null>(null);
+  const [recorderState, setRecorderState] = useState<AudioRecorderState>('idle');
+  const { hint: recording, ready: commentReady } = voiceCommentState(recorderState, body, voice);
+  const hasVoiceDraft = useRef(false);
+  useLayoutEffect(() => {
+    hasVoiceDraft.current = Boolean(recording || voice);
+  }, [recording, voice]);
+  const [plainOpen, setPlainOpen] = useState(false);
+  const [attempt] = useState(reviewCommentAttempt);
   const reset = () => {
+    setRecorderState('idle');
+    setPlainOpen(false);
     setStartMs(null);
     setShapes([]);
     setCount('');
@@ -259,84 +418,137 @@ function ReviewWorkspace({
   const interval = startMs != null ? commentWindow(startMs, duration) : null;
 
   const save = useMutation({
-    mutationFn: async () => {
-      const draft = structuredClone({
-        body: body.trim(),
-        ...(interval && kind !== 'CHECKIN'
-          ? {
-              anchor: {
-                ...interval,
-                ...(count ? { count: Number(count) } : {}),
-                ...(setName.trim() ? { set: setName.trim() } : {}),
-                ...(shapes.length ? { shapes: shapes.map(formatShape) } : {}),
+    ...homeworkAction,
+    mutationFn: (mode: 'save' | 'check') => {
+      const signal = lifetime.signal();
+      return attempt.submit({
+        signal,
+        verify: assertReview,
+        prepare:
+          mode === 'check'
+            ? undefined
+            : async () => {
+                const draft = {
+                  body: body.trim(),
+                  ...(interval && kind !== 'CHECKIN'
+                    ? {
+                        anchor: {
+                          ...interval,
+                          ...(count ? { count: Number(count) } : {}),
+                          ...(setName.trim() ? { set: setName.trim() } : {}),
+                          ...(shapes.length ? { shapes: shapes.map(formatShape) } : {}),
+                        },
+                      }
+                    : {}),
+                  ...(tags.length ? { skillTags: tags } : {}),
+                };
+                if (!voice) return draft;
+                const audioFileId = await uploadMedia(
+                  voice,
+                  `review.${baseType(voice.type).endsWith('webm') ? 'webm' : 'm4a'}`,
+                  () => {},
+                  'HOMEWORK_FEEDBACK',
+                  homeworkId,
+                  async () => {
+                    signal.throwIfAborted();
+                    await assertReview();
+                  },
+                  signal,
+                );
+                return { ...draft, audioFileId };
               },
-            }
-          : {}),
-        ...(tags.length ? { skillTags: tags } : {}),
+        send: async (original, key) => {
+          const receipt = await unwrap(
+            api.POST('/api/v1/homework-submissions/{id}/comments', {
+              signal,
+              params: { path: { id }, header: { 'Idempotency-Key': key } },
+              body: original,
+            }),
+          );
+          if (!receipt?.id) throw new Error('没有收到点评编号。');
+        },
       });
-      await assertReview();
-      const audioFileId = voice
-        ? await uploadMedia(
-            voice,
-            `review.${baseType(voice.type).endsWith('webm') ? 'webm' : 'm4a'}`,
-            () => {},
-            'HOMEWORK_FEEDBACK',
-            undefined,
-            assertReview,
-          )
-        : undefined;
-      await assertReview();
-      return call(() =>
-        api.POST('/api/v1/homework-submissions/{id}/comments', {
-          params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
-          body: {
-            ...draft,
-            ...(audioFileId ? { audioFileId } : {}),
-          },
-        }),
-      );
+    },
+    onError: (error) => {
+      if (reviewUnavailable(error) || error instanceof ReviewSessionChanged) onDenied();
+      else if (attempt.unconfirmed)
+        void queryClient.invalidateQueries({ queryKey: ['submission-reviews', id, me.id] });
     },
     onSuccess: () => {
       reset();
       void queryClient.invalidateQueries({ queryKey: ['submission-reviews', id] });
     },
   });
+  const cancel = () => {
+    if (save.isPending || recording) return;
+    attempt.discard();
+    save.reset();
+    reset();
+  };
 
-  const s = submission.data;
+  const s =
+    submission.data && pair.data && pair.data.current.version > submission.data.version
+      ? pair.data.current
+      : submission.data;
   const h = homework.data;
   const canReturn = Boolean(
     s?.attempt === 1 && s.status === 'SUBMITTED' && h?.status === 'OPEN' && !isPastDue(h.dueAt),
   );
+  const unconfirmed = (save.isError || save.variables === 'check') && attempt.unconfirmed;
+  const { drafting, locked, showComposer, canLocate } = commentEditorState({
+    startMs,
+    body,
+    tags,
+    voice,
+    plainOpen: plainOpen || Boolean(recording),
+    saving: save.isPending,
+    unconfirmed,
+    allowPlain: kind === 'CHECKIN' || Boolean(kind && !playable) || mediaError || duration === 0,
+  });
+  const pendingChanges =
+    drafting ||
+    returning ||
+    (s && gradeDraft && gradePlan(s, gradeDraft).action !== 'continue') ||
+    (s?.attempt === 2 && !s.outcome && Boolean(recheckDraft || positionDraft));
   const canSave =
-    Boolean(body.trim() || voice) &&
-    !save.isPending &&
+    commentReady &&
+    !locked &&
     (startMs === null || Boolean(interval)) &&
     (!count || validCount(Number(count))) &&
     shapes.length <= 200;
-  const syncDuration = () => setDuration((ref.current?.duration ?? Number.NaN) * 1000);
+  const router = useRouter();
+  const [nextFailed, setNextFailed] = useState(false);
+  const [resuming, startResuming] = useTransition();
+  const listHref = scope ? reviewListHref(scope) : '/teach/homework/' + homeworkId;
+  const queueItems = queue.isSuccess
+    ? queue.data.items.filter((row) => !scope?.retry || row.attempt === 2)
+    : [];
+  const resolveNext = async () => {
+    if (!s || !homeworkId) return;
+    try {
+      const signal = lifetime.signal();
+      await assertSession();
+      const fresh = await queue.refetch({ throwOnError: true });
+      if (!fresh.data || signal.aborted) return;
+      if (hasVoiceDraft.current) {
+        setNextFailed(true);
+        return;
+      }
+      const next = nextToReview(
+        fresh.data.items.filter((row) => !scope?.retry || row.attempt === 2),
+        s,
+      );
+      router.replace(next ? reviewHref(next, scope) : listHref);
+    } catch {
+      if (lifetime.active()) {
+        setNextFailed(true);
+        requestAnimationFrame(() => document.getElementById('review-recovery')?.focus());
+      }
+    }
+  };
   const flow =
-    homeworkId && queue.isSuccess && s
-      ? {
-          nextId: nextToReview(
-            queue.data.items.filter((row) => !scope?.retry || row.attempt === 2),
-            s,
-          ),
-          listHref: scope ? reviewListHref(scope) : '/teach/homework/' + homeworkId,
-          resolveNext: async () => {
-            const listHref = scope ? reviewListHref(scope) : '/teach/homework/' + homeworkId;
-            try {
-              const fresh = await queue.refetch();
-              if (fresh.isError || !fresh.data) return listHref;
-              const next = nextToReview(
-                fresh.data.items.filter((row) => !scope?.retry || row.attempt === 2),
-                s,
-              );
-              return next ? reviewHref(next, scope) : listHref;
-            } catch {
-              return listHref;
-            }
-          },
-        }
+    homeworkId && queue.isSuccess && s && !nextFailed
+      ? { nextId: nextToReview(queueItems, s), listHref, resolveNext }
       : null;
 
   const header = () =>
@@ -370,12 +582,47 @@ function ReviewWorkspace({
       </section>
     );
 
+  if (blocked)
+    return (
+      <main>
+        <AppBar title="点评作业" back={homeworkId ? listHref : '/teach'} />
+        {connection.message ?? <Skeleton rows={3} />}
+        {pendingChanges && (
+          <p role="status" className="mx-4 mt-4 text-sm text-muted">
+            {recording || recorderState === 'stopped'
+              ? '录音已中断，未完成的语音没有保存。已写的文字保留在本页。'
+              : '本页保留了未提交的内容，离开页面会清空草稿。'}
+          </p>
+        )}
+      </main>
+    );
   if (submission.isPending || (submission.isSuccess && homework.isPending))
     return <Skeleton rows={4} />;
   if (submission.isError)
-    return <ErrorState error={submission.error} retry={() => void submission.refetch()} />;
+    return (
+      <ReviewReadError
+        error={submission.error}
+        retry={() => void submission.refetch()}
+        hasDraft={Boolean(pendingChanges)}
+      />
+    );
   if (homework.isError)
-    return <ErrorState error={homework.error} retry={() => void homework.refetch()} />;
+    return (
+      <ReviewReadError
+        error={homework.error}
+        retry={() => void homework.refetch()}
+        hasDraft={Boolean(pendingChanges)}
+      />
+    );
+  if (s?.attempt === 2 && pair.isError)
+    return (
+      <ReviewReadError
+        error={pair.error}
+        retry={() => void pair.refetch()}
+        hasDraft={Boolean(pendingChanges)}
+      />
+    );
+  if (s?.attempt === 2 && pair.isPending) return <Skeleton rows={3} />;
 
   const mediaPanel = (
     <div className="min-w-0">
@@ -402,6 +649,7 @@ function ReviewWorkspace({
       ) : kind === 'VIDEO' ? (
         <div className="relative w-full bg-navy-deep" style={{ aspectRatio: aspect }}>
           <video
+            key={metadata.playerKey}
             ref={attach}
             playsInline
             preload="metadata"
@@ -410,20 +658,18 @@ function ReviewWorkspace({
             onTimeUpdate={() => setMs(mediaMs(ref.current?.currentTime ?? 0))}
             onSeeked={() => setMs(mediaMs(ref.current?.currentTime ?? 0))}
             onRateChange={syncRate}
-            onError={() => setMediaError(true)}
-            onDurationChange={syncDuration}
+            {...metadata.events}
             onLoadedMetadata={() => {
               const v = ref.current;
               if (!v) return;
               keepRate();
-              setMediaError(false);
-              syncDuration();
+              metadata.loaded(v);
               if (v instanceof HTMLVideoElement && v.videoWidth && v.videoHeight)
                 setAspect(v.videoWidth / v.videoHeight);
             }}
           />
-          {startMs === null ? (
-            <ShapeLayer shapes={visible} aspect={aspect} />
+          {startMs === null || locked ? (
+            <ShapeLayer shapes={startMs === null ? visible : shapes} aspect={aspect} />
           ) : (
             <DrawLayer
               tool={tool}
@@ -436,18 +682,17 @@ function ReviewWorkspace({
       ) : (
         <div className="px-4 lg:px-0">
           <audio
+            key={metadata.playerKey}
             ref={attach}
             controls={startMs === null}
-            onError={() => setMediaError(true)}
-            onDurationChange={syncDuration}
+            {...metadata.events}
             preload="metadata"
             className="w-full"
             onTimeUpdate={() => setMs(mediaMs(ref.current?.currentTime ?? 0))}
             onRateChange={syncRate}
-            onLoadedMetadata={() => {
+            onLoadedMetadata={(event) => {
               keepRate();
-              setMediaError(false);
-              syncDuration();
+              metadata.loaded(event.currentTarget);
             }}
           />
         </div>
@@ -459,7 +704,11 @@ function ReviewWorkspace({
           <button
             type="button"
             className="font-semibold text-navy underline"
-            onClick={() => void media.refetch()}
+            disabled={media.isFetching}
+            onClick={async () => {
+              const next = await media.refetch();
+              if (next.isSuccess) metadata.reload();
+            }}
           >
             重新获取
           </button>
@@ -482,7 +731,7 @@ function ReviewWorkspace({
           <button
             type="button"
             onClick={() => begin()}
-            disabled={duration == null}
+            disabled={!canLocate || duration == null}
             className="btn btn-flag disabled:opacity-50"
           >
             <MessageSquarePlus aria-hidden="true" className="size-5" />在 {seconds(ms)} 秒点评
@@ -518,6 +767,7 @@ function ReviewWorkspace({
                   <button
                     type="button"
                     className="btn btn-ghost mt-3"
+                    disabled={!canLocate}
                     onClick={() => begin(targetMs)}
                   >
                     到第 {target.targetCount} 拍点评 · {seconds(targetMs)} 秒
@@ -536,7 +786,7 @@ function ReviewWorkspace({
           )}
         </div>
       )}
-      {startMs !== null && kind === 'VIDEO' && (
+      {startMs !== null && !locked && kind === 'VIDEO' && (
         <div className="mx-4 mt-3 flex flex-wrap items-center gap-2 lg:mx-0">
           <span className="font-num text-base text-navy">{clock(startMs)}</span>
           <span className="text-sm text-muted">在画面上画：</span>
@@ -580,46 +830,106 @@ function ReviewWorkspace({
   );
   const notes = (showCurrent?: () => void) => (
     <div className="min-w-0 px-4 lg:px-0">
-      {(startMs !== null ||
-        kind === 'CHECKIN' ||
-        (kind && !playable) ||
-        mediaError ||
-        duration === 0) && (
-        <Composer
-          lessonTarget={h?.lesson?.targetAvailable ? h.practiceTarget : undefined}
-          assertAllowed={assertReview}
-          startMs={kind === 'CHECKIN' ? null : startMs}
-          count={count}
-          setCount={setCount}
-          setName={setName}
-          setSetName={setSetName}
-          body={body}
-          setBody={setBody}
-          tags={tags}
-          setTags={setTags}
-          voice={voice}
-          setVoice={setVoice}
-          canSave={canSave}
-          saving={save.isPending}
-          error={
-            save.isError
-              ? save.error instanceof ReviewSessionChanged
-                ? '登录账号已变化，旧点评已停止提交。请刷新后重新核对。'
-                : errorText(save.error)
-              : count && !validCount(Number(count))
-                ? '拍号应为 1 到 100000 的整数。'
-                : shapes.length > 200
-                  ? '这条点评最多画 200 笔，请撤销几笔。'
-                  : startMs !== null && !interval
-                    ? '标记不在素材时长内，请重新选择。'
-                    : null
-          }
-          onSave={() => save.mutate()}
-          onCancel={startMs !== null ? reset : undefined}
-        />
+      {unconfirmed ? (
+        <section className="card mb-6 px-4 py-4">
+          <h2 className="title text-base">点评保存结果待核对</h2>
+          <p className="mt-2 text-sm text-muted">
+            {startMs !== null ? `${seconds(startMs)} 秒` : '整份作业'}
+            {voice ? ' · 含语音' : ''}
+          </p>
+          {body.trim() && <p className="mt-2 whitespace-pre-line text-sm">{body}</p>}
+          {voice && <RecordingPreview file={voice} video={false} className="mt-2 h-10 w-full" />}
+          {save.isPending ? (
+            <p role="status" className="mt-3 text-sm text-muted">
+              正在核对原点评…
+            </p>
+          ) : save.error instanceof ReviewReceiptExpired ||
+            (save.error instanceof ApiError && save.error.code === 'IDEMPOTENCY_CONFLICT') ? (
+            <p role="alert" className="mt-3 text-sm text-zhu-text">
+              原请求已无法安全重试，请先查看下方已有点评。
+            </p>
+          ) : (
+            <>
+              <p role="alert" className="mt-3 text-sm text-zhu-text">
+                {save.error instanceof ApiError && save.error.code === 'IDEMPOTENCY_IN_PROGRESS'
+                  ? '服务端仍在处理，请稍后核对。'
+                  : errorText(save.error)}
+              </p>
+              <p className="mt-2 text-sm text-muted">
+                如果原点评未保存，核对时将按原内容保存。请保留本页，离开后无法继续核对。
+              </p>
+              <button
+                type="button"
+                className="btn btn-flag mt-3"
+                onClick={() => save.mutate('check')}
+              >
+                核对并保存原点评
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="mt-2 min-h-11 text-sm font-semibold text-muted underline disabled:opacity-50"
+            disabled={save.isPending || !reviews.isSuccess || reviews.isFetching}
+            onClick={cancel}
+          >
+            已核对下方点评，清空本页草稿
+          </button>
+        </section>
+      ) : (
+        showComposer && (
+          <fieldset
+            className="min-w-0"
+            disabled={locked}
+            onChangeCapture={() => {
+              if (startMs === null) setPlainOpen(true);
+            }}
+          >
+            <Composer
+              lessonTarget={h?.lesson?.targetAvailable ? h.practiceTarget : undefined}
+              assertAllowed={assertReview}
+              startMs={kind === 'CHECKIN' ? null : startMs}
+              count={count}
+              setCount={setCount}
+              setName={setName}
+              setSetName={setSetName}
+              body={body}
+              setBody={setBody}
+              tags={tags}
+              setTags={setTags}
+              voice={voice}
+              setVoice={setVoice}
+              recording={recording}
+              onRecorderState={setRecorderState}
+              openPlain={() => {
+                if (startMs === null) setPlainOpen(true);
+              }}
+              canSave={canSave}
+              saving={save.isPending}
+              error={
+                recorderState === 'stopped'
+                  ? '上次录音已中断，没有保存语音。请重新录制，或只保存文字。'
+                  : save.isError
+                    ? errorText(save.error)
+                    : count && !validCount(Number(count))
+                      ? '拍号应为 1 到 100000 的整数。'
+                      : shapes.length > 200
+                        ? '这条点评最多画 200 笔，请撤销几笔。'
+                        : startMs !== null && !interval
+                          ? '标记不在素材时长内，请重新选择。'
+                          : null
+              }
+              onSave={() => {
+                if (canSave) save.mutate('save');
+              }}
+              onCancel={drafting && !locked && !recording ? cancel : undefined}
+            />
+          </fieldset>
+        )
       )}
       <h2 className="title mt-6 text-[1.0625rem] lg:mt-0">
-        已有点评 <span className="font-num text-base text-muted">{list.length}</span>
+        已有点评{' '}
+        {reviews.isSuccess && <span className="font-num text-base text-muted">{list.length}</span>}
       </h2>
       {reviews.isError ? (
         <ErrorState error={reviews.error} retry={() => void reviews.refetch()} />
@@ -629,6 +939,11 @@ function ReviewWorkspace({
         <div className="-mx-4">
           <ReviewList
             reviews={list}
+            onRefreshReviews={async () => {
+              await assertReview();
+              const result = await reviews.refetch({ cancelRefetch: false, throwOnError: true });
+              return result.data?.items ?? [];
+            }}
             activeMs={ms}
             duration={duration}
             onSeek={
@@ -642,7 +957,7 @@ function ReviewWorkspace({
             }
             primaryId={s?.primaryCommentId ?? primaryId}
             onPrimary={
-              canReturn && startMs === null
+              canReturn && !recording && startMs === null
                 ? (comment) => {
                     setPrimaryId(comment?.id);
                     setReturning(Boolean(comment));
@@ -660,19 +975,20 @@ function ReviewWorkspace({
           actorId={me.id}
           submissionId={id}
           submission={s}
+          draft={gradeDraft}
+          setDraft={setGradeDraft}
+          reasonDraft={reasonDraft}
+          setReason={setReasonDraft}
           flow={flow}
           canReturn={canReturn}
-          returning={returning}
-          setReturning={(value) => {
-            setReturning(value);
-            if (!value) setPrimaryId(undefined);
-          }}
+          returnVersion={returnVersion}
+          setReturning={setReturning}
           primary={primary}
           useTiming={fixedSpeed}
           timing={timing}
           duration={duration}
           clearTiming={() => setFixedSpeed(false)}
-          drafting={startMs !== null || Boolean(body || voice) || save.isPending}
+          drafting={drafting}
         />
       )}
     </div>
@@ -685,21 +1001,72 @@ function ReviewWorkspace({
           if (other !== event.target && !other.paused) other.pause();
       }}
     >
-      <AppBar
-        title={s?.attempt === 2 ? '重交复核' : '点评作业'}
-        back={flow?.listHref ?? (homeworkId ? `/teach/homework/${homeworkId}` : '/teach')}
-      />
+      {recording ? (
+        <header className="sticky top-0 z-30 flex min-h-12 items-center justify-between gap-2 border-b border-line bg-paper px-4 lg:top-16">
+          <h1 className="title text-base">{s?.attempt === 2 ? '重交复核' : '点评作业'}</h1>
+          <button
+            type="button"
+            className="min-h-11 text-sm font-semibold text-navy underline"
+            onClick={() => document.getElementById('review-voice')?.focus()}
+          >
+            返回录音区
+          </button>
+        </header>
+      ) : (
+        <AppBar
+          title={s?.attempt === 2 ? '重交复核' : '点评作业'}
+          back={homeworkId ? listHref : '/teach'}
+          right={
+            queue.isSuccess && (
+              <span className="shrink-0 pr-2 text-sm font-semibold text-muted">
+                {scope?.retry ? '重交待评' : '待点评'} · {queueItems.length}
+              </span>
+            )
+          }
+        />
+      )}
+      {(queue.isError || nextFailed) && (
+        <div
+          id="review-recovery"
+          role="alert"
+          tabIndex={-1}
+          className="mx-4 mt-3 flex scroll-mt-32 flex-wrap items-center justify-between gap-2 border-l-4 border-teng bg-teng-soft px-3 py-2 text-sm"
+        >
+          <p>
+            {nextFailed
+              ? pendingChanges
+                ? '本份还有未保存的修改，请先处理再继续。'
+                : '本份已保存。下一份暂时未能打开，请核对账号后继续。'
+              : '待点评名单读取失败，仍可处理本份。'}
+          </p>
+          <button
+            className="btn btn-ghost btn-sm"
+            type="button"
+            disabled={resuming || queue.isFetching || (nextFailed && Boolean(pendingChanges))}
+            onClick={() => (nextFailed ? startResuming(resolveNext) : void queue.refetch())}
+          >
+            {nextFailed ? '继续批改' : '重读名单'}
+          </button>
+        </div>
+      )}
       {header()}
-      {s && s.attempt === 2 && h ? (
+      {s && s.attempt === 2 && h && pair.isSuccess ? (
         <ReviewComparison
+          key={pair.data.previousExpired ? 'expired' : pair.data.previous?.id}
+          pair={pair.data}
+          draft={recheckDraft}
+          setDraft={setRecheckDraft}
+          positionDraft={positionDraft}
+          setPositionDraft={setPositionDraft}
           actorId={me.id}
           submission={s}
           homework={h}
           flow={flow}
           current={element}
+          currentRevision={metadata.revision}
           currentDuration={playable && !mediaError ? duration : undefined}
           notes={notes}
-          drafting={startMs !== null || Boolean(body || voice) || save.isPending}
+          drafting={drafting}
         >
           {mediaPanel}
         </ReviewComparison>
@@ -710,6 +1077,27 @@ function ReviewWorkspace({
         </div>
       )}
     </main>
+  );
+}
+
+function ReviewReadError({
+  error,
+  retry,
+  hasDraft,
+}: {
+  error: unknown;
+  retry: () => void;
+  hasDraft: boolean;
+}) {
+  return (
+    <>
+      {hasDraft && (
+        <p role="status" className="mx-4 mt-4 text-sm text-muted">
+          本页保留了未提交的内容。请在此重试，离开页面会清空草稿。
+        </p>
+      )}
+      <ErrorState error={error} retry={retry} />
+    </>
   );
 }
 
@@ -729,6 +1117,9 @@ function Composer(props: {
   setTags: SetState<string[]>;
   voice: Blob | null;
   setVoice: SetState<Blob | null>;
+  recording: string | null;
+  onRecorderState: SetState<AudioRecorderState>;
+  openPlain: () => void;
   canSave: boolean;
   saving: boolean;
   error: string | null;
@@ -747,19 +1138,12 @@ function Composer(props: {
     .filter((n) => !query.trim() || n.name.includes(query.trim()) || n.code.includes(query.trim()))
     .slice(0, 10);
   const voice = props.voice;
-  const preview = useMemo(() => (voice ? URL.createObjectURL(voice) : null), [voice]);
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
 
   return (
     <div className="card mb-6 px-4 py-4">
       <div className="flex items-center justify-between gap-2">
         <p className="title text-base">
-          {props.startMs !== null ? `点评 ${seconds(props.startMs)} 秒这一拍` : '写点评'}
+          {props.startMs !== null ? `点评 ${seconds(props.startMs)} 秒这一拍` : '写整份作业的点评'}
         </p>
         {props.onCancel && (
           <button
@@ -868,27 +1252,47 @@ function Composer(props: {
         )}
       </div>
 
-      <div className="mt-4">
-        <p className="text-sm font-semibold">语音点评（可选）</p>
-        {props.voice ? (
-          <div className="mt-2 flex items-center gap-2">
-            {preview && <audio src={preview} controls className="h-10 min-w-0 flex-1" />}
-            <button
-              type="button"
-              onClick={() => props.setVoice(null)}
-              className="h-9 px-2 text-sm font-semibold text-muted"
-            >
-              重录
-            </button>
-          </div>
-        ) : (
-          <div className="mt-2">
-            <AudioRecorder onRecorded={props.setVoice} assertAllowed={props.assertAllowed} />
-          </div>
-        )}
-      </div>
+      {!props.saving && (
+        <div
+          id="review-voice"
+          tabIndex={-1}
+          className="mt-4 scroll-mt-32"
+          onClickCapture={props.openPlain}
+        >
+          <p className="text-sm font-semibold">语音点评（可选）</p>
+          {props.voice ? (
+            <div className="mt-2 flex items-center gap-2">
+              {voice && (
+                <RecordingPreview file={voice} video={false} className="h-10 min-w-0 flex-1" />
+              )}
+              <button
+                type="button"
+                onClick={() => props.setVoice(null)}
+                className="h-9 px-2 text-sm font-semibold text-muted"
+              >
+                重录
+              </button>
+            </div>
+          ) : (
+            <div className="mt-2">
+              <AudioRecorder
+                kind="voice"
+                onStateChange={props.onRecorderState}
+                onRecorded={props.setVoice}
+                assertAllowed={props.assertAllowed}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
-      {props.error && <p className="mt-3 text-sm text-zhu-text">{props.error}</p>}
+      {props.recording ? (
+        <p role="status" className="mt-3 text-sm font-semibold text-navy">
+          {props.recording}
+        </p>
+      ) : (
+        props.error && <p className="mt-3 text-sm text-zhu-text">{props.error}</p>
+      )}
       <button
         type="button"
         disabled={!props.canSave}
@@ -932,18 +1336,17 @@ function SpeedControl({
   );
 }
 
-/**
- * 总评与评分；第一次提交可以退回重交（写明原因，学生能看到）。
- * 能拿到同一作业的提交列表时，多一个“保存并批下一份”：按交上来的先后跳到下一份待点评，
- * 没有下一份就回到作业页并提示已全部批完。
- */
 function Verdict({
   actorId,
   submissionId,
   submission,
+  draft,
+  setDraft,
+  reasonDraft,
+  setReason,
   flow,
   canReturn,
-  returning,
+  returnVersion,
   setReturning,
   primary,
   timing,
@@ -954,16 +1357,14 @@ function Verdict({
 }: {
   actorId: string;
   submissionId: string;
-  submission: {
-    status: string;
-    version: number;
-    grade?: number;
-    feedback?: string;
-    attempt: number;
-  };
-  flow: { nextId: string | null; listHref: string; resolveNext: () => Promise<string> } | null;
+  submission: Submission;
+  draft?: GradeDraft;
+  setDraft: SetState<GradeDraft | undefined>;
+  reasonDraft?: ReturnDraft;
+  setReason: SetState<ReturnDraft | undefined>;
+  flow: { nextId: string | null; listHref: string; resolveNext: () => Promise<void> } | null;
   canReturn: boolean;
-  returning: boolean;
+  returnVersion?: number;
   setReturning: (value: boolean) => void;
   primary?: Review;
   timing: Timing | null;
@@ -972,12 +1373,14 @@ function Verdict({
   clearTiming: () => void;
   drafting: boolean;
 }) {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const [leaving, startLeaving] = useTransition();
-  const [score, setScore] = useState(submission.grade != null ? String(submission.grade) : '');
-  const [feedback, setFeedback] = useState(submission.feedback ?? '');
-  const [reasonDraft, setReason] = useState<{ id?: string; text: string }>();
+  const plan = gradePlan(submission, draft);
+  const { score, feedback } = draft ?? gradeFields(submission);
+  const returning = returnVersion !== undefined;
+  const returnChanged = returning && returnVersion !== submission.version;
+  const comparing = plan.action === 'compare';
+  const saved = plan.action === 'continue';
   const reason =
     reasonDraft && reasonDraft.id === primary?.id
       ? reasonDraft.text
@@ -992,27 +1395,55 @@ function Verdict({
     for (const key of ['submission', 'submissions', 'homework', 'my-homework'])
       void queryClient.invalidateQueries({ queryKey: [key] });
   };
-  // 参数只用来区分是哪个按钮发起的，好让那个按钮显示“保存中…”
+  const queryKey = ['submission', submissionId, actorId];
+  const readLatest = async (error: unknown) => {
+    if (error instanceof ApiError && (error.status === 409 || reviewUnavailable(error)))
+      await queryClient.invalidateQueries({ queryKey, exact: true });
+  };
+  const lifetime = useHomeworkAction();
   const grade = useMutation({
-    mutationFn: async (_by: 'save' | 'next') => {
+    ...homeworkAction,
+    mutationFn: async ({
+      body,
+      key,
+    }: {
+      by: 'save' | 'next';
+      body: { grade: number; feedback: string; version: number };
+      key: string;
+    }) => {
+      const signal = lifetime.signal();
       await requireTeachingAccount(actorId);
+      signal.throwIfAborted();
       return call(() =>
         api.POST('/api/v1/homework-submissions/{id}/grade', {
-          params: { path: { id: submissionId }, header: { 'Idempotency-Key': idempotencyKey() } },
-          body: { grade: Number(score), feedback: feedback.trim(), version: submission.version },
+          signal,
+          params: { path: { id: submissionId }, header: { 'Idempotency-Key': key } },
+          body,
         }),
       );
     },
-    onSuccess: refresh,
+    onError: readLatest,
+    onSuccess: async (record) => {
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData<Submission>(queryKey, (old) =>
+        old && old.version <= record.version ? { ...old, ...record } : old,
+      );
+      setDraft(undefined);
+      refresh();
+    },
   });
   const giveBack = useMutation({
-    mutationFn: async () => {
+    ...homeworkAction,
+    mutationFn: async (version: number) => {
+      const signal = lifetime.signal();
       await requireTeachingAccount(actorId);
+      signal.throwIfAborted();
       return call(() =>
         api.POST('/api/v1/homework-submissions/{id}/return', {
+          signal,
           params: { path: { id: submissionId }, header: { 'Idempotency-Key': idempotencyKey() } },
           body: {
-            version: submission.version,
+            version,
             reason: reason.trim(),
             ...(primary ? { primaryCommentId: primary.id } : {}),
             ...(verified ? { originalTiming: verified } : {}),
@@ -1020,64 +1451,162 @@ function Verdict({
         }),
       );
     },
+    onError: readLatest,
     onSuccess: () => {
+      setDraft(undefined);
+      setReason(undefined);
       setReturning(false);
       refresh();
     },
   });
-  const valid =
-    !drafting &&
-    !returning &&
-    score !== '' &&
-    Number(score) >= 0 &&
-    Number(score) <= 100 &&
-    Boolean(feedback.trim());
+  const busy = grade.isPending || giveBack.isPending || leaving;
+  const saveGrade = (by: 'save' | 'next') => {
+    if (busy || drafting || returning) return;
+    if (saved && by === 'next' && flow) {
+      startLeaving(flow.resolveNext);
+      return;
+    }
+    if (plan.action !== 'save') return;
+    grade.mutate(
+      { by, body: plan.body, key: idempotencyKey() },
+      {
+        onSuccess: () => {
+          if (by === 'next' && flow) startLeaving(flow.resolveNext);
+        },
+      },
+    );
+  };
   if (submission.status === 'RETURNED')
     return (
-      <p className="mt-6 rounded-[4px] bg-surface px-4 py-3 text-sm text-muted">
-        已退回，等学生重交。
-      </p>
+      <div className="mt-6 rounded-[4px] bg-surface px-4 py-3 text-sm text-muted" role="status">
+        <p>已退回，等学生重交。</p>
+        {submission.returnReason && (
+          <p className="mt-1 whitespace-pre-wrap">{submission.returnReason}</p>
+        )}
+        {(draft || (returning && reason)) && (
+          <details className="mt-3">
+            <summary className="cursor-pointer font-semibold text-navy">
+              查看本页未提交的草稿
+            </summary>
+            {draft && (
+              <p className="mt-2 whitespace-pre-wrap">
+                {draft.score && draft.score + ' 分 · '}
+                {draft.feedback}
+              </p>
+            )}
+            {returning && <p className="mt-2 whitespace-pre-wrap">{reason}</p>}
+          </details>
+        )}
+      </div>
     );
 
   return (
     <div className="card mt-6 px-4 py-4">
       {drafting && <p className="mb-3 text-sm text-muted">请先保存或取消正在写的点评。</p>}
+      {(comparing || returnChanged) && (
+        <div className="mb-4 border-l-4 border-teng bg-teng-soft px-3 py-3 text-sm">
+          <div role="alert">
+            <h3 className="font-semibold text-navy">
+              提交已更新
+              {typeof submission.grade === 'number' && ' · 最新评分 ' + submission.grade + ' 分'}
+            </h3>
+            {submission.feedback && (
+              <p className="mt-2 whitespace-pre-wrap">{submission.feedback}</p>
+            )}
+            <p className="mt-2">
+              {returning
+                ? '退回原因仍保留在下方，请取消退回并核对最新结果。'
+                : '下方是你的草稿。保留修改只会带入你改过的内容，核对后再保存。'}
+            </p>
+          </div>
+          {!returning && draft && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={busy}
+                onClick={() => {
+                  grade.reset();
+                  setDraft(undefined);
+                }}
+              >
+                采用最新评分
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm bg-navy text-white"
+                disabled={busy}
+                onClick={() => {
+                  grade.reset();
+                  setDraft(keepGradeEdits(submission, draft));
+                }}
+              >
+                保留我的修改
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {!returning && (
         <>
-          <p className="title text-base">总评</p>
+          <p className="title text-base">{comparing ? '我的草稿' : '总评'}</p>
           <div className="mt-3 flex items-end gap-3">
-            <label className="w-28 text-sm font-semibold">
+            <label className="w-28 shrink-0 text-sm font-semibold">
               分数（0–100）
               <input
                 inputMode="numeric"
                 value={score}
-                onChange={(event) => setScore(event.target.value.replace(/\D/g, '').slice(0, 3))}
+                onChange={(event) => {
+                  grade.reset();
+                  setDraft(
+                    editGrade(submission, draft, {
+                      score: event.target.value.replace(/\D/g, '').slice(0, 3),
+                    }),
+                  );
+                }}
+                readOnly={comparing}
+                disabled={busy}
                 className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 font-num text-lg text-navy"
               />
             </label>
-            {submission.status === 'GRADED' && (
-              <p className="pb-3 text-sm text-muted">已评分，改了再保存会覆盖。</p>
+            {!comparing && submission.status === 'GRADED' && (
+              <p className="pb-2 text-sm text-muted">
+                {saved ? '已评分，可直接继续。' : '保存修改后会再次通知学员。'}
+              </p>
             )}
           </div>
+          {Number(score) > 100 && <p className="mt-2 text-sm text-zhu-text">分数不能超过 100。</p>}
           <label className="mt-3 block text-sm font-semibold">
             总评
             <textarea
               value={feedback}
-              onChange={(event) => setFeedback(event.target.value)}
+              onChange={(event) => {
+                grade.reset();
+                setDraft(editGrade(submission, draft, { feedback: event.target.value }));
+              }}
+              readOnly={comparing}
+              disabled={busy}
               rows={3}
               maxLength={2000}
               placeholder="整体怎么样、下一步练什么"
               className="mt-1 block w-full resize-y rounded-[3px] bg-surface px-3 py-2 text-base font-normal"
             />
           </label>
-          {grade.isError && (
-            <p className="mt-2 text-sm text-zhu-text">{teachingError(grade.error)}</p>
+          {saved && grade.isSuccess && grade.data.version === submission.version && (
+            <p role="status" className="mt-2 text-sm text-field">
+              评分已保存
+            </p>
+          )}
+          {grade.isError && !comparing && (
+            <p role="alert" className="mt-2 text-sm text-zhu-text">
+              {teachingError(grade.error)}
+            </p>
           )}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             {canReturn ? (
               <button
                 type="button"
-                disabled={drafting || grade.isPending || leaving}
+                disabled={drafting || busy || comparing}
                 onClick={() => setReturning(true)}
                 className="h-9 text-sm font-semibold text-muted underline underline-offset-4"
               >
@@ -1087,38 +1616,44 @@ function Verdict({
               <span />
             )}
             <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-              {flow && (
+              {flow && !comparing && (
                 <button
                   type="button"
-                  disabled={!valid || grade.isPending || leaving}
-                  onClick={() =>
-                    grade.mutate('next', {
-                      // 用替换而不是新开一页：连着批完，返回键仍回到来的地方，不用一份份退回去
-                      onSuccess: () =>
-                        startLeaving(async () => router.replace(await flow.resolveNext())),
-                    })
-                  }
-                  className="btn btn-ghost disabled:opacity-50"
+                  disabled={drafting || busy || (!saved && plan.action !== 'save')}
+                  onClick={() => saveGrade('next')}
+                  className={clsx(
+                    'btn disabled:opacity-50',
+                    flow.nextId ? 'btn-flag' : 'btn-ghost',
+                  )}
                 >
                   {leaving
                     ? flow.nextId
                       ? '正在打开下一份…'
                       : '正在回到列表…'
-                    : grade.isPending && grade.variables === 'next'
+                    : grade.isPending && grade.variables.by === 'next'
                       ? '保存中…'
-                      : flow.nextId
-                        ? '保存并批下一份'
-                        : '保存并回到列表'}
+                      : saved
+                        ? flow.nextId
+                          ? '批下一份'
+                          : '回到列表'
+                        : flow.nextId
+                          ? '保存并批下一份'
+                          : '保存并回到列表'}
                 </button>
               )}
-              <button
-                type="button"
-                disabled={!valid || grade.isPending || leaving}
-                onClick={() => grade.mutate('save')}
-                className="btn btn-flag disabled:opacity-50"
-              >
-                {grade.isPending && grade.variables === 'save' ? '保存中…' : '保存评分'}
-              </button>
+              {!comparing && !saved && (
+                <button
+                  type="button"
+                  disabled={drafting || busy || plan.action !== 'save'}
+                  onClick={() => saveGrade('save')}
+                  className={clsx(
+                    'btn disabled:opacity-50',
+                    flow?.nextId ? 'btn-ghost' : 'btn-flag',
+                  )}
+                >
+                  {grade.isPending && grade.variables.by === 'save' ? '保存中…' : '保存评分'}
+                </button>
+              )}
             </div>
           </div>
         </>
@@ -1160,19 +1695,25 @@ function Verdict({
             退回原因（学生能看到，截止前可以重交一次）
             <textarea
               value={reason}
-              onChange={(event) => setReason({ id: primary?.id, text: event.target.value })}
+              onChange={(event) => {
+                giveBack.reset();
+                setReason({ id: primary?.id, text: event.target.value });
+              }}
+              disabled={busy}
+              readOnly={returnChanged}
               rows={2}
               maxLength={500}
               className="mt-1 block w-full resize-none rounded-[3px] bg-surface px-3 py-2 text-base font-normal"
             />
           </label>
-          {giveBack.isError && (
+          {giveBack.isError && !returnChanged && (
             <p className="mt-2 text-sm text-zhu-text">{teachingError(giveBack.error)}</p>
           )}
           <div className="mt-3 flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setReturning(false)}
+              disabled={busy}
               className="h-11 px-3 text-sm font-semibold text-muted"
             >
               取消
@@ -1183,10 +1724,11 @@ function Verdict({
                 !canReturn ||
                 drafting ||
                 !reason.trim() ||
-                giveBack.isPending ||
+                busy ||
+                returnChanged ||
                 (useTiming && !verified)
               }
-              onClick={() => giveBack.mutate()}
+              onClick={() => giveBack.mutate(returnVersion)}
               className="btn btn-ghost disabled:opacity-50"
             >
               {giveBack.isPending ? '退回中…' : primary ? '带着主点评退回' : '退回'}

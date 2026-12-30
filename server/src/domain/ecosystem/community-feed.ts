@@ -100,11 +100,11 @@ export class CommunityContentFeed {
     if (q.tab === 'following' && !p) throw new BizException('UNAUTHENTICATED');
     const cursor = q.tab === 'recommended' ? null : readFeedCursor(q);
     return this.access.run(p, false, async (tx) => {
-      const [flags, locales, follows, spaces] = await Promise.all([
+      const [flags, locales, follows, { spaces, where: postWhere }] = await Promise.all([
         tx.featureFlag.findMany(),
         tx.locale.findMany(),
         q.tab === 'following' ? tx.follow.findMany({ where: { userId: p!.id } }) : [],
-        this.access.spaces(tx, p),
+        this.access.postScope(tx, p),
       ]);
       const enabled = (key: string) => flags.some((f) => f.key === key && f.enabled);
       const lang = requestLocale(locales, q.lang),
@@ -125,7 +125,6 @@ export class CommunityContentFeed {
             select: { showId: true },
           })
         : [];
-      const postWhere = await this.access.postWhere(tx, p);
       const followedSpaces = spaces.filter(
         (s) => ids('SPACE').includes(s.id) || ids(s.scopeType).includes(s.scopeId),
       );
@@ -656,7 +655,10 @@ export class CommunityContentFeed {
       const questions: CommunityPost[] = await tx.communityPost.findMany({
         where: { id: { in: items.filter((i) => i.type === 'QUESTION').map((i) => i.id) } },
       });
-      const summaries = await questionSummaries(tx, this.access, p, questions);
+      const summaries = await questionSummaries(tx, this.access, p, questions, {
+        visible: postWhere,
+        count: 'published',
+      });
       const authors = await communityAuthors(
         tx,
         questions.map((q) => q.authorUserId),

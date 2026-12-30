@@ -22,6 +22,8 @@ import { HomeworkPatchDto, HomeworkGradeInputDto } from '../../domain/ecosystem/
 import { HomeworkService } from '../../domain/courses/homework';
 import {
   HomeworkQueryDto,
+  HomeworkAudienceDto,
+  HomeworkAudienceQueryDto,
   HomeworkLessonQueryDto,
   HomeworkLessonOptionsDto,
   HomeworkConfirmOfflineInputDto,
@@ -628,6 +630,18 @@ export class PlanLearningPublicController {
   @ApiDataResponse(HomeworkDto, { page: true })
   async getManageHomework(@Req() req: HttpRequest, @Query() query: HomeworkQueryDto) {
     return this.homework.list(req.principal!, query, true, await this.settings.language(req));
+  }
+
+  @Get('manage/homework-audience')
+  @ApiOperation({
+    operationId: 'PlanLearningPublicController_getHomeworkAudience',
+    summary: 'GET /api/v1/manage/homework-audience',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @ApiDataResponse(HomeworkAudienceDto)
+  getHomeworkAudience(@Req() req: HttpRequest, @Query() query: HomeworkAudienceQueryDto) {
+    return this.homework.audience(req.principal!, query);
   }
 
   @Get('manage/homework/lesson-options')

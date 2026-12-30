@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beijingToday, daysBetween, weekOf } from './checkin';
+import { beijingToday, checkInScope, daysBetween, weekOf } from './checkin';
 
 describe('beijingToday', () => {
   it('UTC 15:59:59 仍取北京时间当天', () => {
@@ -46,4 +46,15 @@ describe('daysBetween', () => {
   ])('%s 到 %s 相差 %i 天', (a, b, expected) => {
     expect(daysBetween(a, b)).toBe(expected);
   });
+});
+
+it('打卡只在首次没有指定范围时预选，失效、冲突和跨类型链接不能改到其他范围', () => {
+  const team = { type: 'TEAM', id: '1' } as const;
+  const camp = { type: 'CAMP', id: '1' } as const;
+  expect(checkInScope([team, camp], null)).toBe(team);
+  expect(checkInScope([team, camp], 'CAMP:1')).toBe(camp);
+  expect(checkInScope([team], 'CAMP:1')).toBeUndefined();
+  expect(checkInScope([team], 'TEAM:2')).toBeUndefined();
+  expect(checkInScope([team], 'INVALID')).toBeUndefined();
+  expect(checkInScope([], 'TEAM:1')).toBeUndefined();
 });

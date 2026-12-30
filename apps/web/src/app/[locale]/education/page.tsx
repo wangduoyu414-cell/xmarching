@@ -65,11 +65,12 @@ export default async function EducationPage({ params }: Props) {
           captionSlot="education.training_base"
           en="Training base"
         />
-        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="grid items-center gap-5 lg:gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <WebsiteImage
             slotKey="education.photoPlaque"
             src="/brand/base-plaque.jpg"
             alt={t('plaqueAlt')}
+            loading="eager"
             width={900}
             height={693}
             className="w-full shadow-card ring-1 ring-brass/40"
@@ -92,9 +93,9 @@ export default async function EducationPage({ params }: Props) {
             en="Inside the base"
           />
         </div>
-        <ul className="container-content flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:thin] md:grid md:grid-cols-4 md:overflow-visible md:pb-0">
+        <ul className="container-content grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-4 md:gap-4">
           {PHOTOS.map((photo) => (
-            <li key={photo.key} className="w-[72%] shrink-0 snap-start md:w-auto">
+            <li key={photo.key} className="min-w-0 [overflow-wrap:anywhere]">
               <figure className="m-0">
                 <div className="aspect-[4/5] overflow-hidden bg-navy/10">
                   <WebsiteImage

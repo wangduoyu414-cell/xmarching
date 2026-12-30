@@ -697,7 +697,18 @@ function EditorInner({ userId }: { userId: string }) {
   return (
     <main className="pb-10">
       <AppBar title="队形编辑器" back="/studio" />
-      <div className="px-4 pt-4">
+      <nav className="academy-index" aria-label="队形编辑区域">
+        <a href="#drill-tools">文件与工具</a>
+        {sets.length > 0 && <a href="#drill-sets">段落</a>}
+        {!narrow && <a href="#drill-layout">场地</a>}
+        <a href="#drill-seats">队员</a>
+        <a href="#drill-preview">3D 预览</a>
+      </nav>
+      <div
+        id="drill-tools"
+        tabIndex={-1}
+        className="scroll-mt-16 px-4 pt-4 lg:scroll-mt-32 [overflow-wrap:anywhere]"
+      >
         {workItemId && (
           <p className="card-flat mb-3 px-4 py-3 text-sm" role="status">
             {workQuery.isPending ? (
@@ -987,8 +998,10 @@ function EditorInner({ userId }: { userId: string }) {
         {/* set 条 */}
         {sets.length > 0 && (
           <div
+            id="drill-sets"
+            tabIndex={-1}
             ref={setBarRef}
-            className="mt-3 flex flex-wrap items-stretch gap-2"
+            className="mt-3 flex scroll-mt-16 flex-wrap items-stretch gap-2 lg:scroll-mt-32"
             aria-label="set 列表"
           >
             {lookingAt && (
@@ -1117,7 +1130,12 @@ function EditorInner({ userId }: { userId: string }) {
           <div className="space-y-3">
             {/* 2D 俯视场地（窄屏隐藏，手机用数值编辑） */}
             {!narrow && (
-              <section className="card px-3 py-3" aria-label="2D 队形场地">
+              <section
+                id="drill-layout"
+                tabIndex={-1}
+                className="card scroll-mt-16 px-3 py-3 lg:scroll-mt-32"
+                aria-label="2D 队形场地"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                   <p>
                     Set {currentSet?.id} 点位（{sets.length} 个 set · {performers.length} 人）：
@@ -1344,7 +1362,12 @@ function EditorInner({ userId }: { userId: string }) {
             )}
 
             {/* 队员面板：声部批量选择 + 数值/按键编辑（手机唯一编辑方式） */}
-            <section className="card px-4 py-3 text-sm" aria-label="队员">
+            <section
+              id="drill-seats"
+              tabIndex={-1}
+              className="card scroll-mt-16 px-4 py-3 text-sm lg:scroll-mt-32"
+              aria-label="队员"
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="title text-base">队员</span>
                 {sections.map((section) => (
@@ -1528,8 +1551,13 @@ function EditorInner({ userId }: { userId: string }) {
           </div>
 
           {/* 3D 预览与提示 */}
-          <div className="space-y-3 lg:sticky lg:top-4">
-            <section aria-label="3D 预览">
+          <div className="min-w-0 space-y-3 lg:sticky lg:top-[7.5rem]">
+            <section
+              id="drill-preview"
+              tabIndex={-1}
+              className="scroll-mt-16 lg:scroll-mt-32"
+              aria-label="3D 预览"
+            >
               {previewParsed.ok ? (
                 <div className="overflow-hidden rounded-[4px] border border-line bg-paper">
                   <Timeline3DPlayer

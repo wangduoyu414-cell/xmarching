@@ -1,5 +1,6 @@
 'use client';
 
+import { membershipPages } from '@/lib/checkin';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
@@ -121,8 +122,8 @@ function Buy({ item, me }: { item: MarketItem; me: Me }) {
   const scopes = useScopes(me);
   const paymentAvailable = canPay(useFeatures().data, 'market');
   const memberships = useQuery({
-    queryKey: ['my-teams'],
-    queryFn: () => call(() => api.GET('/api/v1/me/team-members')),
+    queryKey: ['my-teams', me.id],
+    queryFn: ({ signal }) => membershipPages(signal),
   });
   // 普通在团成员也可以购买本团授权，工作台仅返回管理和教学角色。
   const teams = new Map(

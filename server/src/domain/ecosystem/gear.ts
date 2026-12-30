@@ -70,7 +70,7 @@ export class Gear {
   private run<T>(p: Principal | undefined, write: boolean, fn: (tx: GraphTx) => Promise<T>) {
     return p
       ? this.access.run(p, fn, 'ecosystem_gear', write, 'gear')
-      : this.access.db.client.$transaction(async (tx) => {
+      : this.access.db.publicRead(async (tx) => {
           await this.access.feature(tx, 'gear');
           return fn(tx);
         });
@@ -211,96 +211,135 @@ export class Gear {
       },
     });
     const result = new Map<string, number>();
-    for (const r of rows) result.set(r.gearModelId, (result.get(r.gearModelId) ?? 0) + 1);
+    for (const r of rows) {
+      const id = r.gearModelId.toUpperCase();
+      result.set(id, (result.get(id) ?? 0) + 1);
+    }
     return result;
   }
-  private async view(tx: GraphTx, row: GearModel, p?: Principal, lang = 'zh-CN', count?: number) {
+  private async view(tx: GraphTx, row: GearModel, p?: Principal, lang?: string) {
+    const counts = await this.counts(tx, [row.id]);
+    const [item] = await this.views(tx, [row], counts, p, lang);
+    return item;
+  }
+  private async views(
+    tx: GraphTx,
+    rows: GearModel[],
+    counts: Map<string, number>,
+    p?: Principal,
+    lang = 'zh-CN',
+  ) {
+    if (!rows.length) return [];
     const admin = p?.typ === 'admin',
       locales = await tx.locale.findMany();
     lang = requestLocale(locales, lang);
-    const name = resolveText(row.name, lang, locales);
     const orgEnabled =
       admin || (await tx.featureFlag.findUnique({ where: { key: 'organizations' } }))?.enabled;
-    const refs = await tx.gearOrganization.findMany({ where: { gearModelId: row.id } });
-    const orgs = orgEnabled
+    const relations = orgEnabled
+      ? await tx.gearOrganization.findMany({
+          where: { gearModelId: { in: rows.map((r) => r.id) } },
+          select: { gearModelId: true, orgId: true, role: true },
+        })
+      : [];
+    const orgIds = new Set(relations.map((r) => r.orgId));
+    if (orgEnabled) for (const r of rows) if (r.brandOrgId) orgIds.add(r.brandOrgId);
+    const partners = orgIds.size
       ? await tx.organization.findMany({
           where: {
-            id: { in: [...refs.map((r) => r.orgId), ...(row.brandOrgId ? [row.brandOrgId] : [])] },
+            id: { in: [...orgIds] },
             deletedAt: null,
             mergedIntoId: null,
             ...(admin ? {} : { status: 'PUBLISHED' }),
           },
+          select: { id: true, slug: true, name: true },
         })
       : [];
-    const organizations = [
-      ...(row.brandOrgId ? [{ orgId: row.brandOrgId, role: 'MAKER' }] : []),
-      ...refs,
-    ].flatMap((r) => {
-      const o = orgs.find((o) => o.id === r.orgId);
-      return o
-        ? [
-            {
-              ...(admin ? { orgId: o.id } : {}),
-              slug: o.slug,
-              name: resolveText(o.name, lang, locales).value,
-              role: r.role,
-            },
-          ]
-        : [];
-    });
-    const images = (
-      await Promise.all(
-        (row.imageFileIds as string[]).map((id) => this.presentation.image(id, lang, locales, tx)),
-      )
-    ).filter((i) => i !== null);
-    const brand = organizations.find((o) => o.role === 'MAKER');
-    const model = row.model3dFileId
-      ? await tx.file.findFirst({
+    const orgs = new Map(partners.map((o) => [o.id.toUpperCase(), o]));
+    const byGear = new Map<string, typeof relations>();
+    for (const relation of relations) {
+      const group = byGear.get(relation.gearModelId.toUpperCase()) ?? [];
+      group.push(relation);
+      byGear.set(relation.gearModelId.toUpperCase(), group);
+    }
+    const pictures = await this.presentation.images(
+      rows.flatMap((r) => r.imageFileIds as string[]),
+      lang,
+      locales,
+      tx,
+    );
+    const modelIds = rows.flatMap((r) => (r.model3dFileId ? [r.model3dFileId] : []));
+    const files = modelIds.length
+      ? await tx.file.findMany({
           where: {
-            id: row.model3dFileId,
+            id: { in: modelIds },
             status: 'READY',
             bucket: 'PUBLIC',
             purpose: 'GEAR_MODEL_3D',
             ownerType: 'ADMIN',
           },
+          select: { id: true, objectKey: true },
         })
-      : null;
-    return {
-      ...schoolRecord(row),
-      slug: row.slug,
-      ...(admin
-        ? { name: row.name }
-        : {
-            name: name.value,
-            locale: name.locale ?? lang,
-            isFallback: name.locale !== lang,
-            brand: brand ? { slug: brand.slug, name: brand.name } : null,
-          }),
-      ...(row.brandOrgId && admin ? { brandOrgId: row.brandOrgId } : {}),
-      categoryCode: row.categoryCode,
-      ...(row.sectionCode ? { sectionCode: row.sectionCode } : {}),
-      specs: (row.specs as unknown as GearSpecDto[]).map((s) => ({
-        key: admin ? gearText(s.key) : resolveText(gearText(s.key), lang, locales).value,
-        value: admin ? gearText(s.value) : resolveText(gearText(s.value), lang, locales).value,
-      })),
-      ...(admin ? { imageFileIds: row.imageFileIds } : {}),
-      images,
-      ...(model
-        ? {
-            ...(admin ? { model3dFileId: model.id } : {}),
-            model3d: {
-              ...(admin ? { id: model.id } : {}),
-              url: this.providers.storage.publicUrl(model.objectKey),
-            },
-          }
-        : admin
-          ? {}
-          : { model3d: null }),
-      ...(row.mergedIntoId ? { mergedIntoId: row.mergedIntoId } : {}),
-      status: row.status,
-      organizations,
-      teamCount: count ?? (await this.counts(tx, [row.id])).get(row.id) ?? 0,
-    };
+      : [];
+    const models = new Map(files.map((f) => [f.id.toUpperCase(), f]));
+    return rows.map((row) => {
+      const name = resolveText(row.name, lang, locales);
+      const refs = byGear.get(row.id.toUpperCase()) ?? [];
+      const organizations = [
+        ...(row.brandOrgId ? [{ orgId: row.brandOrgId, role: 'MAKER' }] : []),
+        ...refs,
+      ].flatMap((r) => {
+        const o = orgs.get(r.orgId.toUpperCase());
+        return o
+          ? [
+              {
+                ...(admin ? { orgId: o.id } : {}),
+                slug: o.slug,
+                name: resolveText(o.name, lang, locales).value,
+                role: r.role,
+              },
+            ]
+          : [];
+      });
+      const images = (row.imageFileIds as string[]).flatMap((id) => pictures.get(id) ?? []);
+      const brand = organizations.find((o) => o.role === 'MAKER');
+      const model = row.model3dFileId ? models.get(row.model3dFileId.toUpperCase()) : null;
+      return {
+        ...schoolRecord(row),
+        slug: row.slug,
+        ...(admin
+          ? { name: row.name }
+          : {
+              name: name.value,
+              locale: name.locale ?? lang,
+              isFallback: name.locale !== lang,
+              brand: brand ? { slug: brand.slug, name: brand.name } : null,
+            }),
+        ...(row.brandOrgId && admin ? { brandOrgId: row.brandOrgId } : {}),
+        categoryCode: row.categoryCode,
+        ...(row.sectionCode ? { sectionCode: row.sectionCode } : {}),
+        specs: (row.specs as unknown as GearSpecDto[]).map((s) => ({
+          key: admin ? gearText(s.key) : resolveText(gearText(s.key), lang, locales).value,
+          value: admin ? gearText(s.value) : resolveText(gearText(s.value), lang, locales).value,
+        })),
+        ...(admin ? { imageFileIds: row.imageFileIds } : {}),
+        images,
+        ...(model
+          ? {
+              ...(admin ? { model3dFileId: model.id } : {}),
+              model3d: {
+                ...(admin ? { id: model.id } : {}),
+                url: this.providers.storage.publicUrl(model.objectKey),
+              },
+            }
+          : admin
+            ? {}
+            : { model3d: null }),
+        ...(row.mergedIntoId ? { mergedIntoId: row.mergedIntoId } : {}),
+        status: row.status,
+        organizations,
+        teamCount: counts.get(row.id.toUpperCase()) ?? 0,
+      };
+    });
   }
   list(p: Principal | undefined, q: GearQueryDto, rankings = false) {
     return this.run(p, false, async (tx) => {
@@ -318,39 +357,69 @@ export class Gear {
         )
           throw new BizException('NOT_FOUND');
       }
-      const rows = (
+      const where: Prisma.GearModelWhereInput = {
+        ...(p?.typ === 'admin'
+          ? { deletedAt: null, ...(q.status ? { status: q.status } : {}) }
+          : publicGearWhere()),
+        ...(q.category ? { categoryCode: q.category } : {}),
+        ...(q.sectionCode ? { sectionCode: q.sectionCode } : {}),
+        ...(q.orgId
+          ? { OR: [{ brandOrgId: q.orgId }, { organizations: { some: { orgId: q.orgId } } }] }
+          : {}),
+      };
+      const start = (q.page - 1) * q.pageSize;
+      if (!rankings && !q.q?.trim()) {
+        const total = await tx.gearModel.count({ where });
+        const page =
+          start < total
+            ? await tx.gearModel.findMany({
+                where,
+                orderBy: { slug: 'asc' },
+                skip: start,
+                take: q.pageSize,
+              })
+            : [];
+        const counts = page.length
+          ? await this.counts(
+              tx,
+              page.map((r) => r.id),
+            )
+          : new Map<string, number>();
+        return pageResult(await this.views(tx, page, counts, p, q.lang), total, q);
+      }
+      const candidates = (
         await tx.gearModel.findMany({
-          where: {
-            ...(p?.typ === 'admin'
-              ? { deletedAt: null, ...(q.status ? { status: q.status } : {}) }
-              : publicGearWhere()),
-            ...(q.category ? { categoryCode: q.category } : {}),
-            ...(q.sectionCode ? { sectionCode: q.sectionCode } : {}),
-            ...(q.orgId
-              ? { OR: [{ brandOrgId: q.orgId }, { organizations: { some: { orgId: q.orgId } } }] }
-              : {}),
-          },
+          where,
           orderBy: { slug: 'asc' },
+          select: { id: true, slug: true, name: !!q.q?.trim() },
         })
       ).filter((r) => gearMatches(r, q.q));
-      const counts = await this.counts(
-        tx,
-        rows.map((r) => r.id),
-      );
+      const pageIds = () => candidates.slice(start, start + q.pageSize).map((r) => r.id);
+      const ids = rankings ? candidates.map((r) => r.id) : pageIds();
+      const counts = ids.length ? await this.counts(tx, ids) : new Map<string, number>();
       if (rankings)
-        rows.sort(
+        candidates.sort(
           (a, b) =>
-            (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.slug.localeCompare(b.slug),
+            (counts.get(b.id.toUpperCase()) ?? 0) - (counts.get(a.id.toUpperCase()) ?? 0) ||
+            a.slug.localeCompare(b.slug),
         );
-      const start = (q.page - 1) * q.pageSize;
+      const selected = pageIds();
+      const records = selected.length
+        ? await tx.gearModel.findMany({ where: { AND: [where, { id: { in: selected } }] } })
+        : [];
+      const found = new Map(records.map((r) => [r.id, r]));
+      const views = await this.views(
+        tx,
+        selected.flatMap((id) => found.get(id) ?? []),
+        counts,
+        p,
+        q.lang,
+      );
       return pageResult(
-        await Promise.all(
-          rows.slice(start, start + q.pageSize).map(async (r, i) => {
-            const view = await this.view(tx, r, p, q.lang, counts.get(r.id) ?? 0);
-            return rankings ? { gear: view, teamCount: view.teamCount, rank: start + i + 1 } : view;
-          }),
+        views.map((view, i) =>
+          rankings ? { gear: view, teamCount: view.teamCount, rank: start + i + 1 } : view,
         ),
-        rows.length,
+        candidates.length,
         q,
       );
     });

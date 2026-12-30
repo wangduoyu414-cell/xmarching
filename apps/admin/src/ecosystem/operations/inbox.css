@@ -1,0 +1,207 @@
+.ops-workspace {
+  container: ops / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.ops-widgets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  align-items: center;
+}
+.ops-widgets > div:last-child {
+  margin-inline-start: auto;
+}
+.ops-legacy {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+}
+.ops-legacy > a {
+  border-inline-start: 2px solid var(--ops-border, #d8dde3);
+  padding-inline-start: 12px;
+}
+.ops-legacy > a:hover,
+.ops-legacy > a:focus-visible {
+  border-color: currentColor;
+}
+.ops-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ops-tools .ant-select {
+  flex: 1 1 130px;
+  min-width: 0;
+}
+.ops-tools .ant-input-search {
+  flex: 2 1 190px;
+  min-width: 0;
+}
+.ops-batch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.ops-batch .ops-keyboard {
+  margin-inline-start: auto;
+  font-size: 12px;
+}
+.ops-queue {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.ops-queue th,
+.ops-queue td {
+  overflow-wrap: anywhere;
+  padding: 13px 12px;
+  border-bottom: 1px solid var(--ops-border);
+  text-align: start;
+  vertical-align: middle;
+}
+.ops-queue th {
+  background: var(--ops-header);
+  font-size: 13px;
+  font-weight: 600;
+  padding-block: 10px;
+}
+.ops-queue tr:hover td {
+  background: var(--ops-hover);
+}
+.ops-queue tr.ops-selected td {
+  background: var(--ops-selected);
+}
+.ops-queue .ops-check {
+  width: 40px;
+}
+.ops-queue .ops-due {
+  width: 165px;
+}
+.ops-queue .ops-person {
+  width: 112px;
+}
+.ops-queue .ops-action {
+  width: 178px;
+  text-align: end;
+}
+.ops-queue .ops-action > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ops-queue .ops-action a {
+  white-space: nowrap;
+}
+.ops-queue .ops-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 5px;
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+.ops-meta .ant-tag {
+  margin-inline-end: 0;
+}
+.ops-queue .ops-meta .ant-typography {
+  font-size: inherit;
+}
+.ops-confirm-list {
+  overflow-y: auto;
+  max-height: min(24dvh, 172px);
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.ops-confirm-list > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-block: 4px;
+}
+.ops-mobile-only {
+  display: none;
+}
+@container ops (max-width: 810px) {
+  .ops-queue,
+  .ops-queue tbody {
+    display: block;
+    width: 100%;
+  }
+  .ops-queue thead,
+  .ops-keyboard {
+    display: none;
+  }
+  .ops-mobile-only {
+    display: inline;
+  }
+  .ops-queue tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 8px;
+    border-top: 1px solid var(--ops-border);
+    padding-block: 13px;
+  }
+  .ops-queue tr.ops-selected {
+    background: var(--ops-selected);
+  }
+  .ops-queue tr:hover td,
+  .ops-queue tr.ops-selected td {
+    background: transparent;
+  }
+  .ops-queue tr td[class] {
+    grid-column: 2;
+    display: block;
+    border: none;
+    width: auto;
+    padding: 0 6px;
+    text-align: start;
+    min-width: 0;
+  }
+  .ops-queue tr td.ops-check {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    padding-inline: 0;
+  }
+  .ops-check .ant-checkbox-wrapper {
+    padding: 4px 6px 10px;
+  }
+  .ops-queue .ops-due br {
+    display: none;
+  }
+  .ops-queue .ops-due time {
+    margin-inline-end: 8px;
+  }
+  .ops-queue .ops-action > div {
+    justify-content: flex-start;
+    gap: 16px;
+  }
+  .ops-queue .ops-action .ant-btn {
+    min-height: 38px;
+    padding-inline: 20px;
+  }
+}
+@container ops (max-width: 525px) {
+  .ops-tools .ant-input-search {
+    flex-basis: 100%;
+  }
+  .ops-tools .ant-select {
+    flex-basis: min(120px, 44%);
+  }
+  .ops-batch .ant-btn,
+  .ops-tools > .ant-btn {
+    min-height: 36px;
+  }
+  .ops-batch {
+    gap: 8px;
+  }
+}

@@ -34,6 +34,34 @@ function clamp01(x: number): number {
   return x < 0 ? 0 : x > 1 ? 1 : x;
 }
 
+export function stagePixelRatio(
+  width: number,
+  height: number,
+  pixelRatio: number,
+  performers: number,
+) {
+  const pixelBudget = performers > 64 ? 1280 * 720 : 1920 * 1080;
+  const ratio = Math.sqrt(pixelBudget / Math.max(1, width * height));
+  return Math.min(pixelRatio || 1, 2, Math.max(1, ratio));
+}
+
+function stageBuffer(
+  renderer: THREE.WebGLRenderer,
+  width: number,
+  height: number,
+  performers: number,
+) {
+  const ratio = stagePixelRatio(width, height, window.devicePixelRatio, performers);
+  const canvas = renderer.domElement;
+  if (
+    canvas.width === Math.floor(width * ratio) &&
+    canvas.height === Math.floor(height * ratio) &&
+    renderer.getPixelRatio() === ratio
+  )
+    return;
+  renderer.setDrawingBufferSize(width, height, ratio);
+}
+
 function disposeScene(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
   releaseObjects(scene);
   renderer.dispose();
@@ -54,8 +82,7 @@ export function createAvatarStage(
   const width = Math.max(container.clientWidth, 240);
   const height = Math.max(container.clientHeight, 240);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(width, height);
+  stageBuffer(renderer, width, height, 1);
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
@@ -214,7 +241,7 @@ export function createAvatarStage(
   const resize = () => {
     const w = Math.max(container.clientWidth, 240);
     const h = Math.max(container.clientHeight, 240);
-    renderer.setSize(w, h, false);
+    stageBuffer(renderer, w, h, 1);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     PRESETS = presets(camera.aspect);
@@ -325,8 +352,7 @@ export function createDrillStage(
   const width = Math.max(container.clientWidth, 240);
   const height = Math.max(container.clientHeight, 240);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(width, height);
+  stageBuffer(renderer, width, height, timeline.performers.length);
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
@@ -567,7 +593,7 @@ export function createDrillStage(
     const w = Math.max(container.clientWidth, 240);
     const h = Math.max(container.clientHeight, 240);
     sizeLabel(h);
-    renderer.setSize(w, h, false);
+    stageBuffer(renderer, w, h, timeline.performers.length);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     topFrame = topCameraFrame(timeline.field, w, h, camera.fov);

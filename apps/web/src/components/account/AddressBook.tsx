@@ -7,6 +7,7 @@ import type { Address } from '@/lib/types';
 import { useCountries } from '@/lib/session';
 import { MePanel, useCurrentUser } from './MeShell';
 import { Alert, Button, inputClass } from '../ui/form';
+import { QueryRetry } from './QueryRetry';
 import { useErrorText } from './errors';
 
 type Draft = Pick<
@@ -84,7 +85,7 @@ export function AddressBook() {
   const update = (key: keyof Draft, v: string | boolean) => setDraft((s) => ({ ...s, [key]: v }));
   return (
     <MePanel title={t('addresses')}>
-      {list.error && <Alert>{errorText(list.error)}</Alert>}
+      {list.error && <QueryRetry query={list} />}
       {action.error && <Alert>{errorText(action.error)}</Alert>}
       <ul className="divide-y divide-line">
         {list.data?.map((row) => (
@@ -107,14 +108,14 @@ export function AddressBook() {
             </p>
             <div className="mt-2 flex gap-4">
               <button
-                className="text-navy underline"
+                className="min-h-11 px-1 text-navy underline"
                 disabled={action.isPending}
                 onClick={() => start(row)}
               >
                 {t('edit')}
               </button>
               <button
-                className="text-navy underline"
+                className="min-h-11 px-1 text-navy underline"
                 disabled={action.isPending}
                 onClick={() => {
                   setEdit(null);
@@ -125,7 +126,7 @@ export function AddressBook() {
               </button>
             </div>
             {remove === row.id && (
-              <div className="my-3 flex gap-3">
+              <div className="my-3 flex flex-wrap gap-3">
                 <Button disabled={action.isPending} onClick={() => action.mutate('delete')}>
                   {t('confirmDelete')}
                 </Button>

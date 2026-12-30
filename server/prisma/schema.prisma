@@ -302,6 +302,7 @@ model CommunityDigest {
 }
 
 model Homework {
+  evidenceSince DateTime? @map("evidence_since") @db.DateTime(3)
   requiresRecordingConsent Boolean @default(false) @map("requires_recording_consent")
   offlineDemos HomeworkOfflineDemo[]
   practiceTarget Json?    @map("practice_target")
@@ -324,6 +325,7 @@ model Homework {
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@index([scopeType, scopeId, status, dueAt])
+  @@index([status, dueAt, remindedAt], map: "homework_deadline_idx")
   @@map("homework")
 }
 
@@ -3746,6 +3748,8 @@ model StageUnlock {
 }
 
 model CheckIn {
+  practicedAt DateTime? @map("practiced_at") @db.DateTime(3)
+  practiceSectionCode String? @map("practice_section_code") @db.VarChar(64)
   practiceVideos File[]
   id          String   @id @db.Char(26)
   userId      String   @map("user_id") @db.Char(26)

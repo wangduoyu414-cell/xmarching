@@ -24,7 +24,7 @@ export function cleanRichText(html: string): string {
       td: ['colspan', 'rowspan'],
       th: ['colspan', 'rowspan'],
       span: ['style'],
-      iframe: ['src', 'width', 'height', 'allowfullscreen'],
+      iframe: ['src', 'width', 'height', 'allowfullscreen', 'loading'],
     },
     allowedSchemes: ['http', 'https', 'mailto'],
     allowProtocolRelative: false,
@@ -43,6 +43,7 @@ export function cleanRichText(html: string): string {
         attribs: attribs.target ? { ...attribs, rel: 'noopener noreferrer' } : attribs,
       }),
       img: (tagName, attribs) => ({ tagName, attribs: { ...attribs, loading: 'lazy' } }),
+      iframe: (tagName, attribs) => ({ tagName, attribs: { ...attribs, loading: 'lazy' } }),
     },
     exclusiveFilter: (frame) => frame.tag === 'iframe' && !VIDEO_HOSTS.length,
   });

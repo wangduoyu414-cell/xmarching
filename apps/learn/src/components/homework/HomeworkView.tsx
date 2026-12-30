@@ -10,8 +10,10 @@ import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, type Me } from '@/lib/client';
 import { dueText, HOMEWORK_KIND, localText } from '@/lib/homework';
 import { practiceHref } from '@/lib/homework-lesson';
+import { temporaryHomeworkError } from '@/lib/homework-recovery';
 import { targetText } from '@/lib/review-timing';
 import { useMe } from '@/lib/session';
+import { useHomeworkConnection } from './HomeworkConnection';
 import { SubmissionView } from './SubmissionView';
 import { SubmitPanel } from './SubmitPanel';
 
@@ -44,7 +46,10 @@ function HomeworkWorkspace({
   const homework = useQuery({
     queryKey: ['homework', id, me.id],
     queryFn: ({ signal }) =>
-      call(() => api.GET('/api/v1/homework/{id}', { params: { path: { id } }, signal })),
+      call(() =>
+        api.GET('/api/v1/homework/{id}', { params: { path: { id } }, signal, cache: 'no-store' }),
+      ),
+    refetchOnReconnect: false,
     refetchOnWindowFocus: 'always',
     refetchOnMount: 'always',
     refetchInterval: ({ state }) =>
@@ -58,6 +63,15 @@ function HomeworkWorkspace({
           : false,
   });
 
+  const task = homework.data;
+  const maySubmit =
+    task &&
+    ((!task.submissionId && !task.submissionStatus && !task.submissionExpired) ||
+      task.submissionStatus === 'RETURNED');
+  const connection = useHomeworkConnection(me.id, async () => {
+    await homework.refetch({ throwOnError: true });
+  });
+  const paused = homework.isError && temporaryHomeworkError(homework.error);
   const body = () => {
     if (homework.isPending) return <Skeleton rows={3} />;
     if (homework.isError)
@@ -127,10 +141,6 @@ function HomeworkWorkspace({
             />
           )
         )}
-        {((!h.submissionId && !h.submissionStatus && !h.submissionExpired) ||
-          h.submissionStatus === 'RETURNED') && (
-          <SubmitPanel me={me} homework={h} again={h.submissionStatus === 'RETURNED'} />
-        )}
       </>
     );
   };
@@ -138,7 +148,15 @@ function HomeworkWorkspace({
   return (
     <main className="pb-10">
       <AppBar title="作业" back="/" right={<TaskReturn />} />
-      {body()}
+      {connection.message ?? body()}
+      {!connection.denied && task && maySubmit && (homework.isSuccess || paused) && (
+        <SubmitPanel
+          me={me}
+          homework={task}
+          again={task.submissionStatus === 'RETURNED'}
+          paused={paused || homework.isPaused || connection.paused}
+        />
+      )}
     </main>
   );
 }

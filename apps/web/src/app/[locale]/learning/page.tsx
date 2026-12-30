@@ -14,8 +14,9 @@ import { CourseTable } from '@/components/learning/CourseTable';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { academyTrialHref, formationTrial } from '@/lib/academy-catalog';
-import { getArticleCategories, getArticles, getCourse, getCourseCatalog, getHome } from '@/lib/api';
+import { academyTrialHref } from '@/lib/academy-catalog';
+import { findFormationPreview } from '@/lib/academy-preview';
+import { getArticleCategories, getArticles, getCourseCatalog, getHome } from '@/lib/api';
 import { activityListHref, activityListQuery } from '@/lib/learning-navigation';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 
@@ -81,35 +82,14 @@ async function PageContent({ params, searchParams }: Props) {
     activityListHref(activityListQuery(code, String(number), channel));
   const page = Number(listQuery.page ?? 1);
   const lesson = home?.contentDoors?.recommendedLesson;
-  const drillCourse = catalog?.courses.find(
-    (course) => course.track.code === 'DRILL_DESIGN' && course.lessonCount > 0,
-  );
-  const avatarCourses = catalog?.courses.filter(
-    (course) => course.learning?.avatarId && course.lessonCount > 0,
-  );
-  const avatarCourse =
-    avatarCourses?.find((course) => course.learning?.access === 'FREE') ?? avatarCourses?.[0];
-  // 每日推荐、带角色的课件、队形方向各取一个候选，去重后并发核验公开课时。
-  const trial = async () => {
-    const candidates = new Set([lesson?.courseSlug, avatarCourse?.slug, drillCourse?.slug]);
-    const previews = await Promise.all(
-      [...candidates].map(async (slug) => {
-        if (!slug || !/^[\w-]+$/.test(slug)) return;
-        const course = await getCourse(locale, slug).catch(() => null);
-        if (course?.slug === slug) return formationTrial(course, lesson?.id);
-      }),
-    );
-    return previews.find((preview) => preview !== undefined);
-  };
-  const [list, preview] = await Promise.all([
-    getArticles(locale, {
-      category,
-      channel: category ? undefined : channel,
-      page,
-      pageSize: PAGE_SIZE,
-    }),
-    trial(),
-  ]);
+  const preview = findFormationPreview(locale, catalog, lesson);
+  const trialHref = academyTrialHref(catalog?.courses, lesson);
+  const list = await getArticles(locale, {
+    category,
+    channel: category ? undefined : channel,
+    page,
+    pageSize: PAGE_SIZE,
+  });
   const pages = Math.max(1, Math.ceil(list.total / PAGE_SIZE));
 
   const tabs = [{ code: undefined, name: t('all') }, ...sections];
@@ -122,7 +102,11 @@ async function PageContent({ params, searchParams }: Props) {
   return (
     <>
       {!news && (
-        <AcademyShowcase trialHref={academyTrialHref(catalog?.courses, lesson)} preview={preview} />
+        <Suspense fallback={<AcademyShowcase trialHref={trialHref} />}>
+          {preview.then((checked) => (
+            <AcademyShowcase trialHref={trialHref} preview={checked} />
+          ))}
+        </Suspense>
       )}
       {!news && <CourseTable catalog={catalog} />}
       <ActivitiesSection>
@@ -167,7 +151,11 @@ async function PageContent({ params, searchParams }: Props) {
                   <Link href={hrefFor(undefined)} className="btn btn-ghost">
                     {t('all')} · {sectionTitle}
                   </Link>
-                ) : undefined
+                ) : (
+                  <Link href={news ? '/' : '/education'} className="btn btn-ghost">
+                    {news ? homeText('newsTitle') : t('guideCta')}
+                  </Link>
+                )
               }
             />
           ) : (
@@ -179,10 +167,10 @@ async function PageContent({ params, searchParams }: Props) {
               ))}
             </ul>
           )}
-          {pages > 1 && (
+          {pages > 1 && page <= pages && (
             <nav
               aria-label={t('pagination')}
-              className="mt-10 flex items-center justify-center gap-4 text-sm"
+              className="mt-8 flex flex-wrap items-center justify-center gap-3 text-sm"
             >
               {page > 1 ? (
                 <Link href={hrefFor(category, page - 1)} className={pager}>

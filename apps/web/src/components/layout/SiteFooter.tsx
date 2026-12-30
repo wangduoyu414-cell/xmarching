@@ -72,7 +72,7 @@ export function SiteFooter({
   return (
     <footer className="bg-footer bg-yard text-white/80">
       <Parade />
-      <div className="container-content grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto]">
+      <div className="container-content grid grid-cols-1 gap-7 py-9 [overflow-wrap:anywhere] sm:grid-cols-2 lg:gap-10 lg:py-14 lg:grid-cols-[1.4fr_1fr_1fr_auto]">
         <div>
           <Logo position="footer" tone="light" className="h-9" />
           <p
@@ -86,16 +86,19 @@ export function SiteFooter({
         </div>
         <nav aria-label={t('quickLinks')}>
           <h2 className="mb-4 font-serif font-bold tracking-wider text-white">{t('quickLinks')}</h2>
-          <ul className="space-y-2.5 text-sm">
+          <ul className="grid grid-cols-2 gap-x-4 text-sm sm:grid-cols-1">
             {links.map((link) => {
               const Open = link.href === '/learn' ? 'a' : Link;
               return (
                 <li key={link.href} className="flex items-center gap-2">
                   <span
                     aria-hidden="true"
-                    className="h-1.5 w-2.5 bg-teng [clip-path:polygon(0_0,100%_50%,0_100%)]"
+                    className="h-1.5 w-2.5 shrink-0 bg-teng [clip-path:polygon(0_0,100%_50%,0_100%)]"
                   />
-                  <Open href={link.href} className="hover:text-white">
+                  <Open
+                    href={link.href}
+                    className="inline-flex min-h-11 items-center hover:text-white"
+                  >
                     {link.label}
                   </Open>
                 </li>
@@ -103,7 +106,7 @@ export function SiteFooter({
             })}
           </ul>
         </nav>
-        <div>
+        <div id="site-contact" className="scroll-mt-24 [overflow-wrap:anywhere]">
           <h2 className="mb-4 font-serif font-bold tracking-wider text-white">{t('contact')}</h2>
           <ul className="space-y-3 text-sm">
             {site.contact.email && (
@@ -141,6 +144,8 @@ export function SiteFooter({
                 {/* eslint-disable-next-line @next/next/no-img-element -- Use the supplied QR at its original proportions. */}
                 <img
                   src={qr.url}
+                  loading="lazy"
+                  decoding="async"
                   alt={qr.alt || t('wechat')}
                   className="size-full object-contain"
                 />

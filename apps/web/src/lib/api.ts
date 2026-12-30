@@ -1,5 +1,6 @@
 import { buildFetch } from './build-fetch';
 import { unstable_cache } from 'next/cache';
+import { cookies } from 'next/headers';
 import type {
   AboutView,
   ContentPack,
@@ -24,6 +25,7 @@ import type {
   Disclosure,
   OrgCategory,
   OrgList,
+  OrgProducts,
   OrgPublic,
   PersonPublic,
   ShowPublic,
@@ -271,6 +273,8 @@ export function getRankings(
   });
   if (query.campaignId) search.set('campaignId', query.campaignId);
   if (query.seasonId) search.set('seasonId', query.seasonId);
+  if (query.type === 'OFFICIAL')
+    return apiGet<RankingView>(`/rankings?${search}`, locale, 'no-store');
   return apiGet<RankingView>(`/rankings?${search}`, locale, {
     tags: ['rankings'],
     revalidate: 60,
@@ -518,8 +522,20 @@ export function getOrgs(
 }
 
 export function getOrg(locale: string, slug: string): Promise<OrgPublic | null> {
+  return archive(apiGet<OrgPublic>(`/orgs/${encodeURIComponent(slug)}`, locale, 'no-store'));
+}
+
+export function getOrgProducts(
+  locale: string,
+  id: string,
+  page: number,
+): Promise<OrgProducts | null> {
   return archive(
-    apiGet<OrgPublic>(`/orgs/${encodeURIComponent(slug)}`, locale, ARCHIVE_CACHE(`org:${slug}`)),
+    apiGet<OrgProducts>(
+      `/orgs/${encodeURIComponent(id)}/products?page=${page}&pageSize=6`,
+      locale,
+      'no-store',
+    ),
   );
 }
 
@@ -538,15 +554,7 @@ export async function getDisclosures(
   targetId: string,
 ): Promise<Disclosure[]> {
   const search = new URLSearchParams({ targetType, targetId });
-  return (
-    (await archive(
-      apiGet<Disclosure[]>(
-        `/disclosures?${search}`,
-        locale,
-        ARCHIVE_CACHE(`disclosures:${targetId}`),
-      ),
-    )) ?? []
-  );
+  return (await archive(apiGet<Disclosure[]>(`/disclosures?${search}`, locale, 'no-store'))) ?? [];
 }
 
 /** 社区首页（09 §3.5、FR-23）：赛季阶段、关键日期、本季真实计数、年鉴是否发布 */
@@ -589,40 +597,28 @@ export async function getSpaces(locale: string): Promise<Space[]> {
 export function getQuestions(locale: string, space: string, page = 1): Promise<PostList | null> {
   const search = new URLSearchParams({ type: 'QUESTION', page: String(page), pageSize: '20' });
   return archive(
-    apiGet<PostList>(
-      `/spaces/${encodeURIComponent(space)}/posts?${search}`,
-      locale,
-      ARCHIVE_CACHE(`questions:${space}`),
-    ),
+    apiGet<PostList>(`/spaces/${encodeURIComponent(space)}/posts?${search}`, locale, 'no-store'),
   );
 }
 
 /** 问题详情，带前 20 个回答 */
 export function getQuestion(locale: string, id: string): Promise<PostDetail | null> {
-  return archive(
-    apiGet<PostDetail>(`/posts/${encodeURIComponent(id)}`, locale, ARCHIVE_CACHE(`post:${id}`)),
-  );
+  return archive(apiGet<PostDetail>(`/posts/${encodeURIComponent(id)}`, locale, 'no-store'));
 }
 
 /** 机会与招募（09 §3.12） */
+async function opportunityForViewer<T>(locale: string, path: string) {
+  const session = (await cookies()).get('xm_at');
+  const headers = session ? { Cookie: 'xm_at=' + encodeURIComponent(session.value) } : undefined;
+  return archive(apiGet<T>(path, locale, 'no-store', headers));
+}
+
 export function getOpportunities(locale: string, page = 1): Promise<OpportunityList | null> {
-  return archive(
-    apiGet<OpportunityList>(
-      `/opportunities?page=${page}&pageSize=20`,
-      locale,
-      ARCHIVE_CACHE('opportunities'),
-    ),
-  );
+  return opportunityForViewer<OpportunityList>(locale, `/opportunities?page=${page}&pageSize=20`);
 }
 
 export function getOpportunity(locale: string, id: string): Promise<Opportunity | null> {
-  return archive(
-    apiGet<Opportunity>(
-      `/opportunities/${encodeURIComponent(id)}`,
-      locale,
-      ARCHIVE_CACHE(`opportunity:${id}`),
-    ),
-  );
+  return opportunityForViewer<Opportunity>(locale, `/opportunities/${encodeURIComponent(id)}`);
 }
 
 /** 装备库：按品类筛 */
@@ -685,23 +681,11 @@ export async function getGearTeams(locale: string, id: string): Promise<GearTeam
 }
 
 export function getKnowledgeCard(locale: string, slug: string): Promise<KnowledgeCard | null> {
-  return archive(
-    apiGet<KnowledgeCard>(
-      `/cards/${encodeURIComponent(slug)}`,
-      locale,
-      ARCHIVE_CACHE(`card:${slug}`),
-    ),
-  );
+  return archive(apiGet<KnowledgeCard>(`/cards/${encodeURIComponent(slug)}`, locale, 'no-store'));
 }
 
 export function getKnowledgeTopic(locale: string, slug: string): Promise<KnowledgeTopic | null> {
-  return archive(
-    apiGet<KnowledgeTopic>(
-      `/topics/${encodeURIComponent(slug)}`,
-      locale,
-      ARCHIVE_CACHE(`topic:${slug}`),
-    ),
-  );
+  return archive(apiGet<KnowledgeTopic>(`/topics/${encodeURIComponent(slug)}`, locale, 'no-store'));
 }
 
 /** 赛事直播入口（WP4.1）：不缓存，主备地址和模式随时可能切换 */
@@ -776,11 +760,7 @@ export async function getTeamGear(locale: string, teamId: string): Promise<TeamG
 export async function getPostCards(locale: string, postId: string): Promise<KnowledgeCard[]> {
   return (
     (await archive(
-      apiGet<KnowledgeCard[]>(
-        `/posts/${encodeURIComponent(postId)}/cards`,
-        locale,
-        ARCHIVE_CACHE(`post-cards:${postId}`),
-      ),
+      apiGet<KnowledgeCard[]>(`/posts/${encodeURIComponent(postId)}/cards`, locale, 'no-store'),
     )) ?? []
   );
 }
@@ -821,11 +801,7 @@ export async function getClinicSubmissions(
   return (
     (
       await archive(
-        apiGet<{ items: ClinicSubmission[] }>(
-          `/clinic-submissions?${q}`,
-          locale,
-          ARCHIVE_CACHE(`clinic-submissions:${sessionId}`),
-        ),
+        apiGet<{ items: ClinicSubmission[] }>(`/clinic-submissions?${q}`, locale, 'no-store'),
       )
     )?.items ?? []
   );
@@ -843,14 +819,7 @@ export async function getWorkClinicComments(
     pageSize: '100',
   });
   return (
-    (
-      await archive(
-        apiGet<{ items: ClinicComment[] }>(
-          `/comments?${q}`,
-          locale,
-          ARCHIVE_CACHE(`clinic-comments:${clinicSessionId}:${workId}`),
-        ),
-      )
-    )?.items ?? []
+    (await archive(apiGet<{ items: ClinicComment[] }>(`/comments?${q}`, locale, 'no-store')))
+      ?.items ?? []
   );
 }

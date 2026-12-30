@@ -7,14 +7,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { api, call } from '@/lib/client';
-import { useErrorText } from '../account/errors';
+import { QueryRetry } from '../account/QueryRetry';
 import { MePanel, useCurrentUser } from '../account/MeShell';
 import { EmptyState } from '../brand/EmptyState';
 import { WorkTile } from './WorkTile';
 
 /** 我的收藏（思维导图 #28）：收藏的节目，点回节目页 */
 export function MyFavorites() {
-  const errorText = useErrorText();
   const t = useTranslations('review');
   const tm = useTranslations('me');
   const [page, setPage] = useState(1),
@@ -33,9 +32,7 @@ export function MyFavorites() {
       {favorites.isLoading ? (
         <PageSkeleton />
       ) : favorites.isError ? (
-        <p role="alert" className="py-6 text-accent">
-          {errorText(favorites.error)}
-        </p>
+        <QueryRetry query={favorites} />
       ) : !favorites.data || favorites.data.items.length === 0 ? (
         <EmptyState
           illustration="favorites"

@@ -1,26 +1,52 @@
 import { api, call } from './client';
 import type { WorkScope } from './teach';
 
+type ReadPage<T> = (page: number) => Promise<{ items: T[]; total: number }>;
+
+class ListChanged extends Error {
+  constructor() {
+    super('列表已变化，请刷新重试。');
+  }
+}
+
 export async function collectPages<T extends { id: string }>(
-  get: (page: number) => Promise<{ items: T[]; total: number }>,
+  get: ReadPage<T>,
   signal?: AbortSignal,
+  mode: 'deduplicate' | 'complete' = 'deduplicate',
 ) {
   const rows = new Map<string, T>();
   let count = 0;
+  let total: number | undefined;
   for (let page = 1; ; page++) {
     signal?.throwIfAborted();
     const result = await get(page);
+    signal?.throwIfAborted();
+    total ??= result.total;
     const before = rows.size;
     for (const item of result.items) rows.set(item.id, item);
     count += result.items.length;
+    if (mode === 'complete' && (result.total !== total || count !== rows.size || count > total))
+      throw new ListChanged();
     if (count >= result.total) break;
-    if (rows.size === before) throw new Error('作业列表已变化，请刷新重试。');
+    if (rows.size === before) throw new ListChanged();
   }
   return { items: [...rows.values()], total: rows.size };
 }
 
+export async function collectHomeworkPages<T extends { id: string }>(
+  get: ReadPage<T>,
+  signal?: AbortSignal,
+) {
+  try {
+    return await collectPages(get, signal, 'complete');
+  } catch (error) {
+    if (!(error instanceof ListChanged)) throw error;
+    return collectPages(get, signal, 'complete');
+  }
+}
+
 export const myTasks = (teamId?: string, signal?: AbortSignal) =>
-  collectPages(
+  collectHomeworkPages(
     (page) =>
       call(() =>
         api.GET('/api/v1/me/homework', {
@@ -32,7 +58,7 @@ export const myTasks = (teamId?: string, signal?: AbortSignal) =>
   );
 
 export const managedTasks = (scope: WorkScope, signal?: AbortSignal) =>
-  collectPages(
+  collectHomeworkPages(
     (page) =>
       call(() =>
         api.GET('/api/v1/manage/homework', {
@@ -50,7 +76,7 @@ export const managedTasks = (scope: WorkScope, signal?: AbortSignal) =>
   );
 
 export const submissionReviews = (id: string, signal?: AbortSignal) =>
-  collectPages(
+  collectHomeworkPages(
     (page) =>
       call(() =>
         api.GET('/api/v1/homework-submissions/{id}/comments', {
@@ -68,7 +94,7 @@ export const submissionsFor = (
   scope?: WorkScope,
   followUp?: 'SECTION' | 'IN_PERSON',
 ) =>
-  collectPages(
+  collectHomeworkPages(
     (page) =>
       call(() =>
         api.GET('/api/v1/manage/homework-submissions', {

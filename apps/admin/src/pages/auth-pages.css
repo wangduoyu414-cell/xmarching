@@ -2,6 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   min-height: 100vh;
+  min-height: 100svh;
   background: var(--sheet-paper);
 }
 
@@ -66,6 +67,35 @@
   margin: 0;
   font-family: var(--admin-heading);
   font-size: clamp(20px, 5vw, 24px);
+  overflow-wrap: anywhere;
+}
+
+.auth-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 18px;
+  padding-top: 6px;
+  border-top: 1px solid #eef2f6;
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.auth-links span {
+  color: #94a3b8;
+}
+
+.auth-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.auth-links a:focus-visible {
+  outline: 2px solid var(--sheet-navy);
+  outline-offset: 2px;
 }
 
 @media (max-width: 768px) {
@@ -78,6 +108,37 @@
   }
 
   .auth-card {
-    padding: 32px 20px;
+    padding: 32px 20px 16px;
+  }
+}
+
+@media (max-height: 480px) {
+  .auth-brand {
+    padding: 24px 32px;
+  }
+
+  .auth-panel {
+    padding: 8px 16px;
+  }
+
+  .auth-card {
+    padding: 16px 24px 4px;
+  }
+
+  .auth-card-head {
+    margin-bottom: 12px;
+  }
+
+  .auth-card-head .ant-typography {
+    font-size: 20px;
+  }
+
+  .auth-card .ant-form-item .ant-form-item-label {
+    padding-bottom: 4px;
+  }
+
+  .auth-links {
+    margin-top: 10px;
+    padding-top: 0;
   }
 }

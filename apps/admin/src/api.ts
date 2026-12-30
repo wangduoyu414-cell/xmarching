@@ -46,17 +46,34 @@ function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
+function waitForSession(signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const session = refreshSession();
+  if (!signal) return session;
+  return new Promise<boolean>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+    void session.then((refreshed) => {
+      signal.removeEventListener('abort', abort);
+      resolve(refreshed);
+    });
+  });
+}
+
 type Send<D> = () => Promise<{ data?: D; error?: unknown; response: Response }>;
 
 /**
  * 调用接口并去掉外层 { data }。访问令牌过期（401 UNAUTHENTICATED）时先刷新一次再重试；
  * 刷新也失败就把错误抛给调用方，由登录态逻辑跳回登录页。
  */
-export async function call<D>(send: Send<D>): Promise<Payload<D>> {
+export async function call<D>(send: Send<D>, signal?: AbortSignal): Promise<Payload<D>> {
   try {
     return await unwrap(send());
   } catch (error) {
-    if (isUnauthenticated(error) && (await refreshSession())) return unwrap(send());
+    if (isUnauthenticated(error) && (await waitForSession(signal))) {
+      signal?.throwIfAborted();
+      return unwrap(send());
+    }
     throw error;
   }
 }

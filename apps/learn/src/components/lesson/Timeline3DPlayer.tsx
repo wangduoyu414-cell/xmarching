@@ -29,6 +29,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { observePlaybackArea } from '@/lib/media-budget';
 import { SessionPaused } from '@/lib/session';
 import { practiceTempo, type DemoListener } from '@/lib/practice';
 import { lessonCueSeats, lessonCuePage, lessonStartBeat } from '@/lib/lesson-cues';
@@ -126,6 +127,7 @@ export function Timeline3DPlayer({
   assignmentLink?: (beat: number) => React.ReactNode;
 }) {
   const isDrill = stageModeOf(mode, timeline.performers.length) === 'drill';
+  const playbackArea = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const avatarCtrl = useRef<AvatarStageController | null>(null);
   const drillCtrl = useRef<DrillStageController | null>(null);
@@ -204,7 +206,8 @@ export function Timeline3DPlayer({
 
   // 3D 和无 WebGL 的平面拍点共用同一时钟，跳到后台再回来时也按时间戳对齐。
   useEffect(() => {
-    if (externalSec == null || sessionPaused) return;
+    const area = playbackArea.current;
+    if (externalSec == null || sessionPaused || !area) return;
     let frame = 0;
     let previous = -1;
     const origin = externalAt ?? Date.now();
@@ -232,8 +235,15 @@ export function Timeline3DPlayer({
       }
       if (externalPlaying && sec < secAt(total)) frame = requestAnimationFrame(step);
     };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    const stop = observePlaybackArea(area, (visible) => {
+      cancelAnimationFrame(frame);
+      previous = -1;
+      if (visible) frame = requestAnimationFrame(step);
+    });
+    return () => {
+      stop();
+      cancelAnimationFrame(frame);
+    };
   }, [externalAt, externalSec, externalPlaying, secAt, total, timeline.bpm, sessionPaused]);
 
   // 舞台加载期间也能选择席位、切换镜头和调速。加载完成时应用最新状态。
@@ -268,30 +278,48 @@ export function Timeline3DPlayer({
       if (!cancelled) setWebglFailed(true);
     };
     el.addEventListener('webglcontextlost', lost, true);
-    void import('@xmarching/timeline/stage3d')
-      .then((mod) => {
-        if (cancelled || !el) return;
-        try {
-          if (isDrill) {
-            drillCtrl.current = mod.createDrillStage(
-              el,
-              timeline,
-              () => setDrillCam('free'),
-              seats.length ? (index) => onSpotPick(index) : undefined,
-            );
-          } else {
-            avatarCtrl.current = mod.createAvatarStage(el, timeline, () => setAvatarCam('free'));
+    const observer =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver(
+            (entries) => {
+              if (entries.some((entry) => entry.isIntersecting)) load();
+            },
+            { rootMargin: '160px 0px' },
+          );
+    let started = false;
+    const load = () => {
+      if (cancelled || started) return;
+      started = true;
+      observer?.disconnect();
+      void import('@xmarching/timeline/stage3d')
+        .then((mod) => {
+          if (cancelled || !el) return;
+          try {
+            if (isDrill) {
+              drillCtrl.current = mod.createDrillStage(
+                el,
+                timeline,
+                () => setDrillCam('free'),
+                seats.length ? (index) => onSpotPick(index) : undefined,
+              );
+            } else {
+              avatarCtrl.current = mod.createAvatarStage(el, timeline, () => setAvatarCam('free'));
+            }
+            initializeStage();
+          } catch {
+            setWebglFailed(true);
           }
-          initializeStage();
-        } catch {
-          setWebglFailed(true);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setWebglFailed(true);
-      });
+        })
+        .catch(() => {
+          if (!cancelled) setWebglFailed(true);
+        });
+    };
+    if (observer) observer.observe(el);
+    else load();
     return () => {
       cancelled = true;
+      observer?.disconnect();
       el.removeEventListener('webglcontextlost', lost, true);
       avatarCtrl.current?.dispose();
       avatarCtrl.current = null;
@@ -302,7 +330,8 @@ export function Timeline3DPlayer({
 
   // 高帧率节拍时钟驱动 3D 姿势/队形与节拍器（3D 舞台 60fps 渲染，React UI 仅节流 ~10Hz / 整拍更新）
   useEffect(() => {
-    if (!playing || isLiveSynced) return;
+    const area = playbackArea.current;
+    if (!playing || isLiveSynced || !area) return;
     let raf = 0;
     let last = performance.now();
     let lastUiSync = last;
@@ -354,7 +383,17 @@ export function Timeline3DPlayer({
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    const stop = observePlaybackArea(area, (visible) => {
+      if (visible) return;
+      cancelAnimationFrame(raf);
+      setPlaying(false);
+      setBeat(beatRef.current);
+      report(secAt(beatRef.current));
+    });
+    return () => {
+      stop();
+      cancelAnimationFrame(raf);
+    };
   }, [
     playing,
     isLiveSynced,
@@ -453,204 +492,229 @@ export function Timeline3DPlayer({
         }}
         className="@container overflow-hidden bg-white shadow-lift focus-visible:outline-navy lg:rounded-card [&_button:enabled]:cursor-pointer"
       >
-        {webglFailed ? (
-          <BeatPlayer sheet={timeline.sheet} index={currentIdx} playing={activePlaying} />
-        ) : (
-          <div className="relative h-[22rem] w-full bg-[#e9eff2] sm:h-[26rem] lg:h-[clamp(20rem,53dvh,31rem)]">
-            <div
-              ref={stageRef}
-              className={clsx(
-                'size-full',
-                isDrill && ui.field,
-                !isDrill && avatarCam !== 'mirror' && 'cursor-grab active:cursor-grabbing',
-              )}
-            />
-            <div
-              role="group"
-              aria-label="示范视角"
-              className={clsx(ui.cameras, 'absolute left-3 top-3 flex max-w-[calc(100%-4.75rem)]')}
-            >
-              {cameras.map(({ key, label, active, select }) => (
-                <button
-                  type="button"
-                  key={key}
-                  aria-pressed={active}
-                  disabled={key === 'me' && !seat}
-                  title={
-                    key === 'me'
-                      ? seat
-                        ? '跟随 ' + seatText(seat)
-                        : '请先选择席位'
-                      : key === 'top'
-                        ? '俯视全场，点选队员'
-                        : label
-                  }
-                  onClick={select}
-                  className="min-h-11 min-w-0 whitespace-nowrap px-2.5 text-xs font-semibold focus-visible:z-10 disabled:cursor-not-allowed @min-[22rem]:text-caption @min-[32rem]:px-3 @min-[32rem]:text-sm"
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div
-              data-downbeat={(currentBeat?.count ?? 1) === 1}
-              className={clsx(
-                ui.beat,
-                'pointer-events-none absolute right-3 top-3 flex size-12 flex-col items-center justify-center rounded-full font-num tabular-nums sm:size-14',
-              )}
-            >
-              <span className="text-[1.375rem] leading-none sm:text-2xl sm:leading-none">
-                {currentBeat?.count ?? 1}
-              </span>
-              <span className="mt-0.5 text-xs leading-none">{timeline.meter}</span>
-            </div>
-            {(isDrill || avatarCam === 'mirror') && (
-              <span
+        <div ref={playbackArea} className={ui.timelineArea} data-timeline-area="">
+          {webglFailed ? (
+            <BeatPlayer sheet={timeline.sheet} index={currentIdx} playing={activePlaying} />
+          ) : (
+            <div className="relative h-[22rem] w-full bg-[#e9eff2] sm:h-[26rem] lg:h-[clamp(20rem,53dvh,31rem)]">
+              <div
+                ref={stageRef}
                 className={clsx(
-                  'pointer-events-none absolute bottom-2.5 left-3 max-w-[85%] truncate rounded-[3px] bg-navy-deep/85 px-2 py-1 text-xs font-semibold text-white',
-                  isDrill && '@min-[32rem]:hidden',
+                  'size-full',
+                  isDrill && ui.field,
+                  !isDrill && avatarCam !== 'mirror' && 'cursor-grab active:cursor-grabbing',
+                )}
+              />
+              <div
+                role="group"
+                aria-label="示范视角"
+                className={clsx(
+                  ui.cameras,
+                  'absolute left-3 top-3 flex max-w-[calc(100%-4.75rem)]',
                 )}
               >
-                {isDrill ? seatText(seat) : '镜像跟练 · 示范员与你同侧'}
-              </span>
-            )}
-          </div>
-        )}
-
-        <div
-          className={clsx(
-            ui.deck,
-            'px-4 py-3 font-num text-sm font-semibold tabular-nums text-white lg:py-2.5 [&_:focus-visible]:outline-teng',
-          )}
-        >
-          <div className="flex items-center justify-between gap-2 whitespace-nowrap text-caption @min-[22rem]:text-sm @min-[32rem]:text-base">
-            <span className={ui.readout}>
-              第 <strong>{count}</strong> <span>/ {total}</span> 拍
-            </span>
-            {isDrill && (
-              <span className="hidden min-w-0 truncate text-sm text-white @min-[32rem]:block">
-                {seatText(seat)}
-              </span>
-            )}
-            <span className={ui.readout}>
-              <span className="text-white">{elapsedSec}s</span> / {totalSec}s ·{' '}
-              <span className="text-white">{practiceTempo(timeline.bpm, speed)} BPM</span>
-            </span>
-          </div>
-          <PlayerRange
-            max={total}
-            step={0.05}
-            value={shownBeat}
-            disabled={isLiveSynced}
-            onChange={(e) => seekPaused(Number(e.target.value))}
-            onKeyDown={(event) => {
-              if (
-                event.ctrlKey ||
-                event.altKey ||
-                event.metaKey ||
-                event.shiftKey ||
-                event.nativeEvent.isComposing
-              )
-                return;
-              const delta =
-                event.key === 'ArrowLeft' || event.key === 'ArrowDown'
-                  ? -1
-                  : event.key === 'ArrowRight' || event.key === 'ArrowUp'
-                    ? 1
-                    : event.key === 'PageUp'
-                      ? 8
-                      : event.key === 'PageDown'
-                        ? -8
-                        : 0;
-              if (!delta) return;
-              event.preventDefault();
-              stepBeat(delta);
-            }}
-            aria-label="时间轴（拍）"
-            title="左右键逐拍，Page Up 和 Page Down 每次跳 8 拍"
-            aria-valuetext={
-              shownBeat >= total
-                ? '第 ' + total + ' 拍末'
-                : '第 ' + count + ' 拍，共 ' + total + ' 拍'
-            }
-          >
-            <CueMarkers practice={practice} />
-            <div
-              className="absolute inset-x-0 top-2.5 h-2 border-r border-teng/70"
-              style={{
-                backgroundImage:
-                  'linear-gradient(to right, var(--color-teng) 1px, transparent 1px), linear-gradient(to right, rgb(255 255 255 / 52%) 1px, transparent 1px)',
-                backgroundSize:
-                  (100 * majorTicks) / total + '% 100%, ' + (100 * ticks) / total + '% 45%',
-                backgroundPosition: 'left top',
-                backgroundRepeat: 'repeat-x',
-              }}
-            >
-              {targetBeat != null && !isLiveSynced && (
+                {cameras.map(({ key, label, active, select }) => (
+                  <button
+                    type="button"
+                    key={key}
+                    aria-pressed={active}
+                    disabled={key === 'me' && !seat}
+                    title={
+                      key === 'me'
+                        ? seat
+                          ? '跟随 ' + seatText(seat)
+                          : '请先选择席位'
+                        : key === 'top'
+                          ? '俯视全场，点选队员'
+                          : label
+                    }
+                    onClick={select}
+                    className="min-h-11 min-w-0 whitespace-nowrap px-2.5 text-xs font-semibold focus-visible:z-10 disabled:cursor-not-allowed @min-[22rem]:text-caption @min-[32rem]:px-3 @min-[32rem]:text-sm"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div
+                data-downbeat={(currentBeat?.count ?? 1) === 1}
+                className={clsx(
+                  ui.beat,
+                  'pointer-events-none absolute right-3 top-3 flex size-12 flex-col items-center justify-center rounded-full font-num tabular-nums sm:size-14',
+                )}
+              >
+                <span className="text-[1.375rem] leading-none sm:text-2xl sm:leading-none">
+                  {currentBeat?.count ?? 1}
+                </span>
+                <span className="mt-0.5 text-xs leading-none">{timeline.meter}</span>
+              </div>
+              {(isDrill || avatarCam === 'mirror') && (
                 <span
-                  className="absolute bottom-0 h-3 w-1 -translate-x-1/2 bg-white"
-                  style={{ left: (100 * targetBeat) / total + '%' }}
-                />
-              )}
-            </div>
-          </PlayerRange>
-
-          <div className="flex items-center gap-2.5 pt-1">
-            <button
-              type="button"
-              disabled={isLiveSynced}
-              onClick={togglePlay}
-              title={'K · ' + (activePlaying ? '暂停' : finished ? '重播' : '播放')}
-              aria-label={activePlaying ? '暂停' : finished ? '重播' : '播放'}
-              className={clsx(ui.transport, 'size-12 shrink-0')}
-            >
-              {activePlaying ? (
-                <Pause aria-hidden="true" fill="currentColor" className="size-5" />
-              ) : finished ? (
-                <RotateCcw aria-hidden="true" className="size-5" />
-              ) : (
-                <Play aria-hidden="true" fill="currentColor" className="size-5 translate-x-0.5" />
-              )}
-            </button>
-            <div
-              role="group"
-              aria-label="播放速度"
-              className={clsx(ui.rates, 'grid min-w-0 flex-1 grid-cols-3')}
-            >
-              {SPEEDS.map((val) => (
-                <button
-                  type="button"
-                  key={val}
-                  disabled={isLiveSynced}
-                  aria-pressed={speed === val}
-                  onClick={() => setSpeed(val)}
-                  className="h-11 text-base"
+                  className={clsx(
+                    'pointer-events-none absolute bottom-2.5 left-3 max-w-[85%] truncate rounded-[3px] bg-navy-deep/85 px-2 py-1 text-xs font-semibold text-white',
+                    isDrill && '@min-[32rem]:hidden',
+                  )}
                 >
-                  {val}%
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              disabled={isLiveSynced}
-              onClick={() => setMetro((m) => !m)}
-              aria-pressed={metro && !isLiveSynced}
-              aria-label="节拍器"
-              title={metro && !isLiveSynced ? '关闭节拍器' : '打开节拍器'}
-              className={clsx(ui.tool, 'size-11')}
-            >
-              {metro && !isLiveSynced ? (
-                <Volume2 aria-hidden="true" className="size-4" />
-              ) : (
-                <VolumeX aria-hidden="true" className="size-4" />
+                  {isDrill ? seatText(seat) : '镜像跟练 · 示范员与你同侧'}
+                </span>
               )}
-            </button>
-            {!isLiveSynced && (
-              <span className="hidden shrink-0 items-center gap-2 pl-2 font-sans text-caption font-normal text-white/90 @min-[35rem]:inline-flex">
-                <kbd>K</kbd> 播放 / 暂停
-                <kbd className="ml-1">← →</kbd> 逐拍
-              </span>
+            </div>
+          )}
+
+          <div
+            className={clsx(
+              ui.deck,
+              'px-4 py-3 font-num text-sm font-semibold tabular-nums text-white lg:py-2.5 [&_:focus-visible]:outline-teng',
             )}
+          >
+            <div className="flex items-center justify-between gap-2 whitespace-nowrap text-caption @min-[22rem]:text-sm @min-[32rem]:text-base">
+              <span className={ui.readout}>
+                第 <strong>{count}</strong> <span>/ {total}</span> 拍
+              </span>
+              {isDrill && (
+                <span className="hidden min-w-0 truncate text-sm text-white @min-[32rem]:block">
+                  {seatText(seat)}
+                </span>
+              )}
+              <span className={ui.readout}>
+                <span className="text-white">{elapsedSec}s</span> / {totalSec}s ·{' '}
+                <span className="text-white">{practiceTempo(timeline.bpm, speed)} BPM</span>
+              </span>
+            </div>
+            <PlayerRange
+              max={total}
+              step={0.05}
+              value={shownBeat}
+              disabled={isLiveSynced}
+              onChange={(e) => seekPaused(Number(e.target.value))}
+              onKeyDown={(event) => {
+                if (
+                  event.ctrlKey ||
+                  event.altKey ||
+                  event.metaKey ||
+                  event.shiftKey ||
+                  event.nativeEvent.isComposing
+                )
+                  return;
+                const delta =
+                  event.key === 'ArrowLeft' || event.key === 'ArrowDown'
+                    ? -1
+                    : event.key === 'ArrowRight' || event.key === 'ArrowUp'
+                      ? 1
+                      : event.key === 'PageUp'
+                        ? 8
+                        : event.key === 'PageDown'
+                          ? -8
+                          : 0;
+                if (!delta) return;
+                event.preventDefault();
+                stepBeat(delta);
+              }}
+              aria-label="时间轴（拍）"
+              title="左右键逐拍，Page Up 和 Page Down 每次跳 8 拍"
+              aria-valuetext={
+                shownBeat >= total
+                  ? '第 ' + total + ' 拍末'
+                  : '第 ' + count + ' 拍，共 ' + total + ' 拍'
+              }
+            >
+              <CueMarkers practice={practice} />
+              <div
+                className="absolute inset-x-0 top-2.5 h-2 border-r border-teng/70"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(to right, var(--color-teng) 1px, transparent 1px), linear-gradient(to right, rgb(255 255 255 / 52%) 1px, transparent 1px)',
+                  backgroundSize:
+                    (100 * majorTicks) / total + '% 100%, ' + (100 * ticks) / total + '% 45%',
+                  backgroundPosition: 'left top',
+                  backgroundRepeat: 'repeat-x',
+                }}
+              >
+                {targetBeat != null && !isLiveSynced && (
+                  <span
+                    className="absolute bottom-0 h-3 w-1 -translate-x-1/2 bg-white"
+                    style={{ left: (100 * targetBeat) / total + '%' }}
+                  />
+                )}
+              </div>
+            </PlayerRange>
+
+            <div className={clsx(ui.timelineControls, 'flex items-center gap-2.5 pt-1')}>
+              <button
+                type="button"
+                disabled={isLiveSynced}
+                onClick={togglePlay}
+                title={'K · ' + (activePlaying ? '暂停' : finished ? '重播' : '播放')}
+                aria-label={activePlaying ? '暂停' : finished ? '重播' : '播放'}
+                className={clsx(ui.transport, 'size-12 shrink-0')}
+              >
+                {activePlaying ? (
+                  <Pause aria-hidden="true" fill="currentColor" className="size-5" />
+                ) : finished ? (
+                  <RotateCcw aria-hidden="true" className="size-5" />
+                ) : (
+                  <Play aria-hidden="true" fill="currentColor" className="size-5 translate-x-0.5" />
+                )}
+              </button>
+              <div
+                role="group"
+                aria-label="播放速度"
+                className={clsx(ui.rates, 'grid min-w-0 flex-1 grid-cols-3')}
+              >
+                {SPEEDS.map((val) => (
+                  <button
+                    type="button"
+                    key={val}
+                    disabled={isLiveSynced}
+                    aria-pressed={speed === val}
+                    onClick={() => setSpeed(val)}
+                    className="h-11 text-base"
+                  >
+                    {val}%
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={isLiveSynced}
+                onClick={() => setMetro((m) => !m)}
+                aria-pressed={metro && !isLiveSynced}
+                aria-label="节拍器"
+                title={metro && !isLiveSynced ? '关闭节拍器' : '打开节拍器'}
+                className={clsx(ui.tool, 'size-11')}
+              >
+                {metro && !isLiveSynced ? (
+                  <Volume2 aria-hidden="true" className="size-4" />
+                ) : (
+                  <VolumeX aria-hidden="true" className="size-4" />
+                )}
+              </button>
+              {!isLiveSynced && (
+                <div className={ui.steps}>
+                  <button
+                    type="button"
+                    className={ui.tool}
+                    onClick={() => stepBeat(-1)}
+                    disabled={shownBeat <= 0}
+                  >
+                    <ChevronLeft aria-hidden="true" className="size-4" /> 上一拍
+                  </button>
+                  <button
+                    type="button"
+                    className={ui.tool}
+                    onClick={() => stepBeat(1)}
+                    disabled={shownBeat >= total}
+                  >
+                    下一拍 <ChevronRight aria-hidden="true" className="size-4" />
+                  </button>
+                </div>
+              )}
+              {!isLiveSynced && (
+                <span className="hidden shrink-0 items-center gap-2 pl-2 font-sans text-caption font-normal text-white/90 @min-[35rem]:inline-flex">
+                  <kbd>K</kbd> 播放 / 暂停
+                  <kbd className="ml-1">← →</kbd> 逐拍
+                </span>
+              )}
+            </div>
           </div>
         </div>
 

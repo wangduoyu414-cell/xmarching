@@ -584,6 +584,25 @@ describe('verification, claims and registrations', () => {
             slug: 'merged-' + target.toLowerCase(),
           },
         });
+      const pendingTasks = [];
+      if (kind === 'TEAM') {
+        const competing = await claim(users[2], 'TEAM', source);
+        const pending = (
+          await http(users[1], 'post', 'verifications', {
+            subjectType: 'TEAM',
+            subjectId: source,
+            type: 'TEAM_OFFICIAL',
+            evidenceFileIds: [],
+            evidenceText: '合并前提交的合成证明',
+          }).expect(200)
+        ).body.data;
+        expect(competing.status).toBe('DISPUTED');
+        expect(pending.status).toBe('PENDING');
+        for (const refId of [competing.id, pending.id])
+          pendingTasks.push(
+            await db.client.opsTask.findFirstOrThrow({ where: { refId, status: 'OPEN' } }),
+          );
+      }
       await http(adminId, 'post', 'entities/merge', {
         entityType: kind,
         sourceIds: [source],
@@ -592,6 +611,25 @@ describe('verification, claims and registrations', () => {
       }).expect(200);
       const moved = await db.client.claim.findUniqueOrThrow({ where: { id: row.id } });
       expect(moved.subjectId).toBe(target);
+      for (const task of pendingTasks) {
+        await http(adminId, 'post', `ops/tasks/${task.id}/transition`, {
+          version: task.version,
+          action: 'DONE',
+          decision: 'REJECT',
+          reason: '过期操作',
+        }).expect(409);
+        expect(await db.client.opsTask.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject(
+          { status: 'OPEN', version: task.version + 1 },
+        );
+        const sourceRecord =
+          task.source === 'CLAIM'
+            ? await db.client.claim.findUniqueOrThrow({ where: { id: task.refId } })
+            : await db.client.verification.findUniqueOrThrow({ where: { id: task.refId } });
+        expect(sourceRecord).toMatchObject({
+          subjectId: target,
+          status: task.source === 'CLAIM' ? 'DISPUTED' : 'PENDING',
+        });
+      }
       await revoke(moved.id, moved.version);
       expect(
         kind === 'TEAM'

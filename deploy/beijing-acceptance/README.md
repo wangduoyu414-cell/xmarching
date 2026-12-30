@@ -86,6 +86,14 @@ curl -fsS -o /dev/null http://127.0.0.1:18314/learn
 
 只读验收允许已获授权的课时申请短期播放凭证。保留原有课程、直播受众、协议和会话校验，只读用户不记录学习进度或开课活动。验收时同时检查免费视频、互动课、未获权回放以及进度写入拒绝。
 
+### 追加可编辑的演示内容
+
+核对备份恢复结果和站点容量后，先在隔离副本上演练迁移与导入。已有北京站只使用 [增量脚本](append-content.mjs) 和 [双语内容](acceptance-content.json)，保持用户写入、社区写入和支付关闭。禁止在已有站点运行本机整库造数脚本。
+
+在上文的升级环境里完成迁移后，使用候选镜像并将增量脚本、双语内容与 `scenario-records.mjs` 所在目录只读挂载到 `/kit`。在服务工作目录运行 `node /kit/append-content.mjs` 预览，核对目标、栏目、图片和新增数量，确认后加 `--apply` 一次性写入，再用 `--verify` 读取状态。首次新增 1 场明确关闭报名的虚构排练、3 个场次、3 张相册图片和 2 篇文章，并记录文章初始版本。短链接冲突、资料不齐或仅部分存在时中止。再次执行保留人工编辑与下架状态。
+
+从后台赛事列表的「日程与资料」修改场次和相册，从文章列表编辑正文、封面和发布状态。页面通过原有接口读取内容。此次授权提交的 19 段 MP4 位于 `docs/showcase-videos/`。已存在的媒体逐段核对后复用，保留网站原有访问范围。部署包不需要再次携带视频源文件。
+
 ## 本机展示库
 
 在专用本机 MySQL 中创建新库，授予仅限该库的权限。已建库时先核对用途与已有内容。
@@ -114,6 +122,41 @@ node deploy/beijing-acceptance/populate-showcase.mjs --video-dir "$VIDEO_DIR"
 ```
 
 使用同一展示配置运行 `pnpm --dir server dev`，再按[本机联调](../LOCAL-FULLSTACK.md#四端联调)启动前端。检查视频的探测时长、课时、课程合计和实际播放。无正式协议时保持注册限制。
+
+<a id="local-scenarios"></a>
+
+### 补充本机业务场景
+
+在独立端口环境，使用同一套本机展示配置运行 `node deploy/beijing-acceptance/supplement-local-archive.mjs --isolated` 预览归档内容，核对后追加 `--apply`。此模式只读取进程环境，限定回环地址的展示库 53307、Redis 56379 的 0 号库、存储 39170 和搜索 57700，要求模拟存储与点播，关闭基础展示种子和公开内容种子。省略 `--isolated` 时沿用原本机 QA 配置和端口。
+
+新初始化的本机展示库另含一场本团合排直播，方便核对[教师登录回到指定场次](../LOCAL-FULLSTACK.md#跨页面联调)。已有人工编辑的展示库请从工作台手动安排场次，保留原有记录。
+
+在完成基础展示数据、对象存储及历届资料导入的独立环境执行。使用 Node.js 24，把 `LAB_ENV` 指向本机开发模式的独立展示配置。脚本只接受本机 `xmarching_showcase`，先查连接、必要来源与已存在的样本。不要向正式服务或普通开发库导入。
+
+```sh
+node --env-file="$LAB_ENV" deploy/beijing-acceptance/seed-scenarios.mjs
+node --env-file="$LAB_ENV" deploy/beijing-acceptance/seed-scenarios.mjs --apply
+node --env-file="$LAB_ENV" deploy/beijing-acceptance/seed-scenarios.mjs --verify
+node --test deploy/beijing-acceptance/seed-scenarios.test.mjs
+```
+
+默认预览各类记录的现有数量和缺项。确认目标为本机展示库后用 `--apply` 事务写入，使用 `--verify` 只读核对。已有样本被人工处理后遇到差异会停止补写。样本覆盖分组练习、提交与点评、排练、免收费报名、订单、对话、招募和协作。以实际核验输出为准。完成演练后保留独立库，重新开始时另建隔离环境。
+
+在同一隔离展示库中还可按需补充本季赛程、相册、知识卡和双语正文。先用上面的脚本准备冬训数据。补充脚本单独创建无登录凭据的虚构复核人、模拟认证记录和作者，保留未通过复核的历史样本。仅在免签署的 `LEGAL_NOTICE` 为空白且无历史版本时初始化本机练习说明。原有账号、隐私政策、注册协议和签署要求保持不变。已有赛事场次或附件时停止补写，避免混用人工记录。请在启动网站前完成导入，运行中的页面可能需要等待缓存失效。
+
+```sh
+node --env-file="$LAB_ENV" deploy/beijing-acceptance/supplement-local-views.mjs
+node --env-file="$LAB_ENV" deploy/beijing-acceptance/supplement-local-views.mjs --apply
+node --env-file="$LAB_ENV" deploy/beijing-acceptance/supplement-local-views.mjs --verify
+```
+
+从官网进入本季赛事、`/zh-cn/community/cards/brass-eight-count-spacing` 和 `/zh-cn/legal/legal-notice`。核对场次顺序、相册、作者与复核时间、关联课程与装备，以及中英文段落和列表。未公布的隐私政策仍应显示未找到。
+
+检查专题中的公开课与作品，核对已公开机构、带多个规格和图片的器材、无图片商品、公开招募和仅成人可见的教练招募。未通过专家复核的知识卡、未公开的档案和未发布的协议保留访问限制。媒体准备可使用[本机视频处理](../../.agents/skills/xmarching-media/SKILL.md)，不覆盖原件。
+
+用访客和有完整成人资料的展示账号分别打开同一条成人限定招募。只有后者可见。旧版合作需求允许读取历史标题和说明，查看报价或成交不修改原表。复查报名修改时以原报名号重新获取报价，在核对页核对人数、材料和费用。仅查看时停在确认前。
+
+工作目录演练使用一次性专用目录。分别测试空目录、同批建议、不同批次及过期文件，记录浏览器是否能调用系统目录选择器。不支持目录授权时手动导出并载入建议。
 
 ### 只读检查
 

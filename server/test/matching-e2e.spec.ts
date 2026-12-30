@@ -396,6 +396,28 @@ describe('private RFQ, matching and transaction reviews', () => {
       await app?.close();
     }
   });
+  test('legacy matching requests expose only known text, keeping the original snapshot and access rules', async () => {
+    const item = await draft();
+    const legacy = {
+      title: '合排用旗',
+      description: '旧版需求说明',
+      internal: '隐藏',
+      fileIds: [ulid()],
+    };
+    await db.client.matchingRequest.update({ where: { id: item.id }, data: { fields: legacy } });
+    const path = 'requests/' + item.id;
+    await http(provider, 'get', path).expect(404);
+    const result = (await http(buyer, 'get', path).expect(200)).body.data;
+    expect(result.fields).toEqual([
+      { key: 'title', text: legacy.title },
+      { key: 'description', text: legacy.description },
+    ]);
+    expect(result.templateFields).toEqual(fields);
+    await http(buyer, 'get', path + '/files/' + legacy.fileIds[0]).expect(404);
+    expect(
+      (await db.client.matchingRequest.findUniqueOrThrow({ where: { id: item.id } })).fields,
+    ).toEqual(legacy);
+  });
   test('anonymous request → private quotes and files → comparison → two-party completion → moderated review', async () => {
     await db.client.featureFlag.update({ where: { key: 'matching' }, data: { enabled: false } });
     await http(null, 'get', 'rfq-templates').expect(403);
@@ -559,6 +581,20 @@ describe('private RFQ, matching and transaction reviews', () => {
       await http(buyer, 'get', 'me/moderation-cases?targetId=' + review.id).expect(200)
     ).body.data.items;
     expect(ownCases.length).toBeGreaterThan(0);
+    expect(ownCases).toContainEqual(
+      expect.objectContaining({ id: report.caseId, targetType: 'REVIEW', canAppeal: true }),
+    );
+    const replies = (
+      await http(provider, 'get', 'me/moderation-cases?targetId=' + review.id).expect(200)
+    ).body.data.items;
+    expect(replies).toContainEqual(
+      expect.objectContaining({
+        targetType: 'REVIEW_REPLY',
+        decision: 'APPROVE',
+        canAppeal: false,
+      }),
+    );
+    await http(provider, 'get', 'me/moderation-cases/' + report.caseId).expect(404);
     const stats = (await http(provider, 'get', 'org-center/' + org + '/stats').expect(200)).body
       .data;
     expect(stats.completedDeals).toBe(1);

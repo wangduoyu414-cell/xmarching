@@ -449,6 +449,17 @@ describe('organization membership, billing and products', () => {
       imageFileIds: [],
       enabled: true,
     }).expect(403);
+    const published = 'orgs/' + org + '/products?pageSize=1';
+    const page = (await http(null, 'get', published).expect(200)).body.data;
+    expect(page).toMatchObject({ total: 1, items: [{ id: product.id, teamCount: 0, images: [] }] });
+    expect((await http(null, 'get', published + '&page=2').expect(200)).body.data).toMatchObject({
+      total: 1,
+      items: [],
+    });
+    expect((await http(null, 'get', published + '&q=test').expect(200)).body.data.items).toEqual(
+      page.items,
+    );
+    expect((await http(null, 'get', published + '&q=unknown').expect(200)).body.data.total).toBe(0);
     await http(null, 'get', 'orgs/' + org + '/products/' + product.id).expect(200);
     await http(null, 'get', 'orgs/org-' + org.toLowerCase()).expect(200);
     const stats = (await http(owner, 'get', base + '/stats').expect(200)).body.data;

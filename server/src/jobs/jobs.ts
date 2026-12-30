@@ -24,9 +24,7 @@ export interface NotificationInput {
   providerTemplateCode?: string;
 }
 @Injectable()
-export class Jobs
-  implements OnModuleInit, OnModuleDestroy, OnApplicationBootstrap, OnApplicationBootstrap
-{
+export class Jobs implements OnModuleInit, OnModuleDestroy, OnApplicationBootstrap {
   private queue?: Queue;
   private worker?: Worker;
   private readonly handlers = new Map<string, (data: unknown) => Promise<unknown>>();
@@ -83,13 +81,18 @@ export class Jobs
       ...(u.protocol === 'rediss:' ? { tls: {} } : {}),
     };
     this.queue = new Queue('xmarching', { connection });
+    this.queue.on('error', (error) => logger.error({ errorType: error.name }, 'Queue error'));
     this.worker = new Worker('xmarching', (job) => this.process(job), {
       connection,
-      concurrency: 4,
+      concurrency: Number(this.env.get('JOB_CONCURRENCY')),
+      lockDuration: 120000,
+      lockRenewTime: 30000,
       settings: {
         backoffStrategy: (attempts) => [60000, 300000, 1800000][attempts - 1] ?? 1800000,
       },
     });
+    this.worker.on('error', (error) => logger.error({ errorType: error.name }, 'Worker error'));
+    this.worker.on('stalled', (jobId) => logger.warn({ jobId }, 'Job stalled'));
     this.worker.on('failed', (job) =>
       logger.error({ jobId: job?.id, name: job?.name }, 'Job failed'),
     );

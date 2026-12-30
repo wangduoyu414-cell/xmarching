@@ -1,9 +1,10 @@
-import { ArrowUpRight, PenLine, Search } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, PenLine, Search } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { FeedCard } from '@/components/community/FeedCard';
 import { ForYou } from '@/components/community/ForYou';
+import { SectionRetry } from '@/components/ui/SectionRetry';
 import { SeasonClock } from '@/components/community/SeasonClock';
 import { Link, redirect } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
@@ -62,7 +63,12 @@ export default async function CommunityPage({ params, searchParams }: Props) {
     getTranslations('gear'),
     getFormatter(),
     getCommunityOverview(locale),
-    getCommunityFeed(locale, { tab, type, cursor: one(sp.cursor), browseId: one(sp.browseId) }),
+    getCommunityFeed(locale, {
+      tab,
+      type,
+      cursor: one(sp.cursor),
+      browseId: one(sp.browseId),
+    }).catch(() => undefined),
   ]);
   if (!overview) notFound();
 
@@ -103,6 +109,17 @@ export default async function CommunityPage({ params, searchParams }: Props) {
   const chip = (active: boolean) =>
     active ? 'border-navy bg-navy text-white' : 'border-line bg-card text-ink hover:border-navy';
 
+  const filters = [undefined, ...FEED_TYPES].map((item) => (
+    <Link
+      key={item ?? 'all'}
+      href={query({ tab, type: item })}
+      aria-current={type === item ? 'page' : undefined}
+      className={`justify-center border px-2 py-1.5 text-center text-sm [overflow-wrap:anywhere] transition-colors lg:px-3 ${chip(type === item)}`}
+    >
+      {item ? t(`type.${item}`) : t('all')}
+    </Link>
+  ));
+
   return (
     <>
       <section className="forum-mast">
@@ -116,19 +133,25 @@ export default async function CommunityPage({ params, searchParams }: Props) {
           </div>
           <div className="flex w-full items-center gap-2 sm:w-auto">
             <form
+              role="search"
               action={`/${locale.toLowerCase()}/search`}
               className="relative min-w-0 flex-1 sm:w-80"
             >
-              <Search
-                aria-hidden="true"
-                className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint"
-              />
+              <button
+                type="submit"
+                aria-label={t('searchPlaceholder')}
+                className="absolute inset-y-0 left-0 grid size-11 place-items-center text-navy"
+              >
+                <Search aria-hidden="true" className="size-4" />
+              </button>
               <input
                 name="q"
                 type="search"
+                maxLength={50}
+                required
                 aria-label={t('searchPlaceholder')}
                 placeholder={t('searchPlaceholder')}
-                className="h-11 w-full rounded-[3px] border border-line bg-card pl-9 pr-3 text-sm text-ink"
+                className="h-11 w-full rounded-[3px] border border-line bg-card pl-11 pr-3 text-base text-ink md:text-sm"
               />
             </form>
             {overview.writeEnabled && (
@@ -147,9 +170,9 @@ export default async function CommunityPage({ params, searchParams }: Props) {
 
       <nav
         aria-label={t('filters')}
-        className="forum-tabs sticky top-[4.625rem] z-20 border-b border-line bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85"
+        className="forum-tabs relative top-0 z-20 lg:sticky lg:top-[4.625rem] border-b border-line bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/85"
       >
-        <div className="container-content flex items-center gap-2 overflow-x-auto py-3">
+        <div className="container-content flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
           {(['recommended', 'latest'] as const).map((x) => (
             <Link
               key={x}
@@ -160,24 +183,15 @@ export default async function CommunityPage({ params, searchParams }: Props) {
               {t(x)}
             </Link>
           ))}
-          <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-line" />
-          <Link
-            href={query({ tab })}
-            aria-current={!type ? 'page' : undefined}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${chip(!type)}`}
-          >
-            {t('all')}
-          </Link>
-          {FEED_TYPES.map((x) => (
-            <Link
-              key={x}
-              href={query({ tab, type: x })}
-              aria-current={type === x ? 'page' : undefined}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${chip(type === x)}`}
-            >
-              {t(`type.${x}`)}
-            </Link>
-          ))}
+          <span aria-hidden="true" className="hidden h-5 w-px shrink-0 bg-line lg:block" />
+          <div className="hidden flex-wrap gap-2 lg:flex">{filters}</div>
+          <details key={type ?? 'all'} className="group ml-auto min-w-0 open:basis-full lg:hidden">
+            <summary className="ml-auto flex min-h-11 w-fit max-w-full cursor-pointer list-none items-center gap-2 rounded border border-line bg-card px-3 py-1.5 text-sm font-semibold text-navy [overflow-wrap:anywhere] [&::-webkit-details-marker]:hidden">
+              {type ? t(`type.${type}`) : t('filters')}
+              <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="mt-2 grid grid-cols-3 gap-2 pb-1 sm:grid-cols-4">{filters}</div>
+          </details>
         </div>
       </nav>
 
@@ -192,12 +206,20 @@ export default async function CommunityPage({ params, searchParams }: Props) {
         <div className="mt-4 grid gap-8 md:mt-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
           <div className="min-w-0 space-y-3">
             <ForYou />
-            {feed?.items.length ? (
+            {feed === undefined ? (
+              <SectionRetry label={t('title')} />
+            ) : feed?.items.length ? (
               feed.items.map((item) => <FeedCard key={`${item.type}-${item.id}`} item={item} />)
             ) : (
-              <p className="rounded-[4px] bg-surface px-5 py-8 text-center text-sm text-muted">
-                {t('emptyFeed')}
-              </p>
+              <div className="rounded-[4px] bg-surface px-5 py-6 text-center text-sm text-muted">
+                <p>{t('emptyFeed')}</p>
+                <Link
+                  href={type || one(sp.cursor) || tab !== 'recommended' ? '/community' : '/teams'}
+                  className="btn btn-ghost mt-4"
+                >
+                  {type || one(sp.cursor) || tab !== 'recommended' ? t('all') : t('teams')}
+                </Link>
+              </div>
             )}
             {feed?.hasMore && feed.nextCursor ? (
               <Link

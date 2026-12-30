@@ -1,4 +1,4 @@
-import { CommunityPost } from '../../generated/prisma/client';
+import { CommunityPost, Prisma } from '../../generated/prisma/client';
 import { Principal } from '../auth/sessions';
 import { CommunityAccess } from './community-access';
 import { FeedAuthorDto, TopAnswerDto } from './community-feed.dto';
@@ -43,6 +43,7 @@ export const contentExcerpt = (value: string, limit = 180) =>
 
 export async function communityAuthors(tx: GraphTx, userIds: string[]) {
   const ids = [...new Set(userIds)];
+  if (!ids.length) return new Map<string, FeedAuthorDto>();
   const [users, personas] = await Promise.all([
     tx.user.findMany({ where: { id: { in: ids }, status: 'ACTIVE' } }),
     tx.userPersona.findMany({ where: { userId: { in: ids }, primary: true } }),
@@ -73,33 +74,43 @@ export async function questionSummaries(
   access: CommunityAccess,
   p: Principal | undefined,
   questions: CommunityPost[],
+  scope?: { visible: Prisma.CommunityPostWhereInput; count: 'visible' | 'published' },
 ) {
   const result = new Map<string, { answers: number; topAnswer: TopAnswerDto | null }>();
   if (!questions.length) return result;
-  const visible = await access.postWhere(tx, p);
+  const visible = scope?.visible ?? (await access.postWhere(tx, p));
   const base = { AND: [visible, { type: 'ANSWER', status: 'PUBLISHED' }] };
-  const [counts, accepted] = await Promise.all([
-    tx.communityPost.groupBy({
-      by: ['parentId'],
-      where: { ...base, parentId: { in: questions.map((q) => q.id) } },
-      _count: true,
-    }),
-    tx.communityPost.findMany({
-      where: {
-        ...base,
-        id: { in: questions.flatMap((q) => (q.acceptedAnswerId ? [q.acceptedAnswerId] : [])) },
-      },
-    }),
-  ]);
+  const acceptedIds = questions.flatMap((q) => (q.acceptedAnswerId ? [q.acceptedAnswerId] : []));
+  const counts = await tx.communityPost.groupBy({
+    by: ['parentId'],
+    where: {
+      AND: [
+        scope?.count === 'visible' ? visible : base,
+        { parentId: { in: questions.map((q) => q.id) } },
+      ],
+    },
+    _count: true,
+  });
+  const totals = new Map(counts.map((c) => [c.parentId, c._count]));
+  const select = { id: true, authorUserId: true, parentId: true, usefulCount: true, body: true };
+  const accepted = acceptedIds.length
+    ? await tx.communityPost.findMany({
+        where: { ...base, id: { in: acceptedIds } },
+        select,
+      })
+    : [];
   const best = await Promise.all(
-    questions.map(
-      (q) =>
+    questions.map((q) => {
+      if (!totals.has(q.id)) return null;
+      return (
         accepted.find((a) => a.id === q.acceptedAnswerId && a.parentId === q.id) ??
         tx.communityPost.findFirst({
           where: { ...base, parentId: q.id },
           orderBy: [{ usefulCount: 'desc' }, { id: 'asc' }],
-        }),
-    ),
+          select,
+        })
+      );
+    }),
   );
   const authors = await communityAuthors(
     tx,
@@ -109,7 +120,7 @@ export async function questionSummaries(
     const a = best[i],
       author = a && authors.get(a.authorUserId);
     result.set(q.id, {
-      answers: counts.find((c) => c.parentId === q.id)?._count ?? 0,
+      answers: totals.get(q.id) ?? 0,
       topAnswer:
         a && author
           ? {

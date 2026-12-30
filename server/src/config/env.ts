@@ -179,6 +179,9 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
   }
   env.PORT ??= '3000';
   env.LOG_LEVEL ??= 'info';
+  env.JOB_CONCURRENCY ??= '2';
+  if (!/^[1-4]$/.test(env.JOB_CONCURRENCY))
+    errors.push('JOB_CONCURRENCY: expected a whole number from 1 to 4');
   env.TRUST_PROXY ??= '';
   try {
     trustedProxies(env.TRUST_PROXY);

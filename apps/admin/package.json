@@ -22,6 +22,7 @@
     "@tiptap/react": "3.32.0",
     "@tiptap/starter-kit": "3.32.0",
     "@xmarching/api-types": "workspace:*",
+    "@xmarching/community-ui": "workspace:*",
     "@xmarching/image-editor": "workspace:*",
     "@xmarching/timeline": "workspace:*",
     "ali-oss": "6.23.0",

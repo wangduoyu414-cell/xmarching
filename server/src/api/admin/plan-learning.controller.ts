@@ -1,6 +1,6 @@
 import { CheckInWallQueryDto } from '../../domain/courses/checkins.dto';
 import { Res } from '@nestjs/common';
-import { Response } from 'express';
+import type { Response } from 'express';
 import { ApiXlsxResponse, sendWorkbook } from '../../common/exports';
 import { LearningOrders } from '../../domain/courses/learning-orders';
 import { LearningCommerce } from '../../domain/courses/learning-commerce';
@@ -27,6 +27,8 @@ import {
 import { HomeworkService } from '../../domain/courses/homework';
 import {
   HomeworkQueryDto,
+  HomeworkAudienceDto,
+  HomeworkAudienceQueryDto,
   HomeworkReturnInputDto,
   HomeworkSubmissionQueryDto,
   HomeworkReviewInputDto,
@@ -253,6 +255,19 @@ export class PlanLearningAdminController {
   @ApiDataResponse(HomeworkDto, { page: true })
   getHomework(@Req() req: HttpRequest, @Query() query: HomeworkQueryDto) {
     return this.homework.list(req.principal!, query, true);
+  }
+
+  @Get('homework-audience')
+  @ApiOperation({
+    operationId: 'PlanLearningAdminController_getHomeworkAudience',
+    summary: 'GET /api/admin/v1/homework-audience',
+  })
+  @ApiExtension('x-implementation', 'implemented')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermissions('ecosystem_learning:write')
+  @ApiDataResponse(HomeworkAudienceDto)
+  getHomeworkAudience(@Req() req: HttpRequest, @Query() query: HomeworkAudienceQueryDto) {
+    return this.homework.audience(req.principal!, query);
   }
 
   @Post('homework')

@@ -11,9 +11,10 @@ import {
   type ProColumns,
   type ProFormInstance,
 } from '@ant-design/pro-components';
-import { App, Button, Tag, theme } from 'antd';
+import { App, Button, Tag } from 'antd';
 import { useRef, useState } from 'react';
 import { call, client, MAX_PAGE_SIZE, type MembershipLevel } from '../api';
+import { recordColumns } from './recordList';
 import { useAuth } from '../auth';
 import { cleanText, pickText, useContentLocales, type LText } from '../content/content';
 import { useApiErrorHandler } from '../errors';
@@ -36,7 +37,6 @@ interface LevelFormValues {
 
 /** 会员等级（03 文档 D7）：报名费折扣、有效期、是否需要审核。默认等级“普通会员” */
 export function MembershipLevelsPage() {
-  const { token } = theme.useToken();
   const { t, locale } = useI18n();
   const { can } = useAuth();
   const { modal, message } = App.useApp();
@@ -113,7 +113,8 @@ export function MembershipLevelsPage() {
       render: (_, row) =>
         tab === 'deleted'
           ? [
-              <a
+              <Button
+                type="link"
                 key="restore"
                 onClick={() =>
                   act(
@@ -128,15 +129,16 @@ export function MembershipLevelsPage() {
                 }
               >
                 {t('common.restore')}
-              </a>,
+              </Button>,
             ]
           : [
-              <a key="edit" onClick={() => setEditing(row)}>
+              <Button type="link" key="edit" onClick={() => setEditing(row)}>
                 {t('common.edit')}
-              </a>,
-              <a
+              </Button>,
+              <Button
+                type="link"
+                danger
                 key="delete"
-                style={{ color: token.colorError }}
                 onClick={() =>
                   modal.confirm({
                     title: t('common.delete'),
@@ -158,7 +160,7 @@ export function MembershipLevelsPage() {
                 }
               >
                 {t('common.delete')}
-              </a>,
+              </Button>,
             ],
     },
   ];
@@ -180,7 +182,8 @@ export function MembershipLevelsPage() {
       <ProTable<MembershipLevel, { tab: typeof tab }>
         rowKey="id"
         actionRef={actionRef}
-        columns={columns}
+        className="record-list"
+        columns={recordColumns(columns, 'name')}
         params={{ tab }}
         search={false}
         pagination={false}

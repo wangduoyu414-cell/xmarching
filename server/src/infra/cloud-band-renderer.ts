@@ -6,7 +6,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 const exec = promisify(execFile);
-export type CloudRenderInput = { bytes: Buffer; offsetMs: number; gain: number };
+export type CloudRenderInput = { offsetMs: number; gain: number } & (
+  { bytes: Buffer } | { size: number; load: () => Promise<Buffer> }
+);
+const sourceSize = (track: CloudRenderInput) =>
+  'bytes' in track ? track.bytes.length : track.size;
+
+async function writeTrack(path: string, track: CloudRenderInput) {
+  const bytes = 'bytes' in track ? track.bytes : await track.load();
+  if (bytes.length !== sourceSize(track)) throw new Error('CLOUD_RENDER_MEDIA_INVALID');
+  await writeFile(path, bytes, { mode: 0o600 });
+}
 /** Production uses the distribution-maintained binaries; portable tools are development only. */
 export function cloudBinary(tool: 'ffmpeg' | 'ffprobe'): string {
   if (process.env.NODE_ENV === 'production' || existsSync('/usr/bin/' + tool))
@@ -39,7 +49,9 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
     throw new Error('CLOUD_RENDER_LIMIT');
   for (const t of inputs)
     if (
-      t.bytes.length > 30 * 1024 * 1024 ||
+      !Number.isSafeInteger(sourceSize(t)) ||
+      sourceSize(t) < 1 ||
+      sourceSize(t) > 30 * 1024 * 1024 ||
       !Number.isInteger(t.offsetMs) ||
       Math.abs(t.offsetMs) > 5000 ||
       !Number.isFinite(t.gain) ||
@@ -48,7 +60,7 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
     )
       throw new Error('CLOUD_RENDER_LIMIT');
   const disk = await statfs(tmpdir());
-  if (disk.bavail * disk.bsize < inputs.reduce((n, i) => n + i.bytes.length, 0) + 768 * 1024 * 1024)
+  if (disk.bavail * disk.bsize < inputs.reduce((n, i) => n + sourceSize(i), 0) + 768 * 1024 * 1024)
     throw new Error('CLOUD_RENDER_DISK_LOW');
   const dir = await mkdtemp(join(tmpdir(), 'xm-cloud-'));
   const safe = [
@@ -67,10 +79,19 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
     for (const [i, input] of inputs.entries()) {
       const source = join(dir, `${i}.source`),
         target = join(dir, `${i}.mp4`);
-      await writeFile(source, input.bytes, { mode: 0o600 });
+      await writeTrack(source, input);
       const probe = await cloudCommand(
         'ffprobe',
-        ['-v', 'error', ...safe, '-show_streams', '-show_format', '-of', 'json', source],
+        [
+          '-v',
+          'error',
+          ...safe,
+          '-show_entries',
+          'stream=codec_type,width,height:format=duration',
+          '-of',
+          'json=compact=1',
+          source,
+        ],
         15000,
       );
       const metadata = JSON.parse(probe.stdout) as {
@@ -78,11 +99,14 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
         format: { duration?: string };
       };
       const video = metadata.streams.find((s) => s.codec_type === 'video'),
-        audio = metadata.streams.some((s) => s.codec_type === 'audio');
+        audio = metadata.streams.some((s) => s.codec_type === 'audio'),
+        seconds = Number(metadata.format.duration);
       if (
         (!video && !audio) ||
         (video && ((video.width ?? 0) > 3840 || (video.height ?? 0) > 3840)) ||
-        Number(metadata.format.duration) > 600
+        !Number.isFinite(seconds) ||
+        seconds <= 0 ||
+        seconds > 600
       )
         throw new Error('CLOUD_RENDER_MEDIA_INVALID');
       const cut = Math.max(0, -input.offsetMs / 1000),
@@ -115,6 +139,8 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
         String(duration),
         '-c:v',
         'libx264',
+        '-threads:v',
+        '2',
         '-preset',
         'ultrafast',
         '-pix_fmt',
@@ -129,6 +155,7 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
         '15000000',
         target,
       ]);
+      await rm(source);
       normalized.push(target);
     }
     const output = join(dir, 'mix.mp4'),
@@ -150,9 +177,7 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
         '-v',
         'error',
         '-y',
-        '-threads',
-        '2',
-        ...normalized.flatMap((path) => ['-i', path]),
+        ...normalized.flatMap((path) => ['-threads', '1', '-i', path]),
         '-filter_complex_threads',
         '1',
         '-filter_complex',
@@ -165,6 +190,8 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
         String(duration),
         '-c:v',
         'libx264',
+        '-threads:v',
+        '2',
         '-preset',
         'veryfast',
         '-pix_fmt',
@@ -185,7 +212,15 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
     );
     const check = await cloudCommand(
       'ffprobe',
-      ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', output],
+      [
+        '-v',
+        'error',
+        '-show_entries',
+        'stream=codec_type,duration:format=duration',
+        '-of',
+        'json=compact=1',
+        output,
+      ],
       15000,
     );
     const info = JSON.parse(check.stdout) as {
@@ -196,6 +231,7 @@ export async function renderCloudBand(inputs: CloudRenderInput[], duration: numb
       !['audio', 'video'].every((type) =>
         info.streams.some((s) => s.codec_type === type && Number(s.duration) >= duration - 0.15),
       ) ||
+      !Number.isFinite(Number(info.format.duration)) ||
       Math.abs(Number(info.format.duration) - duration) > 0.2
     )
       throw new Error('CLOUD_RENDER_MEDIA_INVALID');

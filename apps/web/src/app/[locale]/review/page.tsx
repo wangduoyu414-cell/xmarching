@@ -50,7 +50,8 @@ export default async function ReviewPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
   const query = await searchParams;
-  const page = Math.max(1, Number.parseInt(query.page ?? '1', 10) || 1);
+  const requested = Number(query.page);
+  const page = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
   const [site, sitemap] = await Promise.all([getSite(locale), getSitemapEntries()]);
   const years = sitemap
     .filter((item) => item.type === 'SEASON')
@@ -70,6 +71,7 @@ export default async function ReviewPage({ params, searchParams }: Props) {
     current ? getRankings(locale, { type: 'POPULAR', pageSize: 5 }) : null,
     year ? getSeasonWinners(locale, year) : null,
   ]);
+  const eventText = await getTranslations('event');
   const pages = Math.max(1, Math.ceil(works.total / PAGE_SIZE));
   const pager =
     'inline-flex min-h-11 items-center gap-1 rounded-btn border border-line bg-card px-3 py-2 text-navy hover:border-navy';
@@ -90,7 +92,12 @@ export default async function ReviewPage({ params, searchParams }: Props) {
           aria-label={t('seasons')}
           className="edition-seasons container-content py-8 [overflow-wrap:anywhere]"
         >
-          <h2 className="mb-4 font-serif text-xl font-bold text-navy">{t('seasons')}</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-serif text-xl font-bold text-navy">{t('seasons')}</h2>
+            <a href="#season-works" className="link-yard min-h-11">
+              {t('worksTitle')} ↓
+            </a>
+          </div>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
             {years.map((y) => (
               <li key={y}>
@@ -187,10 +194,20 @@ export default async function ReviewPage({ params, searchParams }: Props) {
         </section>
       )}
 
-      <section className="container-content py-12 md:py-16">
+      <section id="season-works" className="container-content scroll-mt-24 py-8 md:py-12">
         <SectionTitle title={t('worksTitle')} captionSlot="review.shows" en="Shows" />
         {works.items.length === 0 ? (
-          <EmptyState text={t('worksEmpty')} />
+          <EmptyState
+            text={t('worksEmpty')}
+            action={
+              <Link
+                href={{ pathname: page > 1 ? '/review' : '/season', query: { year } }}
+                className="btn btn-ghost"
+              >
+                {page > 1 ? t('back') : eventText('seasonLink')}
+              </Link>
+            }
+          />
         ) : (
           <Reveal as="ul" className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {works.items.map((work) => (
@@ -200,7 +217,7 @@ export default async function ReviewPage({ params, searchParams }: Props) {
             ))}
           </Reveal>
         )}
-        {pages > 1 && (
+        {pages > 1 && page <= pages && (
           <nav
             aria-label={t('pagination')}
             className="mt-10 flex flex-wrap items-center justify-center gap-4 text-sm"

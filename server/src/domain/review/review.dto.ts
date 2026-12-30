@@ -301,6 +301,11 @@ export class TeamDetailDto extends TeamCardDto {
   @ApiProperty({ type: [String] }) availableLocales!: string[];
 }
 export class VideoUploadDto {
+  @ApiPropertyOptional({ type: 'integer', minimum: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  version?: number;
   @ApiProperty() @IsString() @Length(1, 255) @Matches(/\.(mp4|mov|m4v|webm)$/i) fileName!: string;
   @ApiProperty({ type: 'integer', maximum: 10737418240 })
   @IsInt()

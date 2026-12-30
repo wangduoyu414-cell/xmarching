@@ -1,0 +1,113 @@
+{
+  "season": 2026,
+  "event": {
+    "slug": "winter-rehearsal-walkthrough",
+    "name": { "zh-CN": "冬训开放排练 · 流程示例", "en": "Winter rehearsal walkthrough" },
+    "summary": {
+      "zh-CN": "从领队报到、铜管分排到全团合练，按时间查看一次排练的分工与场地安排。",
+      "en": "Follow the rehearsal schedule from check-in through sectional practice to the full ensemble."
+    },
+    "description": {
+      "zh-CN": "<p>这是供领队和教练熟悉日程操作的虚构排练，不接受报名。日期、地点与场次仅供练习。</p><h2>领队</h2><p>查看各场次的集合位置，按分组核对队员，对照相册辨认排练空间。</p><h2>教练</h2><p>铜管和打击乐分开走位，合练时统一听预备拍。记录需要再练的八拍和队形位置。</p>",
+      "en": "<p>This fictional rehearsal is a scheduling exercise. No registration is available.</p><h2>Leaders</h2><p>Check the meeting points and group assignments against the gallery.</p><h2>Coaches</h2><p>Rehearse sections separately, then use a shared count-in. Mark the eight counts to repeat.</p>"
+    },
+    "cover": "practice-hall.webp",
+    "startAt": "2026-12-31T09:00:00+08:00",
+    "endAt": "2026-12-31T12:00:00+08:00",
+    "city": { "zh-CN": "天津", "en": "Tianjin" },
+    "venue": {
+      "name": { "zh-CN": "排练馆 · 示例场地", "en": "Practice hall · example venue" },
+      "address": {
+        "zh-CN": "仅供流程练习，无线下活动",
+        "en": "Scheduling exercise only. No in-person event."
+      },
+      "lat": null,
+      "lng": null
+    },
+    "organizer": { "zh-CN": "冬训教学组（虚构）", "en": "Winter teaching group (fictional)" },
+    "notes": {
+      "zh-CN": "场次为教学示例，请勿据此前往。",
+      "en": "This is a teaching example. Please do not travel to the venue."
+    },
+    "divisions": [
+      { "code": "WINDS", "name": { "zh-CN": "铜管分排", "en": "Brass" } },
+      { "code": "BATTERY", "name": { "zh-CN": "打击乐分排", "en": "Drumline" } }
+    ],
+    "slots": [
+      {
+        "title": { "zh-CN": "领队报到与分组", "en": "Check-in and groups" },
+        "description": {
+          "zh-CN": "入口区核对分组，确认两组汇合的位置。",
+          "en": "Check the group lists at the entrance and agree on a meeting point."
+        },
+        "startAt": "2026-12-31T09:00:00+08:00",
+        "endAt": "2026-12-31T09:20:00+08:00"
+      },
+      {
+        "title": { "zh-CN": "分排练习 · 八拍换位", "en": "Sectionals · eight-count moves" },
+        "description": {
+          "zh-CN": "铜管组在主场地练习间距，打击乐组在侧场练习收步。",
+          "en": "Brass checks intervals in the hall. Drums practise the halt in the side room."
+        },
+        "startAt": "2026-12-31T09:30:00+08:00",
+        "endAt": "2026-12-31T10:15:00+08:00"
+      },
+      {
+        "title": { "zh-CN": "合练与录像回看", "en": "Ensemble and video review" },
+        "description": {
+          "zh-CN": "合练两遍，对比第四拍间距和第八拍落点。第二遍只调整一个问题。",
+          "en": "Run the drill twice. Review spacing on count four and position on count eight. Change one thing on the second run."
+        },
+        "startAt": "2026-12-31T10:30:00+08:00",
+        "endAt": "2026-12-31T11:45:00+08:00"
+      }
+    ],
+    "photos": [
+      {
+        "image": "practice-hall.webp",
+        "caption": { "zh-CN": "合练场地参考", "en": "Ensemble rehearsal space" }
+      },
+      { "image": "brass.webp", "caption": { "zh-CN": "铜管声部练习", "en": "Brass practice" } },
+      {
+        "image": "conducting.webp",
+        "caption": { "zh-CN": "指挥与预备拍", "en": "Conducting and the count-in" }
+      }
+    ]
+  },
+  "articles": [
+    {
+      "slug": "eight-count-spacing-practice",
+      "categoryCode": "TRAINING",
+      "cover": "brass.webp",
+      "title": {
+        "zh-CN": "铜管分排时，如何用八拍检查横排间距？",
+        "en": "Check brass spacing in eight counts"
+      },
+      "summary": {
+        "zh-CN": "固定一段八拍，分别从正面和侧面观察第四拍与第八拍。",
+        "en": "Film eight counts from two angles and compare counts four and eight."
+      },
+      "content": {
+        "zh-CN": "<h2>先把路线标出来</h2><p>用地面标记确定每个人的起点与终点。四人一排，先不用乐器走一遍，保持视线向前。</p><h2>再看两个瞬间</h2><ol><li>第四拍暂停正面录像，检查相邻两人的间距。</li><li>第八拍暂停侧面录像，核对落脚位置与身体朝向。</li></ol><p>第二遍只改一处，仍用相同机位。比较前后画面时，先让队员自己说出变化，再听老师点评。</p>",
+        "en": "<h2>Mark the route</h2><p>Mark each starting and finishing point. Walk the route in a line of four without instruments, looking straight ahead.</p><h2>Compare two moments</h2><ol><li>Pause the front view on count four to check the intervals.</li><li>Pause the side view on count eight to check placement and facing.</li></ol><p>Keep the camera fixed for the second run and make one adjustment. Ask players to describe the change before the coach comments.</p>"
+      }
+    },
+    {
+      "slug": "watch-a-marching-show",
+      "categoryCode": "NEWS",
+      "cover": "parade.webp",
+      "title": {
+        "zh-CN": "第一次看行进展演，先看哪三处？",
+        "en": "Three things to watch in a marching show"
+      },
+      "summary": {
+        "zh-CN": "用同一段全景看三遍，依次关注队形、音乐重音和视线焦点。",
+        "en": "Watch a wide shot three times for formations, accents and the visual focus."
+      },
+      "content": {
+        "zh-CN": "<h2>第一遍看全场</h2><p>选一条横排，看队员怎样从直线展开成弧线，记住图形最清楚的一拍。</p><h2>第二遍听重音</h2><p>留意打击乐的重音，观察转向、停步或旗面的变化是否发生在同一拍。</p><h2>第三遍找焦点</h2><p>回看刚才的转向，看看你的视线从哪里移到哪里。和同伴比较各自先注意到的声部，再回到全景核对。</p>",
+        "en": "<h2>Start wide</h2><p>Follow one line as it opens into a curve. Note the count when the shape is clearest.</p><h2>Listen for accents</h2><p>Compare the drum accents with changes in direction, movement or flag position.</p><h2>Find the focus</h2><p>Replay the turn and notice where your eyes travel. Compare what you saw with a friend and watch the wide shot again.</p>"
+      }
+    }
+  ]
+}

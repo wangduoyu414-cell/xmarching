@@ -32,6 +32,25 @@ function enrollmentAuditFacts(value: Prisma.JsonValue) {
   return Object.keys(facts).length ? facts : null;
 }
 
+function inquiryAuditFacts(value: Prisma.JsonValue) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const facts: Prisma.JsonObject = {};
+  for (const key of [
+    'status',
+    'decision',
+    'updatedAt',
+    'closedAt',
+    'assigneeAdminId',
+    'actorUserId',
+  ]) {
+    if (typeof value[key] === 'string' || value[key] === null) facts[key] = value[key];
+  }
+  if (typeof value.version === 'number') facts.version = value.version;
+  if (typeof value.publishAnonymized === 'boolean')
+    facts.publishAnonymized = value.publishAnonymized;
+  return Object.keys(facts).length ? facts : null;
+}
+
 const adminSelect = {
   id: true,
   username: true,
@@ -361,17 +380,37 @@ export class AdminManagement {
       }),
       this.db.client.auditLog.count({ where }),
     ]);
-    return pageResult(
-      items.map((item) =>
-        item.resourceType === 'enrollments'
-          ? {
-              ...item,
-              before: enrollmentAuditFacts(item.before),
-              after: enrollmentAuditFacts(item.after),
-              reason: null,
-            }
-          : item,
+    // Historical audit diffs often omit the task source. An absent task cannot establish visibility.
+    const taskIds = [
+      ...new Set(
+        items.flatMap((item) =>
+          item.resourceType === 'ops_tasks' && item.resourceId ? [item.resourceId] : [],
+        ),
       ),
+    ];
+    const otherTasks = new Set(
+      taskIds.length
+        ? (
+            await this.db.client.opsTask.findMany({
+              where: {
+                id: { in: taskIds },
+                source: { not: 'INQUIRY' },
+                refType: { not: 'RESULTS_INQUIRY' },
+              },
+              select: { id: true },
+            })
+          ).map((task) => task.id)
+        : [],
+    );
+    return pageResult(
+      items.map((item) => {
+        const inquiry =
+          item.resourceType === 'RESULTS_INQUIRY' ||
+          (item.resourceType === 'ops_tasks' && !otherTasks.has(item.resourceId ?? ''));
+        if (!inquiry && item.resourceType !== 'enrollments') return item;
+        const facts = inquiry ? inquiryAuditFacts : enrollmentAuditFacts;
+        return { ...item, before: facts(item.before), after: facts(item.after), reason: null };
+      }),
       total,
       q,
     );

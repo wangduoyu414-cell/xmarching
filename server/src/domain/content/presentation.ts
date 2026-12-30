@@ -28,9 +28,24 @@ export class ContentPresentation {
       alt: resolveText(f.alt, lang, locales).value,
     };
   }
-  async images(ids: string[], lang: string, locales: Locale[]) {
+  publicImage(f: File, lang: string, locales: Locale[]) {
+    if (f.status !== 'READY' || f.bucket !== 'PUBLIC' || !f.mime.toLowerCase().startsWith('image/'))
+      return null;
+    return this.imageView(f, lang, locales);
+  }
+  async covers(rows: { coverFileId: string | null }[], lang: string, locales: Locale[]) {
+    const ids = rows.flatMap((r) => (r.coverFileId ? [r.coverFileId] : []));
+    const images = await this.images(ids, lang, locales);
+    return (id: string | null) => (id ? (images.get(id) ?? null) : null);
+  }
+  async images(
+    ids: string[],
+    lang: string,
+    locales: Locale[],
+    tx: Prisma.TransactionClient = this.db.client,
+  ) {
     const files = ids.length
-      ? await this.db.client.file.findMany({
+      ? await tx.file.findMany({
           where: {
             id: { in: [...new Set(ids)] },
             status: 'READY',
@@ -39,7 +54,13 @@ export class ContentPresentation {
           },
         })
       : [];
-    return new Map(files.map((f) => [f.id, this.imageView(f, lang, locales)]));
+    const views = new Map(files.map((f) => [f.id.toUpperCase(), this.imageView(f, lang, locales)]));
+    const result = new Map<string, ReturnType<ContentPresentation['imageView']>>();
+    for (const id of ids) {
+      const image = views.get(id.toUpperCase());
+      if (image) result.set(id, image);
+    }
+    return result;
   }
   async image(
     id: string | null,

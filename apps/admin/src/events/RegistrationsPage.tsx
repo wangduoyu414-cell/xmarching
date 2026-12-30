@@ -28,9 +28,10 @@ import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
 import { formatDateTime } from '../utils';
 import { PaymentRecords } from '../management/PaymentRecords';
+import { useReceiptReview } from './useReceiptReview';
 import { FormSheet, Money } from '../management/Resources';
 import { payload } from '../management/Fields';
-import { fieldsFor, request } from '../management/model';
+import { fieldsFor, isRow, request } from '../management/model';
 type Entry = Schemas['AdminRegistrationDto'];
 type Action = 'APPROVE' | 'REJECT';
 function RegistrationWorkspace() {
@@ -72,6 +73,7 @@ function RegistrationWorkspace() {
     if (id) setContext((state) => ({ ...state, anchor: id }));
   };
   const [billing, setBilling] = useState<'CONFIRM_PAYMENT' | 'CANCEL' | 'REFUND' | null>(null);
+  const reviewReceipt = useReceiptReview();
   const [action, setAction] = useState<Action | null>(null),
     [reason, setReason] = useState(''),
     [exporting, setExporting] = useState(false);
@@ -503,17 +505,36 @@ function RegistrationWorkspace() {
             const field = { CONFIRM_PAYMENT: 'payment', REFUND: 'refund', CANCEL: 'reason' }[
               billing
             ];
+            const refund = billing === 'REFUND' && d.paidAmount;
             const schema = { properties: { [field]: all.properties![field] }, required: [field] };
             return (
               <FormSheet
+                key={d.id + billing}
                 title={billingNames[billing]}
                 schema={schema}
-                initial={{}}
+                hideLanguage
+                labels={{
+                  payment: ['到账凭证', 'Payment receipt'],
+                  refund: ['退款凭证', 'Refund record'],
+                  reason: [
+                    '取消原因（领队可见）',
+                    'Cancellation reason (visible to the team leader)',
+                  ],
+                }}
+                initial={
+                  billing === 'CONFIRM_PAYMENT'
+                    ? { payment: { currency: d.quote.display.currency } }
+                    : {}
+                }
                 close={() => setBilling(null)}
+                beforeSubmit={(draft) => reviewReceipt(d, draft)}
                 submit={async (draft) => {
+                  const body = payload(schema, draft);
+                  const receipt = body[field];
+                  if (isRow(receipt) && receipt.amountBase == null) delete receipt.amountBase;
                   await request('post', route, {
                     keys: { id: d.id },
-                    body: { action: billing, ...payload(schema, draft) },
+                    body: { action: billing, ...body },
                   });
                   await Promise.all(
                     [
@@ -530,6 +551,38 @@ function RegistrationWorkspace() {
                 <p>
                   {d.no} · {d.teamName}
                 </p>
+                {billing === 'CONFIRM_PAYMENT' && (
+                  <Alert
+                    type="info"
+                    showIcon
+                    message={
+                      <>
+                        {pick(['报名报价', 'Quoted fee'])} · <Money {...d.quote.display} />
+                      </>
+                    }
+                    className="registration-billing-note"
+                    description={pick([
+                      '按凭证填写实收金额。人民币按分填写，100 元填 10000。仅外币可填折算额。备注仅供内部核对。',
+                      'Enter the amount received in minor units, e.g. 10000 for CNY 100. Only foreign currency receipts use the CNY equivalent. Notes are internal.',
+                    ])}
+                  />
+                )}
+                {refund && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    message={
+                      <>
+                        {pick(['实收', 'Received'])} · <Money {...refund} /> · {refund.currency}
+                      </>
+                    }
+                    className="registration-billing-note"
+                    description={pick([
+                      `按原币最小单位填写，最多 ${refund.amount}。部分退款也会结束报名并释放名额，之后无法再次退款。备注仅供内部核对。`,
+                      `Enter up to ${refund.amount} minor units in the original currency. Even a partial refund ends the registration and releases the place. A second refund is unavailable. Notes are internal.`,
+                    ])}
+                  />
+                )}
               </FormSheet>
             );
           })()}

@@ -1,16 +1,19 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CirclePlay } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ErrorState, Skeleton } from '@/components/States';
 import { ReviewList, ReviewPlayer } from '@/components/review/ReviewPlayer';
+import { reviewDestination } from '@/components/review/review-access';
 import { api, call, type Me } from '@/lib/client';
 import { dayLabel, useRecentCheckIns } from '@/lib/checkin';
 import { type Homework, isPastDue, recordingAllowed, SUBMISSION_STATUS } from '@/lib/homework';
 import { submissionReviews } from '@/lib/homework-pages';
 import { practiceHref, practiceReviews } from '@/lib/homework-lesson';
-import { followUpLabels, notificationMatches, outcomeLabels } from '@/lib/review-timing';
+import { followUpLabels, outcomeLabels } from '@/lib/review-timing';
+import { verifySession } from '@/lib/session';
 
 const PROCESSING = ['PENDING', 'IMPORTING', 'UNKNOWN', 'TRANSCODING'];
 const TIME = new Intl.DateTimeFormat('zh-CN', {
@@ -39,14 +42,26 @@ export function SubmissionView({
   id: string;
   notice?: { submissionId?: string; commentId?: string };
 }) {
-  const recent = useRecentCheckIns(me);
+  const recent = useRecentCheckIns(homework.kind === 'CHECKIN' ? me : null);
+  const [requested, setRequested] = useState<string>();
+  const viewer = [me.id, homework.id, id].join('/');
+  const opened = requested === viewer;
   const client = useQueryClient();
+  const reviewKey = ['submission-reviews', id, me.id];
   const submission = useQuery({
     queryKey: ['submission', id, me.id],
-    queryFn: ({ signal }) =>
-      call(() =>
-        api.GET('/api/v1/homework-submissions/{id}', { params: { path: { id } }, signal }),
-      ),
+    queryFn: async ({ signal }) => {
+      const current = await call(() =>
+        api.GET('/api/v1/homework-submissions/{id}', {
+          params: { path: { id } },
+          signal,
+          cache: 'no-store',
+        }),
+      );
+      if (current.id !== id || current.userId !== me.id || current.homeworkId !== homework.id)
+        throw new Error('当前提交已变化，请重新核对作业。');
+      return current;
+    },
     // 录像在转码时每 20 秒看一次
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
@@ -54,30 +69,67 @@ export function SubmissionView({
       PROCESSING.includes(query.state.data?.mediaStatus ?? '')
         ? 20_000
         : query.state.data?.mediaStatus === 'READY'
-          ? 5000
+          ? reviewDestination(
+              query.state.data,
+              notice,
+              client.getQueryData<Awaited<ReturnType<typeof submissionReviews>>>(reviewKey)
+                ?.items ?? [],
+              homework.kind,
+              opened,
+            ).loadMedia
+            ? 5000
+            : 30000
           : query.state.data?.status === 'SUBMITTED' ||
               ['SECTION', 'IN_PERSON'].includes(query.state.data?.followUp ?? '')
             ? 30_000
             : false,
   });
-  const ready = submission.data?.mediaStatus === 'READY';
-  const media = useQuery({
-    queryKey: ['submission-media', id, me.id],
-    queryFn: ({ signal }) =>
-      call(() =>
-        api.GET('/api/v1/homework-submissions/{id}/media', { params: { path: { id } }, signal }),
-      ),
-    enabled: ready && !submission.isError && homework.kind !== 'CHECKIN',
-    staleTime: 4 * 60_000,
-  });
   const reviews = useQuery({
-    queryKey: ['submission-reviews', id, me.id],
+    queryKey: reviewKey,
     queryFn: ({ signal }) => submissionReviews(id, signal),
     enabled: Boolean(submission.data && !submission.isError),
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
     refetchInterval: submission.data?.status === 'SUBMITTED' ? 30_000 : false,
   });
+  const ready = submission.data?.mediaStatus === 'READY';
+  const list = reviews.isSuccess ? reviews.data.items : [];
+  const { matched, focusId, loadMedia } = reviewDestination(
+    submission.isSuccess ? submission.data : undefined,
+    notice,
+    list,
+    homework.kind,
+    opened,
+  );
+  const media = useQuery({
+    queryKey: ['submission-media', id, me.id, 'student', submission.data?.attempt],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/homework-submissions/{id}/media', { params: { path: { id } }, signal }),
+      ),
+    enabled: loadMedia,
+    gcTime: 0,
+    staleTime: 4 * 60_000,
+  });
+  const focused = useRef<string | null>(null);
+  const focusKey = focusId && !(loadMedia && media.isPending) ? viewer + '/' + focusId : null;
+  const focusPrimary = useCallback(
+    (node: HTMLElement | null) => {
+      if (!node || !focusKey || focused.current === focusKey) return;
+      focused.current = focusKey;
+      node.focus({ preventScroll: true });
+      node.scrollIntoView({ block: 'start' });
+    },
+    [focusKey],
+  );
+  const refreshReviews = async () => {
+    await verifySession(client);
+    const session = client.getQueryState<Me | null>(['me']);
+    if (session?.status !== 'success' || session.data?.id !== me.id)
+      throw new Error('当前账号已变化，请重新打开作业。');
+    const result = await reviews.refetch({ cancelRefetch: false, throwOnError: true });
+    return result.data?.items ?? [];
+  };
   // A teacher can return a recording while the student is watching it. Refresh the
   // parent assignment as well, otherwise its submission form remains hidden.
   const currentStatus = submission.isSuccess ? submission.data.status : undefined;
@@ -92,14 +144,12 @@ export function SubmissionView({
     return <ErrorState error={submission.error} retry={() => void submission.refetch()} />;
   const s = submission.data;
   const checkInDay = recent.data?.items.find((c) => c.id === s.checkInId)?.date;
-  const list = reviews.isSuccess ? reviews.data.items : [];
-  const matched = notificationMatches(s, notice);
   const points = practiceReviews(homework, list);
   const primary = points.find((p) => p.id === s.primaryCommentId);
   const byCount = new Map(points.map((point) => [point.count, point]));
   if (primary) byCount.delete(primary.count);
   const replay = primary ? [primary, ...byCount.values()] : [...byCount.values()];
-  const haveMedia = ready && !media.isError && Boolean(media.data?.url || media.data?.hlsUrl);
+  const haveMedia = loadMedia && !media.isError && Boolean(media.data?.url || media.data?.hlsUrl);
   const canRetry =
     s.status === 'RETURNED' &&
     s.attempt === 1 &&
@@ -176,7 +226,18 @@ export function SubmissionView({
         <div className="card-flat mx-4 mt-3 px-4 py-4 text-sm text-muted">
           素材已过保存期，无法再播放。
         </div>
-      ) : media.isError ? (
+      ) : ready && !loadMedia ? (
+        <div className="mx-4 mt-3">
+          <button
+            type="button"
+            className="btn btn-ghost w-full gap-2"
+            onClick={() => setRequested(viewer)}
+          >
+            <CirclePlay aria-hidden="true" className="size-5 shrink-0" />
+            {homework.kind === 'AUDIO' ? '听作业录音' : '回看作业录像'}
+          </button>
+        </div>
+      ) : loadMedia && media.isError ? (
         <ErrorState error={media.error} retry={() => void media.refetch()} />
       ) : media.isPending && ready ? (
         <Skeleton rows={1} />
@@ -188,7 +249,8 @@ export function SubmissionView({
             reviews={list}
             primaryId={s.primaryCommentId}
             timing={s.originalTiming}
-            autoFocusPoint={matched}
+            onPrimaryMount={focusKey ? focusPrimary : undefined}
+            onRefreshReviews={refreshReviews}
             onRefresh={() => void media.refetch()}
           />
         </div>
@@ -199,7 +261,14 @@ export function SubmissionView({
       {reviews.isError ? (
         <ErrorState error={reviews.error} retry={() => void reviews.refetch()} />
       ) : (
-        !haveMedia && <ReviewList reviews={list} primaryId={s.primaryCommentId} />
+        !haveMedia && (
+          <ReviewList
+            reviews={list}
+            primaryId={s.primaryCommentId}
+            onPrimaryMount={focusKey ? focusPrimary : undefined}
+            onRefreshReviews={refreshReviews}
+          />
+        )
       )}
       {s.primaryCommentId &&
         reviews.isSuccess &&

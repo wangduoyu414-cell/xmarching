@@ -11,9 +11,10 @@ import {
   type ProColumns,
   type ProFormInstance,
 } from '@ant-design/pro-components';
-import { App, Button, Tag, theme } from 'antd';
+import { App, Button, Tag } from 'antd';
 import { useRef, useState } from 'react';
 import { call, client, MAX_PAGE_SIZE } from '../api';
+import { recordColumns } from './recordList';
 import { useAuth } from '../auth';
 import {
   cleanText,
@@ -40,7 +41,6 @@ interface CategoryFormValues {
 
 /** 文章分类：新闻、公告属于“新闻资讯”，培训、研学属于“学习交流”（03 文档 D8） */
 export function ArticleCategoriesPage() {
-  const { token } = theme.useToken();
   const { t } = useI18n();
   const { can } = useAuth();
   const { modal, message } = App.useApp();
@@ -114,12 +114,12 @@ export function ArticleCategoriesPage() {
       valueType: 'option',
       hideInTable: !canWrite,
       render: (_, row) => [
-        <a key="edit" onClick={() => setEditing(row)}>
+        <Button type="link" key="edit" onClick={() => setEditing(row)}>
           {t('common.edit')}
-        </a>,
-        <a key="delete" style={{ color: token.colorError }} onClick={() => remove(row)}>
+        </Button>,
+        <Button type="link" danger key="delete" onClick={() => remove(row)}>
           {t('common.delete')}
-        </a>,
+        </Button>,
       ],
     },
   ];
@@ -131,14 +131,19 @@ export function ArticleCategoriesPage() {
       <ProTable<ArticleCategory>
         rowKey="code"
         actionRef={actionRef}
-        columns={columns}
+        className="record-list"
+        columns={recordColumns(columns, 'name')}
         search={false}
-        pagination={false}
-        request={async () => {
+        pagination={{
+          defaultPageSize: 20,
+          showSizeChanger: true,
+          pageSizeOptions: [20, 50, MAX_PAGE_SIZE],
+        }}
+        request={async ({ current = 1, pageSize = 20 }) => {
           try {
             const result = await call(() =>
               client.GET('/api/admin/v1/article-categories', {
-                params: { query: { page: 1, pageSize: MAX_PAGE_SIZE } },
+                params: { query: { page: current, pageSize } },
               }),
             );
             return { data: result.items, total: result.total, success: true };

@@ -1,12 +1,8 @@
 import { Link, useNavigate } from 'react-router';
-import { useI18n, type Bilingual } from '../i18n';
+import { useI18n } from '../i18n';
+import { workspaceLabels as labels } from './search';
 import type { Workspace } from './navigation';
 import './workspace-nav.css';
-
-const labels: Record<string, Bilingual> = {
-  '/about/leaders': ['中国区人物与任职', 'Regional appointments'],
-  '/learning/access': ['学习权益与订单', 'Learning access and orders'],
-};
 
 export function WorkspaceNav({ workspace, active }: { workspace: Workspace; active: string }) {
   const { pick } = useI18n();

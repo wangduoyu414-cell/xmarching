@@ -25,7 +25,7 @@ export function EmptyState({
   illustration?: EmptyIllustration;
 }) {
   return (
-    <div className="flex flex-col items-center border border-dashed border-line bg-card px-6 py-16 text-center">
+    <div className="flex min-w-0 flex-col items-center border border-dashed border-line bg-card px-4 py-8 text-center [overflow-wrap:anywhere] sm:px-6 lg:py-14">
       {illustration ? (
         <SystemIllustration name={illustration} />
       ) : (
@@ -37,7 +37,7 @@ export function EmptyState({
         </svg>
       )}
       <p className="mt-4 max-w-sm text-muted">{text}</p>
-      {action && <div className="mt-6">{action}</div>}
+      {action && <div className="mt-5 max-w-full">{action}</div>}
     </div>
   );
 }

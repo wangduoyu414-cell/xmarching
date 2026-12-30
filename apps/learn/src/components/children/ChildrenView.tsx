@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { collectPages } from '@/lib/homework-pages';
 import { ScanLine } from 'lucide-react';
 import Link from 'next/link';
 import { AppBar } from '@/components/AppBar';
@@ -49,7 +50,7 @@ export function ChildrenView() {
   const { me, loading } = useMe();
   if (loading) return <Skeleton rows={3} />;
   return (
-    <main>
+    <main className="academy-columns pb-8 [overflow-wrap:anywhere]">
       <AppBar title="孩子" />
       {me ? (
         <Children me={me} />
@@ -99,8 +100,8 @@ function Children({ me }: { me: Me }) {
   if (children.isError)
     return <ErrorState error={children.error} retry={() => void children.refetch()} />;
   const names = new Map(children.data?.map((child) => [child.id, child.nickname]));
-  const pending = awaitingMyDecision(requests.data, me.id).filter(
-    (r) => r.kind !== 'HOMEWORK_RECORDING' || isCurrentConsent(r),
+  const pending = awaitingMyDecision(requests.isSuccess ? requests.data : undefined, me.id).filter(
+    (r) => isCurrentConsent(r),
   );
 
   return (
@@ -109,10 +110,13 @@ function Children({ me }: { me: Me }) {
         <ErrorState error={requests.error} retry={() => void requests.refetch()} />
       )}
       {pending.length > 0 && (
-        <Section title="等你同意">
+        <Section
+          title="等你同意"
+          more={<span className="text-sm font-semibold text-zhu-text">{pending.length} 件</span>}
+        >
           <ul className="space-y-2">
             {pending.map((request) => (
-              <li key={request.id} className="card-flat px-4 py-4">
+              <li key={request.id} className="card-flat border-l-4 border-l-teng px-4 py-4">
                 <p className="flex items-center gap-2 text-[0.9375rem] font-semibold">
                   <span aria-hidden="true" className="size-2 rounded-full bg-zhu" />
                   {names.get(request.childUserId) ?? '孩子'} · {KIND[request.kind] ?? request.kind}
@@ -156,7 +160,7 @@ function Children({ me }: { me: Me }) {
         ) : children.data.length ? (
           <ul className="space-y-3">
             {children.data.map((child) => (
-              <li key={child.id} id={child.id}>
+              <li key={child.id} id={child.id} className="scroll-mt-16 lg:scroll-mt-32">
                 <ChildCard id={child.id} nickname={child.nickname} status={child.status} />
               </li>
             ))}
@@ -187,7 +191,10 @@ function ChildCard({ id, nickname, status }: { id: string; nickname: string; sta
           </span>
         </span>
         {status === 'APPROVED' && (
-          <Link href={`/children/${id}`} className="text-sm font-semibold text-navy">
+          <Link
+            href={`/children/${id}`}
+            className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-navy"
+          >
             设置与名单
           </Link>
         )}
@@ -202,12 +209,24 @@ function ChildCard({ id, nickname, status }: { id: string; nickname: string; sta
  * 加上老师点评的摘要（只有文字，没有录音和画面标注）。
  */
 export function ChildWeekly({ id }: { id: string }) {
+  const { me } = useMe();
   const weekly = useQuery({
-    queryKey: ['child-weekly', id],
+    queryKey: ['child-weekly', id, me?.id],
+    enabled: Boolean(me),
     queryFn: () =>
       call(() => api.GET('/api/v1/me/children/{id}/weekly', { params: { path: { id } } })),
   });
-  if (!weekly.data) return null;
+  if (weekly.isError)
+    return (
+      <button
+        type="button"
+        className="mt-2 min-h-11 text-sm font-semibold text-navy underline"
+        onClick={() => void weekly.refetch()}
+      >
+        周报读取失败，重试
+      </button>
+    );
+  if (weekly.isPending) return <Skeleton rows={1} />;
   const w = weekly.data;
   const shown = METRICS.filter((m) => w.availableMetrics.includes(m.key));
   const review = w.teacherReviewSummary;
@@ -217,7 +236,7 @@ export function ChildWeekly({ id }: { id: string }) {
         上周 {calendarDay(w.weekFrom)}–{calendarDay(w.weekTo)}
       </p>
       {shown.length > 0 && (
-        <dl className="mt-2 grid grid-cols-4 gap-2 text-center">
+        <dl className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(3.75rem,1fr))] gap-2 text-center">
           {shown.map((m) => (
             <div key={m.key} className="rounded-[3px] bg-surface px-1 py-2">
               <dt className="text-xs text-muted">{m.label}</dt>
@@ -240,7 +259,7 @@ export function ChildWeekly({ id }: { id: string }) {
             )}
           </p>
           {review.latestFeedback && (
-            <p className="mt-1 line-clamp-3 leading-relaxed text-muted">
+            <p className="mt-1 whitespace-pre-line leading-relaxed text-muted [overflow-wrap:anywhere]">
               “{review.latestFeedback}”
             </p>
           )}
@@ -259,8 +278,17 @@ function MarketConsents({ names, userId }: { names: Map<string, string>; userId:
   const queryClient = useQueryClient();
   const list = useQuery({
     queryKey: ['market-consents', userId],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/me/market-consents', { params: { query: { pageSize: 100 } } })),
+    queryFn: ({ signal }) =>
+      collectPages(
+        (page) =>
+          call(() =>
+            api.GET('/api/v1/me/market-consents', {
+              params: { query: { page, pageSize: 100 } },
+              signal,
+            }),
+          ),
+        signal,
+      ),
     refetchOnWindowFocus: 'always',
     refetchInterval: 30_000,
     retry: false,
@@ -284,7 +312,7 @@ function MarketConsents({ names, userId }: { names: Map<string, string>; userId:
     <Section title="作品购买待同意">
       <ul className="space-y-2">
         {pending.map((c) => (
-          <li key={c.id} className="card-flat px-4 py-4">
+          <li key={c.id} className="card-flat border-l-4 border-l-teng px-4 py-4">
             <p className="text-[0.9375rem] font-semibold">
               {names.get(c.childUserId) ?? '孩子'} 想买《{c.title}》
             </p>

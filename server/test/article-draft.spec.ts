@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import { Articles } from '../src/domain/content/articles';
+import { ContentPresentation } from '../src/domain/content/presentation';
+import { Prices } from '../src/domain/site/prices';
 import { ArticleDraftFieldsDto } from '../src/domain/content/article.dto';
 import { articleDraftFields, readArticleDraft } from '../src/domain/content/article-draft';
 import { RichText } from '../src/domain/content/rich-text';
@@ -140,11 +142,13 @@ function fixture() {
   };
   const jobs = { revalidate: jest.fn(), kick: jest.fn() };
   const audit = { write: jest.fn() };
-  const presentation = {
-    fileRef: async (id: string | null) => (id ? { id, url: null } : null),
-    metadata: async () => ({}),
-    image: async () => null,
-  };
+  const presentation = Object.assign(
+    new ContentPresentation(db as unknown as Db, undefined as never),
+    {
+      fileRef: async (id: string | null) => (id ? { id, url: null } : null),
+      metadata: async () => ({}),
+    },
+  );
   const rich = new RichText({
     get: (key: string) => (key === 'CDN_BASE_URL' ? 'https://cdn.test/public' : ''),
   } as unknown as Env);
@@ -153,6 +157,7 @@ function fixture() {
     jobs,
     audit,
     presentation,
+    prices: Object.create(Prices.prototype) as Prices,
     rich,
     files: Object.create(Files.prototype) as Files,
     cache: {

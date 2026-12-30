@@ -310,7 +310,14 @@ export function EventsPage() {
           close={() => revise(undefined)}
         />
       )}
-      {program && <EventProgram event={program} onClose={() => setProgram(null)} />}
+      {program && (
+        <EventProgram
+          key={program.id}
+          event={program}
+          reportStatus={reportStatus}
+          onClose={() => setProgram(null)}
+        />
+      )}
     </PageContainer>
   );
 }

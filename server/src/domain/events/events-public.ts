@@ -5,7 +5,7 @@ import { Db } from '../../infra/prisma';
 import { Event, Prisma } from '../../generated/prisma/client';
 import { Providers } from '../../infra/providers';
 import { BizException } from '../../common/errors/biz.exception';
-import { resolveText, LText } from '../../common/i18n';
+import { resolveText, LText, Locale } from '../../common/i18n';
 import { pageResult, parseSort } from '../../common/pagination';
 import { sha256 } from '../../common/crypto';
 import { ContentPresentation, availableLocales, localizedInfo } from '../content/presentation';
@@ -59,41 +59,61 @@ export class PublicEvents {
       ),
     );
   }
-  async card(row: Event, lang: string, occupied: number, now = new Date()) {
-    const [locales, country] = await Promise.all([
-        this.db.client.locale.findMany(),
-        this.db.client.country.findUniqueOrThrow({ where: { code: row.country } }),
-      ]),
-      state = eventState(row, occupied, now);
-    return {
-      id: row.id,
-      slug: row.slug,
-      name: resolveText(row.name, lang, locales).value,
-      summary: resolveText(row.summary, lang, locales).value,
-      cover: await this.presentation.image(row.coverFileId, lang, locales),
-      startAt: row.startAt,
-      endAt: row.endAt,
-      timezone: row.timezone,
-      quarter: state.quarter,
-      country: { code: country.code, name: resolveText(country.name, lang, locales).value },
-      city: resolveText(row.city, lang, locales).value,
-      phase: state.phase,
-      registrationMode: row.registrationMode,
-      allianceRole: row.allianceRole,
-      organizer: resolveText(row.organizer, lang, locales).value,
-      officialUrl: row.officialUrl,
-      datePrecision: row.datePrecision,
-      registrationStatus: state.registrationStatus,
-      registrationOpensAt: row.registrationOpensAt,
-      registrationClosesAt: row.registrationClosesAt,
-      price:
-        row.priceBase === null
-          ? null
-          : await this.prices.view(row.priceBase, row.priceOverrides as Record<string, number>),
-      feeUnit: row.feeUnit,
-      featured: row.featured,
-      ...localizedInfo(row.name, lang, locales),
-    };
+  async cards(
+    rows: Event[],
+    lang: string,
+    occupied: ReadonlyMap<string, number>,
+    now: Date,
+    knownLocales?: Locale[],
+    priceView?: ReturnType<Prices['displayForRequest']>,
+  ) {
+    if (!rows.length) return [];
+    const [locales, countries] = await Promise.all([
+      knownLocales ?? this.db.client.locale.findMany(),
+      this.db.client.country.findMany({
+        where: { code: { in: [...new Set(rows.map((r) => r.country))] } },
+        select: { code: true, name: true },
+      }),
+    ]);
+    const byCode = new Map(countries.map((c) => [c.code.toUpperCase(), c]));
+    const cover = await this.presentation.covers(rows, lang, locales);
+    const displayPrice = priceView ?? this.prices.displayForRequest();
+    return Promise.all(
+      rows.map(async (row) => {
+        const country = byCode.get(row.country.toUpperCase());
+        if (!country) throw new BizException('NOT_FOUND');
+        const state = eventState(row, occupied.get(row.id) ?? 0, now);
+        return {
+          id: row.id,
+          slug: row.slug,
+          name: resolveText(row.name, lang, locales).value,
+          summary: resolveText(row.summary, lang, locales).value,
+          cover: cover(row.coverFileId),
+          startAt: row.startAt,
+          endAt: row.endAt,
+          timezone: row.timezone,
+          quarter: state.quarter,
+          country: { code: country.code, name: resolveText(country.name, lang, locales).value },
+          city: resolveText(row.city, lang, locales).value,
+          phase: state.phase,
+          registrationMode: row.registrationMode,
+          allianceRole: row.allianceRole,
+          organizer: resolveText(row.organizer, lang, locales).value,
+          officialUrl: row.officialUrl,
+          datePrecision: row.datePrecision,
+          registrationStatus: state.registrationStatus,
+          registrationOpensAt: row.registrationOpensAt,
+          registrationClosesAt: row.registrationClosesAt,
+          price:
+            row.priceBase === null
+              ? null
+              : await displayPrice(row.priceBase, row.priceOverrides as Record<string, number>),
+          feeUnit: row.feeUnit,
+          featured: row.featured,
+          ...localizedInfo(row.name, lang, locales),
+        };
+      }),
+    );
   }
   async list(q: EventQueryDto, lang: string) {
     const where: Prisma.EventWhereInput = {
@@ -119,10 +139,11 @@ export class PublicEvents {
       );
     });
     return pageResult(
-      await Promise.all(
-        filtered
-          .slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
-          .map((r) => this.card(r, lang, occupied.get(r.id) ?? 0, now)),
+      await this.cards(
+        filtered.slice((q.page - 1) * q.pageSize, q.page * q.pageSize),
+        lang,
+        occupied,
+        now,
       ),
       filtered.length,
       q,
@@ -135,9 +156,9 @@ export class PublicEvents {
           where: { slug: key, status: { in: ['PUBLISHED', 'ARCHIVED'] }, deletedAt: null },
         });
     if (!row) throw new BizException('NOT_FOUND');
-    const [locales, occupied, season, schedule, media, categories, membership] = await Promise.all([
+    const [locales, summary, season, schedule, media, categories, membership] = await Promise.all([
       this.db.client.locale.findMany(),
-      this.events.occupied([row.id]),
+      this.events.registrationSummary([row.id]),
       this.db.client.season.findFirst({ where: { id: row.seasonId, deletedAt: null } }),
       this.db.client.eventScheduleItem.findMany({
         where: { eventId: row.id },
@@ -150,6 +171,7 @@ export class PublicEvents {
       this.db.client.articleCategory.findMany({ where: { channel: 'NEWS' } }),
       this.settings.get<{ defaultLevelCode: string }>('membership.config'),
     ]);
+    const { occupied, maxAttachments } = summary;
     if (!season) throw new BizException('NOT_FOUND');
     const teamIds = [...new Set(schedule.flatMap((s) => (s.teamId ? [s.teamId] : [])))];
     const [teams, publication] = await Promise.all([
@@ -159,9 +181,10 @@ export class PublicEvents {
       resultPublication(this.db.client, [row.id]),
     ]);
     const scheduleTeams = new Map(teams.map((team) => [team.id.toUpperCase(), team]));
-    const venue = row.venue as unknown as EventVenueDto,
+    const now = new Date();
+    const venue = (row.venue ?? {}) as unknown as EventVenueDto,
       seo = row.seo as { title: LText; description: LText },
-      state = eventState(row, occupied.get(row.id) ?? 0);
+      state = eventState(row, occupied.get(row.id) ?? 0, now);
     const level =
       row.registrationMode === 'ONLINE' && row.memberDiscountRate === null
         ? await this.db.client.membershipLevel.findFirst({
@@ -185,12 +208,13 @@ export class PublicEvents {
     const files = await this.db.client.file.findMany({
       where: { id: { in: media.map((m) => m.fileId) }, status: 'READY', bucket: 'PUBLIC' },
     });
+    const mediaFiles = new Map(files.map((f) => [f.id.toUpperCase(), f]));
     for (const m of media) {
-      const f = files.find((f) => f.id.toUpperCase() === m.fileId.toUpperCase());
+      const f = mediaFiles.get(m.fileId.toUpperCase());
       if (!f) continue;
       const caption = resolveText(m.caption, lang, locales).value;
       if (m.type === 'PHOTO') {
-        const image = await this.presentation.image(f.id, lang, locales);
+        const image = this.presentation.publicImage(f, lang, locales);
         if (image) gallery.push({ ...image, caption });
       } else
         documents.push({
@@ -202,14 +226,16 @@ export class PublicEvents {
           caption,
         });
     }
+    const displayPrice = this.prices.displayForRequest();
+    const [card] = await this.cards([row], lang, occupied, now, locales, displayPrice);
     return {
-      ...(await this.card(row, lang, occupied.get(row.id) ?? 0)),
+      ...card,
       description: resolveText(row.description, lang, locales).value,
       venue: {
         name: resolveText(venue.name, lang, locales).value,
         address: resolveText(venue.address, lang, locales).value,
-        lat: venue.lat,
-        lng: venue.lng,
+        lat: venue.lat ?? null,
+        lng: venue.lng ?? null,
       },
       mapUrl: row.mapUrl,
       divisions: await Promise.all(
@@ -221,7 +247,7 @@ export class PublicEvents {
             price:
               base === null
                 ? null
-                : await this.prices.view(base, {
+                : await displayPrice(base, {
                     ...(row.priceOverrides as Record<string, number>),
                     ...d.priceOverrides,
                   }),
@@ -234,6 +260,7 @@ export class PublicEvents {
       quota: state.quota,
       remainingQuota: state.remainingQuota,
       allowInvitationLetter: row.allowInvitationLetter,
+      maxAttachments,
       notes: resolveText(row.notes, lang, locales).value,
       scheduleItems: await Promise.all(
         schedule.map(async (s) => {
@@ -261,7 +288,7 @@ export class PublicEvents {
         name: resolveText(season.name, lang, locales).value,
       },
       customerServices: await this.cs.list('EVENT', lang, this.db.client, row.id),
-      relatedArticles: await Promise.all(related.map((a) => this.articles.card(a, lang))),
+      relatedArticles: await this.articles.cards(related, lang, locales),
       works: await this.review.workCards(
         (
           await this.db.client.work.findMany({
@@ -309,9 +336,7 @@ export class PublicEvents {
     });
     const occupied = await this.events.occupied(rows.map((r) => r.id)),
       now = new Date();
-    const cards = await Promise.all(
-      rows.map((r) => this.card(r, lang, occupied.get(r.id) ?? 0, now)),
-    );
+    const cards = await this.cards(rows, lang, occupied, now, locales);
     return {
       id: season.id,
       year: season.year,

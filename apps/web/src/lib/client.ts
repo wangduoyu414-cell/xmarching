@@ -59,15 +59,12 @@ export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401 && error.code === 'UNAUTHENTICATED';
 }
 
-let refreshing: Promise<boolean> | null = null;
+let refreshing: Promise<void> | null = null;
 
 /** 访问令牌 2 小时过期，用刷新 Cookie 换新的；同一时间只发一次 */
-function refreshSession(): Promise<boolean> {
+function refreshSession(): Promise<void> {
   refreshing ??= unwrap(api.POST('/api/v1/auth/refresh'))
-    .then(
-      () => true,
-      () => false,
-    )
+    .then(() => undefined)
     .finally(() => {
       refreshing = null;
     });
@@ -81,7 +78,8 @@ export async function call<D>(send: Send<D>): Promise<Payload<D>> {
   try {
     return await unwrap(send());
   } catch (error) {
-    if (isUnauthenticated(error) && (await refreshSession())) return unwrap(send());
-    throw error;
+    if (!isUnauthenticated(error)) throw error;
+    await refreshSession();
+    return unwrap(send());
   }
 }

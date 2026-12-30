@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, call, idempotencyKey } from '@/lib/client';
+import { useHomeworkAction } from '@/components/homework/HomeworkConnection';
+import { homeworkAction } from '@/lib/homework-recovery';
 import { requireTeachingAccount, teachingError } from '@/lib/teach';
 import type { Submission } from '@/lib/homework';
 
@@ -38,11 +40,16 @@ export function FollowUpAction({
   const [confirm, setConfirm] = useState(false);
   const [score, setScore] = useState('');
   const inPerson = submission.followUp === 'IN_PERSON';
+  const lifetime = useHomeworkAction();
   const resolve = useMutation({
+    ...homeworkAction,
     mutationFn: async () => {
+      const signal = lifetime.signal();
       await requireTeachingAccount(actorId);
+      signal.throwIfAborted();
       return call(() =>
         api.POST('/api/v1/homework-submissions/{id}/resolve-follow-up', {
+          signal,
           params: { path: { id: submission.id }, header: { 'Idempotency-Key': idempotencyKey() } },
           body: {
             version: submission.version,

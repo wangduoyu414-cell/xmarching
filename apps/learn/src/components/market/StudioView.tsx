@@ -8,6 +8,7 @@ import { CircleCheck, FilePlus2 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
+import { collectPages } from '@/lib/homework-pages';
 import { AppBar } from '@/components/AppBar';
 import { EvidencePicker, type Uploaded } from '@/components/records/Evidence';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
@@ -98,33 +99,65 @@ export function StudioView() {
   const { me, loading } = useMe();
   const creators = useQuery({
     queryKey: ['studio-creators', me?.id],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/studio/creators', { params: { query: { pageSize: 20 } } })),
+    queryFn: ({ signal }) =>
+      collectPages(
+        (page) =>
+          call(() =>
+            api.GET('/api/v1/studio/creators', {
+              params: { query: { page, pageSize: 100 } },
+              signal,
+            }),
+          ),
+        signal,
+      ),
     enabled: Boolean(me),
   });
   const [creatorId, setCreatorId] = useState('');
+  const [editing, setEditing] = useState<MarketItem | 'new' | null>(null);
   if (loading) return <Skeleton />;
   if (!me) return <LoginCard body="登录后上架你的队形、乐谱、训练计划。" />;
   const list = creators.data?.items ?? [];
-  const creator = list.find((c) => c.id === creatorId) ?? list[0];
+  const creator = creatorId ? list.find((c) => c.id === creatorId) : list[0];
+  if (!creatorId && creator) setCreatorId(creator.id);
   return (
-    <main className="pb-10">
+    <main className="academy-columns pb-10 [overflow-wrap:anywhere]">
       <AppBar title="创作中心" back="/me" />
       {creators.isPending ? (
         <Skeleton rows={2} />
       ) : creators.isError ? (
         <ErrorState error={creators.error} retry={() => void creators.refetch()} />
       ) : !creator ? (
-        <OpenCreator />
+        creatorId ? (
+          <section className="mx-4 mt-4 space-y-2">
+            <p role="alert">原创作者档案已不可用，请重新选择。</p>
+            {list.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  setEditing(null);
+                  setCreatorId(row.id);
+                }}
+              >
+                {row.displayName}
+              </button>
+            ))}
+            {!list.length && <OpenCreator />}
+          </section>
+        ) : (
+          <OpenCreator />
+        )
       ) : (
         <>
           <section className="px-4 pt-4">
             {list.length > 1 && (
               <select
                 value={creator.id}
+                disabled={Boolean(editing)}
                 onChange={(e) => setCreatorId(e.target.value)}
                 aria-label="创作者档案"
-                className="mb-2 h-10 w-full rounded-[3px] bg-surface px-2"
+                className="mb-2 h-11 w-full rounded-btn border border-line bg-white px-2 disabled:bg-surface"
               >
                 {list.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -142,9 +175,18 @@ export function StudioView() {
               {!creator.hasTaxInfo && ' · 税务信息待完善'}
             </p>
           </section>
+          {editing && list.length > 1 && (
+            <p role="status" className="mx-4 mt-1 text-sm text-teng-text">
+              请先保存或取消编辑，再切换创作者档案。
+            </p>
+          )}
+          <nav className="academy-index" aria-label="创作中心分区">
+            <a href="#studio-items">当前档案作品</a>
+            <a href="#studio-sales">账号销售与结算</a>
+          </nav>
           <div className="lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-            <Items creator={creator} />
-            <Sales />
+            <Items key={creator.id} creator={creator} editing={editing} setEditing={setEditing} />
+            <Sales userId={me.id} creators={list} />
           </div>
         </>
       )}
@@ -243,19 +285,32 @@ function OpenCreator() {
   );
 }
 
-function Items({ creator }: { creator: Creator }) {
+function Items({
+  creator,
+  editing,
+  setEditing,
+}: {
+  creator: Creator;
+  editing: MarketItem | 'new' | null;
+  setEditing: (value: MarketItem | 'new' | null) => void;
+}) {
   const list = useQuery({
     queryKey: ['studio-items', creator.id],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/studio/items', { params: { query: { pageSize: 50 } } })),
+    queryFn: ({ signal }) =>
+      collectPages(
+        (page) =>
+          call(() =>
+            api.GET('/api/v1/studio/items', { params: { query: { page, pageSize: 100 } }, signal }),
+          ),
+        signal,
+      ),
     select: (page) => page.items.filter((i) => i.creatorId === creator.id),
   });
-  const [editing, setEditing] = useState<MarketItem | 'new' | null>(null);
   return (
-    <section className="px-4 pt-5">
-      <div className="flex items-center justify-between">
+    <section id="studio-items" tabIndex={-1} className="scroll-mt-16 px-4 pt-5 lg:scroll-mt-32">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="title text-[1.0625rem]">作品</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href="/studio/drill" className="btn btn-ghost btn-sm">
             打开队形编辑器
           </Link>
@@ -275,6 +330,8 @@ function Items({ creator }: { creator: Creator }) {
       )}
       {list.isPending ? (
         <Skeleton rows={1} />
+      ) : list.isError ? (
+        <ErrorState error={list.error} retry={() => void list.refetch()} />
       ) : list.data?.length ? (
         <>
           <ul className="mt-2 space-y-2 lg:hidden">
@@ -301,11 +358,11 @@ function Items({ creator }: { creator: Creator }) {
                   </span>
                 </p>
                 {i.reason && <p className="mt-1 text-xs text-zhu">审核意见：{i.reason}</p>}
-                {(i.status === 'DRAFT' || i.status === 'OFFLINE') && (
+                {!editing && (i.status === 'DRAFT' || i.status === 'OFFLINE') && (
                   <button
                     type="button"
                     onClick={() => setEditing(i)}
-                    className="mt-1 text-xs font-semibold text-navy underline underline-offset-2"
+                    className="mt-1 min-h-11 text-sm font-semibold text-navy underline underline-offset-2"
                   >
                     编辑
                   </button>
@@ -351,7 +408,7 @@ function Items({ creator }: { creator: Creator }) {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {(i.status === 'DRAFT' || i.status === 'OFFLINE') && (
+                      {!editing && (i.status === 'DRAFT' || i.status === 'OFFLINE') && (
                         <button
                           type="button"
                           onClick={() => setEditing(i)}
@@ -388,6 +445,9 @@ function ItemForm({
 }) {
   const queryClient = useQueryClient();
   const key = useRef(idempotencyKey());
+  const [draft, setDraft] = useState<MarketItem | null>(item);
+  const [busy, setBusy] = useState<'attachment' | 'timeline' | null>(null);
+  const [submittedDraft, setSubmittedDraft] = useState(false);
   const [kind, setKind] = useState<MarketItem['kind']>(item?.kind ?? 'TRAINING_PLAN');
   const [title, setTitle] = useState(item?.title ?? '');
   const [description, setDescription] = useState(item?.description ?? '');
@@ -409,11 +469,12 @@ function ItemForm({
         price: Math.round(Number(price || 0) * 100),
         currency: 'CNY',
       };
+      setSubmittedDraft(false);
       const saved = await call(() =>
-        item
+        draft
           ? api.PATCH('/api/v1/studio/items/{id}', {
-              params: { path: { id: item.id }, header: { 'Idempotency-Key': idempotencyKey() } },
-              body: { ...body, version: item.version },
+              params: { path: { id: draft.id }, header: { 'Idempotency-Key': idempotencyKey() } },
+              body: { ...body, version: draft.version },
             })
           : api.POST('/api/v1/studio/items', {
               params: { header: { 'Idempotency-Key': key.current } },
@@ -421,6 +482,8 @@ function ItemForm({
             }),
       );
       if (!submit) return saved;
+      setDraft(saved);
+      setSubmittedDraft(true);
       return call(() =>
         api.POST('/api/v1/studio/items/{id}/submit', {
           params: { path: { id: saved.id }, header: { 'Idempotency-Key': idempotencyKey() } },
@@ -431,14 +494,24 @@ function ItemForm({
     onSuccess: done,
   });
   const valid =
-    title.trim().length >= 2 && description.trim() && files.length > 0 && Number(price) >= 0;
+    !busy &&
+    title.trim().length >= 2 &&
+    description.trim() &&
+    files.length > 0 &&
+    /^\d+(?:\.\d{1,2})?$/.test(price) &&
+    Number.isSafeInteger(Math.round(Number(price) * 100));
   const box = 'mt-1 block w-full rounded-[3px] bg-surface px-3 text-base font-normal';
   return (
-    <div className="card mt-3 space-y-3 px-4 py-4 text-sm">
+    <div
+      className="card mt-3 space-y-3 px-4 py-4 text-sm"
+      inert={save.isPending}
+      aria-busy={save.isPending}
+    >
       <label className="block font-semibold">
         类别
         <select
           value={kind}
+          disabled={Boolean(busy)}
           onChange={(e) => setKind(e.target.value as MarketItem['kind'])}
           className={`${box} h-11`}
         >
@@ -474,23 +547,31 @@ function ItemForm({
         <input
           type="number"
           min={0}
+          step={0.01}
+          placeholder="免费请填写 0"
           inputMode="decimal"
           value={price}
           onChange={(e) => setPrice(e.target.value)}
           className={`${box} h-11`}
         />
       </label>
-      <EvidencePicker
-        files={files}
-        onChange={setFiles}
-        purpose="MARKET_ASSET"
-        label="上传作品文件"
-        max={MAX_ITEM_FILES}
-      />
-      {item && kind === 'TIMELINE_3D' && (
+      {price && !/^\d+(?:\.\d{1,2})?$/.test(price) && (
+        <p className="text-sm text-zhu-text">金额须为非负数，最多两位小数。</p>
+      )}
+      <div inert={busy === 'timeline'}>
+        <EvidencePicker
+          onBusy={(value) => setBusy(value ? 'attachment' : null)}
+          files={files}
+          onChange={setFiles}
+          purpose="MARKET_ASSET"
+          label="上传作品文件"
+          max={MAX_ITEM_FILES}
+        />
+      </div>
+      {draft && kind === 'TIMELINE_3D' && (
         <p className="text-sm">
           <Link
-            href={`/studio/drill?work=${item.id}`}
+            href={`/studio/drill?work=${draft.id}`}
             className="font-semibold text-navy underline underline-offset-2"
           >
             用队形编辑器编辑这件作品
@@ -499,14 +580,22 @@ function ItemForm({
         </p>
       )}
       {(kind === 'TIMELINE_3D' || kind === 'DRILL') && (
-        <TimelinePreviewBox
-          kind={kind}
-          title={title}
-          files={files}
-          onAdd={(file) => setFiles((prev) => [...prev, file])}
-        />
+        <div inert={busy === 'attachment'}>
+          <TimelinePreviewBox
+            onBusy={(value) => setBusy(value ? 'timeline' : null)}
+            kind={kind}
+            title={title}
+            files={files}
+            onAdd={(file) => setFiles((prev) => [...prev, file])}
+          />
+        </div>
       )}
-      {save.isError && <p className="text-zhu">{errorText(save.error)}</p>}
+      {save.isError && (
+        <p role="alert" className="text-zhu-text">
+          {submittedDraft && '草稿已保存，提交审核结果待核对。'}
+          {errorText(save.error)}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -524,7 +613,12 @@ function ItemForm({
         >
           存草稿
         </button>
-        <button type="button" onClick={onDone} className="h-9 px-2 text-muted">
+        <button
+          type="button"
+          disabled={Boolean(busy) || save.isPending}
+          onClick={onDone}
+          className="min-h-11 px-2 text-muted"
+        >
           取消
         </button>
       </div>
@@ -539,6 +633,7 @@ function ItemForm({
  * 同一内容只传一次，从文件列表里去掉后再点，直接把传过的文件放回去。
  */
 function TimelinePreviewBox({
+  onBusy,
   kind,
   title,
   files,
@@ -548,6 +643,7 @@ function TimelinePreviewBox({
   title: string;
   files: Uploaded[];
   onAdd: (file: Uploaded) => void;
+  onBusy: (value: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [raw, setRaw] = useState('');
@@ -592,6 +688,7 @@ function TimelinePreviewBox({
       return;
     }
     setFailure(null);
+    onBusy(true);
     setProgress(0);
     try {
       const id = await uploadMedia(file, name, setProgress, 'MARKET_ASSET');
@@ -601,6 +698,7 @@ function TimelinePreviewBox({
     } catch (error) {
       setFailure({ text, message: timelineSaveError(error) });
     } finally {
+      onBusy(false);
       setProgress(null);
     }
   }
@@ -743,24 +841,41 @@ function TimelinePreviewBox({
   );
 }
 
-function Sales() {
+function Sales({ userId, creators }: { userId: string; creators: Creator[] }) {
+  const [salesPage, setSalesPage] = useState(1);
+  const [settlementPage, setSettlementPage] = useState(1);
   const sales = useQuery({
-    queryKey: ['studio-sales'],
+    queryKey: ['studio-sales', userId, salesPage],
     queryFn: () =>
-      call(() => api.GET('/api/v1/studio/sales', { params: { query: { pageSize: 20 } } })),
+      call(() =>
+        api.GET('/api/v1/studio/sales', { params: { query: { page: salesPage, pageSize: 20 } } }),
+      ),
   });
   const settlements = useQuery({
-    queryKey: ['studio-settlements'],
+    queryKey: ['studio-settlements', userId, settlementPage],
     queryFn: () =>
-      call(() => api.GET('/api/v1/studio/settlements', { params: { query: { pageSize: 12 } } })),
+      call(() =>
+        api.GET('/api/v1/studio/settlements', {
+          params: { query: { page: settlementPage, pageSize: 12 } },
+        }),
+      ),
   });
   return (
-    <section className="px-4 pt-6 lg:pt-5">
+    <section
+      id="studio-sales"
+      tabIndex={-1}
+      className="scroll-mt-16 px-4 pt-6 lg:scroll-mt-32 lg:pt-5"
+    >
       <h2 className="title text-[1.0625rem]">销售与结算</h2>
-      {sales.data?.items.length ? (
+      <p className="mt-1 text-sm text-muted">本账号下所有创作者档案</p>
+      {sales.isError ? (
+        <ErrorState error={sales.error} retry={() => void sales.refetch()} />
+      ) : sales.isPending ? (
+        <Skeleton rows={1} />
+      ) : sales.data.items.length ? (
         <div className="card-flat mt-2 overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
-            <thead className="hidden lg:table-header-group">
+            <thead>
               <tr className="border-b border-line bg-surface/60 text-xs font-semibold text-muted">
                 <th className="px-4 py-2">售出作品</th>
                 <th className="px-4 py-2 text-right">金额</th>
@@ -769,7 +884,7 @@ function Sales() {
             <tbody className="divide-y divide-line">
               {sales.data.items.map((s) => (
                 <tr key={s.id}>
-                  <td className="max-w-[14rem] truncate px-4 py-2.5">{s.title}</td>
+                  <td className="max-w-[14rem] px-4 py-2.5">{s.title}</td>
                   <td className="px-4 py-2.5 text-right font-num font-semibold text-navy">
                     {money(s.amount, s.currency)}
                   </td>
@@ -781,10 +896,19 @@ function Sales() {
       ) : (
         <p className="mt-2 text-sm text-muted">还没有销售。</p>
       )}
-      {settlements.data && settlements.data.items.length > 0 && (
+      {sales.isSuccess && (
+        <StudioPager label="销售记录" result={sales.data} select={setSalesPage} />
+      )}
+      {settlements.isError ? (
+        <ErrorState error={settlements.error} retry={() => void settlements.refetch()} />
+      ) : settlements.isPending ? (
+        <Skeleton rows={1} />
+      ) : !settlements.data.items.length ? (
+        <p className="mt-3 text-sm text-muted">暂无结算记录。</p>
+      ) : (
         <div className="card-flat mt-3 overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
-            <thead className="hidden lg:table-header-group">
+            <thead>
               <tr className="border-b border-line bg-surface/60 text-xs font-semibold text-muted">
                 <th className="px-4 py-2">结算期</th>
                 <th className="px-3 py-2 text-right">到手</th>
@@ -796,6 +920,11 @@ function Sales() {
                 <tr key={s.id}>
                   <td className="px-4 py-2.5">
                     <p className="font-semibold">{s.period}</p>
+                    {creators.length > 1 && (
+                      <p className="text-xs text-muted">
+                        {creators.find((creator) => creator.id === s.creatorId)?.displayName}
+                      </p>
+                    )}
                     <p className="text-xs text-muted">
                       销售 {money(s.gross, s.currency)} · 费 {money(s.fees, s.currency)} · 退{' '}
                       {money(s.refunds, s.currency)} · 税 {money(s.taxWithheld, s.currency)}
@@ -805,7 +934,15 @@ function Sales() {
                     {money(s.creatorAmount, s.currency)}
                   </td>
                   <td className="px-4 py-2.5 text-right text-xs text-muted">
-                    {s.status === 'PAID' ? '已打款' : s.status === 'APPROVED' ? '已确认' : '核算中'}
+                    {
+                      {
+                        PAID: s.provider === 'NATIVE' ? '已结算' : '已打款',
+                        APPROVED: '已确认',
+                        PROCESSING: '处理中',
+                        UNCERTAIN: '待核实',
+                        DRAFT: '核算中',
+                      }[s.status]
+                    }
                   </td>
                 </tr>
               ))}
@@ -813,6 +950,49 @@ function Sales() {
           </table>
         </div>
       )}
+      {settlements.isSuccess && (
+        <StudioPager label="结算记录" result={settlements.data} select={setSettlementPage} />
+      )}
     </section>
+  );
+}
+
+function StudioPager({
+  label,
+  result,
+  select,
+}: {
+  label: string;
+  result: { page: number; pageSize: number; total: number };
+  select: (page: number) => void;
+}) {
+  const { page, pageSize, total } = result;
+  const last = Math.max(1, Math.ceil(total / pageSize));
+  if (last === 1 && page === 1) return null;
+  return (
+    <nav
+      aria-label={label + '翻页'}
+      className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-navy"
+    >
+      <button
+        className="min-h-11 font-semibold disabled:text-faint"
+        type="button"
+        disabled={page <= 1}
+        onClick={() => select(page - 1)}
+      >
+        上一页
+      </button>
+      <span role="status" className="text-muted tabular-nums">
+        {page} / {last} 页 · 共 {total} 条
+      </span>
+      <button
+        className="min-h-11 font-semibold disabled:text-faint"
+        type="button"
+        disabled={page >= last}
+        onClick={() => select(page + 1)}
+      >
+        下一页
+      </button>
+    </nav>
   );
 }

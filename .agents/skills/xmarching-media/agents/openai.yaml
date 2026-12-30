@@ -1,0 +1,4 @@
+interface:
+  display_name: "行进艺术上传前视频处理"
+  short_description: "按演出、课件和作业场景逐条检查并压缩本机视频，另存到新目录，保留原件"
+  default_prompt: "用 $xmarching-media 检查我选中的作业视频并单独保存适合上传的版本。"

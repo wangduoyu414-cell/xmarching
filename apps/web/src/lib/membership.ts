@@ -11,14 +11,18 @@ export const ID_TYPES: IdType[] = ['ID_CARD', 'PASSPORT', 'OTHER'];
 export const MEMBER_TYPES: MemberType[] = ['INDIVIDUAL', 'ORGANIZATION'];
 export const MEMBER_ROLES: MemberRole[] = ['ENTHUSIAST', 'COACH_JUDGE', 'TEAM_LEADER', 'OTHER'];
 
-export function isActiveMembership(
-  membership: { status: string; validTo: string | null },
+type MembershipValidity<S extends string> = { status: S; validTo: string | null };
+
+export function effectiveMembershipStatus<S extends string>(
+  membership: MembershipValidity<S>,
   now = Date.now(),
-) {
-  return (
-    membership.status === 'APPROVED' &&
-    (!membership.validTo || new Date(membership.validTo).getTime() >= now)
-  );
+): S | 'EXPIRED' {
+  if (membership.status !== 'APPROVED' || !membership.validTo) return membership.status;
+  return new Date(membership.validTo).getTime() >= now ? membership.status : 'EXPIRED';
+}
+
+export function isActiveMembership(membership: MembershipValidity<string>, now = Date.now()) {
+  return effectiveMembershipStatus(membership, now) === 'APPROVED';
 }
 
 /** 待审核或仍在有效期内的会员不能再登记（04 文档 §6.1 前置条件） */

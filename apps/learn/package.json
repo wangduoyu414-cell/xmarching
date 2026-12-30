@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev --port 3081",
     "build": "next build",
-    "start": "next start --port 3081",
+    "start": "next start --port 3081 --keepAliveTimeout 65000",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

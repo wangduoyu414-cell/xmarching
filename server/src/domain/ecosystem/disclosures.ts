@@ -128,7 +128,7 @@ export class Disclosures {
     return { ...target, name: resolveText(row.name, lang, locales).value, slug: row.slug };
   }
   async publicList(q: PlanListQueryDto, lang = 'zh-CN') {
-    return this.access.db.client.$transaction(async (tx) => {
+    return this.access.db.publicRead(async (tx) => {
       await this.access.feature(tx);
       if (!!q.targetType !== !!q.targetId) throw new BizException('VALIDATION_FAILED');
       const target = q.targetType

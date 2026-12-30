@@ -1,4 +1,7 @@
 import { TeachingReportsPanel } from './TeachingReportsPanel';
+import { HomeworkEditor } from './HomeworkEditor';
+import { sectionDisplay } from './homework-editor-model';
+import { eventTime } from '../events/EventFields';
 import { ReferenceSelect } from '../management/Fields';
 import { PageContainer } from '@ant-design/pro-components';
 import {
@@ -6,6 +9,7 @@ import {
   App,
   Button,
   Card,
+  Flex,
   Input,
   InputNumber,
   List,
@@ -378,22 +382,42 @@ export function HomeworkPage() {
                 resource={{
                   list: 'homework',
                   detail: 'homework/{id}',
+                  editor: HomeworkEditor,
                   write: permission,
                   idempotent: true,
                   filters: ['status'],
                   labels: {
                     kind: ['作业类型', 'Homework type'],
                     scopeId: ['乐团或学习营编号', 'Team or camp ID'],
+                    recipients: ['接收范围', 'Recipients'],
+                    dueAt: ['截止时间（北京）', 'Due (Beijing)'],
+                    requiresRecordingConsent: ['需监护人确认录制', 'Guardian consent required'],
+                    practiceTarget: ['练习目标', 'Practice target'],
+                    instructions: ['作业要求', 'Instructions'],
                   },
-                  columns: [
-                    'title',
-                    'teamName',
-                    'campTitle',
-                    'sectionCode',
-                    'kind',
-                    'dueAt',
-                    'status',
-                  ],
+                  columns: ['title', 'recipients', 'dueAt', 'kind', 'status'],
+                  presentation: (row) => ({
+                    ...row,
+                    recipients: [
+                      row.teamName ?? row.campTitle ?? row.scopeId,
+                      typeof row.sectionCode === 'string'
+                        ? sectionDisplay(row.sectionCode, locale)
+                        : row.scopeType === 'CAMP'
+                          ? pick(['全营', 'Entire camp'])
+                          : pick(['全团', 'Entire team']),
+                    ].join(' · '),
+                    dueAt:
+                      typeof row.dueAt === 'string'
+                        ? eventTime(row.dueAt, 'Asia/Shanghai').slice(0, 16).replace('T', ' ')
+                        : undefined,
+                    kind:
+                      row.kind === 'VIDEO'
+                        ? pick(['视频', 'Video'])
+                        : row.kind === 'AUDIO'
+                          ? pick(['录音', 'Audio'])
+                          : pick(['打卡', 'Check-in']),
+                    imageUrls: undefined,
+                  }),
                   createPreset: (q) => ({
                     scopeType: q.campId ? 'CAMP' : 'TEAM',
                     scopeId: q.campId ?? q.teamId,
@@ -401,9 +425,12 @@ export function HomeworkPage() {
                   }),
                 }}
                 extra={
-                  <Space wrap>
+                  <Flex wrap gap={10} align="center">
                     {can('team:read') && (
-                      <div style={{ width: 280 }}>
+                      <div style={{ width: 'min(230px, 100%)' }}>
+                        <Typography.Text type="secondary">
+                          {pick(['按乐团筛选', 'Filter by team'])}
+                        </Typography.Text>
                         <ReferenceSelect
                           resource="teams"
                           labelText={pick(['选择乐团', 'Choose a team'])}
@@ -415,7 +442,10 @@ export function HomeworkPage() {
                         />
                       </div>
                     )}
-                    <div style={{ width: 280 }}>
+                    <div style={{ width: 'min(230px, 100%)' }}>
+                      <Typography.Text type="secondary">
+                        {pick(['按学习营筛选', 'Filter by camp'])}
+                      </Typography.Text>
                       <ReferenceSelect
                         resource="camps"
                         labelText={pick(['选择学习营', 'Choose a camp'])}
@@ -426,17 +456,32 @@ export function HomeworkPage() {
                         }}
                       />
                     </div>
-                    <Alert
-                      type="info"
-                      message={pick([
-                        '先选择乐团或学习营，新建作业自动填入范围。声部作业另选声部。',
-                        'Select a team or camp to prefill the assignment scope. Section homework also requires a section.',
-                      ])}
-                    />
-                  </Space>
+                    {can(permission) && (
+                      <Typography.Text type="secondary">
+                        {pick([
+                          '新建时沿用所选范围，布置前核对人数。',
+                          'New assignments use this group. Review recipients before assigning.',
+                        ])}
+                      </Typography.Text>
+                    )}
+                  </Flex>
                 }
                 rowChildren={(h) => (
                   <Card title={display(h.title, locale)}>
+                    {Array.isArray(h.imageUrls) && (
+                      <Flex wrap gap={10} style={{ marginBottom: 12 }}>
+                        {h.imageUrls.map(
+                          (url, i) =>
+                            typeof url === 'string' &&
+                            /^https?:\/\//.test(url) && (
+                              <a key={i} href={url} target="_blank" rel="noreferrer">
+                                {pick(['查看私有配图 ', 'View private image '])}
+                                {i + 1} ↗
+                              </a>
+                            ),
+                        )}
+                      </Flex>
+                    )}
                     <ResourceTable
                       initialFilters={{ homeworkId: String(h.id) }}
                       resource={{
@@ -460,7 +505,10 @@ export function HomeworkPage() {
                 key={homeworkId ?? 'all-homework'}
                 initialFilters={{ homeworkId }}
                 extra={
-                  <div style={{ width: 320 }}>
+                  <div style={{ width: 'min(320px, 100%)' }}>
+                    <Typography.Text type="secondary">
+                      {pick(['按作业筛选', 'Filter by assignment'])}
+                    </Typography.Text>
                     <ReferenceSelect
                       resource="homework"
                       labelText={pick(['选择作业', 'Choose homework'])}

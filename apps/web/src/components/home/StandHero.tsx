@@ -3,7 +3,7 @@
 import { clsx } from 'clsx';
 import { websiteReader } from '@/i18n/website-reader';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { play, setSoundEnabled, useSoundEnabled, useSoundSupported } from '@/lib/stadium-sound';
 import type { HomeHero } from '@/lib/types';
@@ -191,7 +191,15 @@ function SetIcon({ index }: { index: number }) {
  * X 准星跟过去，准星不自转）；打开“标出队员”后插画蒙一层白，圆点按声部着色，再走到一笔圆、三排横队；
  * “模拟音效”默认关闭。切换用方形分段控件，选中项底部一道字标蓝粗线。
  */
-export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null }) {
+export function StandHero({
+  year,
+  hero,
+  children,
+}: {
+  year: number;
+  hero?: HomeHero | null;
+  children?: ReactNode;
+}) {
   const [failedImage, setFailedImage] = useState<string | null>(null);
   // 后台主图失效时一起换回内置图片和标定坐标，避免准星和队形错位。
   const scene = useMemo(
@@ -221,6 +229,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
   const [drill, setDrill] = useState(false);
   const [set, setSet] = useState(0);
   const [section, setSection] = useState<Lens>('all');
+  const plate = useRef<HTMLElement>(null);
   // 示意图始终使用全场坐标，声部与变阵互不重置，离开时恢复上次实景取景点。
   const selected = drill ? section : camera.lens;
   const spot = scene.lenses[drill ? 'all' : camera.lens];
@@ -229,7 +238,17 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
   const { scale, mark } = view;
   const points = sets[drill ? set : 0]!;
 
+  function keepStageVisible() {
+    const figure = plate.current;
+    if (!figure || !window.matchMedia('(orientation: landscape) and (max-height: 35rem)').matches)
+      return;
+    const top = figure.getBoundingClientRect().top;
+    const header = document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0;
+    if (top < header) figure.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+
   function select(key: Lens, point?: number) {
+    keepStageVisible();
     if (drill) setSection(key);
     else setCamera({ lens: key, point });
     play(LENS_CUES[key]);
@@ -310,9 +329,10 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
               {t('heroAbout')}
             </Link>
           </div>
+          {children}
         </div>
 
-        <figure className="stand-plate m-0 min-w-0">
+        <figure ref={plate} className="stand-plate m-0 min-w-0">
           <div
             className={clsx(styles.frame, 'stand-photo relative overflow-hidden bg-cream')}
             style={{ aspectRatio: `${scene.imageWidth} / ${scene.imageHeight}` }}
@@ -325,7 +345,7 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
               <img
                 src={customDefault ? background : scene.src}
                 srcSet={customDefault ? undefined : scene.srcSet}
-                sizes="(min-width: 1024px) 67vw, 100vw"
+                sizes="(min-width: 75rem) 46.6rem, (min-width: 64rem) calc(67vw - 3.7rem), (min-width: 44rem) and (max-height: 35rem) and (orientation: landscape) calc(63vw - 2rem), (min-width: 48rem) calc(100vw - 3rem), calc(100vw - 2rem)"
                 onError={
                   scene === BUILT_IN
                     ? customDefault
@@ -498,8 +518,9 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
                 type="button"
                 aria-pressed={drill}
                 onClick={() => {
+                  keepStageVisible();
+                  if (!drill) setSection(camera.lens);
                   setDrill(!drill);
-                  if (drill) setSection('all');
                 }}
                 className="stand-drill"
               >
@@ -513,6 +534,8 @@ export function StandHero({ year, hero }: { year: number; hero?: HomeHero | null
                     aria-pressed={drill && set === index}
                     aria-label={t(SET_KEYS[index]!)}
                     onClick={() => {
+                      keepStageVisible();
+                      if (!drill) setSection(camera.lens);
                       setDrill(true);
                       setSet(index);
                       play('step');

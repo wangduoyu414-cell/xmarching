@@ -388,6 +388,14 @@ export const HOMEWORK_OUTCOMES = ['IMPROVED', 'NEEDS_PRACTICE', 'UNDETERMINED'] 
 export const HOMEWORK_FOLLOW_UP = ['SECTION', 'IN_PERSON', 'DONE'] as const;
 
 export class HomeworkInputDto {
+  @ApiPropertyOptional({
+    description:
+      'Revision from the audience preview. The selected scope must still contain the same learners.',
+    pattern: '^[a-f0-9]{64}$',
+  })
+  @IsOptional()
+  @Matches(/^[a-f0-9]{64}$/)
+  audienceRevision?: string;
   @ApiPropertyOptional({ type: [String], maxItems: 6, uniqueItems: true })
   @IsOptional()
   @IsArray()
@@ -528,6 +536,8 @@ export class HomeworkSubmissionInputDto {
 }
 
 export class HomeworkSubmissionDto {
+  @ApiPropertyOptional({ type: Boolean, description: '学堂提交详情中当前账号是否具备点评资格。' })
+  canReview?: boolean;
   @ApiPropertyOptional({ format: 'date-time' }) lessonPassedAt?: string;
   @ApiPropertyOptional({ type: 'integer' }) lessonTimelineVersion?: number;
   @ApiPropertyOptional({ enum: ['TEAM', 'SECTION', 'CAMP'] }) scopeType?: string;

@@ -7,6 +7,25 @@ type Course = { slug: string; lessonCount: number; catalogReady?: boolean };
 type Trial = { id: string; courseSlug: string; learnHref: string };
 const LESSON_ID = /^[a-zA-Z0-9_-]+$/;
 
+type PreviewCourse = Pick<Course, 'slug' | 'lessonCount'> & {
+  track: { code: string };
+  learning?: { avatarId?: string | null; access?: string | null } | null;
+};
+
+export function formationCandidateSlugs(
+  courses: readonly PreviewCourse[] | undefined,
+  preferredSlug?: string,
+) {
+  const drill = courses?.find(
+    (course) => course.track.code === 'DRILL_DESIGN' && course.lessonCount > 0,
+  );
+  const avatars = courses?.filter((course) => course.learning?.avatarId && course.lessonCount > 0);
+  const avatar = avatars?.find((course) => course.learning?.access === 'FREE') ?? avatars?.[0];
+  return [...new Set([preferredSlug, avatar?.slug, drill?.slug])].filter(
+    (slug): slug is string => !!slug && LESSON_ID.test(slug),
+  );
+}
+
 /** 招生页只展示服务端明确标记达标的课程。旧接口缺少标志时仍可进入学堂。 */
 export function isCatalogReady(course: Course) {
   return course.catalogReady === true && course.lessonCount > 0;

@@ -692,7 +692,10 @@ describe('learning, season and team revamp', () => {
       .expect(200);
     expect((await scheduled()).team).toBeNull();
     const results = (await api.get(eventPath + '/results').expect(200)).body.data;
-    expect(results.divisions[0].entries).toEqual([]);
+    expect(results.divisions).toEqual([]);
+    const withdrawn = (await api.get(`/api/v1/seasons/${seasonYear}/winners`).expect(200)).body
+      .data;
+    expect(withdrawn.events).toEqual([]);
     expect((await api.get('/api/v1/teams/' + team.slug).expect(200)).body.data).toMatchObject({
       id: team.id,
       countryCode: 'JP',

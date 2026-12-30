@@ -5,12 +5,13 @@ import { EditorialLinks } from '@/components/content/EditorialLinks';
 import { SceneCsButton } from '@/components/SceneCsButton';
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { setRequestLocale } from 'next-intl/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { EventContentPack, EventLive } from '@/components/season/EventExtras';
+import { SectionRetry } from '@/components/ui/SectionRetry';
 import { EventView } from '@/components/season/EventView';
 import type { AppLocale } from '@/i18n/routing';
-import { getCustomerServices, getDisclosures, getEvent, getEventResults, getSite } from '@/lib/api';
+import { getDisclosures, getEvent, getEventResults, getSite } from '@/lib/api';
 import { alternateLanguages, detailMetadata } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
@@ -45,10 +46,13 @@ export default async function EventPage({ params }: Props) {
   setRequestLocale(locale);
   const [event, site] = await Promise.all([getEvent(locale, slug), getSite(locale)]);
   if (!event) notFound();
-  const [results, disclosures, sceneCs] = await Promise.all([
-    event.phase === 'ENDED' ? getEventResults(locale, slug) : Promise.resolve(null),
+  const sceneCs = event.customerServices;
+  const [results, disclosures, t] = await Promise.all([
+    event.phase === 'ENDED'
+      ? getEventResults(locale, slug).catch(() => undefined)
+      : Promise.resolve(null),
     getDisclosures(locale, 'EVENT', event.id),
-    getCustomerServices(locale, 'EVENT', event.id),
+    getTranslations('review'),
   ]);
   return (
     <>
@@ -62,6 +66,11 @@ export default async function EventPage({ params }: Props) {
           </Suspense>
         }
       />
+      {results === undefined && (
+        <div className="container-content">
+          <SectionRetry label={t('resultsTitle')} />
+        </div>
+      )}
       {event.phase === 'ENDED' && (
         <Suspense fallback={null}>
           <EventContentPack event={event} locale={locale} />

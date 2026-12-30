@@ -88,9 +88,13 @@ export function LessonWorkspace({
     queryFn: () => request('get', 'timelines', { query: { targetId: lessonId, pageSize: 1 } }),
   });
   const timeline = rowsOf(timelines.data)[0];
+  const [requested, setRequested] = useState<string>();
+  const asset = JSON.stringify([lessonId, media?.videoId]);
+  const canPreview = video && canEdit && !!lesson.ready;
+  const connected = canPreview && (preview || requested === asset);
   const source = useQuery({
     queryKey: ['course-preview', lessonId, media?.videoId],
-    enabled: video && canEdit && !!lesson.ready,
+    enabled: connected,
     queryFn: () => request<Row>('get', 'lessons/{id}/video/preview', { keys: { id: lessonId } }),
     gcTime: 0,
     staleTime: 12 * 60 * 1000,
@@ -128,13 +132,13 @@ export function LessonWorkspace({
         </div>
         <Space wrap>
           {!preview && (canEdit || (canTeach && configured)) && (
-            <Button disabled={busy} icon={<EditOutlined />} onClick={edit}>
+            <Button disabled={busy} icon={<EditOutlined aria-hidden="true" />} onClick={edit}>
               {pick(['编辑课时', 'Edit lesson'])}
             </Button>
           )}
           <Button
             disabled={busy || uploading}
-            icon={<EyeOutlined />}
+            icon={<EyeOutlined aria-hidden="true" />}
             onClick={() => setPreview(!preview)}
           >
             {preview ? pick(['返回编辑', 'Back to editor']) : pick(['学员视角', 'Learner preview'])}
@@ -171,7 +175,14 @@ export function LessonWorkspace({
           ]}
         />
       )}
-      {video && source.isError && (
+      {canPreview && !connected && (
+        <div>
+          <Button onClick={() => setRequested(asset)}>
+            {pick(['加载课时视频', 'Load lesson video'])}
+          </Button>
+        </div>
+      )}
+      {connected && source.isError && (
         <Alert
           type="warning"
           message={pick(['无法加载视频预览', 'Could not load video'])}
@@ -182,7 +193,7 @@ export function LessonWorkspace({
           }
         />
       )}
-      {!preview && video && typeof source.data?.url === 'string' && (
+      {!preview && connected && typeof source.data?.url === 'string' && (
         <div>
           <Button
             size="small"
@@ -194,7 +205,7 @@ export function LessonWorkspace({
           </Button>
         </div>
       )}
-      {video && source.data?.mode === 'PRIVATE' && (
+      {connected && source.data?.mode === 'PRIVATE' && (
         <Alert
           type="info"
           message={pick([
@@ -232,7 +243,9 @@ export function LessonWorkspace({
             row={timeline}
             changed={refresh}
             videoPending={uploading}
-            videoUrl={typeof source.data?.url === 'string' ? source.data.url : undefined}
+            videoUrl={
+              connected && typeof source.data?.url === 'string' ? source.data.url : undefined
+            }
             onDirtyChange={onDirtyChange}
             onBusyChange={setEditorBusy}
             previewOnly={preview}
@@ -254,7 +267,7 @@ export function LessonWorkspace({
               }
             />
           )}
-          {video && typeof source.data?.url === 'string' && (
+          {connected && typeof source.data?.url === 'string' && (
             <LegacyVideoPreview videoUrl={source.data.url} />
           )}
         </>

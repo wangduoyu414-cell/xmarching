@@ -1,3 +1,5 @@
+import { editorStatus, leaveDecision, protectUnload } from './editor-leave';
+import { useExitGuard } from './useExitGuard';
 import { useEffect } from 'react';
 import { App } from 'antd';
 import { useBlocker } from 'react-router';
@@ -7,11 +9,13 @@ import { useI18n } from '../i18n';
 export function useDailyLeave(dirty: boolean, busy: boolean) {
   const { modal, message } = App.useApp();
   const { pick } = useI18n();
-  const blocked = dirty || busy;
-  const blocker = useBlocker(blocked);
+  useExitGuard(dirty, busy);
+  const status = editorStatus(dirty, busy);
+  const decision = leaveDecision(status, 'navigate');
+  const blocker = useBlocker(decision !== 'proceed');
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    if (busy) {
+    if (decision === 'stay') {
       message.info(pick(['操作进行中，请稍后再离开。', 'Wait for this operation to finish.']));
       blocker.reset();
       return;
@@ -24,16 +28,12 @@ export function useDailyLeave(dirty: boolean, busy: boolean) {
       onCancel: () => blocker.reset(),
     });
     return () => confirmation.destroy();
-  }, [blocker, busy, modal, message, pick]);
-  useEffect(() => {
-    if (!blocked) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [blocked]);
+  }, [blocker, decision, modal, message, pick]);
+  useEffect(() => protectUnload(window, status), [status]);
   return (leave: () => void) => {
-    if (busy) return;
-    if (!dirty) return leave();
+    const close = leaveDecision(status, 'close');
+    if (close === 'stay') return;
+    if (close === 'proceed') return leave();
     modal.confirm({
       title: pick(['放弃未保存的修改？', 'Discard unsaved changes?']),
       okText: pick(['放弃修改', 'Discard']),

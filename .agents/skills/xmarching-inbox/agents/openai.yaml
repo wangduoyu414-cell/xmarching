@@ -1,0 +1,4 @@
+interface:
+  display_name: "行进艺术待办整理"
+  short_description: "按期限、业务来源和优先级整理后台导出的待办，生成可在原页核对的勾选建议"
+  default_prompt: "请用 $xmarching-inbox 整理我选出的待办，将超时且优先级最高的五项返回原页面供我复核。"

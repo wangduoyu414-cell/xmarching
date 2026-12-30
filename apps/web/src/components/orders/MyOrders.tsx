@@ -9,7 +9,7 @@ import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { api, call } from '@/lib/client';
 import { formatMoney } from '@/lib/currency';
-import { useErrorText } from '../account/errors';
+import { QueryRetry } from '../account/QueryRetry';
 import { MePanel, useCurrentUser } from '../account/MeShell';
 import { EmptyState } from '../brand/EmptyState';
 import { FlagTag } from '../brand/FlagTag';
@@ -18,7 +18,6 @@ import { ORDER_TONE } from './order-status';
 
 /** 我的订单（思维导图 #28）：每笔订单像一张票根，状态是三角旗 */
 export function MyOrders() {
-  const errorText = useErrorText();
   const t = useTranslations('orders');
   const tm = useTranslations('me');
   const format = useFormatter();
@@ -37,9 +36,7 @@ export function MyOrders() {
       {orders.isLoading ? (
         <PageSkeleton />
       ) : orders.isError ? (
-        <p role="alert" className="py-6 text-accent">
-          {errorText(orders.error)}
-        </p>
+        <QueryRetry query={orders} />
       ) : !orders.data || orders.data.items.length === 0 ? (
         <EmptyState
           illustration="orders"
@@ -67,7 +64,13 @@ export function MyOrders() {
                     <span className="size-16 shrink-0 overflow-hidden bg-surface">
                       {first?.image && (
                         // eslint-disable-next-line @next/next/no-img-element -- 商品图来自 CDN
-                        <img src={first.image.url} alt="" className="size-full object-cover" />
+                        <img
+                          src={first.image.url}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="size-full object-cover"
+                        />
                       )}
                     </span>
                     <span className="min-w-0">
@@ -79,7 +82,7 @@ export function MyOrders() {
                           {order.orderNo}
                         </span>
                       </span>
-                      <span className="mt-2 block truncate font-serif font-bold text-ink group-hover:text-navy">
+                      <span className="mt-2 block font-serif font-bold text-ink group-hover:text-navy">
                         {first?.productName}
                       </span>
                       <span className="block text-xs text-muted">
@@ -88,7 +91,7 @@ export function MyOrders() {
                       </span>
                     </span>
                   </span>
-                  <span className="flex items-center justify-between gap-2 border-t-2 border-dashed border-line px-4 py-3 sm:flex-col sm:justify-center sm:border-l-2 sm:border-t-0">
+                  <span className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-line px-4 py-3 sm:flex-col sm:justify-center sm:border-l-2 sm:border-t-0">
                     <span className="font-num text-xl text-brass-dark">
                       {formatMoney(order.display.total, order.display.currency, exponent, locale)}
                     </span>

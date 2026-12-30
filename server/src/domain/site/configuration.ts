@@ -4,6 +4,12 @@ import { Audit, AuditActor } from '../../common/audit';
 export async function lockConfiguration(tx: Prisma.TransactionClient) {
   await tx.$executeRaw`INSERT INTO sequences (name,value,created_at,updated_at) VALUES ('site-configuration',0,NOW(3),NOW(3)) ON DUPLICATE KEY UPDATE value=value`;
 }
+export async function lockConfigurationForRead(tx: Prisma.TransactionClient) {
+  const rows = await tx.$queryRaw<{ name: string }[]>`
+    SELECT name FROM sequences WHERE name='site-configuration' FOR SHARE
+  `;
+  if (!rows.length) await lockConfiguration(tx);
+}
 export async function changeDefaultLocale(
   tx: Prisma.TransactionClient,
   code: string,

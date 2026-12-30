@@ -8,6 +8,7 @@ import {
 } from '@xmarching/community-ui';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from '@/i18n/navigation';
+import { publicLoginHref } from '@/lib/public-return';
 import { useMe } from '@/lib/session';
 
 /**
@@ -29,7 +30,7 @@ export function ArchiveActions({
   const t = useTranslations('archive');
 
   const requireLogin = () => {
-    router.push(`/login?next=${encodeURIComponent(pathname)}`);
+    router.push(publicLoginHref(pathname, new URLSearchParams(), ''));
   };
 
   return (

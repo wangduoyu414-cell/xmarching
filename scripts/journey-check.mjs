@@ -15,6 +15,10 @@ const media = process.env.EXPERIENCE_MEDIA && loopback(process.env.EXPERIENCE_ME
 const user = process.env.EXPERIENCE_LOGIN;
 const password = process.env.EXPERIENCE_PASSWORD;
 assert.equal(!!user, !!password, 'Supply both local test credentials or neither');
+const teacher = process.env.EXPERIENCE_TEACHING === '1';
+if (teacher) assert.ok(user, 'The teaching journey requires the local showcase teacher account');
+const localViews = process.env.EXPERIENCE_LOCAL_VIEWS === '1';
+if (localViews) assert.ok(user, 'Local view checks require a showcase member account');
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright');
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || undefined,
@@ -85,7 +89,9 @@ async function journey(name, width, run, { signIn = false, playback = false } = 
       res.status() >= 500 &&
       ['document', 'script', 'stylesheet', 'fetch', 'xhr'].includes(res.request().resourceType())
     ) {
-      errors.push('HTTP ' + res.status() + ' ' + res.request().resourceType());
+      const { pathname } = new URL(res.url());
+      const asset = /^\/(?:learn\/)?_next\/static\//.test(pathname) ? ' ' + pathname : '';
+      errors.push('HTTP ' + res.status() + ' ' + res.request().resourceType() + asset);
     }
   });
   try {
@@ -172,11 +178,12 @@ async function hero({ page, visit, check }) {
       .evaluate((img) => img.parentElement.style.transform);
   const original = await view();
   await button('一笔圆').click();
-  await active('全队');
+  await active('铜管');
   await active('一笔圆');
   assert.notEqual(await view(), original);
   assert.ok(!(await figure.innerText()).includes('X 队形 · 日场实景'), 'stale caption');
   await button('全队').click();
+  await active('全队');
   await active('一笔圆');
   await button('三排横队').click();
   await button('标出队员').click();
@@ -184,6 +191,7 @@ async function hero({ page, visit, check }) {
   assert.equal(await view(), original);
   await check();
   await page.locator('main a[href="/zh-cn/season"]').first().click();
+  await page.waitForURL((url) => url.pathname === '/zh-cn/season');
   const event = page.locator('main a[href^="/zh-cn/events/"]').first();
   await check(event);
   const target = await event.getAttribute('href');
@@ -271,18 +279,13 @@ async function activities({ page, visit, check }, authenticate = false) {
 
 async function academy({ page, visit, check }) {
   await visit('/zh-cn');
-  await page.locator('main a[href="/zh-cn/learning"]').first().click();
-  const enter = page.locator('main a[href^="/learn"]').first();
+  const enter = page.locator('header a[href="/learn"]:visible').first();
   await check(enter);
-  const home = await enter.getAttribute('href');
-  assert.ok(/^\/learn(?:\/lessons\/[\w-]+)?$/.test(home));
-  const courseIndex = page.locator('main a[href="/learn/courses"]');
-  if (await courseIndex.count()) {
-    await courseIndex.first().click();
-  } else {
-    await page.locator('header a[href="/learn"]').first().click();
-    await page.locator('main a[href="/learn/courses"]').first().click();
-  }
+  await enter.click();
+  await page.waitForURL((url) => url.pathname === '/learn');
+  const courseIndex = page.locator('main a[href="/learn/courses"]:visible').first();
+  await check(courseIndex);
+  await courseIndex.click();
   await page.waitForURL((url) => url.pathname === '/learn/courses');
   const track = page.getByRole('button', { name: '行进', exact: true });
   await track.click();
@@ -308,9 +311,53 @@ async function academy({ page, visit, check }) {
   assert.equal(await tile.getAttribute('href'), course);
 }
 
-async function teaching({ page, visit, check }) {
-  const from =
-    '/learn/teach?team=01ARZ3NDEKTSV4RRFFQ69G5FAV&tab=live&live=01ARZ3NDEKTSV4RRFFQ69G5FAW';
+async function archiveAndRegistration({ page, visit, check }) {
+  const person = '/people/indoor-brass-instructor';
+  await visit('/zh-cn/community/cards/brass-eight-count-spacing');
+  await page
+    .locator('main a[href="/zh-cn' + person + '"]')
+    .first()
+    .click();
+  const poster = page.getByRole('button', { name: '生成分享海报' });
+  await check(poster);
+  await poster.click();
+  await page.waitForURL(
+    (url) =>
+      url.origin === site &&
+      url.pathname === '/zh-cn/login' &&
+      url.searchParams.get('from') === person,
+  );
+  await check(page.locator('input[autocomplete="username"]'));
+  for (const path of ['register', 'forgot-password']) {
+    const link = page.locator('main a[href*="/' + path + '"]').first();
+    assert.equal(new URL(await link.getAttribute('href'), site).searchParams.get('from'), person);
+  }
+  await page.locator('input[autocomplete="username"]').fill(user);
+  await page.locator('main input[type="password"]').fill(password);
+  await page.locator('main button[type="submit"]').click();
+  await page.waitForURL((url) => url.origin === site && relative(url) === '/zh-cn' + person);
+  await check(poster);
+
+  await visit('/zh-cn/events/jinbao-winter-indoor-championship-2026/register');
+  const next = page.getByRole('button', { name: '下一步', exact: true });
+  const form = page.locator('main form');
+  const count = form.getByRole('spinbutton');
+  await check(count);
+  await next.click();
+  await check(form.getByText('请填写 1–500 之间的整数'));
+  await check(form.getByRole('alert').nth(1));
+  await form.getByRole('radio').first().check();
+  await count.fill('501');
+  await check(form.getByText('请填写 1–500 之间的整数'));
+  await count.fill('18');
+  await form.getByRole('alert').first().waitFor({ state: 'hidden' });
+  await next.click();
+  await check(form.getByText('上传队伍照片'));
+}
+
+async function teaching({ page, visit, check }, signIn = false) {
+  const live = '0161E0CKC6TNR6SWNTTF5BDDXY';
+  const from = '/learn/teach?team=01MM6RXCADN34PY298RZV25VYV&tab=live&live=' + live;
   await visit(from + '&token=do-not-forward');
   const link = page.locator('main a[href*="/login?from="]').first();
   await requireFrom(link, from);
@@ -320,6 +367,26 @@ async function teaching({ page, visit, check }) {
   await check(page.locator('input[autocomplete="username"]'));
   const signup = page.locator('main a[href*="/register"]').first();
   assert.equal(new URL(await signup.getAttribute('href'), site).searchParams.get('from'), from);
+  if (signIn) {
+    assert.equal(new URL(page.url()).origin, site);
+    await page.locator('input[autocomplete="username"]').fill(user);
+    await page.locator('main input[type="password"]').fill(password);
+    await page.locator('main button[type="submit"]').click();
+    await page.waitForURL((url) => url.origin === site && relative(url) === from);
+    const selected = page.locator('#live-row-' + live + '[aria-current="true"]');
+    for (const refresh of [false, true]) {
+      if (refresh) await page.reload({ waitUntil: 'domcontentloaded' });
+      await check(page.locator('#teach-tab-live[aria-selected="true"]'));
+      await check(selected);
+      assert.match(await selected.innerText(), /八拍换位与呼吸/);
+    }
+    await page.locator('#teach-tab-daily').click();
+    await page.locator('#teach-tab-live').click();
+    await check(page.locator('#live-row-' + live));
+    assert.equal(new URL(page.url()).searchParams.has('live'), false);
+    assert.equal(await selected.count(), 0);
+    return;
+  }
   await signup.click();
   await page.waitForURL(
     (url) => url.pathname === '/zh-cn/register' && url.searchParams.get('from') === from,
@@ -332,9 +399,12 @@ async function community({ page, visit, check }) {
   await page.locator('main a[href*="tab=latest"]').first().click();
   await page.waitForURL((url) => url.searchParams.get('tab') === 'latest');
   await check(page.locator('main a[href*="tab=latest"][aria-current="page"]'));
-  await page.locator('main a[href*="tab=latest"][href*="type=QUESTION"]').first().click();
+  const menu = page.locator('main .forum-tabs details summary');
+  if (await menu.isVisible()) await menu.click();
+  await page.locator('main a[href*="tab=latest"][href*="type=QUESTION"]:visible').click();
   await page.waitForURL((url) => url.searchParams.get('type') === 'QUESTION');
-  await check(page.locator('main a[href*="type=QUESTION"][aria-current="page"]'));
+  if (await menu.isVisible()) await menu.click();
+  await check(page.locator('main a[href*="type=QUESTION"][aria-current="page"]:visible'));
   await requireFrom(await headerLogin(page), '/community?tab=latest&type=QUESTION');
   await page.keyboard.press('Escape');
   const ask = page.locator('main a[href="/learn/community/ask"]');
@@ -370,6 +440,12 @@ async function previewLesson({ page, visit, check }) {
   const video = page.locator('video').first();
   const startPractice = page.getByRole('button', { name: '开始本节练习' });
   await check(startPractice);
+  assert.equal(await video.getAttribute('src'), null);
+  const mirror = page.getByRole('button', { name: '镜像', exact: true });
+  await mirror.click();
+  await check(startPractice);
+  assert.equal(await video.getAttribute('src'), null);
+  await mirror.click();
   await video.evaluate((el) => {
     el.muted = true;
   });
@@ -384,7 +460,6 @@ async function previewLesson({ page, visit, check }) {
   await page.waitForFunction((t) => document.querySelector('video')?.currentTime > t + 0.5, start);
   await page.getByRole('button', { name: '暂停', exact: true }).click();
   assert.ok(await video.evaluate((el) => el.paused));
-  const mirror = page.getByRole('button', { name: '镜像', exact: true });
   const slider = page.getByRole('slider', { name: '视频时间' });
   const before = await slider.boundingBox();
   await mirror.click();
@@ -485,6 +560,14 @@ try {
     await journey('培训筛选 → 登录入口 → 返回原分类', width, activities);
     await journey('官网 → 课程目录 → 课程 → 返回与刷新', width, academy);
     await journey('指定乐团直播 → 登录 → 注册', width, teaching);
+    if (localViews)
+      await journey('知识卡 → 档案登录返回 → 报名纠错', width, archiveAndRegistration, {
+        signIn: true,
+      });
+    if (teacher)
+      await journey('教师登录 → 指定场次 → 刷新与切换', width, (args) => teaching(args, true), {
+        signIn: true,
+      });
     await journey('社区筛选 → 提问 → 学堂登录', width, community);
     if (drill)
       await journey('四人练习 → 选席与逐拍 → 走位表', width, drillLesson, { playback: true });

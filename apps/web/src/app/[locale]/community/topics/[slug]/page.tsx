@@ -83,17 +83,19 @@ export default async function TopicPage({ params }: Props) {
                 const label = (
                   <>
                     {oneOf(TYPES, item.targetType) && (
-                      <span className="w-20 shrink-0 text-xs font-semibold text-muted">
+                      <span className="w-14 shrink-0 text-xs font-semibold leading-5 text-muted [overflow-wrap:anywhere] sm:w-20">
                         {t(`itemType.${item.targetType}`)}
                       </span>
                     )}
-                    <span className="min-w-0 flex-1 truncate font-semibold text-ink">
+                    <span className="min-w-0 flex-1 font-semibold leading-relaxed text-ink [overflow-wrap:anywhere] group-hover:text-accent">
                       {item.title || item.targetId}
                     </span>
-                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-faint" />
+                    {to && (
+                      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-faint" />
+                    )}
                   </>
                 );
-                const className = 'flex items-center gap-3 py-3 hover:text-navy';
+                const className = 'group flex min-h-14 items-center gap-3 py-3';
                 return (
                   <li key={`${item.targetType}-${item.targetId}`}>
                     {!to ? (

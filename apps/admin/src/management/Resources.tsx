@@ -1,9 +1,13 @@
+import { FilterOutlined, SearchOutlined } from '@ant-design/icons';
+import { useResourceLabels, columnRole, UserIdentity } from './resource-overview';
+import { useSearchReady } from './option-search';
+import { useResourceActivity } from './ResourceLeave';
 import { useExchangeRates } from '../exchange-rates';
 import { useTableReturn, useReturnRow } from '../useListReturn';
 import { navigationOwner, resourceListScope } from '../navigation-memory';
 import { useLocation } from 'react-router';
 import { TranslationCopy } from './TranslationCopy';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { ApiError } from '@xmarching/api-types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -14,15 +18,16 @@ import {
   Descriptions,
   Drawer,
   Form,
+  Grid,
   Input,
   Select,
   Space,
   Spin,
   Table,
-  Tag,
 } from 'antd';
 import { useAuth } from '../auth';
-import { call, client, downloadExport } from '../api';
+import { downloadExport } from '../api';
+import { siteQuery } from '../content/content';
 import { LanguageSelect } from '../events/EventFields';
 import { useI18n, type Bilingual } from '../i18n';
 import { initialData, payload, RecordFields, UploadActivity } from './Fields';
@@ -56,7 +61,14 @@ export interface Action {
   result?: boolean;
   idempotent?: boolean;
 }
+export interface ResourceEditorProps {
+  creating: boolean;
+  initial: Row;
+  close: () => void;
+  reload: () => Promise<void>;
+}
 export interface Resource {
+  editor?: ComponentType<ResourceEditorProps>;
   idempotent?: boolean;
   list: string;
   detail?: string;
@@ -74,11 +86,7 @@ export interface Resource {
 }
 export function Money({ amount, currency = 'CNY' }: { amount: number; currency?: string }) {
   const { locale } = useI18n();
-  const site = useQuery({
-    queryKey: ['desk-money', locale],
-    staleTime: 600000,
-    queryFn: () => call(() => client.GET('/api/v1/site', { params: { query: { lang: locale } } })),
-  });
+  const site = useQuery(siteQuery);
   const unit = site.data?.currencies.find((c) => c.code === currency)?.exponent;
   return <>{money(amount, currency, locale, unit)}</>;
 }
@@ -200,8 +208,12 @@ export function FormSheet({
   const fields = Object.keys(schema.properties ?? {}).filter(
     (k) => k !== 'version' && !omit?.includes(k),
   );
-  const edited = !!onEditState && JSON.stringify(draft) !== JSON.stringify(baseline);
+  const edited =
+    result === undefined &&
+    draft !== baseline &&
+    JSON.stringify(draft) !== JSON.stringify(baseline);
   const editingState = busy || uploads ? 'busy' : edited ? 'dirty' : 'idle';
+  useResourceActivity(onEditState ? 'idle' : editingState);
   useEffect(() => {
     onEditState?.(editingState);
     return () => onEditState?.('idle');
@@ -316,7 +328,14 @@ export function FormSheet({
                   labels={labels}
                   value={draft}
                   onChange={(next, field) =>
-                    setDraft((current) => ({ ...current, [field]: next[field] }))
+                    setDraft((current) => {
+                      const updated = { ...current, [field]: next[field] };
+                      if (field === 'targetType' && current.targetType !== next.targetType)
+                        delete updated.targetId;
+                      if (field === 'ownerType' && current.ownerType !== next.ownerType)
+                        delete updated.ownerId;
+                      return updated;
+                    })
                   }
                   language={language}
                   omit={omit}
@@ -366,7 +385,7 @@ export function Filters({
                 onChange={change}
               />
             );
-          if (schema.type === 'boolean')
+          if (schema.type === 'boolean' && k === 'deleted')
             return (
               <Checkbox
                 key={k}
@@ -376,6 +395,29 @@ export function Filters({
                 {name}
               </Checkbox>
             );
+          if (schema.type === 'boolean') {
+            const negative =
+              k === 'isMinor'
+                ? pick(['成年', 'Adults'])
+                : k === 'isMember'
+                  ? pick(['非会员', 'Non-members'])
+                  : k === 'enabled'
+                    ? pick(['已停用', 'Disabled'])
+                    : pick([name + ' · 否', name + ' · No']);
+            return (
+              <Select
+                key={k}
+                aria-label={name}
+                value={values[k] == null ? 'all' : String(values[k])}
+                options={[
+                  { label: pick([name + ' · 全部', name + ' · All']), value: 'all' },
+                  { label: name, value: 'true' },
+                  { label: negative, value: 'false' },
+                ]}
+                onChange={(v) => change(v === 'all' ? undefined : v === 'true')}
+              />
+            );
+          }
           if (['from', 'to', 'date'].includes(k))
             return (
               <label key={k}>
@@ -391,7 +433,10 @@ export function Filters({
             <Input
               key={k}
               aria-label={name}
-              placeholder={name}
+              prefix={k === 'q' ? <SearchOutlined /> : undefined}
+              placeholder={
+                k === 'q' && path === 'files' ? pick(['搜索文件名', 'Search by filename']) : name
+              }
               value={String(values[k] ?? '')}
               allowClear
               onChange={(e) => change(e.target.value)}
@@ -399,6 +444,80 @@ export function Filters({
           );
         })}
     </Space>
+  );
+}
+
+function ResourceFilters({
+  path,
+  keys,
+  values,
+  onChange,
+  defaults,
+}: Parameters<typeof Filters>[0] & { defaults?: Params }) {
+  const { pick } = useI18n();
+  const compact = !Grid.useBreakpoint().md;
+  const [draft, setDraft] = useState<Params | null>(null);
+  const fields = keys.filter((k) => k in queryFor(path));
+  const secondary = fields.filter((k) => k !== 'q');
+  const count = (keys: string[]) =>
+    keys.filter((k) => values[k] !== undefined && values[k] !== '').length;
+  const reset = (keys: string[], current: Params) => ({
+    ...current,
+    ...Object.fromEntries(
+      keys.map((k) => [
+        k,
+        path === 'translations/overview' && k === 'locale' ? defaults?.locale : undefined,
+      ]),
+    ),
+  });
+  if (!fields.length) return null;
+  const sheet = compact && secondary.length > 0;
+  const inline = sheet ? fields.filter((k) => k === 'q') : fields;
+  return (
+    <div className="desk-filter-row">
+      {inline.length > 0 && (
+        <Filters path={path} keys={inline} values={values} onChange={onChange} />
+      )}
+      {sheet && (
+        <Button icon={<FilterOutlined />} onClick={() => setDraft(values)}>
+          {pick(['筛选', 'Filters'])}
+          {count(secondary) > 0 ? ' · ' + count(secondary) : ''}
+        </Button>
+      )}
+      {!!count(fields) && (
+        <Button type="link" onClick={() => onChange(reset(fields, values))}>
+          {pick(['重置', 'Reset'])}
+        </Button>
+      )}
+      {draft && (
+        <Drawer
+          rootClassName="desk-filter-sheet"
+          open
+          placement="bottom"
+          height="min(74dvh, 490px)"
+          title={pick(['筛选条件', 'Filter records'])}
+          onClose={() => setDraft(null)}
+          footer={
+            <div>
+              <Button onClick={() => setDraft(reset(secondary, draft))}>
+                {pick(['重置', 'Reset'])}
+              </Button>
+              <Button
+                type="primary"
+                onClick={() => {
+                  onChange(draft);
+                  setDraft(null);
+                }}
+              >
+                {pick(['应用筛选', 'Apply filters'])}
+              </Button>
+            </div>
+          }
+        >
+          <Filters path={path} keys={secondary} values={draft} onChange={setDraft} />
+        </Drawer>
+      )}
+    </div>
   );
 }
 
@@ -417,6 +536,7 @@ function ResourceWorkspace({
   extra,
   rowChildren,
   rowAction,
+  onDetailPending,
   onFiltersChange,
 }: {
   resource: Resource;
@@ -426,8 +546,9 @@ function ResourceWorkspace({
   initialRecordId?: string;
   onFiltersChange?: (filters: Params) => void;
   extra?: ReactNode;
-  rowChildren?: (row: Row) => ReactNode;
+  rowChildren?: (row: Row, reportPending: (pending: boolean) => void) => ReactNode;
   rowAction?: (row: Row) => ReactNode;
+  onDetailPending?: (pending: boolean) => void;
 }) {
   const { locale, pick } = useI18n(),
     { can, me } = useAuth(),
@@ -445,14 +566,26 @@ function ResourceWorkspace({
   const [sheet, updateSheet] = useState<Sheet | null>(
     initialRecordId ? { type: 'detail', row: { id: initialRecordId } } : null,
   );
+  const [detailBusy, setDetailBusy] = useState(false);
+  const reportPending = useCallback(
+    (pending: boolean) => {
+      setDetailBusy(pending);
+      onDetailPending?.(pending);
+    },
+    [onDetailPending],
+  );
+  useResourceActivity(!onDetailPending && detailBusy ? 'busy' : 'idle');
   const setSheet = (next: Sheet | null) => {
+    if (detailBusy) return;
     updateSheet(next);
     if (next && next.type !== 'create') rememberRow(recordKey(next.row));
   };
   const paged = 'page' in query;
   const params = { ...filters, ...(paged ? { page, pageSize: 20 } : {}) };
+  const searchReady = useSearchReady(String(filters.q ?? ''));
   const records = useQuery({
     queryKey: ['desk', list, keys, params, locale, owner],
+    enabled: searchReady,
     refetchInterval: list === 'orders' ? 20000 : false,
     queryFn: () => request('get', list, { keys, query: params }),
   });
@@ -525,7 +658,7 @@ function ResourceWorkspace({
         permission: resource.write!,
       });
     return (
-      <Space wrap size={[8, 2]}>
+      <Space wrap className="desk-row-actions" size={[8, 2]}>
         {!row.deletedAt && rowAction?.(row)}
         <Button type="link" size="small" onClick={() => editOrView(row, 'detail')}>
           {pick(['详情', 'Details'])}
@@ -559,39 +692,65 @@ function ResourceWorkspace({
     );
   }
   const selected = sheet?.row;
+  const Editor = resource.editor;
+  const { heading, cell } = useResourceLabels(list, owner, rows);
+  const visibleColumns = columns.filter((k) => exchangeRates || k !== 'defaultCurrency');
+  const total =
+    paged && isRow(records.data) ? Number(records.data.total ?? rows.length) : rows.length;
+  const filtered = Object.values(filters).some((v) => v !== undefined && v !== '');
+
   return (
-    <div className="desk-resource" ref={returnRef}>
-      <Space wrap className="desk-toolbar">
-        {write && supports(list, 'post') && !filters.deleted && (
-          <Button
-            type="primary"
-            onClick={() =>
-              setSheet({
-                type: 'create',
-                row:
-                  resource.createPreset?.(filters) ??
-                  (list === 'locales' && !exchangeRates ? { defaultCurrency: 'CNY' } : {}),
-                requestId: crypto.randomUUID(),
-              })
-            }
-          >
-            {pick(['新建', 'Create'])}
-          </Button>
-        )}
-        {resource.exports && can(resource.exports) && (
-          <Button onClick={exportData}>{pick(['导出 Excel', 'Export Excel'])}</Button>
-        )}
-        {extra}
-      </Space>
-      <Filters
-        path={list}
-        keys={resource.filters ?? ['q', 'status', 'enabled', 'deleted']}
-        values={filters}
-        onChange={(v) => {
-          setFilters(v);
-          setSheet(null);
-        }}
-      />
+    <div className="desk-resource" data-resource={list} ref={returnRef}>
+      <div className="desk-controls">
+        <Space wrap className="desk-toolbar">
+          {write && supports(list, 'post') && !filters.deleted && (
+            <Button
+              type="primary"
+              onClick={() =>
+                setSheet({
+                  type: 'create',
+                  row:
+                    resource.createPreset?.(filters) ??
+                    (list === 'locales' && !exchangeRates ? { defaultCurrency: 'CNY' } : {}),
+                  requestId: crypto.randomUUID(),
+                })
+              }
+            >
+              {pick(['新建', 'Create'])}
+            </Button>
+          )}
+          {resource.exports && can(resource.exports) && (
+            <Button onClick={exportData}>{pick(['导出 Excel', 'Export Excel'])}</Button>
+          )}
+          {extra}
+        </Space>
+        <ResourceFilters
+          defaults={initialFilters}
+          path={list}
+          keys={resource.filters ?? ['q', 'status', 'enabled', 'deleted']}
+          values={filters}
+          onChange={(v) => {
+            setFilters(v);
+            setSheet(null);
+          }}
+        />
+      </div>
+      {records.data != null && !records.isError && (
+        <div className="desk-total" role="status">
+          {pick([`共 ${total} 条`, `${total} records`])}
+          {paged && total > 20 && rows.length > 0 && (
+            <>
+              {' '}
+              · {20 * (page - 1) + 1}–{20 * (page - 1) + rows.length}
+            </>
+          )}
+          {paged && page > 1 && !rows.length && (
+            <Button type="link" onClick={() => setPage(1)}>
+              {pick(['返回第一页', 'Return to first page'])}
+            </Button>
+          )}
+        </div>
+      )}
       {records.isError && (
         <Alert
           type="error"
@@ -601,8 +760,20 @@ function ResourceWorkspace({
         />
       )}
       <Table<Row>
+        className="resource-table"
+        tableLayout="fixed"
+        locale={{
+          emptyText: records.isError
+            ? null
+            : filtered
+              ? pick([
+                  '没有匹配的记录，请调整筛选条件。',
+                  'No matching records. Adjust the filters.',
+                ])
+              : pick(['暂无记录', 'No records yet']),
+        }}
         size="middle"
-        loading={records.isFetching}
+        loading={!searchReady || records.isFetching}
         dataSource={rows}
         rowKey={(r) => recordKey(r) || JSON.stringify(r)}
         pagination={
@@ -611,38 +782,43 @@ function ResourceWorkspace({
                 current: page,
                 pageSize: 20,
                 showSizeChanger: false,
-                total: isRow(records.data) ? Number(records.data.total ?? 0) : 0,
+                hideOnSinglePage: true,
+                responsive: true,
+                total,
                 onChange: setPage,
               }
             : false
         }
-        scroll={{ x: 'max-content' }}
         columns={[
-          ...columns
-            .filter((k) => exchangeRates || k !== 'defaultCurrency')
-            .map((k) => ({
-              title: resource.labels?.[k]
-                ? pick(resource.labels[k])
-                : k === 'priceBase'
-                  ? pick(['人民币价', 'Price in CNY'])
-                  : label(k, locale),
+          ...visibleColumns.map((k, i) => {
+            const title = heading(k, resource.labels?.[k]);
+            return {
+              title,
               key: k,
-              render: (_: unknown, row: Row) =>
-                k === 'status' ? (
-                  <Tag>{display(row[k], locale)}</Tag>
-                ) : (
-                  <span className="desk-cell">
-                    {k.endsWith('Base') && typeof row[k] === 'number' ? (
-                      <Money amount={row[k]} />
-                    ) : (
-                      display((resource.presentation?.(row) ?? row)[k], locale)
-                    )}
-                  </span>
-                ),
-            })),
+              width:
+                i === 0 && visibleColumns.length > 3
+                  ? list === 'files'
+                    ? '29%'
+                    : '22%'
+                  : undefined,
+              className: columnRole(list, visibleColumns, k),
+              render: (_: unknown, row: Row) => (
+                <span className="desk-cell">
+                  <span className="desk-field-caption">{title}</span>
+                  {k.endsWith('Base') && typeof row[k] === 'number' ? (
+                    <Money amount={row[k]} />
+                  ) : (
+                    cell(k, resource.presentation?.(row) ?? row)
+                  )}
+                </span>
+              ),
+            };
+          }),
           {
             title: pick(['操作', 'Actions']),
             key: 'actions',
+            className: 'desk-action-cell',
+            width: '20%',
             render: (_: unknown, row: Row) => rowActions(row),
           },
         ]}
@@ -657,6 +833,9 @@ function ResourceWorkspace({
           rootClassName="event-sheet"
           width="min(780px, 100vw)"
           open
+          closable={!detailBusy}
+          keyboard={!detailBusy}
+          maskClosable={!detailBusy}
           onClose={() => setSheet(null)}
           title={display(
             active.name ??
@@ -670,7 +849,16 @@ function ResourceWorkspace({
             locale,
           )}
         >
-          {rowChildren?.(active)}
+          {detail && write && !active.deletedAt && supports(detail, 'patch') && (
+            <Button
+              disabled={detailBusy}
+              className="desk-detail-edit"
+              onClick={() => editOrView(active, 'edit')}
+            >
+              {pick(['编辑', 'Edit'])}
+            </Button>
+          )}
+          {rowChildren?.(active, reportPending)}
           <Descriptions
             bordered
             size="small"
@@ -679,7 +867,16 @@ function ResourceWorkspace({
           />
         </Drawer>
       )}
-      {sheet && active && editing && (
+      {sheet && active && editing && write && Editor && (
+        <Editor
+          key={sheet.requestId}
+          creating={sheet.type === 'create'}
+          initial={active}
+          close={() => setSheet(null)}
+          reload={reload}
+        />
+      )}
+      {sheet && active && editing && !Editor && (
         <FormSheet
           key={[list, sheet.type, recordKey(sheet.row)].join(':')}
           title={pick(
@@ -755,15 +952,19 @@ function ResourceWorkspace({
               }}
             >
               <p>
-                {display(
-                  active.title ??
-                    active.name ??
-                    active.orderNo ??
-                    active.no ??
-                    active.skuCode ??
-                    active.email ??
-                    recordKey(active),
-                  locale,
+                {list === 'users' ? (
+                  <UserIdentity row={active} confirm />
+                ) : (
+                  display(
+                    active.title ??
+                      active.name ??
+                      active.orderNo ??
+                      active.no ??
+                      active.skuCode ??
+                      active.email ??
+                      recordKey(active),
+                    locale,
+                  )
                 )}
               </p>
               {action.route === 'enrollments/{id}/refund' && (

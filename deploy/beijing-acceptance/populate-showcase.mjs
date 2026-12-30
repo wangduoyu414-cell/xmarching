@@ -23,7 +23,7 @@
 
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, createReadStream } from 'node:fs';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -124,7 +124,7 @@ const VIDEO_DIR = args.videoDir
 const requireServer = createRequire(join(SERVER_DIR, 'package.json'));
 const dotenv = requireServer('dotenv');
 const argon2 = requireServer('argon2');
-const { PutBucketPolicyCommand, PutObjectCommand } = requireServer('@aws-sdk/client-s3');
+const { PutBucketPolicyCommand, PutObjectCommand, HeadObjectCommand } = requireServer('@aws-sdk/client-s3');
 const { imageSize } = requireServer('image-size');
 
 if (existsSync(join(SERVER_DIR, '.env'))) {
@@ -152,11 +152,17 @@ const distTimeline = join(SERVER_DIR, 'dist/src/domain/courses/timeline.js');
 const { createPrisma } = await import(pathToFileURL(distPrisma).href);
 const { Env } = await import(pathToFileURL(distEnv).href);
 const { Providers } = await import(pathToFileURL(distProviders).href);
-const {cloudCommand,cloudBinary}=await import(pathToFileURL(join(SERVER_DIR,'dist/src/infra/cloud-band-renderer.js')).href);
+const {cloudBinary}=await import(pathToFileURL(join(SERVER_DIR,'dist/src/infra/cloud-band-renderer.js')).href);
+function mediaTool(name) {
+  const localBinary = '/opt/homebrew/bin/' + name;
+  return isLocalDb && process.platform === 'darwin' && existsSync(localBinary)
+    ? localBinary : cloudBinary(name);
+}
+
 async function probeDuration(filename) {
-  const {stdout}=await cloudCommand('ffprobe',[
+  const { stdout } = await execFileAsync(mediaTool('ffprobe'), [
     '-v','error','-select_streams','v:0','-show_entries','stream=codec_type:format=duration','-of','json',filename
-  ]);
+  ], { timeout: 120000, maxBuffer: 1024 * 1024, killSignal: 'SIGKILL' });
   const metadata=JSON.parse(stdout);
   const seconds= Math.round(Number(metadata.format?.duration));
   if(metadata.streams?.[0]?.codec_type!=='video'|| !Number.isSafeInteger(seconds)||seconds<=0) throw new Error('无法读取视频时长 '+filename);
@@ -194,6 +200,7 @@ async function main() {
   const stats = {
     photosUploaded: 0,
     videosUploaded: 0,
+    videosReused: 0,
     worksSeeded: 0,
     coursesSeeded: 0,
     lessonsSeeded: 0,
@@ -520,19 +527,35 @@ async function main() {
     async function uploadPublicVodMp4(filename, vodKey) {
       const full = join(VIDEO_DIR, filename);
       if (!existsSync(full)) return null;
-      const bytes = await readFile(full);
-      const hash = createHash('sha256').update(bytes).digest('hex');
+      const { size } = await stat(full);
+      const digest = createHash('sha256');
+      for await (const chunk of createReadStream(full)) digest.update(chunk);
+      const hash = digest.digest('hex');
       const videoId = scId(`vod:${vodKey}:${hash}`);
+      const objectKey = `showcase-videos/${videoId}.mp4`;
+      let cached;
+      try {
+        cached = await providers.s3.send(new HeadObjectCommand({ Bucket: publicBucket, Key: objectKey }));
+      } catch (error) {
+        if (error?.$metadata?.httpStatusCode !== 404) throw error;
+      }
+      const existingDuration = Number(cached?.Metadata?.['duration-sec']);
+      if (cached?.ContentLength === size && cached?.Metadata?.sha256 === hash &&
+          Number.isSafeInteger(existingDuration) && existingDuration > 0) {
+        durations.set(videoId, existingDuration);
+        stats.videosReused++;
+        return videoId;
+      }
       const durationSec = await probeDuration(full);
       durations.set(videoId, durationSec);
-      const objectKey = `showcase-videos/${videoId}.mp4`;
       await providers.s3.send(
         new PutObjectCommand({
           Bucket: publicBucket,
           Key: objectKey,
-          Body: bytes,
+          Body: createReadStream(full),
+          ContentLength: size,
           ContentType: 'video/mp4',
-          Metadata: { 'duration-sec': String(durationSec) },
+          Metadata: { 'duration-sec': String(durationSec), sha256: hash },
           CacheControl: 'public, max-age=604800',
         }),
       );
@@ -543,14 +566,15 @@ async function main() {
     async function uploadPrivateVideoFile(filename, fileKey, purpose, ownerId) {
       const full = join(VIDEO_DIR, filename);
       if (!existsSync(full)) return null;
-      const bytes = await readFile(full);
+      const { size } = await stat(full);
       const fileId = scId(`priv-file:${fileKey}`);
       const objectKey = `showcase-private/${purpose.toLowerCase()}/${fileId}.mp4`;
       await providers.s3.send(
         new PutObjectCommand({
           Bucket: privateBucket,
           Key: objectKey,
-          Body: bytes,
+          Body: createReadStream(full),
+          ContentLength: size,
           ContentType: 'video/mp4',
         }),
       );
@@ -559,7 +583,7 @@ async function main() {
         update: {
           objectKey,
           mime: 'video/mp4',
-          size: bytes.length,
+          size,
           ownerType: 'USER',
           ownerId,
           status: 'READY',
@@ -572,14 +596,14 @@ async function main() {
           purpose,
           originalName: filename,
           mime: 'video/mp4',
-          size: bytes.length,
+          size,
           ownerType: 'USER',
           ownerId,
           status: 'READY',
           readyAt: nowDate,
         },
       });
-      return { fileId, objectKey, size: bytes.length, fullPath: full };
+      return { fileId, objectKey, size, fullPath: full };
     }
 
     // Upload realistic photographic covers
@@ -1048,7 +1072,7 @@ async function main() {
         // 只在新建样例时安排赛程，重跑时保留既有报名窗口和比赛日期。
         startAt: new Date(winterStart),
         endAt: new Date(winterStart + 2 * 86_400_000),
-        registrationOpensAt: new Date(winterStart - 4 * 86_400_000),
+        registrationOpensAt: new Date(isLocalDb ? now - 86_400_000 : winterStart - 4 * 86_400_000),
         registrationClosesAt: new Date(winterStart - 2 * 86_400_000),
         description: ltext(
           '<p>本赛事于天津宝坻体育馆举行，采用国际标准室内赛场声学评估与双机位全景/近景录制，为参赛团队提供赛后完整评委语音点评与展演归档。</p>',
@@ -1596,9 +1620,9 @@ async function main() {
           {
             key: 'academy-intro-v02',
             vod: vod.V02,
-            zh: '导学片：三分钟看懂 XMarching 在线学堂与实训路线',
+            zh: '导学片：XMarching 学堂与练习路线',
             en: 'Orientation: XMarching Academy Overview',
-            tips: ['结合视频示范、3D 队形跟练与作业点评完成闭环训练'],
+            tips: ['看完示范后，打开 3D 队形练习，按老师的点评重练指定拍点'],
             mistakes: ['跳过基本功步法直接高速跑动合排'],
           },
           {
@@ -2242,14 +2266,20 @@ async function main() {
       tmpDir = await mkdtemp(join(tmpdir(), 'xm-cloudband-'));
       const mixOut = join(tmpDir, 'duet-mix.mp4');
       try {
-        await execFileAsync(cloudBinary('ffmpeg'), [
+        await execFileAsync(mediaTool('ffmpeg'), [
           '-y',
           '-v',
           'error',
+          '-threads',
+          '1',
           '-i',
           privV16a.fullPath,
+          '-threads',
+          '1',
           '-i',
           privV16b.fullPath,
+          '-filter_complex_threads',
+          '1',
           '-filter_complex',
           '[0:v]scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,setsar=1[v0];' +
             '[1:v]scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,setsar=1[v1];' +
@@ -2261,6 +2291,8 @@ async function main() {
           '[a]',
           '-c:v',
           'libx264',
+          '-threads:v',
+          '2',
           '-preset',
           'veryfast',
           '-pix_fmt',
@@ -2275,7 +2307,7 @@ async function main() {
           '-t',
           '60',
           mixOut,
-        ]);
+        ], { timeout: 600000, killSignal: 'SIGKILL' });
         const mixBytes = await readFile(mixOut);
         const mixInfo = await stat(mixOut);
         const mixDuration = await probeDuration(mixOut);
@@ -2369,7 +2401,7 @@ async function main() {
             data: { liveSessionId: replayLiveId, version: { increment: 1 } },
           });
         }
-      });
+      }, { timeout: 45000 });
     }
 
     await db.liveSession.upsert({
@@ -2395,6 +2427,28 @@ async function main() {
         createdBy: primaryUser.id,
       },
     });
+
+    if (isLocalDb) {
+      const sessionId = scId('live:team-brass-rehearsal');
+      await db.liveSession.upsert({
+        where: { id: sessionId },
+        update: {},
+        create: {
+          id: sessionId,
+          title: '铜管分部合排 · 八拍换位与呼吸',
+          hostUserId: primaryUser.id,
+          assistantIds: [],
+          scopeType: 'TEAM',
+          scopeId: team.id,
+          startAt: new Date(now + 86400000),
+          endAt: new Date(now + 86400000 + 2700000),
+          status: 'SCHEDULED',
+          presentation: { kind: 'NONE', positionSeconds: 0, playing: false },
+          quizzes: [],
+          createdBy: primaryUser.id,
+        },
+      });
+    }
 
     // -------------------------------------------------------------------------
     // 12. Community Spaces, Posts (incl. V18 showcase), Q&A, Knowledge, Streak, Opp
@@ -2560,26 +2614,29 @@ async function main() {
       },
     });
 
+    const coachRecruitment = {
+      type: 'COACH_JOB',
+      status: 'OPEN',
+      deadline: new Date(now + 21 * 86_400_000),
+      startsAt: new Date(now + 28 * 86_400_000),
+      endsAt: new Date(now + 45 * 86_400_000),
+    };
     await db.opportunity.upsert({
       where: { id: scId('opp:winter-guard-coach-2026') },
-      update: { status: 'OPEN', deadline: new Date(now + 21 * 86_400_000) },
+      update: coachRecruitment,
       create: {
         id: scId('opp:winter-guard-coach-2026'),
         posterType: 'TEAM',
         posterId: team.id,
         createdBy: primaryUser.id,
-        type: 'COACH_RECRUIT',
+        ...coachRecruitment,
         title: '2026 冬季室内锦标赛青年乐团招募行进铜管分排助教与旗舞客座编导',
         description: '周末集中排练（每周六日 09:00–16:30），负责铜管呼吸合奏校准与 16 人现代旗舞视觉段落细排。',
         requirements: '具备 DCI / WGI / 津宝大赛参赛或带队经验，熟悉队形坐标图识读者优先。',
         regionCode: 'CN-TJ',
-        startsAt: new Date(now + 5 * 86_400_000),
-        endsAt: new Date(now + 45 * 86_400_000),
         compensation: '提供往返差旅补贴与联盟认证指导课时津贴',
-        deadline: new Date(now + 21 * 86_400_000),
         acceptsMinors: false,
         needsGuardianConsent: false,
-        status: 'OPEN',
       },
     });
 

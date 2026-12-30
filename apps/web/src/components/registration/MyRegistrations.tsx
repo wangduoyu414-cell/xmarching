@@ -10,6 +10,7 @@ import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { api, call } from '@/lib/client';
 import { formatMoney } from '@/lib/currency';
+import { QueryRetry } from '../account/QueryRetry';
 import { useErrorText } from '../account/errors';
 import { MePanel, useCurrentUser } from '../account/MeShell';
 import { EmptyState } from '../brand/EmptyState';
@@ -19,7 +20,6 @@ import { useConfirm } from '@xmarching/community-ui';
 
 /** 赛事报名：每条报名是一张票根，状态是印章 */
 function EventRegistrations() {
-  const errorText = useErrorText();
   const t = useTranslations('registration');
   const format = useFormatter();
   const locale = useLocale();
@@ -38,9 +38,7 @@ function EventRegistrations() {
       {list.isLoading ? (
         <PageSkeleton />
       ) : list.isError ? (
-        <p role="alert" className="py-6 text-accent">
-          {errorText(list.error)}
-        </p>
+        <QueryRetry query={list} />
       ) : !list.data || list.data.items.length === 0 ? (
         <EmptyState
           illustration="registrations"
@@ -67,10 +65,10 @@ function EventRegistrations() {
                       timeZone: entry.event.timezone,
                     })}
                   </span>
-                  <span className="mt-1.5 block truncate font-serif text-lg font-bold text-ink group-hover:text-navy">
+                  <span className="mt-1.5 block font-serif text-lg font-bold text-ink group-hover:text-navy">
                     {entry.event.name}
                   </span>
-                  <span className="mt-1 block truncate text-sm text-muted">
+                  <span className="mt-1 block text-sm text-muted">
                     {[
                       entry.teamName,
                       entry.division?.name,
@@ -80,7 +78,7 @@ function EventRegistrations() {
                       .join(' · ')}
                   </span>
                 </span>
-                <span className="flex items-center justify-between gap-3 border-t-2 border-dashed border-line px-4 py-3 sm:flex-col sm:justify-center sm:border-l-2 sm:border-t-0">
+                <span className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-line px-4 py-3 sm:flex-col sm:justify-center sm:border-l-2 sm:border-t-0">
                   <StatusStamp tone={ENTRY_STAMP[entry.status]}>
                     {t(`status.${entry.status}`)}
                   </StatusStamp>
@@ -145,12 +143,7 @@ function ActivityEnrollments() {
   };
 
   if (list.isLoading) return <PageSkeleton />;
-  if (list.isError)
-    return (
-      <p role="alert" className="py-6 text-accent">
-        {errorText(list.error)}
-      </p>
-    );
+  if (list.isError) return <QueryRetry query={list} />;
   if (!list.data || list.data.items.length === 0)
     return (
       <EmptyState
@@ -187,11 +180,11 @@ function ActivityEnrollments() {
               </span>
               <Link
                 href={`/learning/${item.activity.slug}`}
-                className="mt-1.5 block truncate font-serif text-lg font-bold text-ink hover:text-navy"
+                className="mt-1.5 block font-serif text-lg font-bold text-ink hover:text-navy"
               >
                 {item.activity.title}
               </Link>
-              <span className="mt-1 block truncate text-sm text-muted">
+              <span className="mt-1 block text-sm text-muted">
                 {[item.activity.location, te('people', { count: item.participantCount })]
                   .filter(Boolean)
                   .join(' · ')}
@@ -203,7 +196,7 @@ function ActivityEnrollments() {
                 <span className="mt-1 block text-sm text-accent">{te('refundPending')}</span>
               )}
             </span>
-            <span className="flex items-center justify-between gap-3 border-t-2 border-dashed border-line px-4 py-3 sm:flex-col sm:justify-center sm:border-l-2 sm:border-t-0">
+            <span className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-dashed border-line px-4 py-3 sm:flex-col sm:justify-center sm:border-l-2 sm:border-t-0">
               <StatusStamp tone={ENTRY_STAMP[item.status]}>
                 {t(`status.${item.status}`)}
               </StatusStamp>
@@ -215,9 +208,9 @@ function ActivityEnrollments() {
               {canCancelEntry(item.status) && (
                 <button
                   type="button"
-                  disabled={busy === item.no}
+                  disabled={busy !== null}
                   onClick={() => void cancel(item.no)}
-                  className="text-xs text-muted underline underline-offset-4 hover:text-accent disabled:opacity-50"
+                  className="min-h-11 px-2 text-sm text-muted underline underline-offset-4 hover:text-accent disabled:opacity-50"
                 >
                   {te('cancel')}
                 </button>
@@ -256,16 +249,19 @@ export function MyRegistrations() {
   ];
   return (
     <MePanel title={tm('registrations')}>
-      <div role="tablist" className="mb-6 inline-flex rounded-btn bg-card shadow-card">
+      <div
+        role="group"
+        aria-label={tm('registrations')}
+        className="mb-5 grid grid-cols-2 border-b border-line sm:inline-flex"
+      >
         {tabs.map((item) => (
           <button
             key={item.key}
             type="button"
-            role="tab"
-            aria-selected={tab === item.key}
+            aria-pressed={tab === item.key}
             onClick={() => choose(item.key)}
             className={clsx(
-              'min-h-10 px-4 text-sm transition-colors',
+              'min-h-11 px-3 py-2 text-sm transition-colors',
               tab === item.key
                 ? 'font-semibold text-navy shadow-[inset_0_-2px_0_var(--color-navy)]'
                 : 'text-muted hover:text-navy',

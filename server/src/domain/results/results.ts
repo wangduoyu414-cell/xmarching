@@ -1,5 +1,10 @@
-import { resultPublication, resultTeamVisible } from '../registrations/publication';
-import { resultPublicationPreview, requireResultPublication } from './result-publication';
+import { resultPublication } from '../registrations/publication';
+import {
+  correctionRestrictions,
+  publicationChanges,
+  requireResultPublication,
+  resultPublicationPreview,
+} from './result-publication';
 import { Injectable } from '@nestjs/common';
 import { Workbook } from 'exceljs';
 import { plainToInstance } from 'class-transformer';
@@ -10,23 +15,37 @@ import { Providers } from '../../infra/providers';
 import { Prisma } from '../../generated/prisma/client';
 import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
-import { validateLText, resolveText } from '../../common/i18n';
-import { flattenErrors } from '../../common/http';
+import { resolveText } from '../../common/i18n';
+import { resultValidator, suggestedShows } from './result-links';
+import { checkResultSize, checkWorkingSize } from './result-size';
 import { workbook } from '../../common/exports';
 import { Principal } from '../auth/sessions';
 import { Files } from '../files/files';
 import { Jobs } from '../../jobs/jobs';
 import { PublicReview } from '../review/public-review';
 import { lockConfiguration } from '../site/configuration';
-import { ResultInputDto, ReplaceResultsDto, ResultCaptionInputDto } from './result.dto';
+import {
+  ResultInputDto,
+  ReplaceResultsDto,
+  ResultCaptionInputDto,
+  ImportResultsResultDto,
+} from './result.dto';
+import {
+  fieldIssue,
+  ImportRowError,
+  latestImport,
+  readImportJson,
+  rowError,
+} from './result-import';
 import {
   checkResultRevision,
   planReplacement,
   resultChanges,
   resultKey,
   resultWorkspace,
+  writeResults,
+  type ResultWrite,
 } from './result-revisions';
-class ImportRowError extends Error {}
 const COLUMNS = [
   'divisionCode',
   'teamId',
@@ -55,16 +74,32 @@ export class Results {
     return row;
   }
   async list(id: string) {
-    return (await this.workspace(id)).working;
+    return (await this.workspace(id, false)).working;
   }
-  async workspace(id: string) {
+  async workspace(id: string, includeImport?: boolean, language?: string, operatorId?: string) {
     return this.db.client.$transaction(
       async (tx) => {
         await this.event(id, tx);
         const current = (await this.readWorkspace(id, tx)).current;
-        return { ...current, publication: await resultPublicationPreview(tx, id, current.working) };
+        const lastImport = includeImport ? await latestImport(tx, id, current.revision) : undefined;
+        const myImport =
+          lastImport && operatorId
+            ? await latestImport(tx, id, current.revision, operatorId)
+            : undefined;
+        return {
+          ...current,
+          publication: await resultPublicationPreview(
+            tx,
+            id,
+            current.working,
+            language,
+            current.hasDraft ? current.official : undefined,
+          ),
+          ...(lastImport ? { lastImport } : {}),
+          ...(myImport ? { myImport } : {}),
+        };
       },
-      { isolationLevel: 'RepeatableRead' },
+      { isolationLevel: 'RepeatableRead', timeout: 30000 },
     );
   }
   private async readWorkspace(id: string, tx: Prisma.TransactionClient) {
@@ -117,79 +152,6 @@ export class Results {
       update: data,
     });
   }
-  private async validate(input: ResultInputDto, eventId: string, tx: Prisma.TransactionClient) {
-    const event = await this.event(eventId, tx),
-      divisions = event.divisions as { code: string; name: unknown }[],
-      division = divisions.find(
-        (d) => d.code.toLowerCase() === (input.divisionCode ?? '').toLowerCase(),
-      );
-    if (input.divisionCode && !division)
-      throw new BizException('VALIDATION_FAILED', 400, [
-        { field: 'divisionCode', message: 'Unknown event division' },
-      ]);
-    const team = await tx.team.findFirst({ where: { id: input.teamId, deletedAt: null } });
-    if (!team)
-      throw new BizException('VALIDATION_FAILED', 400, [
-        { field: 'teamId', message: 'Team not found' },
-      ]);
-    const previous =
-      input.showId === undefined
-        ? await tx.eventResult.findUnique({
-            where: {
-              eventId_divisionCode_teamId: {
-                eventId,
-                divisionCode: division?.code ?? '',
-                teamId: team.id,
-              },
-            },
-          })
-        : null;
-    const registration =
-      input.showId === undefined && !previous?.showId
-        ? await tx.registration.findFirst({
-            where: {
-              targetType: 'EVENT',
-              targetId: eventId,
-              teamId: team.id,
-              showId: { not: null },
-              status: { in: ['AWAITING_PAYMENT', 'CONFIRMED'] },
-            },
-            orderBy: { approvedAt: 'desc' },
-          })
-        : null;
-    const showId =
-      input.showId === undefined
-        ? (previous?.showId ?? registration?.showId ?? null)
-        : input.showId;
-    if (
-      showId &&
-      !(await tx.show.findFirst({
-        where: {
-          id: showId,
-          teamId: team.id,
-          seasonId: event.seasonId,
-          deletedAt: null,
-          mergedIntoId: null,
-        },
-      }))
-    )
-      throw new BizException('VALIDATION_FAILED');
-    const locales = await tx.locale.findMany();
-    for (const caption of input.captions)
-      validateLText(caption.name, locales, true, 'captions.' + caption.code + '.name');
-    if (input.awardLabel) validateLText(input.awardLabel, locales, false, 'awardLabel');
-    return {
-      ...input,
-      showId,
-      divisionCode: division?.code ?? '',
-      teamId: team.id,
-      award: input.award ?? null,
-      awardLabel: (input.awardLabel && Object.values(input.awardLabel).some(Boolean)
-        ? input.awardLabel
-        : Prisma.DbNull) as Prisma.InputJsonValue | typeof Prisma.DbNull,
-      captions: input.captions as unknown as Prisma.InputJsonValue,
-    };
-  }
   private async changed(slug: string) {
     await this.jobs.revalidate([
       'rankings',
@@ -207,46 +169,59 @@ export class Results {
     // discovering implicit show links so approval cannot change them mid-write.
     await lockConfiguration(tx);
     const teamIds = [...new Set(items.map((i) => i.teamId))].sort();
-    if (!teamIds.length) return;
+    if (!teamIds.length) return new Map<string, string>();
     await tx.$queryRaw(
       Prisma.sql`SELECT id FROM teams WHERE id IN (${Prisma.join(teamIds)}) ORDER BY id FOR SHARE`,
     );
-    const [records, registrations] = await Promise.all([
+    const [records, suggestions] = await Promise.all([
       tx.eventResult.findMany({
         where: { eventId: id, showId: { not: null } },
         select: { showId: true },
       }),
-      tx.registration.findMany({
-        where: {
-          targetType: 'EVENT',
-          targetId: id,
-          showId: { not: null },
-          status: { in: ['AWAITING_PAYMENT', 'CONFIRMED'] },
-        },
-        select: { showId: true },
-      }),
+      suggestedShows(tx, id, teamIds),
     ]);
     const shows = [
-      ...new Set(
-        [...items, ...records, ...registrations].flatMap((i) => (i.showId ? [i.showId] : [])),
-      ),
+      ...new Set([
+        ...[...items, ...records].flatMap((i) => (i.showId ? [i.showId] : [])),
+        ...suggestions.values(),
+      ]),
     ].sort();
     if (shows.length)
       await tx.$queryRaw(
         Prisma.sql`SELECT id FROM shows WHERE id IN (${Prisma.join(shows)}) ORDER BY id FOR SHARE`,
       );
+    return suggestions;
   }
   async replace(id: string, input: ReplaceResultsDto, actor: AuditActor) {
     const event = await this.db.client.$transaction(
       async (tx) => {
-        await this.lockLinks(tx, id, input.items);
+        const suggestions = await this.lockLinks(tx, id, input.items);
         const event = await this.event(id, tx, true),
-          keys = new Set<string>(),
-          items = [];
+          keys = new Set<string>();
         const { current, rows: existing } = await this.readWorkspace(id, tx);
         const { correcting, draftOnly, reason } = planReplacement(current, input);
+        if (input.published && !['PUBLISHED', 'ARCHIVED'].includes(event.status))
+          throw new BizException('VALIDATION_FAILED', 400, [
+            { field: 'published', message: 'Publish the event before releasing its results' },
+          ]);
+        if (input.published && !input.items.length)
+          throw new BizException('VALIDATION_FAILED', 400, [
+            { field: 'items', message: 'Cannot publish an empty result list' },
+          ]);
+        const restrictions = correcting
+          ? await correctionRestrictions(tx, id, existing, input.items)
+          : undefined;
+        const validate = await resultValidator(
+          tx,
+          event,
+          input.items,
+          existing,
+          suggestions,
+          restrictions?.originals,
+        );
+        const items: ReturnType<typeof validate>[] = [];
         for (const item of input.items) {
-          const normalized = await this.validate(item, event.id, tx),
+          const normalized = validate(item),
             key = resultKey(normalized);
           if (keys.has(key))
             throw new BizException('VALIDATION_FAILED', 400, [
@@ -256,14 +231,17 @@ export class Results {
           items.push(normalized);
         }
         const now = new Date();
-        if (input.published && !draftOnly) await requireResultPublication(tx, id, items);
+        const ordered =
+          existing.length === items.length &&
+          existing.every((r, i) => resultKey(r) === resultKey(items[i]));
         const rows = items.map((item, sort) => ({
           ...item,
           id: ulid(),
           eventId: event.id,
           published: input.published,
-          sort,
+          sort: ordered ? existing[sort].sort : sort,
         }));
+        checkWorkingSize(rows);
         if (draftOnly) {
           await this.saveDraft(
             id,
@@ -278,13 +256,17 @@ export class Results {
             tx,
           );
         } else {
-          const { added, updated, removed } = resultChanges(existing, rows);
-          for (const row of updated) {
-            await tx.eventResult.update({ where: { id: row.id }, data: row });
-          }
+          if (input.published && !restrictions) await requireResultPublication(tx, id, rows);
+          const { added, updated, removed } = restrictions
+            ? publicationChanges(existing, rows, restrictions)
+            : resultChanges(existing, rows);
+          if (correcting && input.published && !added.length && !updated.length && !removed.length)
+            throw new BizException('VALIDATION_FAILED', 400, [
+              { field: 'items', message: 'No changes to published results' },
+            ]);
           if (removed.length)
             await tx.eventResult.deleteMany({ where: { eventId: id, id: { in: removed } } });
-          if (added.length) await tx.eventResult.createMany({ data: added });
+          await writeResults(tx, { added, updated });
           if (current.hasDraft) await tx.resultDraft.delete({ where: { eventId: id } });
           if (correcting && input.published && reason)
             await tx.resultCorrection.create({ data: { id: ulid(), eventId: id, reason } });
@@ -299,6 +281,7 @@ export class Results {
               : {}),
           },
         });
+        const { working, revision: resultRevision } = (await this.readWorkspace(id, tx)).current;
         await this.audit.write(
           {
             ...actor,
@@ -307,20 +290,23 @@ export class Results {
             resourceId: event.id,
             before: { revision: current.revision },
             after: {
+              revision: resultRevision,
+              sourceRevision: current.revision,
+              resultRevision,
               published: input.published,
-              items,
+              count: items.length,
               draftOnly,
               correctionReason: input.published ? reason : null,
             },
           },
           tx,
         );
-        return { ...event, draftOnly };
+        return { slug: event.slug, working, draftOnly };
       },
       { isolationLevel: 'ReadCommitted', timeout: 60000 },
     );
     if (!event.draftOnly) await this.changed(event.slug);
-    return this.list(event.id);
+    return event.working;
   }
   async template() {
     return workbook(COLUMNS, []);
@@ -362,11 +348,14 @@ export class Results {
       throw new BizException('VALIDATION_FAILED', 400, [
         { field: 'fileId', message: 'Use the result import template headers' },
       ]);
+    const hasAward = headers[5] === 'award';
+    const hasAwardLabel = headers[6] === 'awardLabel';
     if (sheet.rowCount > 5001) throw new BizException('EXPORT_TOO_LARGE');
-    const result = { imported: 0, errors: [] as { row: number; message: string }[] },
+    const result: Pick<ImportResultsResultDto, 'imported' | 'errors'> = { imported: 0, errors: [] },
       seen = new Set<string>(),
       defaultLocale = (await this.db.client.locale.findFirstOrThrow({ where: { isDefault: true } }))
         .code;
+    let preparedBytes = 2;
     const pending: { n: number; input: ResultInputDto }[] = [];
     for (let n = 2; n <= sheet.rowCount; n++) {
       const row = sheet.getRow(n);
@@ -374,14 +363,20 @@ export class Results {
       try {
         const values = COLUMNS.map((_c, i) => row.getCell(i + 1).value);
         if (values.some((v) => v !== null && typeof v !== 'string' && typeof v !== 'number'))
-          throw new ImportRowError('Formula, hyperlink and rich text cells are not supported');
+          throw new ImportRowError('CELL_TYPE');
+        if (!hasAward && String(values[5] ?? '').trim()) throw new ImportRowError('AWARD');
+        if (!hasAwardLabel && String(values[6] ?? '').trim())
+          throw new ImportRowError('AWARD_LABEL');
         const input = plainToInstance(ResultInputDto, {
           divisionCode: values[0] === null ? '' : String(values[0]),
           teamId: String(values[1] ?? ''),
           place: typeof values[2] === 'number' ? values[2] : Number(values[2]),
           totalScore:
             values[3] === null || String(values[3]).trim() === '' ? NaN : Number(values[3]),
-          captions: values[4] ? JSON.parse(String(values[4])) : [],
+          captions:
+            values[4] === null || String(values[4]).trim() === ''
+              ? []
+              : readImportJson(values[4], 'CAPTIONS'),
           award:
             values[5] === null || String(values[5]).trim() === ''
               ? null
@@ -390,106 +385,75 @@ export class Results {
             values[6] === null || String(values[6]).trim() === ''
               ? null
               : String(values[6]).trim().startsWith('{')
-                ? JSON.parse(String(values[6]))
+                ? readImportJson(values[6], 'AWARD_LABEL')
                 : { [defaultLocale]: String(values[6]).trim() },
         });
         const errors = validateSync(input, { whitelist: true, forbidNonWhitelisted: true });
-        if (errors.length)
-          throw new ImportRowError(
-            flattenErrors(errors)
-              .map((e) => e.field + ': ' + e.message)
-              .join('; '),
-          );
+        if (errors.length) throw new ImportRowError(fieldIssue(errors[0].property));
+        preparedBytes += 1 + Buffer.byteLength(JSON.stringify(input));
+        checkResultSize(preparedBytes);
         pending.push({ n, input });
       } catch (error) {
-        if (error instanceof BizException && error.code === 'VALIDATION_FAILED')
-          result.errors.push({
-            row: n,
-            message: (error.details as { field: string; message: string }[])
-              .map((e) => e.field + ': ' + e.message)
-              .join('; '),
-          });
-        else if (error instanceof SyntaxError)
-          result.errors.push({
-            row: n,
-            message: 'captionsJson must contain a JSON array; awardLabel JSON must be an object',
-          });
-        else if (error instanceof ImportRowError)
-          result.errors.push({ row: n, message: error.message.slice(0, 300) });
-        else throw error;
+        result.errors.push(rowError(n, error));
       }
     }
-    if (pending.length)
-      await this.db.client.$transaction(
-        async (tx) => {
-          await this.lockLinks(
-            tx,
-            id,
-            pending.map((p) => p.input),
-          );
-          await this.event(id, tx, true);
-          const { current } = await this.readWorkspace(id, tx);
-          checkResultRevision(current, expectedRevision);
-          const separate = current.official.length > 0;
-          const working = new Map(current.working.map((row) => [resultKey(row), row]));
-          for (const { n, input } of pending) {
-            try {
-              const item = await this.validate(input, id, tx);
-              const key = resultKey(item);
-              if (seen.has(key))
-                throw new ImportRowError('Duplicate team in this worksheet division');
-              const previous = working.get(key);
-              if (!previous && working.size >= 5000)
-                throw new ImportRowError('A result list allows at most 5000 entries');
-              const now = new Date();
-              const record = {
-                ...item,
-                id: ulid(),
-                eventId: id,
-                published: false,
-                sort: previous?.sort ?? n - 2,
-              };
-              if (!separate) {
-                await tx.eventResult.upsert({
-                  where: {
-                    eventId_divisionCode_teamId: {
-                      eventId: id,
-                      divisionCode: item.divisionCode,
-                      teamId: item.teamId,
-                    },
-                  },
-                  create: record,
-                  update: { ...item, published: false },
-                });
-              }
-              working.set(key, {
-                ...record,
-                showId: previous ? previous.showId : (item.showId ?? null),
-                divisionCode: item.divisionCode || null,
-                captions: item.captions as Prisma.JsonValue,
-                awardLabel:
-                  item.awardLabel === Prisma.DbNull ? null : (item.awardLabel as Prisma.JsonValue),
-                createdAt: previous?.createdAt ?? now,
-                updatedAt: now,
-              });
-              seen.add(key);
-              result.imported++;
-            } catch (error) {
-              if (error instanceof ImportRowError)
-                result.errors.push({ row: n, message: error.message });
-              else if (error instanceof BizException && error.code === 'VALIDATION_FAILED')
-                result.errors.push({
-                  row: n,
-                  message: Array.isArray(error.details)
-                    ? (error.details as { field: string; message: string }[])
-                        .map((e) => e.field + ': ' + e.message)
-                        .join('; ')
-                    : 'Invalid row or programme reference',
-                });
-              else throw error;
-            }
+    return this.db.client.$transaction(
+      async (tx) => {
+        const inputs = pending.map((p) => p.input);
+        const suggestions = inputs.length
+          ? await this.lockLinks(tx, id, inputs)
+          : new Map<string, string>();
+        const event = await this.event(id, tx, true);
+        const { current, rows: existing } = await this.readWorkspace(id, tx);
+        checkResultRevision(current, expectedRevision);
+        const working = new Map(current.working.map((row) => [resultKey(row), row]));
+        for (const input of inputs) {
+          const previous = working.get(resultKey(input));
+          if (previous) input.showId = previous.showId;
+        }
+        const validate = await resultValidator(tx, event, inputs, current.working, suggestions);
+        const writes: ResultWrite[] = [];
+        const separate = current.official.length > 0;
+        for (const { n, input } of pending) {
+          try {
+            const item = validate(input);
+            const key = resultKey(item);
+            if (seen.has(key)) throw new ImportRowError('DUPLICATE');
+            const previous = working.get(key);
+            if (!previous && working.size >= 5000) throw new ImportRowError('LIMIT');
+            const now = new Date();
+            const record: ResultWrite = {
+              ...item,
+              award: hasAward ? item.award : (previous?.award ?? null),
+              awardLabel: hasAwardLabel
+                ? item.awardLabel
+                : ((previous?.awardLabel ?? Prisma.DbNull) as ResultWrite['awardLabel']),
+              id: ulid(),
+              eventId: id,
+              published: false,
+              sort: previous?.sort ?? n - 2,
+            };
+            if (!separate) writes.push(record);
+            working.set(key, {
+              ...record,
+              divisionCode: item.divisionCode || null,
+              captions: item.captions as Prisma.JsonValue,
+              awardLabel:
+                record.awardLabel === Prisma.DbNull
+                  ? null
+                  : (record.awardLabel as Prisma.JsonValue),
+              createdAt: previous?.createdAt ?? now,
+              updatedAt: now,
+            });
+            seen.add(key);
+            result.imported++;
+          } catch (error) {
+            result.errors.push(rowError(n, error));
           }
-          if (!result.imported) return;
+        }
+        result.errors.sort((a, b) => a.row - b.row);
+        if (result.imported) {
+          checkWorkingSize(working.values());
           if (separate)
             await this.saveDraft(
               id,
@@ -502,26 +466,38 @@ export class Results {
               actor,
               tx,
             );
+          else await writeResults(tx, resultChanges(existing, writes));
           await tx.event.update({
             where: { id },
             data: { version: { increment: 1 }, updatedBy: actor.adminId },
           });
-          await this.audit.write(
-            {
-              ...actor,
-              action: 'event_results.import',
-              resourceType: 'event_results',
-              resourceId: id,
-              before: { revision: current.revision },
-              after: { fileId, imported: result.imported, draftOnly: separate, keys: [...seen] },
+        }
+        const resultRevision = result.imported
+          ? (await this.readWorkspace(id, tx)).current.revision
+          : current.revision;
+        const receipt = await this.audit.write(
+          {
+            ...actor,
+            action: 'event_results.import',
+            resourceType: 'event_results',
+            resourceId: id,
+            before: { revision: current.revision },
+            after: {
+              revision: resultRevision,
+              sourceRevision: current.revision,
+              fileId,
+              imported: result.imported,
+              draftOnly: separate,
+              resultRevision,
+              issues: result.errors.map(({ row, code }) => ({ row, issue: code })),
             },
-            tx,
-          );
-        },
-        { isolationLevel: 'ReadCommitted', timeout: 120000 },
-      );
-    result.errors.sort((a, b) => a.row - b.row);
-    return result;
+          },
+          tx,
+        );
+        return { ...result, receiptId: receipt.id, createdAt: receipt.createdAt, resultRevision };
+      },
+      { isolationLevel: 'ReadCommitted', timeout: 120000 },
+    );
   }
   async publicView(slug: string, lang: string) {
     const event = await this.db.client.event.findFirst({
@@ -550,58 +526,52 @@ export class Results {
       locales,
       publication,
     );
-    const teams = await this.db.client.team.findMany({
-        where: { id: { in: rows.map((r) => r.teamId) }, deletedAt: null },
-      }),
-      definitions = event.divisions as { code: string; name: unknown }[],
-      codes = [...new Set(rows.map((r) => r.divisionCode))];
-    codes.sort(
+    const teams = await this.review.teamRefs(
+      event.id,
+      rows.map((r) => r.teamId),
+      lang,
+      locales,
+      publication,
+    );
+    const definitions = event.divisions as { code: string; name: unknown }[];
+    const grouped = new Map<string, typeof rows>();
+    for (const row of rows) {
+      if (!teams.has(row.teamId)) continue;
+      const group = grouped.get(row.divisionCode);
+      if (group) group.push(row);
+      else grouped.set(row.divisionCode, [row]);
+    }
+    const codes = [...grouped.keys()].sort(
       (a, b) =>
         definitions.findIndex((d) => d.code === a) - definitions.findIndex((d) => d.code === b),
     );
-    const divisions = await Promise.all(
-      codes.map(async (code) => {
-        const entries = await Promise.all(
-          rows
-            .filter(
-              (r) =>
-                r.divisionCode === code &&
-                teams.some(
-                  (t) =>
-                    t.id === r.teamId && resultTeamVisible(publication(event.id, t.id), t.status),
-                ),
-            )
-            .map(async (r) => ({
-              ...(shows.has(r.id) ? { show: shows.get(r.id) } : {}),
-              place: r.place,
-              team: await this.review.teamRef(
-                teams.find((t) => t.id === r.teamId)!,
-                lang,
-                locales,
-                publication(event.id, r.teamId) === 'NAME',
-              ),
-              totalScore: Number(r.totalScore),
-              award: r.award,
-              awardLabel: resolveText(r.awardLabel, lang, locales).value,
-              captions: (r.captions as unknown as ResultCaptionInputDto[]).map((c) => ({
-                code: c.code,
-                name: resolveText(c.name, lang, locales).value,
-                score: c.score,
-              })),
-            })),
-        );
+    const divisions = codes.map((code) => {
+      const entries = grouped.get(code)!.map((r) => {
+        const team = teams.get(r.teamId)!;
         return {
-          code: code || null,
-          name: code
-            ? resolveText(definitions.find((d) => d.code === code)?.name, lang, locales).value ||
-              code
-            : lang.startsWith('zh')
-              ? '不分组别'
-              : 'Overall',
-          entries,
+          ...(shows.has(r.id) ? { show: shows.get(r.id) } : {}),
+          place: r.place,
+          team,
+          totalScore: Number(r.totalScore),
+          award: r.award,
+          awardLabel: resolveText(r.awardLabel, lang, locales).value,
+          captions: (r.captions as unknown as ResultCaptionInputDto[]).map((c) => ({
+            code: c.code,
+            name: resolveText(c.name, lang, locales).value,
+            score: c.score,
+          })),
         };
-      }),
-    );
+      });
+      return {
+        code: code || null,
+        name: code
+          ? resolveText(definitions.find((d) => d.code === code)?.name, lang, locales).value || code
+          : lang.startsWith('zh')
+            ? '不分组别'
+            : 'Overall',
+        entries,
+      };
+    });
     return {
       event: {
         id: event.id,

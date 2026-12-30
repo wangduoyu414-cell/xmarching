@@ -1,7 +1,7 @@
 import { ContentPresentation } from '../content/presentation';
 import { TaggedCache } from '../../common/redis-tools';
 import { Camps } from './camps';
-import type { Lesson } from '../../generated/prisma/client';
+import type { Lesson, LessonProgress } from '../../generated/prisma/client';
 import { hasQuestions, lessonSeconds } from './lesson-interactions';
 import { resolveText } from '../../common/i18n';
 import { Injectable, OnModuleInit } from '@nestjs/common';
@@ -172,12 +172,18 @@ export class CheckIns implements OnModuleInit {
     tx: GraphTx,
     userId: string,
     input: CheckInInputDto,
-    trustedLesson = false,
+    trustedLesson:
+      | {
+          lesson: Lesson;
+          progress: LessonProgress;
+          policy: { completionPercent: number; makeupDays: number };
+        }
+      | undefined = undefined,
     trustedLive = false,
   ) {
     if (input.teamId && input.campId) throw new BizException('VALIDATION_FAILED');
     input = await this.camps.checkInScope(tx, userId, input);
-    const rules = await this.rules(tx, input.teamId),
+    const rules = trustedLesson?.policy ?? (await this.rules(tx, input.teamId)),
       date = checkInDate(input.date ?? beijingDay(), rules.makeupDays);
     const member = input.teamId ? await this.member(tx, userId, input.teamId, date) : null;
     if (
@@ -197,7 +203,9 @@ export class CheckIns implements OnModuleInit {
       proof = 'LIVE_ATTENDANCE';
     }
     if (input.lessonId) {
-      const lesson = await tx.lesson.findFirst({ where: { id: input.lessonId, deletedAt: null } });
+      const lesson =
+        trustedLesson?.lesson ??
+        (await tx.lesson.findFirst({ where: { id: input.lessonId, deletedAt: null } }));
       const course =
         lesson &&
         (await tx.course.findFirst({
@@ -213,9 +221,11 @@ export class CheckIns implements OnModuleInit {
       const access = await curriculumAccess(tx, course, userId, lesson);
       if (access !== 'OK') throw new BizException('FORBIDDEN', 403, { reason: access });
       if (input.method === 'VIDEO' || trustedLesson) {
-        const progress = await tx.lessonProgress.findUnique({
-          where: { userId_lessonId: { userId, lessonId: lesson.id } },
-        });
+        const progress =
+          trustedLesson?.progress ??
+          (await tx.lessonProgress.findUnique({
+            where: { userId_lessonId: { userId, lessonId: lesson.id } },
+          }));
         if (!progress || beijingDay(progress.updatedAt) !== date)
           throw new BizException('INVALID_STATE_TRANSITION', 422, {
             reason: 'LESSON_PROGRESS_REQUIRED',
@@ -260,7 +270,19 @@ export class CheckIns implements OnModuleInit {
     const existing = await tx.checkIn.findUnique({
       where: { userId_date_scopeKey: { userId, date, scopeKey } },
     });
-    if (existing) return checkView(existing);
+    if (existing) {
+      if (trustedLesson || trustedLive || date !== beijingDay()) return checkView(existing);
+      // Preserve the original attendance and stamp history when a learner practises again.
+      return checkView(
+        await tx.checkIn.update({
+          where: { id: existing.id },
+          data: {
+            practicedAt: new Date(),
+            practiceSectionCode: member?.sectionCode ?? input.sectionCode ?? null,
+          },
+        }),
+      );
+    }
     const row = await tx.checkIn.create({
       data: {
         id: ulid(),
@@ -365,11 +387,14 @@ export class CheckIns implements OnModuleInit {
       tx,
       userId,
       { teamId, campId, method: 'LIVE', completion: 100 },
-      false,
+      undefined,
       true,
     );
   }
-  async onLessonCompleted(tx: GraphTx, userId: string, lessonId: string) {
+  async onLessonCompleted(tx: GraphTx, lesson: Lesson, progress: LessonProgress) {
+    const { userId, lessonId } = progress;
+    if (lesson.id !== lessonId || !progress.completed)
+      throw new BizException('INVALID_STATE_TRANSITION');
     if (!(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled) return;
     const members = await tx.teamMember.findMany({
       where: {
@@ -382,28 +407,23 @@ export class CheckIns implements OnModuleInit {
       where: { id: { in: members.map((m) => m.teamId) }, deletedAt: null },
       select: { id: true },
     });
-    const progress = await tx.lessonProgress.findUnique({
-      where: { userId_lessonId: { userId, lessonId } },
-    });
-    const lesson = await tx.lesson.findUnique({ where: { id: lessonId } });
     const duration = serverDuration(lesson);
-    const completion =
-      duration && progress ? Math.min(100, (progress.positionSec / duration) * 100) : 0;
-    const scopes: { teamId?: string; completionPercent: number }[] = [];
+    const completion = duration ? Math.min(100, (progress.positionSec / duration) * 100) : 0;
+    const scopes: { teamId?: string; policy: { completionPercent: number; makeupDays: number } }[] =
+      [];
     for (const team of teams) {
       try {
         scopes.push({
           teamId: team.id,
-          completionPercent: (await this.rules(tx, team.id)).completionPercent,
+          policy: await this.rules(tx, team.id),
         });
       } catch (error) {
         if (!(error instanceof BizException) || error.code !== 'NOT_FOUND') throw error;
       }
     }
-    if (!scopes.length)
-      scopes.push({ completionPercent: (await this.rules(tx)).completionPercent });
-    for (const { teamId, completionPercent } of scopes) {
-      if (completion < completionPercent) continue;
+    if (!scopes.length) scopes.push({ policy: await this.rules(tx) });
+    for (const { teamId, policy } of scopes) {
+      if (completion < policy.completionPercent) continue;
       await this.createTx(
         tx,
         userId,
@@ -411,10 +431,10 @@ export class CheckIns implements OnModuleInit {
           lessonId,
           teamId,
           method:
-            lesson?.kind === 'VIDEO' || lesson?.kind === 'LIVE_REPLAY' ? 'VIDEO' : 'FOLLOW_ALONG',
+            lesson.kind === 'VIDEO' || lesson.kind === 'LIVE_REPLAY' ? 'VIDEO' : 'FOLLOW_ALONG',
           completion,
         },
-        true,
+        { lesson, progress, policy },
       );
     }
   }
@@ -560,29 +580,24 @@ export class CheckIns implements OnModuleInit {
         }),
       ]);
       const daily = [...new Map(rows.map((r) => [r.userId, r])).values()];
-      const points = await Promise.all(
-        daily.map(async (r) => {
-          const display = await this.policies.forDomain(tx, 'roster.display', r.userId, {
-            scopeType: 'TEAM',
-            scopeId: teamId,
-          });
-          const nickname =
-            display.value.choice === 'NICKNAME'
-              ? (await tx.user.findUnique({ where: { id: r.userId }, select: { nickname: true } }))
-                  ?.nickname
-              : undefined;
-          return { id: r.id, ...(nickname ? { displayName: nickname } : {}) };
-        }),
+      const visibility = await this.policies.rosterVisibility(
+        tx,
+        teamId,
+        daily.map((r) => r.userId),
       );
+      const names = new Map(members.map((m) => [m.userId, m.nickname]));
+      const points = daily.map((r) => {
+        const nickname = visibility.get(r.userId)?.showName ? names.get(r.userId) : undefined;
+        return { id: r.id, ...(nickname ? { displayName: nickname } : {}) };
+      });
+      const checked = new Set(daily.map((r) => r.userId));
       return {
         date,
         scopeType: 'TEAM',
         scopeId: teamId,
         expected: ids.length,
         checkedIn: daily.length,
-        leaveCount: new Set(
-          leaves.filter((l) => !rows.some((r) => r.userId === l.userId)).map((l) => l.userId),
-        ).size,
+        leaveCount: new Set(leaves.filter((l) => !checked.has(l.userId)).map((l) => l.userId)).size,
         entries: rows.filter((r) => teacher || r.userId === p.id).map(checkView),
         points,
       };
@@ -607,14 +622,12 @@ export class CheckIns implements OnModuleInit {
       where: { id: { in: rows.map((r) => r.userId!) }, status: 'ACTIVE' },
       select: { id: true, nickname: true },
     });
+    const names = new Map(users.map((u) => [u.id, u.nickname]));
     return [
       ...new Map(
         rows
-          .filter((r) => users.some((u) => u.id === r.userId))
-          .map((r) => [
-            r.userId,
-            { ...r, nickname: users.find((u) => u.id === r.userId)!.nickname },
-          ]),
+          .filter((r) => names.has(r.userId!))
+          .map((r) => [r.userId, { ...r, nickname: names.get(r.userId!)! }]),
       ).values(),
     ];
   }
@@ -624,21 +637,12 @@ export class CheckIns implements OnModuleInit {
       const teacher = await this.access.teamAllowed(tx, p, teamId);
       if (!teacher) await this.member(tx, p.id, teamId);
       const summary = await this.summary(tx, teamId, q);
-      const ranking = [];
-      for (const member of summary.members) {
-        const [rank, display] = await Promise.all([
-          this.policies.forDomain(tx, 'ranking.individual', member.userId, {
-            scopeType: 'TEAM',
-            scopeId: teamId,
-          }),
-          this.policies.forDomain(tx, 'roster.display', member.userId, {
-            scopeType: 'TEAM',
-            scopeId: teamId,
-          }),
-        ]);
-        if (rank.value.choice !== 'OFF' && display.value.choice === 'NICKNAME')
-          ranking.push(member);
-      }
+      const visibility = await this.policies.rosterVisibility(
+        tx,
+        teamId,
+        summary.members.map((m) => m.userId),
+      );
+      const ranking = summary.members.filter((m) => visibility.get(m.userId)?.ranked);
       ranking.sort(
         (a, b) => b.attendanceRate - a.attendanceRate || a.nickname.localeCompare(b.nickname),
       );
@@ -673,15 +677,20 @@ export class CheckIns implements OnModuleInit {
         },
       }),
     ]);
+    const present = new Set(checks.map((c) => c.userId + ':' + c.date));
+    const absences = new Map<string, LeaveRequest[]>();
+    for (const item of leaves) {
+      const rows = absences.get(item.userId) ?? [];
+      rows.push(item);
+      absences.set(item.userId, rows);
+    }
     const members = roster.map((m) => {
       const ownDates = dates.filter((d) => d >= beijingDay(m.createdAt));
-      const attended = ownDates.filter((d) =>
-        checks.some((c) => c.userId === m.userId && c.date === d),
-      );
+      const attended = ownDates.filter((d) => present.has(m.userId + ':' + d));
       const leave = ownDates.filter(
         (d) =>
           !attended.includes(d) &&
-          leaves.some((l) => l.userId === m.userId && l.fromDate <= d && l.toDate >= d),
+          absences.get(m.userId!)?.some((l) => l.fromDate <= d && l.toDate >= d),
       );
       return {
         userId: m.userId!,

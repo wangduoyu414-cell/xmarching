@@ -22,6 +22,7 @@ import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import type { Me } from '@/lib/client';
 import { canScheduleLive } from '@/lib/live';
 import { useMe } from '@/lib/session';
+import { reviewHref } from '@/lib/review-context';
 import {
   canManage,
   leaveTeams,
@@ -29,6 +30,7 @@ import {
   ROLE_LABEL,
   type TeachTab,
   teachQuery,
+  teachingLiveTarget,
   teachingScope,
   teachingTargetFromQuery,
   useScopes,
@@ -51,35 +53,18 @@ import { TeachingReportsPanel } from './TeachingReportsPanel';
  * 两者都有“直播”标签（B17）：排直播、指定助教、修改和取消。成员、声部、邀请码在“学校与乐团管理”。
  * 当前乐团和标签写在地址栏（`?team=…&tab=…`，B12），刷新、分享后不变；认不出来的参数回到默认。
  */
-export function TeachHome({
-  initial,
-  initialTab,
-  highlight,
-}: {
-  initial?: string;
-  initialTab?: string;
-  highlight?: string;
-}) {
+export function TeachHome({ initial, initialTab }: { initial?: string; initialTab?: string }) {
   const { me, loading } = useMe();
   return (
     <TeachWorkspace
       key={`${me?.id ?? 'signed-out'}:${initial ?? ''}:${initialTab ?? ''}`}
       me={me}
       loading={loading}
-      highlight={highlight}
     />
   );
 }
 
-function TeachWorkspace({
-  me,
-  loading,
-  highlight,
-}: {
-  me: Me | null;
-  loading: boolean;
-  highlight?: string;
-}) {
+function TeachWorkspace({ me, loading }: { me: Me | null; loading: boolean }) {
   const scopes = useScopes(me, 'teaching');
   const query = useSearchParams();
   const [picked, setPicked] = useState(() => teachingTargetFromQuery(query));
@@ -104,10 +89,7 @@ function TeachWorkspace({
 
   return (
     <main className="min-w-0 pb-8 [overflow-wrap:anywhere]">
-      <AppBar
-        title="工作台"
-        right={manageLink && <span className="hidden pr-2 lg:block">{manageLink}</span>}
-      />
+      <AppBar title="工作台" right={manageLink && <span className="pr-1">{manageLink}</span>} />
       {loading ? (
         <Skeleton rows={4} />
       ) : !me ? (
@@ -121,10 +103,36 @@ function TeachWorkspace({
           <div
             className={clsx(
               'flex flex-wrap items-center gap-2 px-4 pt-1 lg:pt-3',
-              list.length <= 1 && scope && 'lg:hidden',
+              list.length <= 1 && scope && 'hidden',
             )}
           >
-            {(list.length > 1 || !scope) &&
+            {list.length > 2 ? (
+              <label className="flex w-full min-w-0 items-center gap-3 text-sm font-semibold text-navy">
+                教学范围
+                <select
+                  value={scope ? scope.type + ':' + scope.id : ''}
+                  className="h-11 min-w-0 flex-1 rounded-btn border border-line bg-white px-2 text-base"
+                  onChange={(event) => {
+                    const next = teachingScope(list, event.currentTarget.value);
+                    if (!next) return;
+                    setPicked(next.type + ':' + next.id);
+                    remember(next, tab);
+                  }}
+                >
+                  {!scope && (
+                    <option disabled value="">
+                      请选择教学范围
+                    </option>
+                  )}
+                  {list.map((s) => (
+                    <option key={s.type + ':' + s.id} value={s.type + ':' + s.id}>
+                      {s.type === 'CAMP' ? '学习营' : '乐团'} · {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              (list.length > 1 || !scope) &&
               list.map((s) => {
                 const key = `${s.type}:${s.id}`;
                 const active = s === scope;
@@ -147,8 +155,8 @@ function TeachWorkspace({
                     {s.type === 'CAMP' ? `学习营 · ${s.name}` : s.name}
                   </button>
                 );
-              })}
-            <div className="ml-auto flex flex-wrap items-center gap-3 lg:hidden">{manageLink}</div>
+              })
+            )}
           </div>
           {scope ? (
             <ScopeBoard
@@ -162,7 +170,7 @@ function TeachWorkspace({
                 setTab(t);
                 remember(scope, t);
               }}
-              highlight={highlight}
+              highlight={teachingLiveTarget(query)}
             />
           ) : (
             <Empty
@@ -236,7 +244,7 @@ function ScopeBoard({
 
   return (
     <>
-      <div className="mx-4 flex flex-wrap items-center justify-between gap-2 border-b border-line-strong pt-2 lg:gap-4 lg:pt-6">
+      <div className="teach-heading mx-4 flex flex-wrap items-center justify-between gap-2 border-b border-line-strong pt-2 lg:gap-4 lg:pt-6">
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pb-1 text-sm text-muted lg:pb-3">
           <span className="title text-xl text-ink lg:text-2xl">{scope.name}</span>
           <span className="text-xs font-semibold text-field lg:text-sm">
@@ -247,7 +255,7 @@ function ScopeBoard({
           <div
             role="tablist"
             aria-label="教师工作台模块"
-            className="flex w-full min-w-0 flex-wrap gap-x-1 lg:w-auto lg:gap-x-4"
+            className="teach-tabs flex w-full min-w-0 gap-x-1 lg:w-auto lg:flex-wrap lg:gap-x-4"
           >
             {tabs.map((t, index) => {
               const Icon = MODULE_ICONS[t.key];
@@ -348,7 +356,7 @@ function DailyBoard({
   );
   return (
     <>
-      <div className="mx-4 mt-4 flex items-center overflow-hidden rounded-card bg-navy-deep lg:mt-5 lg:gap-5 lg:pr-5">
+      <div className="teach-summary mx-4 mt-4 flex items-center overflow-hidden rounded-card bg-navy-deep lg:mt-5 lg:gap-5 lg:pr-5">
         <nav aria-label="教学待办" className="flex min-w-0 flex-1 divide-x divide-white/20">
           <a href="#review-queue" className={link}>
             <span className="block font-num text-2xl tabular-nums text-teng lg:text-4xl">
@@ -388,10 +396,30 @@ function DailyBoard({
         </nav>
         <NewHomeworkLink scope={scope} desktop />
       </div>
+      <nav
+        aria-label="日常教学操作"
+        className="teach-actions mx-4 flex flex-wrap items-center gap-x-4 border-b border-line-strong text-sm font-semibold text-navy"
+      >
+        <NewHomeworkLink scope={scope} />
+        <a href="#assignment-list">作业清单</a>
+        {team && <a href="#weekly-attendance">出勤</a>}
+        {team && canApproveLeave && <a href="#team-leave">请假</a>}
+        {!team && <a href="#camp-roster">营员名单</a>}
+        {queue.submissions.isSuccess && pending[0] && (
+          <Link
+            className="ml-auto text-field"
+            href={reviewHref(pending[0].id, { ...scope, retry: queue.onlyRetry })}
+          >
+            开始点评
+          </Link>
+        )}
+      </nav>
       <div className="academy-columns grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-x-1 xl:gap-x-3">
         <div className="min-w-0">
           <ReviewQueue queue={queue} />
-          <HomeworkPanel scope={scope} />
+          <div id="assignment-list" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+            <HomeworkPanel scope={scope} />
+          </div>
         </div>
         <div className="min-w-0">
           {team ? (
@@ -399,11 +427,19 @@ function DailyBoard({
               <div id="rehearsals" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
                 <RehearsalView board={board} />
               </div>
-              <AttendancePanel teamId={scope.id} />
-              {canApproveLeave && <LeaveInbox teamId={scope.id} />}
+              <div id="weekly-attendance" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+                <AttendancePanel teamId={scope.id} />
+              </div>
+              {canApproveLeave && (
+                <div id="team-leave" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+                  <LeaveInbox teamId={scope.id} />
+                </div>
+              )}
             </>
           ) : (
-            <CampPanel campId={scope.id} />
+            <div id="camp-roster" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+              <CampPanel campId={scope.id} />
+            </div>
           )}
         </div>
       </div>

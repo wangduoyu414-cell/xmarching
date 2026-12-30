@@ -49,6 +49,22 @@ describe('P3 teams, works and local video lifecycle', () => {
         .send({ fileName: 'program.mp4', size: 10000 })
         .expect(200)
     ).body.data;
+  test('two editors cannot replace a video with the same expected revision', async () => {
+    const work = await createWork();
+    const request = () =>
+      post(`works/${work.id}/video/upload-auth`).send({
+        fileName: 'rehearsal.mp4',
+        size: 10000,
+        version: work.version,
+      });
+    expect(work.version).toBe(0);
+    const replies = await Promise.all([request(), request()]);
+    expect(replies.map((r) => r.status).sort()).toEqual([200, 409]);
+    const accepted = replies.find((r) => r.status === 200)!.body.data;
+    await request().expect(409);
+    const renewed = await post(`works/${work.id}/video/renew-upload-auth`).expect(200);
+    expect(renewed.body.data.videoId).toBe(accepted.videoId);
+  });
   const callback = (videoId: string, status: string, valid = true) => {
     const body = JSON.stringify({ videoId, status });
     return api

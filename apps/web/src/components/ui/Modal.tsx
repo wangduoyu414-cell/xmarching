@@ -29,13 +29,13 @@ export function Modal({
         <Dialog.Content
           onEscapeKeyDown={(event) => !dismissible && event.preventDefault()}
           onPointerDownOutside={(event) => !dismissible && event.preventDefault()}
-          className="fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg bg-white p-6 shadow-xl"
+          className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-lg bg-white px-4 pb-5 shadow-xl [overflow-wrap:anywhere] sm:px-6 sm:pb-6"
         >
-          <div className="mb-4 flex items-start justify-between gap-4">
+          <div className="sticky top-0 z-10 mb-4 flex items-center justify-between gap-4 border-b border-line bg-white py-2">
             <Dialog.Title className="text-lg font-bold text-navy">{title}</Dialog.Title>
             {dismissible && (
               <Dialog.Close
-                className="-m-1 rounded p-1 text-muted hover:text-ink"
+                className="-mr-2 grid size-11 shrink-0 place-items-center rounded text-muted hover:text-ink"
                 aria-label={t('close')}
               >
                 <X className="size-5" aria-hidden="true" />

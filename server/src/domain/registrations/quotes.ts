@@ -65,12 +65,24 @@ export class RegistrationQuotes {
     if (status !== 'OPEN') throw new BizException('REGISTRATION_CLOSED', 422, { reason: status });
   }
   async quote(input: RegistrationQuoteInputDto, userId: string) {
-    await this.requireFeature();
+    if (!input.registrationNo) await this.requireFeature();
+    const entry = input.registrationNo
+      ? await this.db.client.registration.findFirst({
+          where: { no: input.registrationNo, userId, targetType: 'EVENT', targetId: input.eventId },
+          select: { id: true, status: true },
+        })
+      : null;
+    if (input.registrationNo && !entry) throw new BizException('NOT_FOUND');
+    if (entry && !['SUBMITTED', 'REJECTED'].includes(entry.status))
+      throw new BizException('INVALID_STATE_TRANSITION');
     const event = await this.db.client.event.findUnique({ where: { id: input.eventId } });
     if (!event) throw new BizException('NOT_FOUND');
-    const occupied = await this.requireOpen(event);
+    const occupied =
+      entry?.status === 'SUBMITTED'
+        ? null
+        : await this.requireOpen(event, this.db.client, entry?.id);
     const { quote } = await this.calculate(event, userId, input);
-    this.requireWindow(event, occupied);
+    if (occupied !== null) this.requireWindow(event, occupied);
     return quote;
   }
   async calculate(

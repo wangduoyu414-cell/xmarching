@@ -10,6 +10,7 @@ import { SuccessStamp } from '../brand/SuccessStamp';
 import { Link } from '@/i18n/navigation';
 import { blocksNewRegistration } from '@/lib/membership';
 import { useMe } from '@/lib/session';
+import { QueryRetry } from '../account/QueryRetry';
 import { useMembership } from './hooks';
 import { MembershipForm } from './MembershipForm';
 import { MembershipStatus } from './MembershipStatus';
@@ -29,7 +30,8 @@ export function Loading() {
 export function JoinFlow() {
   const t = useTranslations('membership');
   const site = useSite();
-  const { me, loading } = useMe({ required: true });
+  const identity = useMe({ required: true });
+  const { me, loading } = identity;
   const membership = useMembership(!!me);
   const searchParams = useSearchParams();
   // 从“我的·会员登记”点“重新登记”过来时（?reapply=1）直接显示登记表
@@ -37,6 +39,7 @@ export function JoinFlow() {
 
   const [receipt, setReceipt] = useState<string | null>(null);
 
+  if (identity.error) return <QueryRetry query={identity} />;
   if (loading || (me && membership.isLoading)) return <Loading />;
   if (
     !me &&
@@ -50,7 +53,7 @@ export function JoinFlow() {
       <div className="rounded-lg border border-line bg-white p-6 text-center sm:p-10">
         <p className="text-muted">{t('loginRequired')}</p>
         <Link
-          href={`/login?from=${encodeURIComponent('/about/join')}`}
+          href={`/login?from=${encodeURIComponent(reapplying ? '/about/join?reapply=1' : '/about/join')}`}
           className="mt-6 inline-flex rounded bg-accent px-6 py-2.5 text-sm font-semibold text-white hover:bg-accent-dark"
         >
           {t('loginNow')}
@@ -58,13 +61,15 @@ export function JoinFlow() {
       </div>
     );
 
+  if (membership.isError) return <QueryRetry query={membership} />;
   const current = membership.data ?? null;
   const showForm = !current || (reapplying && !blocksNewRegistration(current));
   return (
-    <div className="rounded-lg border border-line bg-white p-6 sm:p-8">
+    <div className="rounded-lg border border-line bg-card p-4 [overflow-wrap:anywhere] sm:p-8">
       {receipt && current?.id === receipt && <SuccessStamp stamp={t('submittedStamp')} />}
       {showForm ? (
         <MembershipForm
+          key={me.id}
           me={me}
           onSubmitted={(created) => {
             setReapplying(false);

@@ -8,10 +8,12 @@ import { ulid } from 'ulid';
 import { createApp, document } from '../src/bootstrap';
 import { Sessions } from '../src/domain/auth/sessions';
 import { deleteCommunityAccount } from '../src/domain/ecosystem/community-deletion';
+import { pendingObjectKey } from '../src/domain/files/files';
 import { CommunityProgress } from '../src/domain/ecosystem/community-progress';
 import { CommunityModeration } from '../src/domain/ecosystem/moderation';
 import { AutomationRule, FeatureFlag } from '../src/generated/prisma/client';
 import { Db } from '../src/infra/prisma';
+import { Providers } from '../src/infra/providers';
 import { CommunityProviders } from '../src/infra/community-providers';
 import { ResponseContract } from './support/openapi-contract';
 
@@ -28,13 +30,16 @@ describe('community publishing and governance', () => {
     section = 'CM' + run;
   const users = Array.from({ length: 8 }, () => ulid()),
     answers: string[] = [],
+    evidenceFiles: string[] = [],
     cookies: Record<string, string[]> = {};
-  const keys = ['community', 'graph', 'identity', 'learning'];
+  const keys = ['community', 'graph', 'identity', 'learning', 'operations', 'matching'];
   const perms = [
     'ecosystem_community:read',
     'ecosystem_community:write',
     'ecosystem_moderation:read',
     'ecosystem_moderation:write',
+    'ecosystem_operations:read',
+    'ecosystem_operations:write',
   ];
   function http(
     actor: string | null,
@@ -59,15 +64,59 @@ describe('community publishing and governance', () => {
       if (res.status < 300) contract.assert(method, url.split('?')[0], res);
     });
   }
+  async function moderationTask(
+    refId: string,
+    refType: 'MODERATION_CASE' | 'COMMUNITY_APPEAL' = 'MODERATION_CASE',
+  ) {
+    const { id } = await db.client.opsTask.findUniqueOrThrow({
+      where: {
+        source_refType_refId: { source: 'MODERATION', refType, refId },
+      },
+    });
+    const view = (await http(admin, 'get', 'ops/tasks/' + id).expect(200)).body.data;
+    expect(view).toMatchObject({ status: 'OPEN', refId, refType, canProcess: true });
+    return { id, version: view.version as number };
+  }
+  function moderationBatch(
+    tasks: { id: string; version: number }[],
+    decision: 'APPROVE' | 'HIDE' | 'REJECT' = 'APPROVE',
+  ) {
+    return http(admin, 'post', 'ops/tasks/batch', {
+      tasks,
+      command: { action: 'DONE', version: tasks[0].version, decision, reason: '依据审核记录处理' },
+    });
+  }
+  async function moderationCase(id: string) {
+    return (await http(admin, 'get', 'moderation/cases/' + id).expect(200)).body.data;
+  }
+  const longReason = '依据'.repeat(100) + '。';
+  async function expectClosed(task: { id: string; version: number }, reason?: string) {
+    const { data } = (await http(admin, 'get', 'ops/tasks/' + task.id).expect(200)).body;
+    expect(data).toMatchObject({
+      status: 'DONE',
+      version: task.version + 1,
+      availableActions: [],
+    });
+    if (reason) {
+      const logs = await db.client.auditLog.findMany({
+        where: { action: 'ops.domain_complete', resourceType: 'ops_tasks', resourceId: task.id },
+        select: { reason: true },
+      });
+      expect(logs).toEqual([{ reason: [...reason].slice(0, 200).join('') }]);
+    }
+  }
+  async function personalCase(user: string, id: string) {
+    return (await http(user, 'get', 'me/moderation-cases/' + id).expect(200)).body.data;
+  }
+  const decideCase = (id: string, version: number, decision: string) =>
+    http(admin, 'post', 'moderation/cases/' + id + '/decide', {
+      version,
+      decision,
+      reason: '测试审核依据',
+    });
   async function decide(id: string, decision = 'APPROVE') {
-    const c = (await http(admin, 'get', 'moderation/cases/' + id).expect(200)).body.data;
-    return (
-      await http(admin, 'post', 'moderation/cases/' + id + '/decide', {
-        version: c.version,
-        decision,
-        reason: '测试审核依据',
-      }).expect(200)
-    ).body.data;
+    const c = await moderationCase(id);
+    return (await decideCase(id, c.version, decision).expect(200)).body.data;
   }
   beforeAll(async () => {
     app = await createApp();
@@ -263,6 +312,13 @@ describe('community publishing and governance', () => {
         },
       });
       await db.client.communityAppeal.deleteMany({ where: { userId: { in: users } } });
+      for (const file of await db.client.file.findMany({ where: { id: { in: evidenceFiles } } })) {
+        await app.get(Providers).storage.deleteObject(file.bucket, file.objectKey);
+        await app
+          .get(Providers)
+          .storage.deleteObject(file.bucket, pendingObjectKey(file.objectKey));
+      }
+      await db.client.file.deleteMany({ where: { id: { in: evidenceFiles } } });
       await db.client.communityReport.deleteMany({ where: { reporterUserId: { in: users } } });
       await db.client.sanction.deleteMany({ where: { userId: { in: users } } });
       await db.client.moderationCase.deleteMany({ where: { id: { in: cases.map((c) => c.id) } } });
@@ -481,9 +537,17 @@ describe('community publishing and governance', () => {
     expect(following.body.data.items.map((x: { id: string }) => x.id)).toEqual([q1]);
     for (const path of ['questions', 'spaces/general/posts']) {
       const response = await http(null, 'get', path + '?q=内容流测试').expect(200);
-      expect(
-        response.body.data.items.find((x: { id: string }) => x.id === q1).topAnswer,
-      ).toMatchObject({ accepted: false, usefulCount: 20 });
+      const rows = response.body.data.items;
+      expect(rows.find((x: { id: string }) => x.id === q1)).toMatchObject({
+        answerCount: 1,
+        topAnswer: { accepted: false, usefulCount: 20 },
+      });
+      expect(rows.find((x: { id: string }) => x.id === q2)).toMatchObject({
+        answerCount: 0,
+        topAnswer: null,
+      });
+      expect(rows.map((x: { id: string }) => x.id)).not.toEqual(expect.arrayContaining([hidden]));
+      expect(rows.map((x: { id: string }) => x.id)).not.toContain(privateId);
     }
     const oldFeed = await http(users[3], 'get', 'feed').expect(200);
     expect(
@@ -689,6 +753,21 @@ describe('community publishing and governance', () => {
       }).expect(200)
     ).body.data;
     expect(row).toMatchObject({ body, status: 'HIDDEN' });
+    const blocked = (
+      await http(users[0], 'post', 'posts', {
+        spaceId: square,
+        type: 'UPDATE',
+        body: '待机审内容 [mock:block]',
+        visibility: 'PUBLIC',
+      }).expect(200)
+    ).body.data;
+    expect(blocked.status).toBe('PENDING_REVIEW');
+    expect(await personalCase(users[0], row.moderationCaseId)).toMatchObject({ canAppeal: true });
+    expect(await personalCase(users[0], blocked.moderationCaseId)).toMatchObject({
+      canAppeal: false,
+    });
+    const oldTask = await moderationTask(blocked.moderationCaseId);
+    const oldHidden = await moderationTask(row.moderationCaseId);
     await scan();
     const moderation = await db.client.moderationCase.findUniqueOrThrow({
       where: { id: row.moderationCaseId },
@@ -698,6 +777,39 @@ describe('community publishing and governance', () => {
       original: '全角文字比较\n' + body,
       machineVerdict: 'MOCK:BLOCK',
     });
+    const current = await moderationTask(blocked.moderationCaseId);
+    const hidden = await moderationTask(row.moderationCaseId);
+    expect(current.version).toBe(oldTask.version + 1);
+    expect(hidden.version).toBe(oldHidden.version + 1);
+    const countNotices = () =>
+      db.client.notification.count({ where: { userId: users[0], key: 'moderation_result' } });
+    const before = await countNotices();
+    await moderationBatch([hidden, oldTask]).expect(409);
+    expect(await countNotices()).toBe(before);
+    for (const p of [blocked, row]) {
+      expect(
+        (await db.client.communityPost.findUniqueOrThrow({ where: { id: p.id } })).status,
+      ).toBe('HIDDEN');
+      await http(null, 'get', 'posts/' + p.id).expect(404);
+      const mine = (await http(users[0], 'get', 'me/moderation-cases?targetId=' + p.id).expect(200))
+        .body.data.items;
+      expect(mine).toContainEqual(
+        expect.objectContaining({ id: p.moderationCaseId, canAppeal: true }),
+      );
+    }
+    expect(await moderationTask(row.moderationCaseId)).toEqual(hidden);
+    expect(await moderationTask(blocked.moderationCaseId)).toEqual(current);
+    await moderationBatch([current], 'HIDE').expect(200);
+    expect(await countNotices()).toBe(before + 1);
+    await http(null, 'get', 'posts/' + blocked.id).expect(404);
+    await http(users[0], 'delete', 'posts/' + row.id).expect(200);
+    expect(await personalCase(users[0], row.moderationCaseId)).toMatchObject({
+      status: 'SUPERSEDED',
+      canAppeal: false,
+    });
+    await http(users[0], 'post', 'moderation-cases/' + row.moderationCaseId + '/appeal', {
+      text: '删除前打开的旧表单',
+    }).expect(422);
   });
 
   test('keeps private/minor audiences and moderator decisions within current scope', async () => {
@@ -863,11 +975,13 @@ describe('community publishing and governance', () => {
     expect(c.reportCount).toBe(2);
     expect(c.escalatedAt).toBeNull();
     expect(c).not.toHaveProperty('escalatedBy');
+    expect(c).not.toHaveProperty('canAppeal');
     const mine = (
       await http(users[0], 'get', 'me/moderation-cases?targetId=' + pending.id).expect(200)
     ).body.data;
     const mineCase = mine.items.find((r: { id: string }) => r.id === c.id);
-    expect(mineCase.createdAt).toEqual(expect.any(String));
+    expect(mineCase.createdAt).toBe(c.createdAt);
+    expect(mineCase.canAppeal).toBe(false);
     expect(mineCase).not.toHaveProperty('author');
     expect(mineCase).not.toHaveProperty('reportCount');
     expect(mineCase).not.toHaveProperty('escalatedAt');
@@ -877,16 +991,21 @@ describe('community publishing and governance', () => {
     expect(mineDetail).not.toHaveProperty('author');
     expect(mineDetail).not.toHaveProperty('reportCount');
     expect(mineDetail).not.toHaveProperty('escalatedAt');
+    expect(mineDetail).not.toHaveProperty('escalatedBy');
+    expect(mineDetail.canAppeal).toBe(false);
+    await http(users[1], 'get', 'me/moderation-cases/' + c.id).expect(404);
     const adminCase = (await http(admin, 'get', 'moderation/cases/' + c.id).expect(200)).body.data;
     expect(adminCase.author).toEqual({ userId: users[0], name: '社区用户0', isMinor: false });
     expect(adminCase.reportCount).toBe(2);
     expect(adminCase.escalatedAt).toBeNull();
     expect(adminCase).not.toHaveProperty('escalatedBy');
+    expect(adminCase).not.toHaveProperty('canAppeal');
     await http(users[1], 'post', 'spaces/' + square + '/moderation-cases/' + c.id + '/decide', {
       version: c.version,
       decision: 'BAN',
       reason: '不允许分区版主全站封禁',
     }).expect(403);
+    const beforeEscalation = await moderationTask(c.id);
     const escalated = (
       await http(users[1], 'post', 'spaces/' + square + '/moderation-cases/' + c.id + '/decide', {
         version: c.version,
@@ -904,6 +1023,13 @@ describe('community publishing and governance', () => {
     });
     expect(storedEscalation.escalatedBy).toBe(users[1]);
     expect(storedEscalation.escalatedAt?.toISOString()).toBe(escalated.escalatedAt);
+    const nextTask = await moderationTask(c.id);
+    expect(nextTask.version).toBe(beforeEscalation.version + 1);
+    await moderationBatch([beforeEscalation]).expect(409);
+    expect(await moderationTask(c.id)).toEqual(nextTask);
+    expect(await db.client.moderationCase.findUniqueOrThrow({ where: { id: c.id } })).toEqual(
+      storedEscalation,
+    );
     const queueAll = (
       await http(users[1], 'get', 'spaces/' + square + '/moderation-cases?pageSize=100').expect(200)
     ).body.data;
@@ -930,21 +1056,44 @@ describe('community publishing and governance', () => {
       queueFresh.items.every((r: { escalatedAt: string | null }) => r.escalatedAt === null),
     ).toBe(true);
     expect(queueEscalated.total + queueFresh.total).toBe(queueAll.total);
+    const repeated = await decide(c.id, 'ESCALATE');
+    expect(repeated).toMatchObject({
+      status: 'OPEN',
+      reason: '测试审核依据',
+      version: escalated.version + 1,
+      author: c.author,
+      reportCount: 2,
+    });
+    expect(repeated).not.toHaveProperty('escalatedBy');
+    expect(Date.parse(repeated.escalatedAt)).toBeGreaterThan(Date.parse(escalated.escalatedAt));
+    const reassigned = await db.client.moderationCase.findUniqueOrThrow({ where: { id: c.id } });
+    expect(reassigned.escalatedBy).toBe(admin);
+    expect(reassigned.escalatedAt?.toISOString()).toBe(repeated.escalatedAt);
+    expect(reassigned.reason).toBe(repeated.reason);
+    const afterEscalation = await personalCase(users[0], c.id);
+    for (const key of ['author', 'reportCount', 'escalatedAt', 'escalatedBy']) {
+      expect(afterEscalation).not.toHaveProperty(key);
+    }
+    await decideCase(c.id, escalated.version, 'APPROVE').expect(409);
+    const approveTask = await moderationTask(c.id);
     const approved = (
       await http(users[1], 'post', 'spaces/' + square + '/moderation-cases/' + c.id + '/decide', {
-        version: escalated.version,
+        version: repeated.version,
         decision: 'APPROVE',
-        reason: '分区审核通过',
+        reason: longReason,
       }).expect(200)
     ).body.data;
     expect(approved.status).toBe('DECIDED');
-    expect(approved.escalatedAt).toBe(escalated.escalatedAt);
+    expect(approved.reason).toBe(longReason);
+    await expectClosed(approveTask, longReason);
+    expect((await personalCase(users[0], c.id)).canAppeal).toBe(false);
+    expect(approved.escalatedAt).toBe(repeated.escalatedAt);
     expect(approved).not.toHaveProperty('escalatedBy');
     const storedDecision = await db.client.moderationCase.findUniqueOrThrow({
       where: { id: c.id },
     });
-    expect(storedDecision.escalatedBy).toBe(users[1]);
-    expect(storedDecision.escalatedAt?.toISOString()).toBe(escalated.escalatedAt);
+    expect(storedDecision.escalatedBy).toBe(admin);
+    expect(storedDecision.escalatedAt?.toISOString()).toBe(repeated.escalatedAt);
     await http(users[1], 'get', 'spaces/' + privateSpace + '/moderation-cases').expect(404);
     await db.client.verification.updateMany({
       where: { applicantId: users[1] },
@@ -953,18 +1102,42 @@ describe('community publishing and governance', () => {
     await http(users[1], 'get', 'spaces/' + square + '/moderation-cases').expect(403);
     expect(await squareCanModerate(users[1])).toBe(false);
   });
-  test('three qualified reports hide content; authorized appeal restores it without stale decisions', async () => {
+  test('a hidden post retains its escalation history without exposing the operator', async () => {
+    const pending = (
+      await http(users[0], 'post', 'posts', {
+        spaceId: square,
+        type: 'UPDATE',
+        body: '平台复核后保留上报记录',
+        visibility: 'PUBLIC',
+      }).expect(200)
+    ).body.data;
+    const id = pending.moderationCaseId;
+    const escalated = await decide(id, 'ESCALATE');
+    const hidden = await decide(id, 'HIDE');
+    expect(hidden).toMatchObject({
+      decision: 'HIDE',
+      status: 'DECIDED',
+      escalatedAt: escalated.escalatedAt,
+    });
+    expect(hidden).not.toHaveProperty('escalatedBy');
+    const saved = await db.client.moderationCase.findUniqueOrThrow({ where: { id } });
+    expect(saved.escalatedBy).toBe(admin);
+    expect(saved.escalatedAt?.toISOString()).toBe(escalated.escalatedAt);
+    await http(null, 'get', 'posts/' + pending.id).expect(404);
+  });
+  async function reportedPost(body: string) {
     const target = (
       await http(users[3], 'post', 'posts', {
         spaceId: square,
         type: 'UPDATE',
-        body: '待举报内容',
+        body,
         visibility: 'PUBLIC',
       }).expect(200)
     ).body.data;
     await scan();
     let caseId = '';
-    for (const id of users.slice(5))
+    const versions: number[] = [];
+    for (const id of users.slice(5)) {
       caseId = (
         await http(id, 'post', 'reports', {
           targetType: 'POST',
@@ -972,6 +1145,23 @@ describe('community publishing and governance', () => {
           reason: '不适当内容',
         }).expect(200)
       ).body.data.caseId;
+      versions.push((await moderationTask(caseId)).version);
+      expect((await personalCase(users[3], caseId)).canAppeal).toBe(versions.length === 3);
+      if (versions.length === 1) {
+        await http(users[3], 'post', 'moderation-cases/' + caseId + '/appeal', {
+          text: '仅收到一次举报，仍公开',
+        }).expect(422);
+        expect(await db.client.communityAppeal.count({ where: { caseId } })).toBe(0);
+      }
+    }
+    return { target, caseId, versions };
+  }
+  test('three qualified reports hide content; authorized appeal restores it without stale decisions', async () => {
+    const { target, caseId, versions } = await reportedPost('待举报内容');
+    expect(versions[2]).toBeGreaterThan(versions[1]);
+    const currentTask = await moderationTask(caseId);
+    await moderationBatch([{ ...currentTask, version: versions[1] }]).expect(409);
+    expect(await moderationTask(caseId)).toEqual(currentTask);
     await http(null, 'get', 'posts/' + target.id).expect(404);
     await http(users[5], 'post', 'reports', {
       targetType: 'POST',
@@ -982,18 +1172,49 @@ describe('community publishing and governance', () => {
     await http(users[0], 'post', 'moderation-cases/' + caseId + '/appeal', {
       text: '越权申诉',
     }).expect(404);
+    const opened = await moderationCase(caseId);
     const appeal = (
       await http(users[3], 'post', 'moderation-cases/' + caseId + '/appeal', {
         text: '请复核上下文',
       }).expect(200)
     ).body.data;
-    await http(admin, 'post', 'appeals/' + appeal.id + '/review', {
-      version: appeal.version,
-      decision: 'APPROVE',
-      reason: '复核后恢复',
-    }).expect(200);
+    const pending = await moderationCase(caseId);
+    const pendingTask = await moderationTask(caseId);
+    expect(await personalCase(users[3], caseId)).toMatchObject({
+      canAppeal: false,
+      appealStatus: 'PENDING',
+    });
+    const appealTask = await moderationTask(appeal.id, 'COMMUNITY_APPEAL');
+    expect(pending).toMatchObject({
+      status: 'OPEN',
+      appealStatus: 'PENDING',
+      version: opened.version + 1,
+    });
+    expect(pendingTask.version).toBe(currentTask.version + 1);
+    await decideCase(caseId, opened.version, 'WARN').expect(409);
+    await moderationBatch([currentTask], 'APPROVE').expect(409);
+    expect(await moderationTask(caseId)).toEqual(pendingTask);
+    expect(await db.client.sanction.count({ where: { caseId } })).toBe(0);
+    await http(null, 'get', 'posts/' + target.id).expect(404);
+    const restoredAppeal = (
+      await http(admin, 'post', 'appeals/' + appeal.id + '/review', {
+        version: appeal.version,
+        decision: 'APPROVE',
+        reason: longReason,
+      }).expect(200)
+    ).body.data;
+    expect(restoredAppeal).toMatchObject({ status: 'OVERTURNED', decisionReason: longReason });
+    expect(await personalCase(users[3], caseId)).toMatchObject({
+      canAppeal: false,
+      appealStatus: 'OVERTURNED',
+      reason: longReason,
+    });
+    await expectClosed(pendingTask, longReason);
+    await expectClosed(appealTask, longReason);
     await http(null, 'get', 'posts/' + target.id).expect(200);
     expect(await db.client.communityReport.count({ where: { caseId, valid: false } })).toBe(3);
+    await decideCase(caseId, pending.version, 'HIDE').expect(409);
+    await moderationBatch([pendingTask], 'HIDE').expect(409);
     await http(admin, 'post', 'moderation/cases/' + caseId + '/decide', {
       version: 1,
       decision: 'HIDE',
@@ -1007,7 +1228,12 @@ describe('community publishing and governance', () => {
         visibility: 'PUBLIC',
       }).expect(200)
     ).body.data;
-    await decide(warn.moderationCaseId, 'MUTE');
+    const warnCase = await moderationCase(warn.moderationCaseId);
+    await http(admin, 'post', 'moderation/cases/' + warnCase.id + '/decide', {
+      version: warnCase.version,
+      decision: 'MUTE',
+      reason: longReason,
+    }).expect(200);
     await http(users[0], 'post', 'posts', {
       spaceId: square,
       type: 'UPDATE',
@@ -1015,6 +1241,7 @@ describe('community publishing and governance', () => {
       visibility: 'PUBLIC',
     }).expect(403);
     const sanction = (await http(users[0], 'get', 'me/sanctions').expect(200)).body.data.items[0];
+    expect(sanction.reason).toBe(longReason);
     await http(admin, 'post', 'sanctions/' + sanction.id + '/revoke', {
       reason: '纠正处罚',
     }).expect(200);
@@ -1022,7 +1249,258 @@ describe('community publishing and governance', () => {
       (await http(users[0], 'get', 'me/sanctions?status=ACTIVE').expect(200)).body.data.total,
     ).toBe(0);
   });
+  async function blockedPost(body: string, author = users[3]) {
+    return (
+      await http(author, 'post', 'posts', {
+        spaceId: square,
+        type: 'UPDATE',
+        body: body + ' [mock:block]',
+        visibility: 'PUBLIC',
+      }).expect(200)
+    ).body.data;
+  }
+  async function fileAppeal(caseId: string, author = users[3]) {
+    const result = await http(author, 'post', 'moderation-cases/' + caseId + '/appeal', {
+      text: '补充说明，请复核原始内容',
+    }).expect(200);
+    return result.body.data.id as string;
+  }
+  async function pendingAppeal(id: string) {
+    const view = (await http(admin, 'get', 'appeals/' + id).expect(200)).body.data;
+    expect(view.status).toBe('PENDING');
+    return {
+      id,
+      version: view.version as number,
+      task: await moderationTask(id, 'COMMUNITY_APPEAL'),
+    };
+  }
+  const review = (appeal: { id: string; version: number }, decision: 'APPROVE' | 'REJECT') =>
+    http(admin, 'post', 'appeals/' + appeal.id + '/review', {
+      version: appeal.version,
+      decision,
+      reason: '复核举报和处罚依据',
+    });
+  const notices = () =>
+    db.client.notification.count({ where: { userId: users[3], key: 'moderation_result' } });
+
+  test('an intervening report decision invalidates a pending appeal and the entire old batch', async () => {
+    const other = await blockedPost('独立的复核事项');
+    const { target, caseId } = await reportedPost('请复核举报结论');
+    const otherId = await fileAppeal(other.moderationCaseId);
+    const otherAppeal = await pendingAppeal(otherId);
+    const id = await fileAppeal(caseId);
+    const opened = await pendingAppeal(id);
+    await scan();
+    const inspected = await pendingAppeal(id);
+    expect(inspected.version).toBe(opened.version + 1);
+    expect(inspected.task.version).toBe(opened.task.version + 1);
+    await review(opened, 'APPROVE').expect(409);
+    await moderationBatch([opened.task]).expect(409);
+
+    await decide(caseId, 'ESCALATE');
+    const escalated = await pendingAppeal(id);
+    expect(escalated.version).toBe(inspected.version + 1);
+    expect(escalated.task.version).toBe(inspected.task.version + 1);
+    await review(inspected, 'REJECT').expect(409);
+    await moderationBatch([inspected.task], 'REJECT').expect(409);
+
+    const decision = await decide(caseId, 'WARN');
+    expect(decision).toMatchObject({
+      status: 'DECIDED',
+      decision: 'WARN',
+      appealStatus: 'PENDING',
+    });
+    const current = await pendingAppeal(id);
+    expect(current.version).toBe(escalated.version + 1);
+    expect(current.task.version).toBe(escalated.task.version + 1);
+    const snapshot = async () => ({
+      notices: await notices(),
+      cases: await db.client.moderationCase.findMany({
+        where: { id: { in: [caseId, other.moderationCaseId] } },
+        orderBy: { id: 'asc' },
+      }),
+      sanctions: await db.client.sanction.findMany({ where: { caseId } }),
+      reports: await db.client.communityReport.findMany({
+        where: { caseId },
+        orderBy: { id: 'asc' },
+      }),
+      points: await db.client.contributionLedger.findMany({
+        where: { refType: 'CASE', refId: caseId },
+        orderBy: { id: 'asc' },
+      }),
+    });
+    const before = await snapshot();
+    expect(before.sanctions).toMatchObject([{ level: 'WARN', revokedAt: null }]);
+    expect(before.reports.filter((r) => r.valid)).toHaveLength(3);
+    expect(before.points).toHaveLength(4);
+    await review(escalated, 'APPROVE').expect(409);
+    await moderationBatch([otherAppeal.task, escalated.task]).expect(409);
+    expect(await snapshot()).toEqual(before);
+    expect(await pendingAppeal(id)).toEqual(current);
+    expect(await pendingAppeal(otherId)).toEqual(otherAppeal);
+    for (const post of [target, other]) await http(null, 'get', 'posts/' + post.id).expect(404);
+
+    await moderationBatch([current.task]).expect(200);
+    await http(null, 'get', 'posts/' + target.id).expect(200);
+    const restored = await snapshot();
+    expect(restored.sanctions[0].revokedAt).not.toBeNull();
+    expect(restored.reports.filter((r) => r.valid === false)).toHaveLength(3);
+    expect(restored.points).toEqual([]);
+    expect(restored.notices).toBe(before.notices + 1);
+
+    const otherTask = await moderationTask(other.moderationCaseId);
+    await moderationBatch([otherTask], 'HIDE').expect(200);
+    const refreshed = await pendingAppeal(otherId);
+    expect(refreshed.version).toBe(otherAppeal.version + 1);
+    expect(refreshed.task.version).toBe(otherAppeal.task.version + 1);
+    await review(otherAppeal, 'APPROVE').expect(409);
+    await moderationBatch([otherAppeal.task]).expect(409);
+    const denied = (
+      await http(admin, 'post', 'appeals/' + refreshed.id + '/review', {
+        version: refreshed.version,
+        decision: 'REJECT',
+        reason: longReason,
+      }).expect(200)
+    ).body.data;
+    expect(denied).toMatchObject({ status: 'UPHELD', decisionReason: longReason });
+    await expectClosed(refreshed.task, longReason);
+    expect((await personalCase(users[3], other.moderationCaseId)).canAppeal).toBe(false);
+    await http(null, 'get', 'posts/' + other.id).expect(404);
+  });
+
+  test('a denied appeal invalidates open case confirmations without deciding the case', async () => {
+    const target = await blockedPost('申诉先完成，原审核仍待处理');
+    await scan();
+    const id = target.moderationCaseId;
+    const appeal = await pendingAppeal(await fileAppeal(id));
+    const opened = await moderationCase(id);
+    const task = await moderationTask(id);
+    await moderationBatch([appeal.task], 'REJECT').expect(200);
+    const current = await moderationCase(id);
+    expect(current).toMatchObject({
+      status: 'OPEN',
+      appealStatus: 'UPHELD',
+      version: opened.version + 1,
+    });
+    const currentTask = await moderationTask(id);
+    expect(currentTask.version).toBe(task.version + 1);
+    expect(await personalCase(users[3], id)).toMatchObject({
+      canAppeal: false,
+      appealStatus: 'UPHELD',
+    });
+    await http(users[3], 'post', 'moderation-cases/' + id + '/appeal', {
+      text: '不可重复提交',
+    }).expect(422);
+    const count = await notices();
+    await decideCase(id, opened.version, 'APPROVE').expect(409);
+    await moderationBatch([task]).expect(409);
+    expect(await notices()).toBe(count);
+    await http(null, 'get', 'posts/' + target.id).expect(404);
+    const hidden = (
+      await http(admin, 'post', 'moderation/cases/' + id + '/decide', {
+        version: current.version,
+        decision: 'HIDE',
+        reason: longReason,
+      }).expect(200)
+    ).body.data;
+    expect(hidden).toMatchObject({ decision: 'HIDE', reason: longReason });
+    await expectClosed(currentTask, longReason);
+    expect((await http(admin, 'get', 'appeals/' + appeal.id).expect(200)).body.data).toMatchObject({
+      status: 'UPHELD',
+      version: appeal.version + 1,
+    });
+  });
+
+  test('appeal evidence stays private and a text-only appeal remains possible with uploads disabled', async () => {
+    const original = await blockedPost('申诉补充证明');
+    const other = await blockedPost('只提交文字', users[2]);
+    await scan();
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a+HkAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const input = {
+      purpose: 'OPPORTUNITY_ATTACHMENT',
+      fileName: 'appeal.png',
+      contentType: 'image/png',
+      size: png.length,
+    };
+    const policy = (await http(users[3], 'post', 'uploads/policy', input).expect(200)).body.data;
+    evidenceFiles.push(policy.fileId);
+    const form = new FormData();
+    for (const [key, value] of Object.entries(policy.fields)) form.append(key, String(value));
+    form.append(
+      'file',
+      new Blob([new Uint8Array(png)], { type: input.contentType }),
+      input.fileName,
+    );
+    expect((await fetch(policy.uploadUrl, { method: 'POST', body: form })).ok).toBe(true);
+    const file = (
+      await http(users[3], 'post', 'uploads/' + policy.fileId + '/complete').expect(200)
+    ).body.data;
+    expect(file).toMatchObject({ id: policy.fileId, url: null });
+    expect(await db.client.file.findUniqueOrThrow({ where: { id: file.id } })).toMatchObject({
+      status: 'READY',
+      ownerId: users[3],
+      bucket: 'PRIVATE',
+      purpose: input.purpose,
+    });
+    for (const actor of [users[3], users[2]])
+      await http(actor, 'get', 'files/' + file.id + '/url').expect(404);
+    await http(users[3], 'post', 'posts', {
+      spaceId: square,
+      type: 'UPDATE',
+      body: '禁止将申诉附件作为帖子图片',
+      visibility: 'PUBLIC',
+      fileIds: [file.id],
+    }).expect(422);
+    const withProof = { text: '补充本次活动材料', evidenceFileIds: [file.id] };
+    await http(
+      users[2],
+      'post',
+      'moderation-cases/' + other.moderationCaseId + '/appeal',
+      withProof,
+    ).expect(403);
+    const appeal = (
+      await http(
+        users[3],
+        'post',
+        'moderation-cases/' + original.moderationCaseId + '/appeal',
+        withProof,
+      ).expect(200)
+    ).body.data;
+    expect(appeal.evidence).toMatchObject([
+      { id: file.id, url: expect.any(String), expiresAt: expect.any(String) },
+    ]);
+    const moderator = (await http(admin, 'get', 'appeals/' + appeal.id).expect(200)).body.data;
+    expect(moderator.evidence).toMatchObject([{ id: file.id, url: expect.any(String) }]);
+    expect(Buffer.from(await (await fetch(moderator.evidence[0].url)).arrayBuffer())).toEqual(png);
+    expect(JSON.stringify(await moderationCase(original.moderationCaseId))).not.toContain(file.id);
+    await http(users[2], 'get', 'me/moderation-cases/' + original.moderationCaseId).expect(404);
+    await db.client.featureFlag.update({ where: { key: 'matching' }, data: { enabled: false } });
+    try {
+      const flags = (await http(users[2], 'get', 'features').expect(200)).body.data;
+      expect(flags).toContainEqual(expect.objectContaining({ key: 'matching', available: false }));
+      await http(users[2], 'post', 'uploads/policy', input).expect(403);
+      expect((await personalCase(users[2], other.moderationCaseId)).canAppeal).toBe(true);
+      const textOnly = (
+        await http(users[2], 'post', 'moderation-cases/' + other.moderationCaseId + '/appeal', {
+          text: '文字申诉无需上传材料',
+        }).expect(200)
+      ).body.data;
+      expect(textOnly).toMatchObject({ status: 'PENDING', evidence: [] });
+    } finally {
+      await db.client.featureFlag.update({ where: { key: 'matching' }, data: { enabled: true } });
+    }
+  });
+
   test('bounded feed, approved digest, trust calculation and account cleanup retain no private text', async () => {
+    const retiring = await blockedPost('注销前仍在审核', users[2]);
+    const independent = await blockedPost('另一名作者的正常审核');
+    await scan();
+    const openAppeal = await pendingAppeal(await fileAppeal(retiring.moderationCaseId, users[2]));
+    const openCase = await moderationTask(retiring.moderationCaseId);
+    const valid = await moderationTask(independent.moderationCaseId);
     await db.client.featureFlag.update({ where: { key: 'graph' }, data: { enabled: false } });
     await http(users[4], 'post', 'follows', {
       targetType: 'SPACE',
@@ -1080,6 +1558,21 @@ describe('community publishing and governance', () => {
       (await http(users[2], 'get', 'me/trust-level').expect(200)).body.data.points,
     ).toBeGreaterThanOrEqual(10);
     await db.client.$transaction((tx) => deleteCommunityAccount(tx, users[2]));
+    await expectClosed(openCase);
+    await expectClosed(openAppeal.task);
+    expect((await moderationCase(retiring.moderationCaseId)).status).toBe('SUPERSEDED');
+    expect(
+      (await http(admin, 'get', 'appeals/' + openAppeal.id).expect(200)).body.data,
+    ).toMatchObject({
+      status: 'CANCELLED',
+      version: openAppeal.version + 1,
+      evidence: [],
+    });
+    await moderationBatch([valid, openCase]).expect(409);
+    await moderationBatch([openAppeal.task]).expect(409);
+    expect(await moderationTask(independent.moderationCaseId)).toEqual(valid);
+    await moderationBatch([valid], 'HIDE').expect(200);
+    await expectClosed(valid);
     expect(
       (await db.client.communityPost.findUniqueOrThrow({ where: { id: answers[1] } })).body,
     ).toBe('已注销用户');

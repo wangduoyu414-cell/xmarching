@@ -78,6 +78,10 @@ const JEST_UNIT = [
   '--runInBand',
   '--config',
   'jest.config.cjs',
+  '--transform',
+  JSON.stringify({
+    '^.+\\.tsx?$': [join(ROOT, 'scripts', 'jest-compiled.cjs'), { outDir: join(TMP, 'server') }],
+  }),
 ];
 
 /** 守卫：源码里的已知问题计数，随任务卡完成逐步降为 0，降下来之后不许回升。 */
@@ -442,7 +446,36 @@ function withRetry(first, rerunFiles) {
 }
 
 function serverUnit() {
-  const first = jestJson(SERVER, JEST_UNIT, 'server-unit.json');
+  const types = run(
+    process.execPath,
+    [
+      'node_modules/typescript/bin/tsc',
+      '--outDir',
+      join(TMP, 'server'),
+      '--sourceMap',
+      'false',
+      '--inlineSourceMap',
+    ],
+    { cwd: SERVER },
+  );
+  if (types.code !== 0) return { crashed: true, tail: tail(types.out, 40) };
+  const first = { passed: 0, failed: 0, suites: 0, failures: [], files: [] };
+  const total = 4;
+  for (let part = 1; part <= total; part++) {
+    const shard = jestJson(
+      SERVER,
+      [...JEST_UNIT, `--shard=${part}/${total}`],
+      `server-unit-${part}.json`,
+    );
+    if (shard.crashed) return shard;
+    first.passed += shard.passed;
+    first.failed += shard.failed;
+    first.suites += shard.suites;
+    first.failures.push(...shard.failures);
+    first.files.push(...shard.files);
+  }
+  first.failures.sort();
+  first.files.sort();
   return withRetry(first, (files) =>
     jestJson(SERVER, [...JEST_UNIT, ...files], 'server-unit-retry.json'),
   );

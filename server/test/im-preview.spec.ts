@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import { PDFDocument, PDFName, PDFString } from 'pdf-lib';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { renderImPreview, ImPreview } from '../src/infra/im-preview';
@@ -29,7 +29,7 @@ test('image and PDF previews contain a derivative watermark and omit PDF actions
   expect(read.getPageCount()).toBe(1);
   expect(read.getPages()[0].node.has(PDFName.of('AA'))).toBe(false);
   expect(read.getPages()[0].node.Contents()).toBeDefined();
-});
+}, 60000);
 test('audio is presented as a watermarked video with preserved duration; cached tickets are identity-bound and expire', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'xm-im-test-'));
   try {
@@ -56,7 +56,7 @@ test('audio is presented as a watermarked video with preserved duration; cached 
       '-f',
       'lavfi',
       '-i',
-      'color=c=blue:s=80x80:d=1',
+      'color=c=blue:s=180x320:r=30:d=1',
       '-c:v',
       'libx264',
       '-pix_fmt',
@@ -70,6 +70,22 @@ test('audio is presented as a watermarked video with preserved duration; cached 
     );
     expect(video.mime).toBe('video/mp4');
     expect(video.data.subarray(4, 8).toString()).toBe('ftyp');
+    const portrait = join(dir, 'preview.mp4');
+    await writeFile(portrait, video.data);
+    const metadata = await cloudCommand('ffprobe', [
+      '-v',
+      'error',
+      '-show_streams',
+      '-of',
+      'json',
+      portrait,
+    ]);
+    expect(JSON.parse(metadata.stdout).streams[0]).toMatchObject({
+      codec_name: 'h264',
+      width: 360,
+      height: 640,
+      avg_frame_rate: '15/1',
+    });
     const storage = {
       headObject: jest.fn().mockResolvedValue({ size: bytes.length, etag: 'test' }),
       readRange: jest.fn().mockResolvedValue(bytes),

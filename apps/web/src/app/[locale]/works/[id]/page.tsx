@@ -54,7 +54,7 @@ export default async function WorkPage({ params }: Props) {
   if (!work) notFound();
   return (
     <div>
-      <div className="container-content py-8 [overflow-wrap:anywhere] md:py-12">
+      <div className="container-content py-3 [overflow-wrap:anywhere] lg:py-6">
         <Link
           href={{ pathname: '/review', query: { year: work.season.year } }}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm text-navy underline-offset-4 hover:underline"
@@ -62,8 +62,9 @@ export default async function WorkPage({ params }: Props) {
           <ArrowLeft className="size-4" aria-hidden="true" />
           {t('back')} · {ta('seasonYear', { year: work.season.year })}
         </Link>
-        <div className="mt-5">
+        <div className="mt-2">
           <WorkPlayer
+            key={work.id}
             id={work.id}
             cover={work.cover ?? work.show?.cover ?? null}
             title={work.title}

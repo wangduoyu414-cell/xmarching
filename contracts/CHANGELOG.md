@@ -4,6 +4,8 @@
 
 交付方维护接口、类型与测试。后台内容人员可在既有字段和权限内自助编发，新增资源、字段和审批规则由交付方配套实现。
 
+公开成绩的 `divisions` 只含当前有可见成绩的组别。所有队伍均撤回公开许可时返回空数组，赛季获奖名单同时排除该项赛事。客户端按空数组显示暂无公开成绩。
+
 ## 从哪里查起
 
 | 需要核对 | 依据 |
@@ -16,6 +18,20 @@
 [资源与策略基线](coverage.json)固定后台资源、策略键和事件集合。[初始列基线](schema-columns.json)记录首批 61 张表的字段，由[结构测试](../server/test/schema.spec.ts)连同迁移和当前 Prisma 模型核对。两份基线手工维护。全库逐表核对迁移和当前模型的表名，字段检查限于初始列清单。不能用被测实现反向覆盖预期。
 
 ## 变更与验证
+
+### 赛事场次并发编辑
+
+后台修改场次的 `SchedulePatchDto` 新增可选 `expectedUpdatedAt`。网站回传打开编辑时的 `updatedAt`，服务端锁定所属赛事后校验场次更新时间。记录已变更时返回 HTTP 409 和 `VERSION_CONFLICT`，保留原数据与确认记录。已部署的旧客户端仍可省略该字段。日程排序会同步推进时间标记。离线时网站保留本页输入，联网后由操作者再次提交。赛事资料的文档类型沿用 PDF。
+
+### 名单、批量待办与成绩
+
+- 学堂提交详情新增 `canReview`。可查看的本人提交和仅能阅读的团员返回 false。教师语音 `HOMEWORK_FEEDBACK` 随学堂客户端同步升级，签发和完成时按作业复核教学权限，保存时再次核对语音所属作业。未绑定的历史语音仍可随原点评收听。管理员后台保留独立上传接口。
+- 学堂 `GET /api/v1/manage/homework-audience` 与后台 `GET /api/admin/v1/homework-audience` 分别要求任教范围与教学写权限。返回人数和名单版本，不返回学员身份。新建和修订可附 `audienceRevision`，名单不符返回 409 和 `AUDIENCE_CHANGED`。空范围、录制受限和营期不合规分别返回 `EMPTY_SCOPE`、`RECORDING_DISABLED`、`CAMP_CLOSED` 或 `CAMP_WINDOW`。
+- 待办的 `canProcess` 与 `availableActions` 反映本次请求的角色、开关和实际业务权限，批次写入仍需核对每项操作及版本。原举报与待复核申诉的状态变动会使关联的旧确认失效，需重新核对。
+- 成绩工作区区分本人导入与本场导入，回执带批次、时间和成绩版本。已有成绩或独立工作稿的写入要带当前版本。整场成绩 PUT 的 JSON 上限为 8 MiB，Excel 合并后也校验整稿体积，超限返回 413。其他路由沿用原请求限制。
+- 作品与课时的上传授权接受非负整数 `version`。提供时先比对目标版本，取得凭证后在写入前再次比对，版本冲突返回 409。旧调用省略版本时保留申请期间的并发检查。
+- 审核处置返回 `canAppeal`。网页仅为可申诉且未进入申诉流程的本人记录提供入口。申诉附件受附件业务开关限制。
+- 旧赛事场馆缺失经纬度时，公开详情的 `lat` 和 `lng` 返回 `null`。旧需求的对象格式只转换已有的标题与说明文本，现行数组格式和提交校验保持原样。
 
 从仓库根目录执行。首次安装分别运行 `pnpm install --frozen-lockfile` 和 `pnpm --dir server install --frozen-lockfile`。先改服务端定义和相应测试，再运行以下命令。导出和生成会覆盖产物，避免并行修改或手工补丁。
 
@@ -64,7 +80,7 @@ pnpm typecheck
 | 培训与研学 | 已认款的正价报名取消后返回 `REFUND_PENDING`。后台 `POST /api/admin/v1/enrollments/{id}/refund` 限 `registration:process`，提交已线下全额退回的 `refundAmountBase`（分）和唯一 `refundReference` 后记录 `REFUNDED`。接口不发起转账。列表及本人响应不含内部凭据，办理岗从详情查账 |
 | 课时封面 | [课时编辑](../server/src/domain/courses/course.dto.ts)接收可选的 `coverFileId`，编辑时省略保留原值，传 `null` 清空。[播放接口](../server/src/domain/courses/courses.ts)在视频课授权通过后返回可用的 `cover`，无图时客户端回退到所属课程的封面。 |
 | 身份与家庭 | 学生走 `POST /api/v1/auth/register-student`。不满 14 岁至少需要监护短信，站点政策可更严格。注册确认、亲子绑定、购买和作业录制分别授权。按 `policyMinor` 与业务权限展示操作，`PROFILE_INCOMPLETE` 按返回字段补齐 |
-| 作业与排练 | 申请 `HOMEWORK_MEDIA` 必须携带 `homeworkId`，其他用途禁止携带。完成上传和提交时再核同一作业的资格。未绑定的旧暂存保持私有，不能用于新提交，历史收件不变。打卡独立于录制开关。首交退回后最多重交一次，过期清理不恢复次数。排练变更校验 `version`，回复与点名还校验 `seatVersion`，位置、意向和实际出席分别记录 |
+| 作业与排练 | 学堂账号申请 `HOMEWORK_MEDIA` 或 `HOMEWORK_FEEDBACK` 必须携带 `homeworkId`，其他用途禁止携带。完成上传和提交时再核同一作业的资格。未绑定的旧暂存保持私有，不能用于新提交，历史收件不变。打卡独立于录制开关。首交退回后最多重交一次，过期清理不恢复次数。排练变更校验 `version`，回复与点名还校验 `seatVersion`，位置、意向和实际出席分别记录 |
 | 云合奏与市场 | `canViewMixes` 只决定能否进入列表，成片按负责人权限或本人入选分轨版本授权，取流再次检查。带 `xmarchingLicense` 的时间轴可在授权范围内制课，禁止再次作为市场作品上架。购买同意核对 `itemVersion` |
 | 赛程 | 报名账号只确认本人仍有效的变更。`canAcknowledge` 缺失或为假时只读，归档保留历史。提醒还要求未通知，站内信已读与报名确认分别记录 |
 | 成绩 | 后台通过 `GET /api/admin/v1/events/{id}/results/workspace` 取得工作稿、正式成绩和 `revision`。有工作稿或正式成绩时写入带 `expectedRevision`。已发布成绩的 Excel 导入先存稿，手工更正可带 `correctionReason` 直接发布。保留首次公布时间和同组同队记录编号 |

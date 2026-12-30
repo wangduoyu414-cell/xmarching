@@ -77,6 +77,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div
         className={clsx(
           'mx-auto min-h-dvh w-full min-w-0 lg:min-h-[calc(100dvh-4rem)]',
+          pathname.startsWith('/lessons/') && 'lesson-frame',
           isWorkbench(pathname) ? 'max-w-6xl' : 'max-w-[36rem]',
           wide ? 'lg:max-w-6xl' : 'lg:max-w-3xl',
           !hidesSidebar(pathname) && 'lg:px-4 xl:px-6',

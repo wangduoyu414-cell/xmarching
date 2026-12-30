@@ -47,29 +47,50 @@ export function TeamHome({ membership, focus }: { membership: Membership; focus?
   return (
     <>
       <section className="px-4 pt-4">
-        <div className="card px-5 py-4">
+        <div className="card border-l-4 border-l-teng px-5 py-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-x-3">
           <p className="title text-[1.25rem] leading-snug">{team.name}</p>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 text-sm text-muted lg:row-start-2">
             {ROLE[membership.role] ?? membership.role}
             {membership.sectionCode ? ` · ${sectionLabel(membership.sectionCode)}` : ''}
           </p>
           <a
             href={siteHref(`/teams/${team.slug}`)}
-            className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-navy"
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-navy lg:row-span-2 lg:row-start-1 lg:col-start-2"
           >
             本团公开主页
             <ExternalLink aria-hidden="true" className="size-3.5" />
           </a>
         </div>
       </section>
-      <Tasks teamId={team.id} />
-      <RehearsalPanel teamId={team.id} focus={focus} />
-      <ScopeWall
-        scope={{ type: 'TEAM', id: team.id, name: team.name, membership }}
-        today={beijingToday()}
-      />
-      <Roster teamId={team.id} />
-      <Schedule teamId={team.id} />
+      <nav className="academy-index" aria-label="团内事务">
+        <a href="#team-tasks">任务</a>
+        <a href="#team-rehearsals">排练</a>
+        <a href="#team-wall">打卡墙</a>
+        <a href="#team-roster">名册</a>
+        <a href="#join-team">加入其他乐团</a>
+      </nav>
+      <div className="grid min-w-0 lg:grid-cols-2">
+        <div className="min-w-0">
+          <div id="team-tasks" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+            <Tasks teamId={team.id} />
+          </div>
+          <div id="team-rehearsals" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+            <RehearsalPanel teamId={team.id} focus={focus} />
+          </div>
+          <Schedule teamId={team.id} />
+        </div>
+        <div className="min-w-0">
+          <div id="team-wall" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+            <ScopeWall
+              scope={{ type: 'TEAM', id: team.id, name: team.name, membership }}
+              today={beijingToday()}
+            />
+          </div>
+          <div id="team-roster" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+            <Roster teamId={team.id} />
+          </div>
+        </div>
+      </div>
     </>
   );
 }
@@ -96,7 +117,9 @@ function Tasks({ teamId }: { teamId: string }) {
                 className="card-flat flex items-center gap-3 px-4 py-3"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{h.title}</span>
+                  <span className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">
+                    {h.title}
+                  </span>
                   <span className="block text-sm text-muted">
                     {HOMEWORK_KIND[h.kind]} · {dueText(h.dueAt)}
                   </span>
@@ -140,7 +163,12 @@ function Roster({ teamId }: { teamId: string }) {
       ),
     onSuccess: (c) => router.push(`/messages/p/${c.id}`),
   });
-  if (roster.isError) return null;
+  if (roster.isError)
+    return (
+      <Section title="队形名册">
+        <ErrorState error={roster.error} retry={() => void roster.refetch()} />
+      </Section>
+    );
   const members = roster.data ?? [];
   const groups = new Map<string, typeof members>();
   for (const m of members) {
@@ -162,7 +190,7 @@ function Roster({ teamId }: { teamId: string }) {
               <p className="text-xs font-semibold text-faint">
                 {section ? sectionLabel(section) : '未分声部'} · {people.length}
               </p>
-              <ul className="mt-2 grid grid-cols-6 gap-x-2 gap-y-3 sm:grid-cols-8">
+              <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-x-2 gap-y-3">
                 {people.map((m) => {
                   const named = m.displayMode === 'NICKNAME' && Boolean(m.nickname);
                   const dot = (
@@ -253,6 +281,12 @@ function Schedule({ teamId }: { teamId: string }) {
     retry: false,
   });
   if (live.isError && disabledFeature(live.error)) return null;
+  if (live.isError)
+    return (
+      <Section title="日程">
+        <ErrorState error={live.error} retry={() => void live.refetch()} />
+      </Section>
+    );
   const items = (live.data?.items ?? []).filter(
     (s) => s.status === 'SCHEDULED' || s.status === 'LIVE',
   );

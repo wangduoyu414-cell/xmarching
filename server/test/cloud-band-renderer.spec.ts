@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { cloudCommand, renderCloudBand } from '../src/infra/cloud-band-renderer';
@@ -47,10 +47,19 @@ describe('cloud-band bounded real media renderer', () => {
         'aac',
         audio,
       ]);
+      const clip = {
+        size: (await stat(video)).size,
+        load: () => readFile(video),
+        offsetMs: 100,
+        gain: 0.8,
+      };
+      await expect(renderCloudBand([{ ...clip, size: clip.size + 1 }], 2)).rejects.toThrow(
+        'CLOUD_RENDER_MEDIA_INVALID',
+      );
       const bytes = await renderCloudBand(
         [
-          { bytes: await readFile(video), offsetMs: 100, gain: 0.8 },
-          { bytes: await readFile(audio), offsetMs: -100, gain: 1 },
+          clip,
+          { size: (await stat(audio)).size, load: () => readFile(audio), offsetMs: -100, gain: 1 },
         ],
         2,
       );

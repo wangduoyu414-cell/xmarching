@@ -15,6 +15,7 @@ import { EventTicket, isAllianceEvent } from '@/components/season/EventTicket';
 import { ServiceContact } from '@/components/ServiceContact';
 import { SeasonPoster } from '@/components/season/SeasonPoster';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { SectionRetry } from '@/components/ui/SectionRetry';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import { calendarQuarters } from '@/lib/event-dates';
@@ -110,16 +111,14 @@ async function PageContent({ params, searchParams }: Props) {
   const global = events.filter((event) => !isAllianceEvent(event));
   const shown = scope === 'alliance' ? alliance : scope === 'global' ? global : events;
   const quarters = calendarQuarters(shown);
-  const [news, ti, inquirySummary] = await Promise.all([
-    getArticles(locale, {
-      season: season.year,
-      channel: 'NEWS',
-      page: 1,
-      pageSize: 3,
-    }).catch(() => null),
-    getTranslations('inquirySummary'),
-    getSeasonInquirySummary(locale, season.year),
-  ]);
+  const news = getArticles(locale, {
+    season: season.year,
+    channel: 'NEWS',
+    page: 1,
+    pageSize: 3,
+  }).catch(() => null);
+  const inquirySummary = getSeasonInquirySummary(locale, season.year).catch(() => undefined);
+  const ti = await getTranslations('inquirySummary');
   const seasons = [...season.seasons].sort((a, b) => b.year - a.year);
   const filters: { scope: Scope; label: string; count: number }[] = [
     { scope: 'all', label: t('filterAll'), count: events.length },
@@ -202,7 +201,7 @@ async function PageContent({ params, searchParams }: Props) {
           </nav>
         </div>
       )}
-      <div className="container-content grid gap-10 py-5 md:py-16 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
+      <div className="container-content grid grid-cols-1 gap-8 py-5 [overflow-wrap:anywhere] md:py-9 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-12">
         <div className="min-w-0">
           {season.planning && (
             <section className="card mb-8 p-5">
@@ -238,17 +237,69 @@ async function PageContent({ params, searchParams }: Props) {
               {home('reviewTitle')} →
             </Link>
           </div>
+          {(quarters.length > 1 ||
+            season.documents.length > 0 ||
+            season.registrationContacts.length > 0) && (
+            <nav
+              aria-label={t('schedule')}
+              className="mb-7 flex flex-wrap items-center gap-x-5 gap-y-1 border-y border-line text-sm font-semibold text-navy"
+            >
+              {quarters.length > 1 &&
+                quarters.map((quarter) => (
+                  <a
+                    key={quarter.year + '-' + quarter.quarter}
+                    href={`#quarter-${quarter.year}-${quarter.quarter}`}
+                    className="inline-flex min-h-11 items-center gap-1.5 hover:underline"
+                  >
+                    {quarter.year !== String(season.year) && quarter.year + ' · '}
+                    {t('quarter', { quarter: quarter.quarter })}
+                    <span className="font-num text-muted">{quarter.events.length}</span>
+                  </a>
+                ))}
+              {season.documents.length > 0 && (
+                <a
+                  href="#season-documents"
+                  className="inline-flex min-h-11 items-center hover:underline"
+                >
+                  {t('seasonDocuments')}
+                </a>
+              )}
+              {season.registrationContacts.length > 0 && (
+                <a
+                  href="#season-contacts"
+                  className="inline-flex min-h-11 items-center hover:underline"
+                >
+                  {t('contactsTitle')}
+                </a>
+              )}
+            </nav>
+          )}
           {quarters.length === 0 && (
-            <p className="py-10 text-muted">
+            <div className="flex flex-wrap items-center gap-4 bg-surface p-5 text-muted">
               {events.length > 0
                 ? t('filterEmpty')
                 : season.planning
                   ? t('planningEmpty')
                   : t('empty')}
-            </p>
+              <Link
+                className="btn btn-ghost"
+                href={
+                  events.length
+                    ? seasonHref(linkYear, 'all')
+                    : { pathname: '/review', query: { year: season.year } }
+                }
+              >
+                {events.length ? t('filterAll') : home('reviewTitle')}
+              </Link>
+            </div>
           )}
           {quarters.map((quarter) => (
-            <Reveal key={quarter.year + quarter.quarter} as="section" className="mb-12 last:mb-0">
+            <Reveal
+              key={quarter.year + '-' + quarter.quarter}
+              id={`quarter-${quarter.year}-${quarter.quarter}`}
+              as="section"
+              className="mb-10 scroll-mt-24 last:mb-0"
+            >
               <SectionTitle
                 title={quarter.year + ' · ' + t('quarter', { quarter: quarter.quarter })}
                 en=""
@@ -271,26 +322,34 @@ async function PageContent({ params, searchParams }: Props) {
             </p>
           )}
           {site.features.exchangeRates && <p className="mt-6 text-xs text-muted">{t('fxNote')}</p>}
-          {news && news.items.length > 0 && (
-            <section className="mt-14">
-              <SectionTitle
-                title={t('seasonNews')}
-                captionSlot="season.season_news"
-                en="Season news"
-              />
-              <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                {news.items.map((article) => (
-                  <li key={article.id}>
-                    <ArticleTile article={article} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          <Suspense fallback={null}>
+            {news.then((latest) =>
+              latest === null ? (
+                <SectionRetry label={t('seasonNews')} />
+              ) : (
+                latest.items.length > 0 && (
+                  <section className="mt-14">
+                    <SectionTitle
+                      title={t('seasonNews')}
+                      captionSlot="season.season_news"
+                      en="Season news"
+                    />
+                    <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                      {latest.items.map((article) => (
+                        <li key={article.id}>
+                          <ArticleTile article={article} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )
+              ),
+            )}
+          </Suspense>
         </div>
-        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
+        <aside className="min-w-0 space-y-6 lg:self-start">
           {season.documents.length > 0 && (
-            <section className="card p-5">
+            <section id="season-documents" className="card scroll-mt-24 p-5">
               <h2 className="mb-3 font-serif text-lg font-bold text-navy">
                 {t('seasonDocuments')}
               </h2>
@@ -324,20 +383,28 @@ async function PageContent({ params, searchParams }: Props) {
               <RichContent html={season.notice} className="text-sm" />
             </section>
           )}
-          {inquirySummary?.published && (
-            <section className="card p-5">
-              <h2 className="font-serif text-lg font-bold text-navy">{ti('viewSummary')}</h2>
-              <p className="mt-1.5 text-sm text-muted">{ti('sub')}</p>
-              <Link
-                href={`/seasons/${season.year}/inquiry-summary`}
-                className="link-yard mt-3 inline-block text-sm font-semibold"
-              >
-                {ti('viewSummary')} →
-              </Link>
-            </section>
-          )}
+          <Suspense fallback={null}>
+            {inquirySummary.then((summary) =>
+              summary === undefined ? (
+                <SectionRetry label={ti('viewSummary')} />
+              ) : (
+                summary?.published && (
+                  <section className="card p-5">
+                    <h2 className="font-serif text-lg font-bold text-navy">{ti('viewSummary')}</h2>
+                    <p className="mt-1.5 text-sm text-muted">{ti('sub')}</p>
+                    <Link
+                      href={`/seasons/${season.year}/inquiry-summary`}
+                      className="link-yard mt-3 inline-block text-sm font-semibold"
+                    >
+                      {ti('viewSummary')} →
+                    </Link>
+                  </section>
+                )
+              ),
+            )}
+          </Suspense>
           {season.registrationContacts.length > 0 && (
-            <section className="card p-5">
+            <section id="season-contacts" className="card scroll-mt-24 p-5">
               <h2 className="mb-4 font-serif text-lg font-bold text-navy">{t('contactsTitle')}</h2>
               <div className="space-y-6">
                 {season.registrationContacts.map((item) => (

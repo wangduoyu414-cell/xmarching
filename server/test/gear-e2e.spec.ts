@@ -258,7 +258,7 @@ describe('equipment library and team walls', () => {
     m = (
       await http(admin, 'patch', 'gear-models/' + model, {
         version: m.version,
-        model3dFileId: file.id,
+        model3dFileId: file.id.toLowerCase(),
       }).expect(200)
     ).body.data;
     const publicModel = (await http(null, 'get', 'gear/' + slug + '?lang=en').expect(200)).body
@@ -283,7 +283,12 @@ describe('equipment library and team walls', () => {
     ).toMatchObject({ name: 'Percussion test', locale: 'en', isFallback: false });
     expect(
       (await http(null, 'get', 'gear?q=' + slug + '&lang=fr').expect(200)).body.data.items[0],
-    ).toMatchObject({ name: 'Test snare', locale: 'en', isFallback: true });
+    ).toMatchObject({
+      name: 'Test snare',
+      locale: 'en',
+      isFallback: true,
+      model3d: publicModel.model3d,
+    });
     await http(admin, 'patch', 'gear-models/' + model, {
       version: m.version,
       model3dFileId: null,

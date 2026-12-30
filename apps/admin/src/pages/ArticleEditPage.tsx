@@ -1,3 +1,4 @@
+import { useExitGuard } from '../content/useExitGuard';
 import { ArticleDraftDialog } from '../content/ArticleDraftDialog';
 import type { DialogStatus } from '../content/useDialogLeave';
 import { articleAccess, withdrawalRevisionHint } from '../content/articleAccess';
@@ -255,6 +256,7 @@ function ArticleEditPageWorkspace() {
 
   // 有没保存的修改时，离开页面先确认
   const leaveLocked = busy || revisionStatus === 'busy';
+  useExitGuard(dirty || revisionStatus === 'dirty', leaveLocked);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     // Creating a new article replaces this route with the saved article's editor.
     if (savedPath.current === nextLocation.pathname) return false;

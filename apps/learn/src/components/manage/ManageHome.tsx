@@ -27,7 +27,7 @@ export function ManageHome({
   const { me, loading } = useMe();
   const scopes = useScopes(me);
   return (
-    <main className="pb-8">
+    <main className="academy-columns pb-8 [overflow-wrap:anywhere]">
       <AppBar title="学校与乐团管理" back="/teach" />
       {loading ? (
         <Skeleton rows={4} />
@@ -78,25 +78,48 @@ function Management({
           原管理范围已不可用，请重新选择要管理的学校、乐团或区域。
         </p>
       )}
-      {(list.length > 1 || !scope) && (
-        <div role="group" aria-label="选择管理范围" className="flex flex-wrap gap-2 px-4 pt-3">
-          {list.map((s) => (
-            <button
-              key={scopeKey(s)}
-              type="button"
-              aria-pressed={s === scope}
-              onClick={() => setPicked(scopeKey(s))}
-              className={clsx(
-                'min-h-11 max-w-full break-words rounded-[3px] px-3 text-sm font-semibold',
-                s === scope
-                  ? 'bg-navy text-white'
-                  : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
-              )}
-            >
-              {TYPE_LABEL[s.type]} · {scopeName(s, list)}
-            </button>
-          ))}
-        </div>
+      {list.length > 3 ? (
+        <label className="mx-4 mt-3 flex min-w-0 items-center gap-3 text-sm font-semibold">
+          管理范围
+          <select
+            aria-label="选择管理范围"
+            className="h-11 min-w-0 flex-1 rounded-btn border border-line bg-white px-2 text-base"
+            value={scope ? scopeKey(scope) : ''}
+            onChange={(e) => setPicked(e.target.value)}
+          >
+            {!scope && (
+              <option value="" disabled>
+                请选择
+              </option>
+            )}
+            {list.map((s) => (
+              <option key={scopeKey(s)} value={scopeKey(s)}>
+                {TYPE_LABEL[s.type]} · {scopeName(s, list)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        (list.length > 1 || !scope) && (
+          <div role="group" aria-label="选择管理范围" className="flex flex-wrap gap-2 px-4 pt-3">
+            {list.map((s) => (
+              <button
+                key={scopeKey(s)}
+                type="button"
+                aria-pressed={s === scope}
+                onClick={() => setPicked(scopeKey(s))}
+                className={clsx(
+                  'min-h-11 max-w-full break-words rounded-[3px] px-3 text-sm font-semibold',
+                  s === scope
+                    ? 'bg-navy text-white'
+                    : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
+                )}
+              >
+                {TYPE_LABEL[s.type]} · {scopeName(s, list)}
+              </button>
+            ))}
+          </div>
+        )
       )}
       {scope && (
         // 按范围整体重建子树，换校、换团后旧团选择、邀请码和装备编辑均不沿用。

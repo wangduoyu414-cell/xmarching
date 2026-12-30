@@ -1,0 +1,81 @@
+.record-list {
+  container: records / inline-size;
+}
+.record-list .ant-table-cell {
+  overflow-wrap: anywhere;
+}
+.record-list .record-actions .ant-btn-link {
+  padding-inline: 4px;
+}
+@container records (max-width: 880px) {
+  .record-list .ant-pro-card-body {
+    padding-inline: 12px;
+  }
+  .record-list .ant-table-content > table,
+  .record-list .ant-table-tbody,
+  .record-list .ant-table-placeholder,
+  .record-list .ant-table-placeholder > td {
+    display: block;
+    width: 100%;
+  }
+  .record-list .ant-table-content > table > colgroup {
+    display: none;
+  }
+  .record-list .ant-table-thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .record-list .ant-table-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-top: 1px solid #dce2e7;
+    padding-block: 14px 10px;
+  }
+  .record-list .ant-table .ant-table-tbody .ant-table-row > td.ant-table-cell {
+    border: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .record-list .record-heading {
+    order: -1;
+    display: block;
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  .record-list .record-value {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .record-list .record-value::before {
+    content: attr(data-label);
+    color: var(--sheet-muted);
+    font-size: 13px;
+    max-width: 42%;
+    text-align: start;
+  }
+  .record-list .ant-tag {
+    margin-inline-end: 0;
+    white-space: normal;
+  }
+  .record-list .record-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .record-list .record-actions :is(a, .ant-btn) {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    padding-inline: 8px;
+  }
+}

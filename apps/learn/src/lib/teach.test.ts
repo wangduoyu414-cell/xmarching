@@ -9,12 +9,28 @@ import {
   parseTeachTab,
   TEACH_TAB_KEYS,
   teachQuery,
+  teachingLiveTarget,
   teachingScope,
   teachingTarget,
   teachingTargetFromQuery,
   requireTeachingAccount,
   TeachingAccountChanged,
 } from './teach';
+
+it('直播定位只使用当前地址中唯一且有效的场次，切换标签后清除', () => {
+  const live = '0161E0CKC6TNR6SWNTTF5BDDXY';
+  const query = new URLSearchParams({ tab: 'live', live });
+  expect(teachingLiveTarget(query)).toBe(live);
+  query.append('live', live);
+  expect(teachingLiveTarget(query)).toBeUndefined();
+  query.set('live', 'bad-id');
+  expect(teachingLiveTarget(query)).toBeUndefined();
+  query.set('live', live);
+  query.append('tab', 'daily');
+  expect(teachingLiveTarget(query)).toBeUndefined();
+  query.set('tab', 'daily');
+  expect(teachingLiveTarget(query)).toBeUndefined();
+});
 
 it('手选 B 后切号重挂仍核地址栏的 B，不采用首次打开的 A 或新账号的首个团', () => {
   const scopes = workScopes([

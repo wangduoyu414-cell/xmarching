@@ -5,7 +5,7 @@ import { clsx } from 'clsx';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { api, call } from '@/lib/client';
-import { blocksNewRegistration, isActiveMembership, type Membership } from '@/lib/membership';
+import { effectiveMembershipStatus, type Membership } from '@/lib/membership';
 import { zonedTime } from '@/lib/format';
 import { ME_KEY } from '@/lib/session';
 import { useErrorText } from '../account/errors';
@@ -50,6 +50,7 @@ export function MembershipStatus({
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const status = effectiveMembershipStatus(membership);
   const date = (value: string | null) =>
     value ? format.dateTime(new Date(value), { dateStyle: 'medium' }) : '—';
 
@@ -72,7 +73,7 @@ export function MembershipStatus({
 
   return (
     <div className="space-y-5">
-      {isActiveMembership(membership) && membership.memberNo && (
+      {status === 'APPROVED' && membership.memberNo && (
         <MembershipPass
           name={membership.organizationName || membership.realName}
           number={membership.memberNo}
@@ -81,14 +82,12 @@ export function MembershipStatus({
         />
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <span
-          className={clsx('rounded px-2.5 py-1 text-sm font-semibold', BADGE[membership.status])}
-        >
-          {tm(`membershipStatus.${membership.status}`)}
+        <span className={clsx('rounded px-2.5 py-1 text-sm font-semibold', BADGE[status])}>
+          {tm(`membershipStatus.${status}`)}
         </span>
         <span className="font-semibold text-navy">{membership.level.name}</span>
       </div>
-      <p className="text-sm leading-relaxed text-muted">{t(`statusHint.${membership.status}`)}</p>
+      <p className="text-sm leading-relaxed text-muted">{t(`statusHint.${status}`)}</p>
       {membership.status === 'REJECTED' && membership.rejectReason && (
         <Alert tone="error">{t('rejectReason', { reason: membership.rejectReason })}</Alert>
       )}
@@ -133,7 +132,7 @@ export function MembershipStatus({
             {t('withdraw')}
           </Button>
         )}
-        {onReapply && !blocksNewRegistration(membership) && (
+        {onReapply && status !== 'PENDING' && status !== 'APPROVED' && (
           <Button variant="accent" onClick={onReapply}>
             {t('reapply')}
           </Button>

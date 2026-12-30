@@ -39,10 +39,10 @@ function CourseDirectory() {
   const router = useRouter();
   const params = useSearchParams();
   const track = params.get('track') || null;
-  const beginner = params.get('level') === 'BEGINNER';
-  const filter = (code: string | null, basic: boolean) => {
+  const selected = LEVELS.find((level) => level === params.get('level'));
+  const filter = (code: string | null, level?: CourseCard['level']) => {
     const next = new URLSearchParams();
-    if (basic) next.set('level', 'BEGINNER');
+    if (level) next.set('level', level);
     if (code) next.set('track', code);
     router.replace(next.size ? '/courses?' + next.toString() : '/courses', { scroll: false });
   };
@@ -56,31 +56,18 @@ function CourseDirectory() {
   const shown = readyCoursesFirst(
     (courses.data ?? []).filter(
       (course) =>
-        (!track || course.track.code === track) && (!beginner || course.level === 'BEGINNER'),
+        (!track || course.track.code === track) && (!selected || course.level === selected),
     ),
   );
 
   return (
     <main className="pb-12">
       <AppBar title="课程目录" back="/" />
-      <div className="mx-4 border-b border-line-strong pb-1 pt-6 lg:flex lg:flex-wrap lg:items-end lg:justify-between lg:gap-x-6 lg:pt-9">
+      <div className="course-directory mx-4 border-b border-line-strong pb-1 pt-6 lg:flex lg:flex-wrap lg:items-end lg:justify-between lg:gap-x-6 lg:pt-9">
         <div className="pb-3 lg:pb-5">
           <h2 className="title text-2xl lg:text-[2rem]">从一节课开始练习</h2>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            {beginner ? (
-              <>
-                只看入门课程{' '}
-                <button
-                  type="button"
-                  onClick={() => filter(track, false)}
-                  className="min-h-11 font-semibold text-navy underline"
-                >
-                  查看全部难度
-                </button>
-              </>
-            ) : (
-              '按方向选课，再从适合你的阶段开始。'
-            )}
+            按方向选课，再从适合你的阶段开始。
           </p>
         </div>
         {tracks.length > 1 && (
@@ -92,8 +79,8 @@ function CourseDirectory() {
                   key={code ?? 'all'}
                   type="button"
                   aria-pressed={track === code}
-                  onClick={() => filter(code, beginner)}
-                  className="group inline-flex min-h-11 min-w-fit flex-1 flex-col items-center justify-center gap-1 rounded-btn px-1 py-2 text-xs font-semibold whitespace-nowrap text-muted transition-colors hover:bg-surface aria-pressed:bg-navy aria-pressed:text-white lg:flex-none lg:flex-row lg:gap-2 lg:px-3 lg:text-sm"
+                  onClick={() => filter(code, selected)}
+                  className="group inline-flex min-h-11 min-w-0 max-w-full basis-14 flex-1 flex-col items-center justify-center gap-1 rounded-btn px-1 py-2 text-xs font-semibold [overflow-wrap:anywhere] text-muted transition-colors hover:bg-surface aria-pressed:bg-navy aria-pressed:text-white lg:flex-none lg:flex-row lg:gap-2 lg:px-3 lg:text-sm"
                 >
                   <Icon
                     aria-hidden="true"
@@ -109,17 +96,54 @@ function CourseDirectory() {
           </div>
         )}
       </div>
+      {courses.isSuccess && (
+        <div className="mx-4 flex flex-wrap items-center justify-between gap-x-2 border-b border-line">
+          <div role="group" aria-label="按难度筛选" className="flex flex-wrap gap-1 text-sm">
+            <button
+              className="min-h-11 px-2 text-muted aria-pressed:font-bold aria-pressed:text-navy aria-pressed:underline aria-pressed:decoration-teng-deep aria-pressed:decoration-2 aria-pressed:underline-offset-8"
+              type="button"
+              aria-pressed={!selected}
+              onClick={() => filter(track)}
+            >
+              全部难度
+            </button>
+            {LEVELS.map((level) => (
+              <button
+                key={level}
+                className="min-h-11 min-w-11 px-2 text-muted aria-pressed:font-bold aria-pressed:text-navy aria-pressed:underline aria-pressed:decoration-teng-deep aria-pressed:decoration-2 aria-pressed:underline-offset-8"
+                type="button"
+                aria-pressed={selected === level}
+                onClick={() => filter(track, level)}
+              >
+                {LEVEL_LABEL[level]}
+              </button>
+            ))}
+          </div>
+          <span role="status" className="py-2 text-sm tabular-nums text-muted">
+            {shown.length} 门
+          </span>
+        </div>
+      )}
+      {learning.isError && (
+        <button
+          type="button"
+          className="mx-4 min-h-11 text-sm font-semibold text-navy underline"
+          onClick={() => void learning.refetch()}
+        >
+          学习进度读取失败，重新读取
+        </button>
+      )}
       {courses.isPending ? (
         <Skeleton rows={4} />
       ) : courses.isError ? (
         <ErrorState error={courses.error} retry={() => void courses.refetch()} />
       ) : !shown.length ? (
         <Empty
-          title={track || beginner ? '暂无符合条件的课程' : '课程正在准备中'}
+          title={track || selected ? '暂无符合条件的课程' : '课程正在准备中'}
           body="可先看看其他方向，或稍后再来。"
           action={
-            (track || beginner) && (
-              <button type="button" className="btn btn-ghost" onClick={() => filter(null, false)}>
+            (track || selected) && (
+              <button type="button" className="btn btn-ghost" onClick={() => filter(null)}>
                 查看全部课程
               </button>
             )

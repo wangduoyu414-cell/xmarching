@@ -11,6 +11,7 @@ import { Files } from '../files/files';
 import { GraphAccess, GraphTx, graphText } from './graph-access';
 import { EcosystemPolicies, policyMinor } from './policies';
 import { EcosystemOperations } from './operations';
+import { advanceOpenTaskVersions } from './task-versions';
 import { activeRoles } from './identity';
 import { communityText } from './community-rules';
 import { schoolNotice } from './school-access';
@@ -313,6 +314,8 @@ export class Inquiries implements OnModuleInit {
     if (input.version !== row.version) throw new BizException('VERSION_CONFLICT');
     const status = inquiryTransition(row.status, input.action),
       reason = communityText(input.reason, 2000);
+    if (status === 'ACCEPTED')
+      await advanceOpenTaskVersions(tx, 'INQUIRY', 'RESULTS_INQUIRY', [row.id]);
     const next = await tx.resultsInquiry.update({
       where: { id: row.id },
       data: {
@@ -333,7 +336,14 @@ export class Inquiries implements OnModuleInit {
         '/learn/events',
       );
     if (complete && ['CLOSED', 'REJECTED'].includes(status))
-      await this.ops.completeFromDomain(tx, 'INQUIRY', 'RESULTS_INQUIRY', row.id, actor, reason);
+      await this.ops.completeFromDomain(
+        tx,
+        'INQUIRY',
+        'RESULTS_INQUIRY',
+        row.id,
+        actor,
+        status === 'REJECTED' ? '问询已驳回' : '问询已关闭',
+      );
     return next;
   }
   action(p: Principal, id: string, input: InquiryActionDto, actor: AuditActor) {
@@ -348,8 +358,8 @@ export class Inquiries implements OnModuleInit {
         'inquiry.' + input.action.toLowerCase(),
         'RESULTS_INQUIRY',
         id,
-        { status: old.status },
-        { status: next.status, reason: input.reason },
+        { status: old.status, version: old.version },
+        { status: next.status, version: next.version },
       );
       return this.view(next);
     });

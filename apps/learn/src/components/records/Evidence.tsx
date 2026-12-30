@@ -17,6 +17,7 @@ export function EvidencePicker({
   purpose = 'VERIFICATION_EVIDENCE',
   label = '添加证明（图片或 PDF）',
   max = 5,
+  onBusy,
 }: {
   files: Uploaded[];
   onChange: (files: Uploaded[]) => void;
@@ -29,26 +30,45 @@ export function EvidencePicker({
     | 'MARKET_ASSET';
   label?: string;
   max?: number;
+  onBusy?: (uploading: boolean) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
   async function add(list: FileList | null) {
-    if (!list?.length) return;
+    if (!list?.length || progress !== null) return;
+    if (files.length + list.length > max) {
+      setError('还可以选择 ' + (max - files.length) + ' 个文件。请减少数量后再试。');
+      if (input.current) input.current.value = '';
+      return;
+    }
+    onBusy?.(true);
     setError('');
     let next = files;
-    for (const file of [...list].slice(0, max - files.length)) {
+    const selected = [...list];
+    for (const [index, file] of selected.entries()) {
       setProgress(0);
       try {
         const id = await uploadMedia(file, file.name, setProgress, purpose);
         next = [...next, { id, name: file.name }];
         onChange(next);
       } catch (e) {
-        setError(e instanceof UploadError ? '上传没成功，请检查网络后重试。' : errorText(e));
+        const issue = e instanceof UploadError ? '请检查网络后重试。' : errorText(e);
+        setError(
+          '已上传 ' +
+            index +
+            '/' +
+            selected.length +
+            ' 个文件。「' +
+            file.name +
+            '」上传失败，后续文件尚未上传。' +
+            issue,
+        );
         break;
       }
     }
     setProgress(null);
+    onBusy?.(false);
     if (input.current) input.current.value = '';
   }
   return (
@@ -62,8 +82,9 @@ export function EvidencePicker({
               <button
                 type="button"
                 aria-label={`去掉 ${f.name}`}
+                disabled={progress !== null}
                 onClick={() => onChange(files.filter((x) => x.id !== f.id))}
-                className="grid size-8 place-items-center text-muted"
+                className="grid size-11 place-items-center text-muted disabled:opacity-50"
               >
                 <X aria-hidden="true" className="size-4" />
               </button>
@@ -90,7 +111,11 @@ export function EvidencePicker({
           />
         </label>
       )}
-      {error && <p className="mt-1 text-sm text-zhu">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-1 text-sm text-zhu-text [overflow-wrap:anywhere]">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

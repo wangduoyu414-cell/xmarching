@@ -11,6 +11,12 @@ import { ReviewTimeline } from './ReviewTimeline';
 import { mediaMs, PLAYBACK_RATES } from '@/lib/review-flow';
 import { ShapeLayer } from './ShapeLayer';
 import { useMediaSource } from './useMediaSource';
+import { audioLifetime, refreshedVoice } from './review-access';
+
+type ReviewActions = {
+  onPrimaryMount?: (node: HTMLElement | null) => void;
+  onRefreshReviews: () => Promise<Review[]>;
+};
 
 /**
  * 按拍点评播放器（WP2.11“老师的标注在学生端对位显示”）。
@@ -23,15 +29,15 @@ export function ReviewPlayer({
   reviews,
   primaryId,
   timing,
-  autoFocusPoint,
+  onPrimaryMount,
+  onRefreshReviews,
   onRefresh,
-}: {
+}: ReviewActions & {
   media: SubmissionMedia;
   kind: 'VIDEO' | 'AUDIO';
   reviews: Review[];
   primaryId?: string;
   timing?: Timing;
-  autoFocusPoint?: boolean;
   onRefresh?: () => void;
 }) {
   const ref = useRef<HTMLMediaElement | null>(null);
@@ -47,7 +53,6 @@ export function ReviewPlayer({
   const [unavailable, setUnavailable] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const focused = useRef<string | null>(null);
-  const container = useRef<HTMLDivElement>(null);
   const primary = reviews.find((review) => review.id === primaryId);
   const point = primary?.anchor;
   const cue = point && leadIn(point, timing);
@@ -75,8 +80,7 @@ export function ReviewPlayer({
       return;
     focused.current = primaryId;
     player.currentTime = position / 1000;
-    if (autoFocusPoint) container.current?.scrollIntoView({ block: 'start' });
-  }, [autoFocusPoint, primaryId, duration, position, unavailable]);
+  }, [primaryId, duration, position, unavailable]);
 
   const seek = (startMs: number, play = false) => {
     const element = ref.current;
@@ -85,7 +89,10 @@ export function ReviewPlayer({
     element.currentTime = startMs / 1000;
     setMs(startMs);
     setBlocked(false);
-    if (play) void element.play().catch(() => setBlocked(true));
+    if (play) {
+      if (element instanceof HTMLVideoElement) element.scrollIntoView({ block: 'center' });
+      void element.play().catch(() => setBlocked(true));
+    }
   };
   const syncTime = () => setMs(mediaMs(ref.current?.currentTime ?? 0));
   const syncDuration = () => {
@@ -114,7 +121,6 @@ export function ReviewPlayer({
 
   return (
     <div
-      ref={container}
       className="scroll-mt-20"
       onPlayCapture={(event) => {
         for (const other of event.currentTarget.querySelectorAll<HTMLMediaElement>('video,audio'))
@@ -122,13 +128,22 @@ export function ReviewPlayer({
       }}
     >
       {primary && (
-        <div className="card-flat mx-4 mb-3 break-words border-l-[3px] border-teng px-4 py-3">
+        <div
+          key={primary.id}
+          ref={onPrimaryMount}
+          tabIndex={onPrimaryMount ? -1 : undefined}
+          className="card-flat mx-4 mb-3 scroll-mt-32 break-words border-l-[3px] border-teng px-4 py-3"
+        >
           <p className="title text-base tabular-nums text-navy">
             本次先改{point && ' · ' + pointText(point)}
           </p>
           {primary.body && <ReviewText text={primary.body} />}
           {primary.audioUrl && (
-            <audio controls preload="none" src={primary.audioUrl} className="mt-2 h-10 w-full" />
+            <ReviewAudio
+              key={primary.audioFileId ?? primary.id}
+              review={primary}
+              refresh={onRefreshReviews}
+            />
           )}
         </div>
       )}
@@ -220,6 +235,7 @@ export function ReviewPlayer({
       )}
       <ReviewList
         reviews={reviews.filter((r) => r.id !== primaryId)}
+        onRefreshReviews={onRefreshReviews}
         activeMs={ms}
         duration={duration}
         onSeek={
@@ -232,6 +248,94 @@ export function ReviewPlayer({
         }
       />
     </div>
+  );
+}
+
+function ReviewAudio({
+  review,
+  refresh,
+}: {
+  review: Review;
+  refresh: ReviewActions['onRefreshReviews'];
+}) {
+  const player = useRef<HTMLAudioElement>(null);
+  const [source, setSource] = useState<Pick<Review, 'audioUrl' | 'expiresAt'> | null>(null);
+  const [problem, setProblem] = useState<'expired' | 'playback' | 'refresh' | null>(null);
+  const [loading, setLoading] = useState(false);
+  const { audioUrl, expiresAt } = source ?? review;
+  useEffect(() => {
+    const element = player.current;
+    return () => element?.pause();
+  }, [problem]);
+  useEffect(() => {
+    const remaining = audioLifetime(expiresAt, Date.now());
+    if (problem || remaining == null) return;
+    const expiry = window.setTimeout(() => {
+      if (player.current?.paused) setProblem('expired');
+    }, remaining);
+    return () => window.clearTimeout(expiry);
+  }, [audioUrl, expiresAt, problem]);
+
+  const renew = async () => {
+    if (loading) return;
+    setLoading(true);
+    try {
+      const visible = await refresh();
+      const next = refreshedVoice(visible, review, Date.now());
+      if (!next) {
+        setProblem('refresh');
+        return;
+      }
+      setSource(next);
+      setProblem(null);
+    } catch {
+      setProblem('refresh');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (problem)
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 rounded-[3px] bg-surface px-3 py-1 text-sm">
+        <p role="status" className="text-muted">
+          {problem === 'expired'
+            ? '语音链接已过期。'
+            : problem === 'refresh'
+              ? '暂时无法获取语音，请稍后再试。'
+              : '语音播放失败。'}
+        </p>
+        <button
+          type="button"
+          className="min-h-11 font-semibold text-navy underline disabled:opacity-50"
+          disabled={loading}
+          onClick={renew}
+        >
+          {loading ? '正在获取…' : '重新获取语音'}
+        </button>
+      </div>
+    );
+
+  return (
+    <audio
+      ref={player}
+      controls
+      aria-label="语音点评"
+      preload="none"
+      src={audioUrl}
+      className="mt-2 h-10 w-full"
+      onPlay={(event) => {
+        if (audioLifetime(expiresAt, Date.now()) === 0) {
+          event.currentTarget.pause();
+          setProblem('expired');
+          return;
+        }
+        // 播放期间保持当前地址，后台重读其他点评不重置进度。
+        setSource({ audioUrl, expiresAt });
+      }}
+      onPause={() => setSource(null)}
+      onError={() => setProblem('playback')}
+    />
   );
 }
 
@@ -265,7 +369,9 @@ export function ReviewList({
   onSeek,
   primaryId,
   onPrimary,
-}: {
+  onPrimaryMount,
+  onRefreshReviews,
+}: ReviewActions & {
   reviews: Review[];
   activeMs?: number;
   duration?: number;
@@ -287,8 +393,11 @@ export function ReviewList({
         return (
           <li
             key={review.id}
+            ref={primaryId === review.id ? onPrimaryMount : undefined}
+            tabIndex={primaryId === review.id && onPrimaryMount ? -1 : undefined}
             className={clsx(
-              'card-flat px-4 py-3 [overflow-wrap:anywhere]',
+              'card-flat scroll-mt-32 px-4 py-3 [overflow-wrap:anywhere]',
+              !onPrimary && primaryId === review.id && 'border-l-[3px] border-teng',
               active && 'shadow-[inset_3px_0_0_var(--color-teng),0_0_0_1px_var(--color-line)]',
             )}
           >
@@ -325,7 +434,11 @@ export function ReviewList({
             </div>
             {review.body && <ReviewText text={review.body} />}
             {review.audioUrl && (
-              <audio controls preload="none" src={review.audioUrl} className="mt-2 h-10 w-full" />
+              <ReviewAudio
+                key={review.audioFileId ?? review.id}
+                review={review}
+                refresh={onRefreshReviews}
+              />
             )}
             {review.skillTags.length > 0 && (
               <p className="mt-2 flex flex-wrap gap-1.5">

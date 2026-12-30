@@ -87,6 +87,7 @@ export class EventDetailDto extends EventCardDto {
   @ApiProperty({ type: 'integer', nullable: true }) quota!: number | null;
   @ApiProperty({ type: 'integer', nullable: true }) remainingQuota!: number | null;
   @ApiProperty() allowInvitationLetter!: boolean;
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 100 }) maxAttachments!: number;
   @ApiProperty() notes!: string;
   @ApiProperty({ type: [EventScheduleViewDto] }) scheduleItems!: EventScheduleViewDto[];
   @ApiProperty({ type: [EventPhotoDto] }) gallery!: EventPhotoDto[];

@@ -1,13 +1,17 @@
 'use client';
 
+import { RecordingPreview } from './RecordingPreview';
+
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { Camera, FolderOpen } from 'lucide-react';
 import Link from 'next/link';
-import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
 import { checkInErrorText, dayLabel } from '@/lib/checkin';
-import { canSyncLesson, practiceHref } from '@/lib/homework-lesson';
+import { canSyncLesson, checkInHref, practiceHref } from '@/lib/homework-lesson';
+import { homeworkAction, recordingDraftKey } from '@/lib/homework-recovery';
+import { verifySession } from '@/lib/session';
 import {
   baseType,
   type Homework,
@@ -19,11 +23,14 @@ import {
   uploadMedia,
 } from '@/lib/homework';
 import { RecordingDecision } from './RecordingDecision';
+import { useHomeworkAction } from './HomeworkConnection';
 import { targetText } from '@/lib/review-timing';
 import { AudioRecorder } from './AudioRecorder';
-import { submissionAttempt, submissionLifetime } from '@/lib/submission-attempt';
+import { submissionAttempt, type PendingSubmission } from '@/lib/submission-attempt';
 
 const MAX_AUDIO_BYTES = 200 * 1024 * 1024;
+type SubmissionBody = { fileId?: string; checkInId?: string; note?: string };
+type LocalMedia = { blob: Blob; name: string };
 
 /** 重交的内容和被退回的那份一样（后端按同一请求返回了旧的那份） */
 class SameAsReturned extends Error {}
@@ -41,9 +48,10 @@ function submitError(error: unknown): string {
     if (reason === 'LESSON_COMPLETION_REQUIRED')
       return '请先学完这节课，并答对随堂题，再回来提交。';
     if (reason === 'SAME_AS_RETURNED') return '请用新一次练习重交。';
+    if (reason === 'RECORDING_DISABLED') return '当前禁止录音录像，请联系老师调整作业。';
     if (error.code === 'FILE_TYPE_NOT_ALLOWED' || error.code === 'VALIDATION_FAILED')
       return '这种文件格式交不了，换一个录像或录音再试。';
-    if (error.status === 409) return '这份作业已经交过了。';
+    if (reason === 'ALREADY_SUBMITTED') return '这份作业已经交过了。';
     if (error.code === 'INVALID_STATE_TRANSITION') return '作业已经截止或关闭了。';
   }
   return errorText(error);
@@ -54,13 +62,31 @@ export function SubmitPanel({
   me,
   homework,
   again = false,
+  paused,
 }: {
   me: Me;
   homework: Homework;
   /** 老师退回后重交（只能重交一次） */
   again?: boolean;
+  paused: boolean;
 }) {
-  const closed = homework.status !== 'OPEN' || isPastDue(homework.dueAt);
+  const [expiredAt, setExpiredAt] = useState<string>();
+  const [generation, setGeneration] = useState(0);
+  useEffect(() => {
+    const deadline = Date.parse(homework.dueAt);
+    if (!Number.isFinite(deadline)) return;
+    let timer: number;
+    const check = () => {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) setExpiredAt(homework.dueAt);
+      else timer = window.setTimeout(check, Math.min(remaining, 2_147_483_647));
+    };
+    timer = window.setTimeout(check, Math.max(0, Math.min(deadline - Date.now(), 2_147_483_647)));
+    return () => window.clearTimeout(timer);
+  }, [homework.dueAt]);
+  const closed =
+    homework.status !== 'OPEN' || isPastDue(homework.dueAt) || expiredAt === homework.dueAt;
+  if (paused && (closed || homework.kind === 'CHECKIN' || !recordingAllowed(homework))) return null;
   if (homework.recordingConsent === 'OFFLINE' || homework.recordingConsent === 'OFFLINE_DONE') {
     return <RecordingDecision homework={homework} me={me} />;
   }
@@ -89,29 +115,29 @@ export function SubmitPanel({
     );
   return (
     <MediaSubmit
-      key={`${me.id}:${homework.id}:${again}:${homework.version}`}
+      key={recordingDraftKey(me.id, homework) + generation}
+      discard={() => setGeneration((v) => v + 1)}
       me={me}
       homework={homework}
       again={again}
+      paused={paused}
     />
   );
 }
 
-function useSubmit(homework: Homework, me: Me) {
+function useSubmit(homework: Homework, me: Me, memory?: PendingSubmission<SubmissionBody>) {
   const queryClient = useQueryClient();
-  const [lifetime] = useState(submissionLifetime);
-  useEffect(() => {
-    lifetime.start();
-    return lifetime.stop;
-  }, [lifetime]);
+  const lifetime = useHomeworkAction();
   const assertSession = useCallback(async () => {
-    if (!lifetime.active()) throw new SessionChanged();
-    const current = await call(() => api.GET('/api/v1/me'));
+    const signal = lifetime.signal();
+    const current = await call(() => api.GET('/api/v1/me', { signal, cache: 'no-store' }));
+    signal.throwIfAborted();
     if (!lifetime.active() || current.id !== me.id) throw new SessionChanged();
   }, [lifetime, me.id]);
   const [attempt] = useState(() =>
     submissionAttempt({
       key: idempotencyKey,
+      memory,
       assertSession,
       rejected: (error) =>
         error instanceof SameAsReturned ||
@@ -122,19 +148,37 @@ function useSubmit(homework: Homework, me: Me) {
       receipt: async () => {
         const fresh = await call(() =>
           api.GET('/api/v1/homework/{id}', {
+            signal: lifetime.signal(),
             params: { path: { id: homework.id } },
+            cache: 'no-store',
           }),
         );
-        if (!fresh.submissionId || fresh.submissionId === homework.submissionId) return null;
+        await assertSession();
+        if (!fresh.submissionId || fresh.submissionId === homework.submissionId) {
+          if (
+            homework.kind !== 'CHECKIN' &&
+            (recordingDraftKey(me.id, fresh) !== recordingDraftKey(me.id, homework) ||
+              fresh.status !== 'OPEN' ||
+              isPastDue(fresh.dueAt) ||
+              !recordingAllowed(fresh))
+          ) {
+            queryClient.setQueryData(['homework', homework.id, me.id], fresh);
+            throw new ConsentChanged();
+          }
+          return null;
+        }
         return call(() =>
           api.GET('/api/v1/homework-submissions/{id}', {
+            signal: lifetime.signal(),
             params: { path: { id: fresh.submissionId! } },
           }),
         );
       },
-      send: async (body: { fileId?: string; checkInId?: string; note?: string }, key: string) => {
+      send: async (body: SubmissionBody, key: string) => {
+        const signal = lifetime.signal();
         const result = await call(() =>
           api.POST('/api/v1/homework/{id}/submissions', {
+            signal,
             params: { path: { id: homework.id }, header: { 'Idempotency-Key': key } },
             body,
           }),
@@ -145,13 +189,20 @@ function useSubmit(homework: Homework, me: Me) {
     }),
   );
   const mutation = useMutation({
+    ...homeworkAction,
     mutationFn: attempt.submit,
     onSuccess: () => {
       for (const k of ['homework', 'my-homework', 'submissions'])
         void queryClient.invalidateQueries({ queryKey: [k] });
     },
   });
-  return { ...mutation, assertSession, attempted: attempt.attempted };
+  return {
+    ...mutation,
+    assertSession,
+    signal: lifetime.signal,
+    active: lifetime.active,
+    attempted: attempt.attempted,
+  };
 }
 
 function Receipt({ homeworkId, submissionId }: { homeworkId: string; submissionId: string }) {
@@ -168,86 +219,136 @@ function Receipt({ homeworkId, submissionId }: { homeworkId: string; submissionI
   );
 }
 
-/** 录像、录音：先拿到文件，自己看一遍或听一遍，再交 */
-function MediaSubmit({ homework, again, me }: { homework: Homework; again: boolean; me: Me }) {
+type MediaProps = { homework: Homework; again: boolean; me: Me; discard: () => void };
+
+function MediaSubmit({ paused, ...props }: MediaProps & { paused: boolean }) {
+  const [media, setMedia] = useState<LocalMedia | null>(null);
+  const [note, setNote] = useState('');
+  const [memory] = useState<PendingSubmission<SubmissionBody>>(() => ({}));
+  const uploadedRef = useRef<string | null>(null);
+  if (paused)
+    return media ? (
+      <p className="mx-4 mt-4 text-sm text-muted" role="status">
+        本页已保留练习和留言，上传与播放已暂停。请重试并核对作业，离开页面会清空草稿。
+      </p>
+    ) : null;
+  return (
+    <MediaForm
+      {...props}
+      media={media}
+      setMedia={setMedia}
+      note={note}
+      setNote={setNote}
+      memory={memory}
+      uploadedRef={uploadedRef}
+    />
+  );
+}
+
+function MediaForm({
+  homework,
+  again,
+  me,
+  media,
+  setMedia,
+  note,
+  setNote,
+  memory,
+  uploadedRef,
+  discard,
+}: MediaProps & {
+  media: LocalMedia | null;
+  setMedia: (value: LocalMedia | null) => void;
+  note: string;
+  setNote: (value: string) => void;
+  memory: PendingSubmission<SubmissionBody>;
+  uploadedRef: RefObject<string | null>;
+}) {
   const queryClient = useQueryClient();
   const video = homework.kind === 'VIDEO';
-  const [media, setMedia] = useState<{ blob: Blob; name: string } | null>(null);
-  const [note, setNote] = useState('');
   const [progress, setProgress] = useState<number | null>(null);
-  const [tooBig, setTooBig] = useState(false);
+  const tooBig = media && media.blob.size > (video ? MAX_VIDEO_BYTES : MAX_AUDIO_BYTES);
   const capture = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLInputElement>(null);
-  const submit = useSubmit(homework, me);
-  const uploaded = useRef<string | null>(null);
+  const submit = useSubmit(homework, me, memory);
   const assertSession = submit.assertSession;
+  const signalForSubmit = submit.signal;
   const [captureError, setCaptureError] = useState<unknown>();
+  const draftKey = recordingDraftKey(me.id, homework);
   const assertRecording = useCallback(async () => {
+    const signal = signalForSubmit();
     await assertSession();
     const fresh = await call(() =>
-      api.GET('/api/v1/homework/{id}', { params: { path: { id: homework.id } } }),
+      api.GET('/api/v1/homework/{id}', {
+        signal,
+        params: { path: { id: homework.id } },
+        cache: 'no-store',
+      }),
     );
     await assertSession();
     if (
-      fresh.version !== homework.version ||
+      recordingDraftKey(me.id, fresh) !== draftKey ||
       fresh.status !== 'OPEN' ||
       isPastDue(fresh.dueAt) ||
-      fresh.submissionId !== homework.submissionId ||
-      fresh.recordingConsent !== homework.recordingConsent ||
-      fresh.viewers !== homework.viewers ||
-      fresh.retentionDays !== homework.retentionDays ||
       !recordingAllowed(fresh)
     ) {
       queryClient.setQueryData(['homework', homework.id, me.id], fresh);
       throw new ConsentChanged();
     }
-  }, [
-    assertSession,
-    homework.id,
-    homework.version,
-    homework.submissionId,
-    homework.recordingConsent,
-    homework.viewers,
-    homework.retentionDays,
-    queryClient,
-    me.id,
-  ]);
+  }, [assertSession, signalForSubmit, homework.id, draftKey, queryClient, me.id]);
   const upload = useMutation({
+    ...homeworkAction,
     mutationFn: async () => {
       if (!media) throw new Error('no media');
+      const signal = submit.signal();
       await submit.assertSession();
+      signal.throwIfAborted();
       // Once POST has begun, reconcile the original attempt before any new upload or consent checks.
       if (submit.attempted) return submit.mutateAsync({});
       // 选择本地素材期间，家长可能解绑、授权可能已过期。上传任何字节前重读本作业状态。
       await assertRecording();
-      const fileId =
-        uploaded.current ??
-        (await uploadMedia(
-          media.blob,
-          media.name,
-          setProgress,
-          'HOMEWORK_MEDIA',
-          homework.id,
-          submit.assertSession,
-        ));
-      uploaded.current = fileId;
-      await submit.assertSession();
-      return submit.mutateAsync({ fileId, ...(note.trim() ? { note: note.trim() } : {}) });
+      if (!uploadedRef.current) {
+        try {
+          uploadedRef.current = await uploadMedia(
+            media.blob,
+            media.name,
+            setProgress,
+            'HOMEWORK_MEDIA',
+            homework.id,
+            submit.assertSession,
+            signal,
+          );
+        } catch (error) {
+          if (error instanceof ApiError && error.code === 'FILE_NOT_READY') await assertRecording();
+          throw error;
+        }
+        await assertRecording();
+      }
+      signal.throwIfAborted();
+      return submit.mutateAsync({
+        fileId: uploadedRef.current,
+        ...(note.trim() ? { note: note.trim() } : {}),
+      });
+    },
+    onError: (error) => {
+      if (!submit.active()) return;
+      if (error instanceof ApiError && error.code === 'FILE_NOT_READY' && !memory.request)
+        uploadedRef.current = null;
+      if (
+        error instanceof SessionChanged ||
+        (error instanceof ApiError && [401, 403, 404, 410].includes(error.status))
+      ) {
+        discard();
+        if (error instanceof SessionChanged || error.status === 401)
+          void verifySession(queryClient);
+        void queryClient.invalidateQueries({ queryKey: ['homework', homework.id, me.id] });
+      }
     },
     onSettled: () => setProgress(null),
   });
 
-  const preview = useMemo(() => (media ? URL.createObjectURL(media.blob) : null), [media]);
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
-
   const take = (blob: Blob, name: string) => {
-    uploaded.current = null;
-    setTooBig(blob.size > (video ? MAX_VIDEO_BYTES : MAX_AUDIO_BYTES));
+    uploadedRef.current = null;
     setMedia({ blob, name });
     upload.reset();
   };
@@ -345,6 +446,7 @@ function MediaSubmit({ homework, again, me }: { homework: Homework; again: boole
           ) : (
             <div className="mt-4">
               <AudioRecorder
+                kind="music"
                 assertAllowed={assertRecording}
                 onRecorded={(blob) =>
                   take(blob, `homework.${baseType(blob.type).endsWith('webm') ? 'webm' : 'm4a'}`)
@@ -370,17 +472,13 @@ function MediaSubmit({ homework, again, me }: { homework: Homework; again: boole
           )
         ) : (
           <>
-            {preview &&
-              (video ? (
-                <video
-                  src={preview}
-                  controls
-                  playsInline
-                  className="mt-4 max-h-[50dvh] w-full rounded-[4px] bg-navy-deep"
-                />
-              ) : (
-                <audio src={preview} controls className="mt-4 w-full" />
-              ))}
+            <RecordingPreview
+              file={media.blob}
+              video={video}
+              className={
+                video ? 'mt-4 max-h-[50dvh] w-full rounded-[4px] bg-navy-deep' : 'mt-4 w-full'
+              }
+            />
             <p className="mt-2 text-xs text-muted">
               {(media.blob.size / 1024 / 1024).toFixed(1)} MB
               {tooBig && (
@@ -422,7 +520,7 @@ function MediaSubmit({ homework, again, me }: { homework: Homework; again: boole
                 type="button"
                 disabled={upload.isPending || submit.attempted}
                 onClick={() => {
-                  uploaded.current = null;
+                  uploadedRef.current = null;
                   setMedia(null);
                 }}
                 className="h-11 px-1 text-sm font-semibold text-muted"
@@ -461,10 +559,13 @@ function CheckInSubmit({ me, homework, again }: { me: Me; homework: Homework; ag
   // Automatic check-ins can belong to a different team or self-study. The VIDEO
   // method always calculates completion from the signed-in learner's saved progress.
   const sync = useMutation({
+    ...homeworkAction,
     mutationFn: async () => {
+      const signal = submit.signal();
       await submit.assertSession();
       const row = await call(() =>
         api.POST('/api/v1/check-ins', {
+          signal,
           params: { header: { 'Idempotency-Key': idempotencyKey() } },
           body: {
             ...(homework.scopeType === 'CAMP'
@@ -494,10 +595,20 @@ function CheckInSubmit({ me, homework, again }: { me: Me; homework: Homework; ag
           <>
             <p className="mt-1 text-sm text-muted">
               {homework.lessonId ? '已核实指定课时的完成记录和' : '已找到'} {dayLabel(match.date)}{' '}
-              的打卡。
+              的打卡。请确认提交，老师才能收到这份作业。
             </p>
             {submit.isError && (
-              <p className="mt-3 text-sm text-zhu-text">{submitError(submit.error)}</p>
+              <p role="alert" className="mt-3 text-sm text-zhu-text">
+                {submit.error instanceof ApiError &&
+                ['VALIDATION_FAILED', 'NOT_FOUND'].includes(submit.error.code)
+                  ? '未找到符合条件的记录，请核对作业和打卡范围后重试。'
+                  : submitError(submit.error)}
+              </p>
+            )}
+            {submit.isError && !homework.lessonId && (
+              <Link className="btn btn-ghost mt-3 mr-2" href={checkInHref(homework)}>
+                重新打卡
+              </Link>
             )}
             <button
               type="button"
@@ -511,14 +622,15 @@ function CheckInSubmit({ me, homework, again }: { me: Me; homework: Homework; ag
         ) : (
           <>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              {again &&
-                (homework.lessonId ? '退回后需要重新完成这节课。' : '请用退回后的新打卡重交。')}
+              {again && homework.lessonId && '退回后需要重新完成这节课。'}
               {!homework.lessonId
-                ? '先去练习打卡，再回来交。'
+                ? again
+                  ? '请在退回后再练习并重新打卡。今天已打卡也可以再记一次，然后回到这里确认提交。'
+                  : '先去练习打卡，再回到这里确认提交。'
                 : !lesson
                   ? '暂时不能学习指定课时，请向老师核对。'
                   : canSync
-                    ? '今天已完成指定课时。请为本次作业所在的乐团或学习营打卡。'
+                    ? '今天已完成指定课时。请为本次作业所在的乐团或学习营打卡，再确认提交。'
                     : '学完指定课时并完成随堂练习后，即可用当天的打卡提交。'}
             </p>
             {sync.isError && (
@@ -530,16 +642,8 @@ function CheckInSubmit({ me, homework, again }: { me: Me; homework: Homework; ag
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               {(!homework.lessonId || lesson) && (
-                <Link
-                  href={
-                    lesson ??
-                    (homework.scopeType === 'CAMP'
-                      ? `/checkin?camp=${homework.scopeId}`
-                      : `/checkin?team=${homework.teamId ?? homework.scopeId}`)
-                  }
-                  className="btn btn-flag"
-                >
-                  {homework.lessonId ? '去学这节课' : '去打卡'}
+                <Link href={lesson ?? checkInHref(homework)} className="btn btn-flag">
+                  {homework.lessonId ? '去学这节课' : again ? '再次练习打卡' : '去打卡'}
                 </Link>
               )}
               {canSync && (

@@ -103,10 +103,12 @@ export async function checkInEvidence(
         ? latest.updatedAt
         : latest.returnedAt
       : undefined;
-  const after = returnedAt && returnedAt > homework.createdAt ? returnedAt : homework.createdAt;
+  if (latest?.status === 'RETURNED' && !returnedAt) return {};
+  const assigned = homework.evidenceSince ?? homework.createdAt;
+  const after = returnedAt && returnedAt > assigned ? returnedAt : assigned;
   let proof: { lessonPassedAt: Date; lessonTimelineVersion: number | null } | undefined;
   if (homework.lessonId) {
-    if (!lesson || lesson.id !== homework.lessonId) return {};
+    if (!lesson || lesson.id.toUpperCase() !== homework.lessonId.toUpperCase()) return {};
     const progress = await tx.lessonProgress.findUnique({
       where: { userId_lessonId: { userId, lessonId: lesson.id } },
       select: { completed: true, passedAt: true, passedTimelineVersion: true },
@@ -135,13 +137,22 @@ export async function checkInEvidence(
       ...(homework.scopeType === 'CAMP'
         ? { campId: homework.scopeId }
         : { teamId: homework.scopeId }),
-      ...(homework.sectionCode ? { sectionCode: homework.sectionCode } : {}),
-      ...(proof
-        ? { date: beijingDay(proof.lessonPassedAt) }
-        : {
-            date: { gte: beijingDay(after), lte: beijingDay() },
-            createdAt: { gt: after },
-          }),
+      date: proof
+        ? beijingDay(proof.lessonPassedAt)
+        : { gte: beijingDay(after), lte: beijingDay() },
+      OR:
+        proof && !homework.sectionCode
+          ? undefined
+          : [
+              {
+                ...(homework.sectionCode ? { sectionCode: homework.sectionCode } : {}),
+                ...(proof ? {} : { createdAt: { gt: after } }),
+              },
+              {
+                ...(homework.sectionCode ? { practiceSectionCode: homework.sectionCode } : {}),
+                practicedAt: proof ? { not: null } : { gt: after },
+              },
+            ],
     },
     select: { id: true, date: true },
     orderBy: [{ date: 'desc' }, { id: 'desc' }],

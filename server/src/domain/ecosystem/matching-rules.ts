@@ -94,10 +94,19 @@ export function rfqAnswers(
       invalid(f.key);
   return input;
 }
+export function storedAnswers(fields: unknown): RfqAnswerDto[] {
+  if (Array.isArray(fields)) return fields as RfqAnswerDto[];
+  if (!fields || typeof fields !== 'object') return [];
+  const legacy = fields as Record<string, unknown>;
+  return ['title', 'description'].flatMap((key) => {
+    const text = legacy[key];
+    return typeof text === 'string' && text.trim() ? [{ key, text }] : [];
+  });
+}
 export const requestFileIds = (r: { attachments: unknown; fields: unknown }) => [
   ...new Set([
     ...(r.attachments as string[]),
-    ...(r.fields as RfqAnswerDto[]).flatMap((f) => f.fileIds ?? []),
+    ...storedAnswers(r.fields).flatMap((f) => f.fileIds ?? []),
   ]),
 ];
 export const terminalRequest = (status: string) =>

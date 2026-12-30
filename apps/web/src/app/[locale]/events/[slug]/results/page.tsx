@@ -74,13 +74,34 @@ export default async function EventResultsPage({ params }: Props) {
             </ol>
           </section>
         )}
+        {results.divisions.length > 1 && (
+          <nav
+            aria-label={t('resultsTitle')}
+            className="mt-5 flex flex-wrap gap-x-5 gap-y-1 border-y border-line text-sm font-semibold text-navy"
+          >
+            {results.divisions.map((division, index) => (
+              <a
+                href={`#division-${index + 1}`}
+                key={division.code ?? index}
+                className="inline-flex min-h-11 items-center gap-2 hover:underline"
+              >
+                {division.name}
+                <span className="font-num text-muted">{division.entries.length}</span>
+              </a>
+            ))}
+          </nav>
+        )}
         {results.divisions.length === 0 ? (
           <div className="mt-8">
             <EmptyState text={t('resultsEmpty')} />
           </div>
         ) : (
           results.divisions.map((division, index) => (
-            <section key={division.code ?? `division-${index}`} className="mt-10">
+            <section
+              id={`division-${index + 1}`}
+              key={division.code ?? `division-${index}`}
+              className="mt-9 scroll-mt-24"
+            >
               <SectionTitle
                 title={division.name}
                 captionSlot="events_slug_results.division"
@@ -98,6 +119,13 @@ export default async function EventResultsPage({ params }: Props) {
                   </tr>
                 </thead>
                 <tbody>
+                  {!division.entries.length && (
+                    <tr>
+                      <td colSpan={3} className="py-5 text-muted">
+                        {t('resultsEmpty')}
+                      </td>
+                    </tr>
+                  )}
                   {division.entries.map((entry, index) => (
                     <tr key={entry.team.id ?? index} className="border-b border-line">
                       <td className="py-3 align-top">

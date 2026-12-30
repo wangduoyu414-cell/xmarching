@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState, Section, Skeleton } from '@/components/States';
 import { api, call } from '@/lib/client';
+import { collectPages } from '@/lib/homework-pages';
 import { sectionLabel } from '@/lib/learn';
 
 const DATE = new Intl.DateTimeFormat('zh-CN', {
@@ -25,11 +26,16 @@ export function CampPanel({ campId }: { campId: string }) {
   });
   const roster = useQuery({
     queryKey: ['camp-roster', campId],
-    queryFn: () =>
-      call(() =>
-        api.GET('/api/v1/camps/{id}/enrollments', {
-          params: { path: { id: campId }, query: { pageSize: 100 } },
-        }),
+    queryFn: ({ signal }) =>
+      collectPages(
+        (page) =>
+          call(() =>
+            api.GET('/api/v1/camps/{id}/enrollments', {
+              params: { path: { id: campId }, query: { page, pageSize: 100 } },
+              signal,
+            }),
+          ),
+        signal,
       ),
   });
   const people = roster.data?.items ?? [];

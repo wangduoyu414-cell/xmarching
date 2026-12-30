@@ -11,6 +11,7 @@ import {
   beijingToday,
   type CheckIn,
   checkInErrorText,
+  checkInScope,
   dayLabel,
   inScope,
   METHOD_LABEL,
@@ -20,6 +21,7 @@ import {
   useMemberships,
   useMyCamps,
 } from '@/lib/checkin';
+import { returnToHomework } from '@/lib/homework-lesson';
 import { useMe } from '@/lib/session';
 import { LeaveSection } from './LeaveSection';
 import { PracticeVideo } from './PracticeVideo';
@@ -35,7 +37,7 @@ import { WeekCard } from './WeekCard';
  * 按乐团、按学习营分开打卡：乐团看本周出勤、补卡、打卡墙、请假；学习营看营里的打卡墙。
  * 都没有时按自学打卡，并提示入团。
  */
-export function CheckInView({ initial }: { initial?: string }) {
+export function CheckInView({ initial, homeworkId }: { initial?: string; homeworkId?: string }) {
   const { me, loading } = useMe();
   const today = beijingToday();
   const memberships = useMemberships(me);
@@ -52,10 +54,13 @@ export function CheckInView({ initial }: { initial?: string }) {
     })),
     ...(camps.data ?? []).map((c): Scope => ({ type: 'CAMP', id: c.campId, name: c.campTitle })),
   ];
-  const scope = scopes.find((s) => `${s.type}:${s.id}` === picked) ?? scopes[0];
+  const scope = checkInScope(scopes, picked);
+  const outdated = picked !== null && !scope;
+  if (picked === null && scope && memberships.isSuccess && camps.isSuccess)
+    setPicked(scope.type + ':' + scope.id);
 
   return (
-    <main className="pb-8">
+    <main className="academy-columns pb-8 [overflow-wrap:anywhere]">
       <AppBar title="打卡" back="/" />
       {loading ? (
         <Skeleton rows={3} />
@@ -65,58 +70,129 @@ export function CheckInView({ initial }: { initial?: string }) {
         <Skeleton rows={3} />
       ) : memberships.isError ? (
         <ErrorState error={memberships.error} retry={() => void memberships.refetch()} />
+      ) : camps.isError ? (
+        <ErrorState error={camps.error} retry={() => void camps.refetch()} />
       ) : (
         <>
-          {scopes.length > 1 && (
-            <div
-              role="group"
-              aria-label="打卡范围"
-              className="flex gap-2 overflow-x-auto px-4 pt-3"
-            >
-              {scopes.map((s) => {
-                const key = `${s.type}:${s.id}`;
-                const active = s === scope;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={active}
-                    disabled={uploading}
-                    onClick={() => setPicked(key)}
-                    className={clsx(
-                      'h-9 shrink-0 rounded-[3px] px-3 text-sm font-semibold',
-                      active
-                        ? 'bg-navy text-white'
-                        : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
-                    )}
-                  >
-                    {s.type === 'CAMP' ? `学习营 · ${s.name}` : s.name}
-                  </button>
-                );
-              })}
+          {outdated && (
+            <div role="alert" className="mx-4 mt-4 border-l-4 border-teng bg-teng-soft p-3 text-sm">
+              当前打卡范围已不可用。
+              {scopes.length ? '请重新选择乐团或学习营。' : '请核对入团或报名状态。'}
+              {!scopes.length && (
+                <button
+                  type="button"
+                  className="btn btn-ghost ml-2"
+                  onClick={() => setPicked(null)}
+                >
+                  改为自学
+                </button>
+              )}
             </div>
           )}
-          <TodayCard me={me} today={today} scope={scope} onCheckedIn={setDropped} />
-          <PracticeVideo
-            key={me.id + ':' + scope?.type + ':' + scope?.id}
-            userId={me.id}
-            scope={scope}
-            scopes={scopes}
-            onUploading={setUploading}
-            today={today}
-            onCheckedIn={setDropped}
-          />
-          {scope?.type === 'TEAM' && (
-            <WeekCard
-              me={me}
-              membership={scope.membership}
-              today={today}
-              onCheckedIn={setDropped}
-            />
+          {scopes.length > 2 ? (
+            <label className="mx-4 mt-3 flex items-center gap-3 text-sm font-semibold">
+              打卡范围
+              <select
+                className="h-11 min-w-0 flex-1 rounded-btn border border-line bg-white px-2 text-base"
+                disabled={uploading}
+                value={scope ? scope.type + ':' + scope.id : ''}
+                onChange={(e) => setPicked(e.currentTarget.value)}
+              >
+                {outdated && (
+                  <option disabled value="">
+                    请选择
+                  </option>
+                )}
+                {scopes.map((s) => (
+                  <option key={s.type + ':' + s.id} value={s.type + ':' + s.id}>
+                    {s.type === 'CAMP' ? '学习营' : '乐团'} · {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            (scopes.length > 1 || outdated) && (
+              <div role="group" aria-label="打卡范围" className="flex flex-wrap gap-2 px-4 pt-3">
+                {scopes.map((s) => {
+                  const key = `${s.type}:${s.id}`;
+                  const active = s === scope;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={active}
+                      disabled={uploading}
+                      onClick={() => setPicked(key)}
+                      className={clsx(
+                        'min-h-11 max-w-full rounded-btn px-3 text-sm font-semibold',
+                        active
+                          ? 'bg-navy text-white'
+                          : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
+                      )}
+                    >
+                      {s.type === 'CAMP' ? `学习营 · ${s.name}` : s.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )
           )}
-          {scope ? <ScopeWall scope={scope} today={today} /> : <NoTeam />}
-          <StampBook me={me} />
-          {scope?.type === 'TEAM' && <LeaveSection membership={scope.membership} today={today} />}
+          {!outdated && (
+            <>
+              <TodayCard
+                taskHref={returnToHomework(homeworkId, initial, picked)}
+                key={picked}
+                me={me}
+                today={today}
+                scope={scope}
+                onCheckedIn={setDropped}
+              />
+              <nav aria-label="练习记录与出勤" className="academy-index">
+                <a href="#practice-video">练习视频</a>
+                {scope?.type === 'TEAM' && <a href="#practice-week">本周出勤</a>}
+                {scope && <a href="#practice-wall">打卡墙</a>}
+                <a href="#practice-stamps">印章册</a>
+                {scope?.type === 'TEAM' && <a href="#practice-leave">请假</a>}
+              </nav>
+              <div id="practice-video" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+                <PracticeVideo
+                  key={me.id + ':' + scope?.type + ':' + scope?.id}
+                  userId={me.id}
+                  scope={scope}
+                  scopes={scopes}
+                  onUploading={setUploading}
+                  today={today}
+                  onCheckedIn={setDropped}
+                />
+              </div>
+              {scope?.type === 'TEAM' && (
+                <div id="practice-week" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+                  <WeekCard
+                    key={picked}
+                    me={me}
+                    membership={scope.membership}
+                    today={today}
+                    onCheckedIn={setDropped}
+                  />
+                </div>
+              )}
+              {scope ? (
+                <div id="practice-wall" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+                  <ScopeWall key={picked} scope={scope} today={today} />
+                </div>
+              ) : (
+                <NoTeam />
+              )}
+              <div id="practice-stamps" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+                <StampBook me={me} />
+              </div>
+              {scope?.type === 'TEAM' && (
+                <div id="practice-leave" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+                  <LeaveSection key={picked} membership={scope.membership} today={today} />
+                </div>
+              )}
+            </>
+          )}
         </>
       )}
       {dropped && <StampDrop checkIn={dropped} onClose={() => setDropped(null)} />}
@@ -126,19 +202,30 @@ export function CheckInView({ initial }: { initial?: string }) {
 
 /** 今天：打过卡就盖上章；没打就去跟练，或者自己打卡 */
 function TodayCard({
+  taskHref,
   me,
   today,
   scope,
   onCheckedIn,
 }: {
+  taskHref?: string;
   me: Me;
   today: string;
   scope?: Scope;
   onCheckedIn: (checkIn: CheckIn) => void;
 }) {
   const day = useDayCheckIns(me, today);
-  const checkIn = useCheckIn(onCheckedIn);
   const done = (day.data?.items ?? []).filter((c) => inScope(c, scope));
+  const checkIn = useCheckIn((row) => {
+    if (!done.length) onCheckedIn(row);
+  });
+  const record = () =>
+    checkIn.mutate({
+      method: 'MANUAL',
+      completion: 100,
+      ...(scope?.type === 'TEAM' ? { teamId: scope.id } : {}),
+      ...(scope?.type === 'CAMP' ? { campId: scope.id } : {}),
+    });
   const methods = [
     ...new Set(
       done.flatMap((c) => {
@@ -152,17 +239,44 @@ function TodayCard({
   return (
     <section className="px-4 pt-4">
       <div className="card px-5 py-5">
-        <p className="text-sm font-semibold text-faint">今天 · {dayLabel(today)}</p>
+        <p className="text-sm font-semibold text-faint">
+          今天 · {dayLabel(today)} · {scope?.name ?? '自学'}
+        </p>
         {day.isPending ? (
           <div className="mt-3 h-16 animate-pulse rounded-[4px] bg-surface" />
+        ) : day.isError ? (
+          <ErrorState error={day.error} retry={() => void day.refetch()} />
         ) : done.length ? (
-          <div className="mt-3 flex items-center gap-4">
-            <Seal text="今日打卡" size={64} />
-            <div>
-              <p className="title text-lg">今天练过了</p>
-              <p className="mt-0.5 text-sm text-muted">{methods.join('、')}</p>
+          <>
+            <div className="mt-3 flex items-center gap-4">
+              <Seal text="今日打卡" size={64} />
+              <div>
+                <p className="title text-lg">今天练过了</p>
+                <p className="mt-0.5 text-sm text-muted">{methods.join('、')}</p>
+              </div>
             </div>
-          </div>
+            <p className="mt-3 text-sm leading-relaxed text-muted">
+              新作业或重交前可以再次练习打卡。今天的出勤和印章只计一次。
+            </p>
+            <button
+              type="button"
+              className="btn btn-ghost mt-3"
+              disabled={checkIn.isPending}
+              onClick={record}
+            >
+              {checkIn.isPending ? '打卡中…' : '我又练习了，再次打卡'}
+            </button>
+            {checkIn.isError && (
+              <p role="alert" className="mt-2 text-sm text-zhu-text">
+                {checkInErrorText(checkIn.error)}
+              </p>
+            )}
+            {checkIn.isSuccess && (
+              <p role="status" className="mt-2 text-sm text-field">
+                本次练习已记录。{taskHref && '请回到作业确认提交。'}
+              </p>
+            )}
+          </>
         ) : (
           <>
             <p className="title mt-2 text-lg">今天还没打卡</p>
@@ -176,14 +290,7 @@ function TodayCard({
               <button
                 type="button"
                 disabled={checkIn.isPending}
-                onClick={() =>
-                  checkIn.mutate({
-                    method: 'MANUAL',
-                    completion: 100,
-                    ...(scope?.type === 'TEAM' ? { teamId: scope.id } : {}),
-                    ...(scope?.type === 'CAMP' ? { campId: scope.id } : {}),
-                  })
-                }
+                onClick={record}
                 className="btn btn-ghost"
               >
                 {checkIn.isPending ? '打卡中…' : '我练过了，打卡'}
@@ -193,6 +300,16 @@ function TodayCard({
               <p className="mt-3 text-sm text-zhu">{checkInErrorText(checkIn.error)}</p>
             )}
           </>
+        )}
+        {taskHref && !checkIn.isPending && (
+          <div className="mt-3 border-t border-line pt-3">
+            <Link
+              href={taskHref}
+              className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-navy"
+            >
+              回到作业确认提交 <ChevronRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
         )}
       </div>
     </section>

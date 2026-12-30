@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, useState } from 'react';
-import { Section, Skeleton } from '@/components/States';
+import { ErrorState, Section, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 import { dayLabel, type Membership } from '@/lib/checkin';
 
@@ -40,7 +40,7 @@ export function LeaveSection({ membership, today }: { membership: Membership; to
     },
   });
   const mine = (leaves.data?.items ?? []).filter((l) => l.teamId === membership.teamId);
-  const valid = Boolean(reason.trim()) && from <= to;
+  const valid = Boolean(reason.trim()) && from >= today && from <= to && !submit.isPending;
 
   return (
     <Section
@@ -50,7 +50,7 @@ export function LeaveSection({ membership, today }: { membership: Membership; to
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="h-9 px-1 text-sm font-semibold text-navy"
+            className="min-h-11 px-1 text-sm font-semibold text-navy"
           >
             我要请假
           </button>
@@ -123,6 +123,8 @@ export function LeaveSection({ membership, today }: { membership: Membership; to
       )}
       {leaves.isPending ? (
         <Skeleton rows={1} />
+      ) : leaves.isError ? (
+        <ErrorState error={leaves.error} retry={() => void leaves.refetch()} />
       ) : mine.length ? (
         <ul className="space-y-2">
           {mine.map((leave) => {

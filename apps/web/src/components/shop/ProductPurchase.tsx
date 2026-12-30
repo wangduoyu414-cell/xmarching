@@ -8,6 +8,7 @@ import { Link } from '@/i18n/navigation';
 import type { ProductDetail } from '@/lib/types';
 import { WithExchangeRates } from '../CurrencyProvider';
 import { Price } from '../Price';
+import { useSite } from '../providers/AppProviders';
 
 type Sku = ProductDetail['skus'][number];
 type Selection = Record<string, string>;
@@ -23,6 +24,13 @@ const matches = (sku: Sku, selection: Selection) =>
 export function ProductPurchase({ product }: { product: ProductDetail }) {
   const t = useTranslations('shop');
   const payment = useTranslations('shopPayment');
+  const { contact } = useSite();
+  const hasSceneLink = product.customerServices.some((person) => !!person.contactUrl);
+  const contactHref = product.customerServices.length
+    ? '#contacts'
+    : contact.email || contact.phone
+      ? '#site-contact'
+      : undefined;
   const first = product.skus.find((sku) => sku.available) ?? product.skus[0];
   const [selection, setSelection] = useState<Selection>(() => (first ? specValues(first) : {}));
   const [quantity, setQuantity] = useState(1);
@@ -32,13 +40,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
   const max = Math.max(1, Math.min(stock, 99));
 
   const choose = (spec: string, value: string) => {
-    const next = { ...selection, [spec]: value };
-    // 新组合没有对应规格时，换成包含这个值的第一个可售规格
-    const exact = product.skus.find((item) => matches(item, next));
-    const fallback = product.skus.find(
-      (item) => item.available && specValues(item)[spec] === value,
-    );
-    setSelection(exact ? next : fallback ? specValues(fallback) : next);
+    setSelection((current) => ({ ...current, [spec]: value }));
     setQuantity(1);
   };
   const possible = (spec: string, value: string) =>
@@ -53,7 +55,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
 
   return (
     <div>
-      <p className="flex flex-wrap items-baseline gap-2">
+      <p aria-live="polite" className="flex flex-wrap items-baseline gap-2">
         <Price price={sku?.price ?? product.price} className="font-num text-4xl text-brass-dark" />
         {!sku && product.hasMultiplePrices && (
           <span className="text-sm text-muted">{t('from')}</span>
@@ -77,7 +79,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
                   aria-pressed={active}
                   onClick={() => choose(spec.code, value.code)}
                   className={clsx(
-                    'border px-3 py-1.5 text-sm transition-colors',
+                    'min-h-11 border px-3 py-1.5 text-sm transition-colors',
                     active
                       ? 'border-navy bg-navy text-white'
                       : 'border-line bg-card text-ink hover:border-navy',
@@ -101,7 +103,7 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
               onClick={() => setQuantity((value) => Math.max(1, value - 1))}
               disabled={quantity <= 1}
               aria-label={t('decrease')}
-              className="grid size-9 place-items-center text-navy disabled:text-line"
+              className="grid size-11 place-items-center text-navy disabled:text-line"
             >
               <Minus className="size-4" aria-hidden="true" />
             </button>
@@ -111,25 +113,31 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
             <button
               type="button"
               onClick={() => setQuantity((value) => Math.min(max, value + 1))}
-              disabled={quantity >= max}
+              disabled={!sku?.available || quantity >= max}
               aria-label={t('increase')}
-              className="grid size-9 place-items-center text-navy disabled:text-line"
+              className="grid size-11 place-items-center text-navy disabled:text-line"
             >
               <Plus className="size-4" aria-hidden="true" />
             </button>
           </div>
-          <span className="text-sm text-muted">
+          <span aria-live="polite" className="text-sm text-muted">
             {sku?.available ? t('stock', { count: stock }) : t('soldOut')}
           </span>
         </div>
       )}
 
-      <div className="mt-8 flex flex-wrap gap-3">
+      <div className="mt-6 flex flex-wrap gap-3 empty:hidden">
         {contactOnly ? (
-          <a href="#contacts" className="btn btn-navy">
-            {t('consult')}
-          </a>
-        ) : sku?.available ? (
+          hasSceneLink ? null : contactHref ? (
+            <a href={contactHref} className="btn btn-navy">
+              {t('consult')}
+            </a>
+          ) : (
+            <Link href="/shop" className="btn btn-ghost">
+              {t('backToShop')}
+            </Link>
+          )
+        ) : sku?.available && quantity <= max ? (
           <Link
             href={{ pathname: '/shop/checkout', query: { sku: sku.id, qty: quantity } }}
             className="btn btn-flag"
@@ -142,9 +150,11 @@ export function ProductPurchase({ product }: { product: ProductDetail }) {
           </span>
         )}
       </div>
-      <p className="mt-3 text-xs text-muted">
-        {contactOnly ? t('contactOnlyNote') : payment('productNote')}
-      </p>
+      {(!contactOnly || hasSceneLink || contactHref) && (
+        <p className="mt-3 text-xs text-muted">
+          {contactOnly ? t('contactOnlyNote') : payment('productNote')}
+        </p>
+      )}
     </div>
   );
 }

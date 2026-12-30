@@ -13,7 +13,7 @@ import { ProductPurchase } from '@/components/shop/ProductPurchase';
 import { SectionTitle } from '@/components/ui/SectionTitle';
 import { Link } from '@/i18n/navigation';
 import type { AppLocale } from '@/i18n/routing';
-import { getCustomerServices, getProduct } from '@/lib/api';
+import { getProduct } from '@/lib/api';
 import { alternateLanguages, detailMetadata } from '@/lib/seo';
 
 type Props = { params: Promise<{ locale: AppLocale; slug: string }> };
@@ -47,7 +47,7 @@ export default async function ProductPage({ params }: Props) {
   setRequestLocale(locale);
   const [t, product] = await Promise.all([getTranslations('shop'), getProduct(locale, slug)]);
   if (!product) notFound();
-  const sceneCs = await getCustomerServices(locale, 'SHOP', product.id);
+  const sceneCs = product.customerServices;
   const images = product.images.length > 0 ? product.images : product.cover ? [product.cover] : [];
   const hasImages = images.length > 0;
   const gallery = <ProductGallery images={images} name={product.name} />;
@@ -59,8 +59,12 @@ export default async function ProductPage({ params }: Props) {
           : 'card min-w-0 p-4 [overflow-wrap:anywhere] lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-start lg:p-6'
       }
     >
-      <ProductPurchase product={product} />
-      <SceneCsButton items={sceneCs} className="mt-4" />
+      <ProductPurchase key={product.id} product={product} />
+      <SceneCsButton
+        items={sceneCs}
+        label={product.orderMode === 'CONTACT_ONLY' ? t('consult') : undefined}
+        className="mt-4"
+      />
     </div>
   );
   const description = product.description && (
@@ -71,10 +75,10 @@ export default async function ProductPage({ params }: Props) {
   );
 
   return (
-    <div className="container-content py-8 md:py-12">
+    <div className="container-content py-4 md:py-8">
       <Link
         href={{ pathname: '/shop', query: { category: product.category.slug } }}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy hover:text-accent"
+        className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-navy hover:text-accent"
       >
         <ArrowLeft className="size-4" aria-hidden="true" />
         {product.category.name}
@@ -82,7 +86,7 @@ export default async function ProductPage({ params }: Props) {
       <div
         className={
           hasImages
-            ? 'mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-14'
+            ? 'mt-3 grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-14'
             : 'mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr] lg:gap-10'
         }
       >

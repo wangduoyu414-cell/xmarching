@@ -29,10 +29,11 @@ export default async function EventRegisterPage({ params, searchParams }: Props)
   const { locale, slug } = await params;
   const { edit } = await searchParams;
   setRequestLocale(locale);
-  const [t, event, site] = await Promise.all([
+  const [t, event, site, eventText] = await Promise.all([
     getTranslations('registration'),
     getEvent(locale, slug),
     getSite(locale),
+    getTranslations('event'),
   ]);
   if (!event) notFound();
 
@@ -51,7 +52,7 @@ export default async function EventRegisterPage({ params, searchParams }: Props)
       <div className="container-content max-w-3xl py-10 md:py-14">
         {closed && !editNo ? (
           <EmptyState
-            text={t(`closed.${closed}`)}
+            text={closed === 'external' ? eventText('modeExternal') : t(`closed.${closed}`)}
             action={
               <Link href={`/events/${event.slug}`} className="btn btn-navy">
                 {t('backToEvent')}
@@ -67,6 +68,7 @@ export default async function EventRegisterPage({ params, searchParams }: Props)
               divisions: event.divisions,
               feeUnit: event.feeUnit,
               allowInvitationLetter: event.allowInvitationLetter,
+              maxAttachments: event.maxAttachments,
             }}
             editNo={editNo}
           />

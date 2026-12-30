@@ -31,6 +31,11 @@ import {
   ModeratorCasesQueryDto,
 } from './moderation.dto';
 import { EcosystemOperations } from './operations';
+import {
+  advanceModerationDependents,
+  advanceOpenTaskVersions,
+  advancePendingAppealVersions,
+} from './task-versions';
 import { policyMinor } from './policies';
 import { liveDisplayName, schoolNotice, schoolRecord } from './school-access';
 import { PlanDecisionDto, PlanListQueryDto } from './shared.dto';
@@ -74,19 +79,38 @@ export const reviewSubject = (r: DealReview, reply = false): ModerationSubject =
   authorUserId: reply ? r.repliedBy : r.reviewerUserId,
 });
 
+function opportunityStatus(status: string) {
+  if (status === 'OPEN') return 'PUBLISHED';
+  return ['CLOSED', 'EXPIRED'].includes(status) ? 'REMOVED' : status;
+}
+
 export const opportunitySubject = (o: Opportunity): ModerationSubject => ({
   type: 'OPPORTUNITY',
   id: o.id,
   version: o.version,
   body: [o.title, o.description, o.requirements, o.compensation].filter(Boolean).join('\n'),
-  status:
-    o.status === 'OPEN'
-      ? 'PUBLISHED'
-      : ['CLOSED', 'EXPIRED'].includes(o.status)
-        ? 'REMOVED'
-        : o.status,
+  status: opportunityStatus(o.status),
   authorUserId: o.createdBy,
 });
+
+function appealableCase(c: ModerationCase) {
+  return c.status !== 'SUPERSEDED' && c.decision !== 'APPROVE';
+}
+
+function canAppealTarget(c: ModerationCase, targetStatus: string | undefined) {
+  return (
+    appealableCase(c) &&
+    !!targetStatus &&
+    (!!c.decision || targetStatus === 'HIDDEN' || targetStatus === 'REMOVED')
+  );
+}
+
+type AuthorCaseInfo = {
+  post?: Pick<CommunityPost, 'version' | 'authorUserId' | 'fileIds' | 'status'>;
+  targetStatus?: string;
+  appealStatus?: string;
+  sanctions: Prisma.SanctionGetPayload<object>[];
+};
 
 export type ModerationAuthorUser = Pick<User, 'nickname' | 'birthDate' | 'isMinor'> & {
   status?: string;
@@ -169,14 +193,15 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       permission: 'ecosystem_moderation:write',
       actions: ['DONE'],
       apply: async (tx, task, input, actor) => {
-        if (!input.decision) throw new BizException('VALIDATION_FAILED');
+        if (input.decision !== 'APPROVE' && input.decision !== 'HIDE')
+          throw new BizException('VALIDATION_FAILED');
         const c = await tx.moderationCase.findUniqueOrThrow({ where: { id: task.refId } });
         await this.decideTx(
           tx,
           c.id,
           {
             version: c.version,
-            decision: input.decision === 'APPROVE' ? 'APPROVE' : 'HIDE',
+            decision: input.decision,
             reason: input.reason ?? '运营审核',
           },
           actor,
@@ -358,6 +383,10 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
     const old = await tx.moderationCase.findMany({
       where: { targetType: target.type, targetId: target.id, status: 'OPEN' },
     });
+    await advancePendingAppealVersions(
+      tx,
+      old.map((c) => c.id),
+    );
     for (const c of old) {
       await tx.moderationCase.update({
         where: { id: c.id },
@@ -557,6 +586,8 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
           subject.version !== current.targetVersion
         )
           return;
+        if (result.verdict !== 'PASS' || current.requiresHuman)
+          await advanceModerationDependents(tx, [row.id]);
         const c = await tx.moderationCase.update({
           where: { id: row.id },
           data: {
@@ -600,6 +631,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       throw new BizException('VERSION_CONFLICT');
     const reason = communityText(input.reason);
     if (input.decision === 'ESCALATE') {
+      await advanceModerationDependents(tx, [c.id]);
       return tx.moderationCase.update({
         where: { id },
         data: {
@@ -617,6 +649,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       !(await tx.user.count({ where: { id: c.authorUserId, status: 'ACTIVE' } }))
     )
       throw new BizException('INVALID_STATE_TRANSITION');
+    await advancePendingAppealVersions(tx, [c.id]);
     const version = await this.setStatus(
       tx,
       target,
@@ -769,13 +802,95 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       return this.moderatorCaseView(tx, await this.decideTx(tx, id, input, actor, true, p), true);
     });
   }
-  async caseView(tx: GraphTx, c: ModerationCase, scopeOnly = false) {
-    const post =
-      c.targetType === 'POST'
+  private async authorCaseViews(tx: GraphTx, rows: ModerationCase[], userId: string) {
+    if (!rows.length) return [];
+    const ids = (type: string) => [
+      ...new Set(rows.filter((c) => c.targetType === type).map((c) => c.targetId)),
+    ];
+    const postIds = ids('POST');
+    const posts = postIds.length
+      ? await tx.communityPost.findMany({
+          where: { id: { in: postIds } },
+          select: { id: true, version: true, status: true, authorUserId: true, fileIds: true },
+        })
+      : [];
+    const byId = new Map(posts.map((post) => [post.id, post]));
+    const statuses = new Map<string, string>();
+    const collect = (type: string, targets: { id: string; status: string }[]) => {
+      for (const t of targets) statuses.set(type + ':' + t.id, t.status);
+    };
+    const select = { id: true, status: true } as const;
+    for (const type of new Set(rows.map((c) => c.targetType))) {
+      const where = { id: { in: ids(type) } };
+      if (type === 'COMMENT') collect(type, await tx.comment.findMany({ where, select }));
+      if (type === 'REVIEW') collect(type, await tx.dealReview.findMany({ where, select }));
+      if (type === 'REVIEW_REPLY') {
+        const replies = await tx.dealReview.findMany({
+          where: { ...where, reply: { not: null }, NOT: { reply: '' } },
+          select: { id: true, replyStatus: true },
+        });
+        collect(
+          type,
+          replies.map((r) => ({ id: r.id, status: r.replyStatus ?? 'PENDING_REVIEW' })),
+        );
+      }
+      if (type === 'OPPORTUNITY') {
+        const opportunities = await tx.opportunity.findMany({ where, select });
+        collect(
+          type,
+          opportunities.map((o) => ({ id: o.id, status: opportunityStatus(o.status) })),
+        );
+      }
+      if (type === 'USER') {
+        const users = await tx.user.findMany({
+          where: { ...where, status: 'ACTIVE' },
+          select: { id: true },
+        });
+        collect(
+          type,
+          users.map((u) => ({ id: u.id, status: 'PUBLISHED' })),
+        );
+      }
+      const catalog = { where: { ...where, deletedAt: null }, select };
+      if (type === 'SHOW') collect(type, await tx.show.findMany(catalog));
+      if (type === 'WORK') collect(type, await tx.work.findMany(catalog));
+      if (type === 'ORG') collect(type, await tx.organization.findMany(catalog));
+    }
+    const appeals = await tx.communityAppeal.findMany({
+      where: { caseId: { in: rows.map((r) => r.id) } },
+      select: { caseId: true, status: true },
+    });
+    const appealStatuses = new Map(appeals.map((a) => [a.caseId, a.status]));
+    const sanctions = await tx.sanction.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+    return Promise.all(
+      rows.map((c) => {
+        const post = c.targetType === 'POST' ? byId.get(c.targetId) : undefined;
+        return this.caseView(tx, c, false, {
+          post,
+          targetStatus: post?.status ?? statuses.get(c.targetType + ':' + c.targetId),
+          appealStatus: appealStatuses.get(c.id),
+          sanctions,
+        });
+      }),
+    );
+  }
+  private async caseView(
+    tx: GraphTx,
+    c: ModerationCase,
+    scopeOnly = false,
+    author?: AuthorCaseInfo,
+  ) {
+    const post = author
+      ? author.post
+      : c.targetType === 'POST'
         ? await tx.communityPost.findUnique({ where: { id: c.targetId } })
         : null;
     const rows =
-      post && post.version === c.targetVersion
+      post && post.version === c.targetVersion && (post.fileIds as string[]).length
         ? await tx.file.findMany({
             where: {
               id: { in: post.fileIds as string[] },
@@ -794,17 +909,26 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
         expiresAt: new Date(Date.now() + 60000).toISOString(),
       })),
     );
-    const appeal = await tx.communityAppeal.findUnique({ where: { caseId: c.id } });
-    const sanctions = c.authorUserId
-      ? await tx.sanction.findMany({
-          where: {
-            userId: c.authorUserId,
-            ...(scopeOnly ? { scopeType: 'SPACE', scopeId: c.scopeId ?? '' } : {}),
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 10,
-        })
-      : [];
+    const appealStatus = author
+      ? author.appealStatus
+      : (
+          await tx.communityAppeal.findUnique({
+            where: { caseId: c.id },
+            select: { status: true },
+          })
+        )?.status;
+    const sanctions = author
+      ? author.sanctions
+      : c.authorUserId
+        ? await tx.sanction.findMany({
+            where: {
+              userId: c.authorUserId,
+              ...(scopeOnly ? { scopeType: 'SPACE', scopeId: c.scopeId ?? '' } : {}),
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 10,
+          })
+        : [];
     return {
       id: c.id,
       targetType: c.targetType,
@@ -824,7 +948,10 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       slaDueAt: c.slaDueAt.toISOString(),
       createdAt: c.createdAt.toISOString(),
       version: c.version,
-      ...(appeal ? { appealStatus: appeal.status } : {}),
+      ...(appealStatus ? { appealStatus } : {}),
+      ...(author
+        ? { canAppeal: appealStatus === undefined && canAppealTarget(c, author.targetStatus) }
+        : {}),
       authorSanctions: sanctions.map((s) => this.sanctionView(s)),
     };
   }
@@ -912,6 +1039,14 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       ? 'community'
       : 'matching';
   }
+  private async advanceOpenCaseForAppeal(tx: GraphTx, c: ModerationCase) {
+    if (c.status !== 'OPEN') return;
+    await tx.moderationCase.update({
+      where: { id: c.id },
+      data: { version: { increment: 1 } },
+    });
+    await advanceOpenTaskVersions(tx, 'MODERATION', 'MODERATION_CASE', [c.id]);
+  }
   async appeal(p: Principal, id: string, input: AppealInputDto, actor: AuditActor) {
     return this.access.run(
       p,
@@ -919,11 +1054,9 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       async (tx) => {
         const c = await tx.moderationCase.findUnique({ where: { id } });
         if (!c || c.authorUserId !== p.id || p.typ !== 'user') throw new BizException('NOT_FOUND');
-        if (c.status === 'SUPERSEDED' || c.decision === 'APPROVE')
-          throw new BizException('INVALID_STATE_TRANSITION');
+        if (!appealableCase(c)) throw new BizException('INVALID_STATE_TRANSITION');
         const target = await this.subject(tx, c.targetType, c.targetId);
-        if (!['HIDDEN', 'REMOVED'].includes(target.status) && !c.decision)
-          throw new BizException('INVALID_STATE_TRANSITION');
+        if (!canAppealTarget(c, target.status)) throw new BizException('INVALID_STATE_TRANSITION');
         for (const fileId of input.evidenceFileIds ?? []) {
           if (
             !(await tx.file.count({
@@ -943,10 +1076,11 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
         }
         if (await tx.communityAppeal.count({ where: { caseId: id } }))
           throw new BizException('INVALID_STATE_TRANSITION');
+        await this.advanceOpenCaseForAppeal(tx, c);
         const row = await tx.communityAppeal.create({
           data: {
             id: ulid(),
-            caseId: id,
+            caseId: c.id,
             userId: p.id,
             text: communityText(input.text),
             evidenceFileIds: input.evidenceFileIds ?? [],
@@ -1017,7 +1151,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
       });
       await tx.contributionLedger.deleteMany({ where: { refType: 'CASE', refId: c.id } });
       await this.ops.completeFromDomain(tx, 'MODERATION', 'MODERATION_CASE', c.id, actor, reason);
-    }
+    } else await this.advanceOpenCaseForAppeal(tx, c);
     const row = await tx.communityAppeal.update({
       where: { id },
       data: {
@@ -1083,7 +1217,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
           return pageResult(
             p.typ === 'admin'
               ? await this.moderatorCaseViews(tx, rows)
-              : await Promise.all(rows.map((r) => this.caseView(tx, r))),
+              : await this.authorCaseViews(tx, rows, p.id),
             await tx.moderationCase.count({ where }),
             q,
           );
@@ -1162,7 +1296,9 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
           const row = await tx.moderationCase.findUnique({ where: { id } });
           if (!row || (p.typ === 'user' && row.authorUserId !== p.id))
             throw new BizException('NOT_FOUND');
-          return p.typ === 'admin' ? this.moderatorCaseView(tx, row) : this.caseView(tx, row);
+          return p.typ === 'admin'
+            ? this.moderatorCaseView(tx, row)
+            : (await this.authorCaseViews(tx, [row], p.id))[0];
         }
         if (p.typ !== 'admin') throw new BizException('FORBIDDEN');
         if (kind === 'sanctions')
@@ -1255,6 +1391,7 @@ export class CommunityModeration implements OnModuleInit, OnApplicationBootstrap
         const old = await tx.sanction.findUnique({ where: { id } });
         if (!old) throw new BizException('NOT_FOUND');
         if (old.revokedAt) throw new BizException('INVALID_STATE_TRANSITION');
+        await advancePendingAppealVersions(tx, [old.caseId]);
         await tx.sanction.update({
           where: { id },
           data: { revokedAt: new Date(), version: { increment: 1 } },

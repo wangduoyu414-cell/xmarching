@@ -206,45 +206,65 @@ export class OrgCenter {
       };
     });
   }
-  private async view(tx: GraphTx, row: OrgProduct, q: OrgQueryDto, publicOnly = false) {
-    const locales = await tx.locale.findMany(),
-      images = (
-        await Promise.all(
-          (row.imageFileIds as string[]).map((id) =>
-            this.presentation.image(id, q.lang ?? 'zh-CN', locales, tx),
-          ),
-        )
-      ).filter((v) => v !== null);
-    const gearEnabled = (await tx.featureFlag.findUnique({ where: { key: 'gear' } }))?.enabled,
-      graphEnabled = (await tx.featureFlag.findUnique({ where: { key: 'graph' } }))?.enabled;
-    const gear =
-      row.gearModelId && gearEnabled
-        ? await tx.gearModel.findFirst({ where: { id: row.gearModelId, ...publicGearWhere() } })
-        : null;
+  private async productViews(tx: GraphTx, rows: OrgProduct[], lang: string, publicOnly: boolean) {
+    if (!rows.length) return [];
+    const imageIds = rows.flatMap((row) => row.imageFileIds as string[]);
+    const gearIds = Array.from(
+      new Set(rows.flatMap((row) => (row.gearModelId ? [row.gearModelId] : []))),
+    );
+    const images = await this.presentation.images(
+      imageIds,
+      lang,
+      imageIds.length ? await tx.locale.findMany() : [],
+      tx,
+    );
+    const flags = gearIds.length
+      ? await tx.featureFlag.findMany({
+          where: { key: { in: ['gear', 'graph'] }, enabled: true },
+          select: { key: true },
+        })
+      : [];
+    const enabled = new Set(flags.map(({ key }) => key));
+    const models = enabled.has('gear')
+      ? await tx.gearModel.findMany({
+          where: { id: { in: gearIds }, ...publicGearWhere() },
+          select: { id: true },
+        })
+      : [];
+    const visible = new Set(models.map(({ id }) => id.toUpperCase()));
     const teams =
-      gear && graphEnabled
-        ? await tx.teamGear.findMany({
+      visible.size && enabled.has('graph')
+        ? await tx.teamGear.groupBy({
+            by: ['gearModelId', 'teamId'],
             where: {
-              gearModelId: gear.id,
+              gearModelId: { in: [...visible] },
               status: 'IN_USE',
               team: { status: 'PUBLISHED', deletedAt: null, mergedIntoId: null },
             },
-            distinct: ['teamId'],
-            select: { teamId: true },
           })
         : [];
-    return {
-      ...schoolRecord(row),
-      orgId: row.orgId,
-      name: row.name,
-      ...(row.description ? { description: row.description } : {}),
-      imageFileIds: publicOnly ? images.map((i) => i.id) : row.imageFileIds,
-      images,
-      ...(row.gearModelId && (!publicOnly || gear) ? { gearModelId: row.gearModelId } : {}),
-      ...(row.price ? { price: row.price } : {}),
-      enabled: row.enabled,
-      teamCount: teams.length,
-    };
+    const counts = new Map<string, number>();
+    for (const { gearModelId } of teams) {
+      if (!gearModelId) continue;
+      const id = gearModelId.toUpperCase();
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return rows.map((row) => {
+      const selected = (row.imageFileIds as string[]).flatMap((id) => images.get(id) ?? []);
+      const gear = row.gearModelId;
+      return {
+        ...schoolRecord(row),
+        orgId: row.orgId,
+        name: row.name,
+        ...(row.description ? { description: row.description } : {}),
+        imageFileIds: publicOnly ? selected.map((i) => i.id) : row.imageFileIds,
+        images: selected,
+        ...(gear && (!publicOnly || visible.has(gear.toUpperCase())) ? { gearModelId: gear } : {}),
+        ...(row.price ? { price: row.price } : {}),
+        enabled: row.enabled,
+        teamCount: gear ? (counts.get(gear.toUpperCase()) ?? 0) : 0,
+      };
+    });
   }
   products(p: Principal | undefined, q: OrgQueryDto, id?: string) {
     const read = async (tx: GraphTx) => {
@@ -270,25 +290,39 @@ export class OrgCenter {
         ...(id ? { id } : {}),
         ...(!p ? { enabled: true } : {}),
       };
-      const rows = (await tx.orgProduct.findMany({ where, orderBy: { id: 'asc' } })).filter((r) =>
-        gearMatches({ name: r.name, slug: r.id }, q.q),
-      );
+      const lang = q.lang ?? 'zh-CN';
       if (id) {
-        if (!rows[0]) throw new BizException('NOT_FOUND');
-        if (!p) await recordOrgView(tx, rows[0].orgId, 'org_product_views');
-        return this.view(tx, rows[0], q, !p);
+        const row = await tx.orgProduct.findFirst({ where });
+        if (!row || !gearMatches({ name: row.name, slug: row.id }, q.q))
+          throw new BizException('NOT_FOUND');
+        if (!p) await recordOrgView(tx, row.orgId, 'org_product_views');
+        return (await this.productViews(tx, [row], lang, !p))[0];
       }
-      return pageResult(
-        await Promise.all(
-          rows
-            .slice((q.page - 1) * q.pageSize, q.page * q.pageSize)
-            .map((r) => this.view(tx, r, q, !p)),
-        ),
-        rows.length,
-        q,
-      );
+      const skip = (q.page - 1) * q.pageSize;
+      const matches = q.q?.trim()
+        ? (
+            await tx.orgProduct.findMany({
+              where,
+              select: { id: true, name: true },
+              orderBy: { id: 'asc' },
+            })
+          ).filter((r) => gearMatches({ name: r.name, slug: r.id }, q.q))
+        : null;
+      const count = matches ? matches.length : await tx.orgProduct.count({ where });
+      const rows =
+        skip >= count
+          ? []
+          : await tx.orgProduct.findMany({
+              where: matches
+                ? { ...where, id: { in: matches.slice(skip, skip + q.pageSize).map((r) => r.id) } }
+                : where,
+              orderBy: { id: 'asc' },
+              skip: matches ? 0 : skip,
+              take: q.pageSize,
+            });
+      return pageResult(await this.productViews(tx, rows, lang, !p), count, q);
     };
-    return p ? this.billing.run(p, false, read) : this.billing.access.db.client.$transaction(read);
+    return p ? this.billing.run(p, false, read) : this.billing.access.db.publicRead(read);
   }
   async saveProduct(
     p: Principal,
@@ -370,7 +404,7 @@ export class OrgCenter {
         old,
         row,
       );
-      return this.view(tx, row, { page: 1, pageSize: 20 });
+      return (await this.productViews(tx, [row], 'zh-CN', false))[0];
     });
     await this.jobs.revalidate(['orgs', 'org:' + result.orgId]);
     return result;

@@ -58,8 +58,12 @@ test('working copies keep legacy revisions and protect both sides of a correctio
 
 test('first release stays compatible and corrections allow either a draft or a direct, explained release', () => {
   const post = { items: [input], published: true };
+  expect(planReplacement(resultWorkspace([], null), post).correcting).toBe(false);
   const first = resultWorkspace([{ ...row, published: false }], null);
-  expect(planReplacement(first, post).correcting).toBe(false);
+  expect(() => planReplacement(first, post)).toThrow('VERSION_CONFLICT');
+  expect(planReplacement(first, { ...post, expectedRevision: first.revision }).correcting).toBe(
+    false,
+  );
   const current = resultWorkspace([row], null);
   expect(() => planReplacement(current, post)).toThrow('VERSION_CONFLICT');
   const edit = { ...post, expectedRevision: current.revision };

@@ -53,7 +53,7 @@ export class UploadInputDto {
 export class UserUploadDto extends UploadInputDto {
   @ApiPropertyOptional({
     description:
-      'Required for HOMEWORK_MEDIA and forbidden for other purposes. Upload completion and submission recheck access to this assignment.',
+      'Required for HOMEWORK_MEDIA and HOMEWORK_FEEDBACK on user uploads. Other purposes must omit it. Completion and assignment use recheck access.',
   })
   @IsOptional()
   @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/)

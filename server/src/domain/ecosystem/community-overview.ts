@@ -15,7 +15,7 @@ export class CommunityOverview {
     private readonly community: CommunityAccess,
   ) {}
   async read(lang: string) {
-    return this.db.client.$transaction(async (tx) => {
+    return this.db.publicRead(async (tx) => {
       const now = new Date();
       const [flags, season, locales] = await Promise.all([
         tx.featureFlag.findMany({

@@ -23,10 +23,10 @@ import { businessRange } from '../../common/date-range';
 import { ulid } from 'ulid';
 import { Db } from '../../infra/prisma';
 import { RedisStore } from '../../infra/redis';
-import { Article, Prisma } from '../../generated/prisma/client';
+import { Article, ArticleCategory, Prisma } from '../../generated/prisma/client';
 import { BizException } from '../../common/errors/biz.exception';
 import { Audit, AuditActor } from '../../common/audit';
-import { LText, resolveText, validateLText } from '../../common/i18n';
+import { LText, Locale, resolveText, validateLText } from '../../common/i18n';
 import { pageResult, parseSort } from '../../common/pagination';
 import { TaggedCache } from '../../common/redis-tools';
 import { sha256 } from '../../common/crypto';
@@ -899,62 +899,82 @@ export class Articles implements OnApplicationBootstrap {
     );
     for (const row of rows) await this.changed(row);
   }
-  async card(row: Article, lang: string) {
-    const [locales, category] = await Promise.all([
-        this.db.client.locale.findMany(),
-        this.db.client.articleCategory.findUniqueOrThrow({ where: { code: row.categoryCode } }),
-      ]),
-      activity = row.activity as unknown as ActivityInputDto | null;
-    return {
-      id: row.id,
-      slug: row.slug,
-      category: {
-        code: category.code,
-        channel: category.channel,
-        name: resolveText(category.name, lang, locales).value,
-      },
-      title: resolveText(row.title, lang, locales).value,
-      summary: resolveText(row.summary, lang, locales).value,
-      cover: await this.presentation.image(row.coverFileId, lang, locales),
-      publishedAt: row.publishedAt,
-      pinned: row.pinned,
-      tags: row.tags as string[],
-      ...localizedInfo(row.title, lang, locales),
-      activity: activity
-        ? {
-            startAt: activity.startAt,
-            endAt: activity.endAt,
-            timezone: activity.timezone,
-            location: resolveText(activity.location, lang, locales).value,
-            price:
-              activity.priceBase === null
-                ? null
-                : await this.prices.view(activity.priceBase, activity.priceOverrides),
-            quota: activity.quota,
-            ...(await this.enrollmentState(row.id, activity)),
-          }
-        : null,
-    };
+  async cards(
+    rows: Article[],
+    lang: string,
+    knownLocales?: Locale[],
+    knownCategories?: ArticleCategory[],
+  ) {
+    if (!rows.length) return [];
+    const activities = rows.map((row) => row.activity as unknown as ActivityInputDto | null);
+    const limited = rows.filter(
+      (_, i) => activities[i]?.registrationMode === 'ONLINE' && activities[i]?.quota != null,
+    );
+    const [locales, categories, totals] = await Promise.all([
+      knownLocales ?? this.db.client.locale.findMany(),
+      knownCategories ??
+        this.db.client.articleCategory.findMany({
+          where: { code: { in: [...new Set(rows.map((row) => row.categoryCode))] } },
+        }),
+      limited.length
+        ? this.db.client.enrollment.groupBy({
+            by: ['articleId'],
+            where: {
+              articleId: { in: limited.map((row) => row.id) },
+              status: { in: ['SUBMITTED', 'AWAITING_PAYMENT', 'CONFIRMED'] },
+            },
+            _sum: { participantCount: true },
+          })
+        : [],
+    ]);
+    const byCode = new Map(categories.map((c) => [c.code.toUpperCase(), c]));
+    const taken = new Map(totals.map((t) => [t.articleId, t._sum.participantCount]));
+    const cover = await this.presentation.covers(rows, lang, locales);
+    const displayPrice = this.prices.displayForRequest();
+    const now = Date.now();
+    return Promise.all(
+      rows.map(async (row, i) => {
+        const category = byCode.get(row.categoryCode.toUpperCase());
+        if (!category) throw new BizException('NOT_FOUND');
+        const activity = activities[i];
+        return {
+          id: row.id,
+          slug: row.slug,
+          category: {
+            code: category.code,
+            channel: category.channel,
+            name: resolveText(category.name, lang, locales).value,
+          },
+          title: resolveText(row.title, lang, locales).value,
+          summary: resolveText(row.summary, lang, locales).value,
+          cover: cover(row.coverFileId),
+          publishedAt: row.publishedAt,
+          pinned: row.pinned,
+          tags: row.tags as string[],
+          ...localizedInfo(row.title, lang, locales),
+          activity: activity
+            ? {
+                startAt: activity.startAt,
+                endAt: activity.endAt,
+                timezone: activity.timezone,
+                location: resolveText(activity.location, lang, locales).value,
+                price:
+                  activity.priceBase === null
+                    ? null
+                    : await displayPrice(activity.priceBase, activity.priceOverrides ?? null),
+                quota: activity.quota,
+                ...this.enrollmentState(activity, taken.get(row.id) ?? 0, now),
+              }
+            : null,
+        };
+      }),
+    );
   }
-  /** Online sign-up state for training and study-tour articles (people-based quota). */
-  async enrollmentState(articleId: string, activity: ActivityInputDto) {
+  private enrollmentState(activity: ActivityInputDto, taken: number, now: number) {
     const mode = activity.registrationMode ?? 'CONTACT',
       online = mode === 'ONLINE';
-    const taken =
-      online && activity.quota !== null
-        ? ((
-            await this.db.client.enrollment.aggregate({
-              where: {
-                articleId,
-                status: { in: ['SUBMITTED', 'AWAITING_PAYMENT', 'CONFIRMED'] },
-              },
-              _sum: { participantCount: true },
-            })
-          )._sum.participantCount ?? 0)
-        : 0;
     const remaining =
       online && activity.quota !== null ? Math.max(0, activity.quota - taken) : null;
-    const now = Date.now();
     const closed =
       (activity.registrationClosesAt && Date.parse(activity.registrationClosesAt) <= now) ||
       (activity.endAt && Date.parse(activity.endAt) <= now) ||
@@ -1002,7 +1022,7 @@ export class Articles implements OnApplicationBootstrap {
         }),
         this.db.client.article.count({ where }),
       ]);
-      return pageResult(await Promise.all(rows.map((r) => this.card(r, lang))), total, q);
+      return pageResult(await this.cards(rows, lang, undefined, categories), total, q);
     };
     return authenticated
       ? load()
@@ -1066,14 +1086,17 @@ export class Articles implements OnApplicationBootstrap {
       const neighbor = (r: Article | null) =>
           r ? { slug: r.slug, title: resolveText(r.title, lang, locales).value } : null,
         seo = row.seo as { title: LText; description: LText };
+      const [article, ...relatedCards] = await this.cards([row, ...related], lang, locales, [
+        category,
+      ]);
       return {
-        ...(await this.card(row, lang)),
+        ...article,
         content: resolveText(row.content, lang, locales).value,
         author: row.author,
         viewCount: row.viewCount,
         prev: neighbor(prev),
         next: neighbor(next),
-        related: await Promise.all(related.map((r) => this.card(r, lang))),
+        related: relatedCards,
         customerServices: await this.cs.list(
           category.customerServiceScene,
           lang,

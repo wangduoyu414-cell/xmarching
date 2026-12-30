@@ -604,6 +604,108 @@ export class EcosystemPolicies {
     if (scope) scopes.push(...(await this.scopeChain(tx, scope)));
     return (await this.resolveAt([key], uniqueScopes(scopes), policyMinor(subject), tx, false))[0];
   }
+  async rosterVisibility(tx: Client, teamId: string, userIds: string[]) {
+    const result = new Map<string, { showName: boolean; ranked: boolean }>();
+    const ids = [...new Set(userIds)];
+    if (!ids.length) return result;
+    const [users, affiliations, members] = await Promise.all([
+      tx.user.findMany({
+        where: { id: { in: ids }, status: 'ACTIVE' },
+        select: { id: true, isMinor: true, birthDate: true },
+      }),
+      tx.schoolAffiliation.findMany({
+        where: { userId: { in: ids }, status: 'APPROVED' },
+        select: { userId: true, schoolId: true },
+        orderBy: { schoolId: 'asc' },
+      }),
+      tx.teamMember.findMany({
+        where: { userId: { in: ids }, status: 'CONFIRMED', graduatedAt: null },
+        select: { userId: true, teamId: true },
+        orderBy: { teamId: 'asc' },
+      }),
+    ]);
+    if (users.length !== ids.length) throw new BizException('NOT_FOUND');
+    const now = new Date();
+    const minors = new Set(users.filter((u) => policyMinor(u, now)).map((u) => u.id));
+    const bindings = minors.size
+      ? await tx.guardianBinding.findMany({
+          where: { childUserId: { in: [...minors] }, status: 'APPROVED' },
+          select: { childUserId: true, guardianUserId: true },
+        })
+      : [];
+    const guardians = bindings.length
+      ? await tx.user.findMany({
+          where: { id: { in: bindings.map((b) => b.guardianUserId) }, status: 'ACTIVE' },
+          select: { id: true },
+        })
+      : [];
+    const active = new Set(guardians.map((u) => u.id));
+    const children = new Set(
+      bindings.filter((b) => active.has(b.guardianUserId)).map((b) => b.childUserId),
+    );
+
+    const team: PolicyScopeRef = { scopeType: 'TEAM', scopeId: teamId };
+    const parents = new Map<string, PolicyScopeRef[]>();
+    const lineages = new Map<string, PolicyScopeRef[]>();
+    const roots = new Map(ids.map((id) => [id, [] as PolicyScopeRef[]]));
+    for (const a of affiliations)
+      roots.get(a.userId)?.push({ scopeType: 'SCHOOL', scopeId: a.schoolId });
+    for (const m of members)
+      if (m.userId) roots.get(m.userId)?.push({ scopeType: 'TEAM', scopeId: m.teamId });
+    const keyOf = (s: PolicyScopeRef) => s.scopeType + ':' + s.scopeId;
+    // Scope chains are transaction-local. A restrictive rule in another team still applies.
+    for (const s of uniqueScopes([team, ...[...roots.values()].flat()])) {
+      const chain = await this.scopeChain(tx, s);
+      lineages.set(keyOf(s), chain);
+      chain.forEach((scope, i) => parents.set(keyOf(scope), chain.slice(0, i)));
+    }
+    const subjects = new Map<string, PolicyScopeRef[]>();
+    for (const id of ids) {
+      const person = uniqueScopes([
+        platform,
+        ...roots.get(id)!.flatMap((s) => lineages.get(keyOf(s))!),
+      ]);
+      if (children.has(id)) {
+        parents.set('PARENT:' + id, [...person]);
+        person.push({ scopeType: 'PARENT', scopeId: id });
+      }
+      parents.set('USER:' + id, [...person]);
+      person.push({ scopeType: 'USER', scopeId: id });
+      subjects.set(id, uniqueScopes([...person, ...lineages.get(keyOf(team))!]));
+    }
+    const rank = policy('ranking.individual'),
+      display = policy('roster.display');
+    const groups = new Map<PolicyScope, string[]>();
+    for (const s of uniqueScopes([...subjects.values()].flat())) {
+      if (!rank.scopes.includes(s.scopeType) && !display.scopes.includes(s.scopeType)) continue;
+      const ids = groups.get(s.scopeType) ?? [];
+      ids.push(s.scopeId);
+      groups.set(s.scopeType, ids);
+    }
+    const settings = await tx.policySetting.findMany({
+      where: {
+        key: { in: [rank.key, display.key] },
+        OR: [...groups].map(([scopeType, values]) => ({ scopeType, scopeId: { in: values } })),
+      },
+    });
+    const byScope = new Map<string, PolicySetting[]>();
+    for (const row of settings) {
+      const key = row.scopeType + ':' + row.scopeId;
+      const list = byScope.get(key) ?? [];
+      list.push(row);
+      byScope.set(key, list);
+    }
+    for (const [id, scopes] of subjects) {
+      const rows = scopes.flatMap((s) => byScope.get(keyOf(s)) ?? []);
+      const minor = minors.has(id);
+      const choice = (def: PolicyDefinition) =>
+        resolvePolicySources(def, minor, this.sources(def, scopes, rows, minor, parents)).choice;
+      const showName = choice(display) === 'NICKNAME';
+      result.set(id, { showName, ranked: showName && choice(rank) !== 'OFF' });
+    }
+    return result;
+  }
+
   /** Domain-owned business rules for one authorized scope, without unrelated affiliations. */
   async forScope(tx: Prisma.TransactionClient, key: string, scope: PolicyScopeRef) {
     return (await this.resolveAt([key], await this.scopeChain(tx, scope), false, tx, false))[0];

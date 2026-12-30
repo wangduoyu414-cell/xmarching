@@ -25,6 +25,7 @@ import {
 } from '@/lib/membership';
 import { ME_KEY } from '@/lib/session';
 import { applyFieldError, useErrorText } from '../account/errors';
+import { QueryRetry } from '../account/QueryRetry';
 import { CountrySelect, TextField } from '../account/fields';
 import { useSite } from '../providers/AppProviders';
 import { Alert, Button, Field, inputClass, Segmented } from '../ui/form';
@@ -47,8 +48,8 @@ interface Values {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="space-y-5">
-      <legend className="mb-1 text-sm font-semibold uppercase tracking-wide text-muted">
+    <fieldset className="min-w-0 space-y-5">
+      <legend className="mb-1 border-l-[3px] border-teng pl-2.5 text-base font-semibold text-navy">
         {title}
       </legend>
       {children}
@@ -255,6 +256,7 @@ export function MembershipForm({
               </Field>
             )}
           </div>
+          {levels.isError && <QueryRetry query={levels} />}
           {needsOrganization(type, role) && (
             <TextField name="organizationName" label={t('organizationName')} />
           )}

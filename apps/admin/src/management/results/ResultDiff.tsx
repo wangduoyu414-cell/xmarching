@@ -1,12 +1,24 @@
+import { useMemo } from 'react';
 import { Space, Table } from 'antd';
 import { useI18n } from '../../i18n';
 import { label, type Row } from '../model';
 import { resultChanges } from '../resultChanges';
 import { resultValue } from './resultValue';
+import type { ResultNames } from './ResultTables';
 
-export function ResultDiff({ official, next }: { official: Row[]; next: Row[] }) {
+export function ResultDiff({
+  official,
+  next,
+  names,
+  compareDraft,
+}: {
+  official: Row[];
+  next: Row[];
+  names: ResultNames;
+  compareDraft?: boolean;
+}) {
   const { pick, locale } = useI18n();
-  const changes = resultChanges(official, next);
+  const changes = useMemo(() => resultChanges(official, next), [official, next]);
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
       <strong>
@@ -14,33 +26,48 @@ export function ResultDiff({ official, next }: { official: Row[]; next: Row[] })
       </strong>
       <Table
         size="small"
-        pagination={{ pageSize: 6, hideOnSinglePage: true }}
+        pagination={{ defaultPageSize: 6, hideOnSinglePage: true, responsive: true }}
+        tableLayout="fixed"
         rowKey="key"
         scroll={{ x: 530 }}
         dataSource={changes}
         columns={[
           {
             title: pick(['组别 / 团队', 'Division / Team']),
-            render: (_, c) => <span style={{ overflowWrap: 'anywhere' }}>{c.key}</span>,
+            render: (_, c) => {
+              const r = c.to ?? c.from;
+              const teamId = String(r?.teamId ?? '');
+              const code = String(r?.divisionCode ?? '');
+              return (
+                <span style={{ overflowWrap: 'anywhere' }}>
+                  <strong>{names.teams.get(teamId) || teamId}</strong>
+                  <div className="admin-meta">
+                    {names.divisions.get(code) || code || pick(['不分组别', 'Overall'])}
+                  </div>
+                </span>
+              );
+            },
           },
           {
-            title: pick(['当前公开', 'Public']),
+            title: compareDraft
+              ? pick(['最新工作稿', 'Latest draft'])
+              : pick(['当前公开', 'Public']),
             render: (_, c) =>
               c.from
                 ? c.changed.map((k) => (
-                    <div key={k}>
-                      {label(k, locale)} {resultValue(k, c.from?.[k], locale)}
+                    <div className="result-comparison" key={k}>
+                      {label(k, locale)} {resultValue(k, c.from?.[k], locale, true)}
                     </div>
                   ))
                 : pick(['新增', 'New']),
           },
           {
-            title: pick(['本次提交', 'Proposed']),
+            title: compareDraft ? pick(['我的输入', 'My edits']) : pick(['本次提交', 'Proposed']),
             render: (_, c) =>
               c.to
                 ? c.changed.map((k) => (
-                    <div key={k}>
-                      {label(k, locale)} {resultValue(k, c.to?.[k], locale)}
+                    <div className="result-comparison" key={k}>
+                      {label(k, locale)} {resultValue(k, c.to?.[k], locale, true)}
                     </div>
                   ))
                 : pick(['将移除', 'Removed']),

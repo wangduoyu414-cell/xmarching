@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
-import { Response } from 'express';
+import type { Response as ExpressResponse } from 'express';
 import request from 'supertest';
 import { createHmac, randomUUID } from 'node:crypto';
 import { ulid } from 'ulid';
@@ -208,7 +208,7 @@ describe('live session attendance, moderation and private replay', () => {
             cookies[id].push(n + '=' + v);
             return this;
           },
-        } as Response,
+        } as ExpressResponse,
         '127.0.0.1',
         ua,
       );

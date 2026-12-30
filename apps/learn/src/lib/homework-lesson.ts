@@ -41,9 +41,31 @@ export function segmentTarget(fields: typeof emptyTarget, segments?: Segment[]) 
 export const assignmentBlock = {
   UNAVAILABLE: '课时未发布或素材尚未就绪，请换一节课。',
   LOCKED: '当前账号还不能学习这节课，请检查课程权限和解锁进度。',
+  RECORDING_DISABLED: '当前禁止布置录像或录音作业。请改用打卡，已填内容和配图会保留。',
   EMPTY_SCOPE: '这个范围还没有有效学员，请核对成员或更换范围。',
+  CAMP_CLOSED: '学习营尚未开放或已结束，请更换学习营。',
+  CAMP_WINDOW: '截止时间须在结营前或结营时。打卡作业的截止时间须晚于开营时间。',
   SCOPE_LOCKED: '部分学员尚无权限或未解锁这节课。可调整范围、选择其他课时或取消关联。',
 } as const;
+
+export function checkInHref(task: Pick<Homework, 'id' | 'scopeType' | 'scopeId' | 'teamId'>) {
+  const search = new URLSearchParams();
+  if (task.scopeType === 'CAMP') search.set('camp', task.scopeId);
+  else search.set('team', task.teamId ?? task.scopeId);
+  search.set('homework', task.id);
+  return '/checkin?' + search;
+}
+
+export function returnToHomework(
+  id: string | string[] | undefined,
+  taskScope: string | undefined,
+  scope: string | null,
+) {
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,26}$/.test(id)) return;
+  return scope && scope === taskScope && scope !== 'INVALID'
+    ? '/homework/' + id + '#submit-practice'
+    : undefined;
+}
 
 export function practiceHref(task: Pick<Homework, 'id' | 'lesson'>, comment?: string) {
   const { lesson } = task;

@@ -208,6 +208,16 @@ describe('operations center: real HTTP / MySQL / Redis', () => {
     await http('get', base + '/ops/tasks', undefined, denied).expect(403);
     await http('post', base + '/ops/tasks', {}, reader).expect(403);
     const r = await manual();
+    expect(r).toMatchObject({ canProcess: false, availableActions: [] });
+    await http('post', base + '/ops/tasks', {
+      source: 'SYSTEM',
+      refType: 'MANUAL',
+      refId: ulid(),
+      title: 'No assignment while paused',
+      priority: 3,
+      assigneeAdminId: reader,
+      slaDueAt: '2099-11-27T00:00:00Z',
+    }).expect(403);
     await http('post', base + `/ops/tasks/${r.id}/transition`, {
       action: 'DONE',
       reason: 'done',
@@ -222,8 +232,30 @@ describe('operations center: real HTTP / MySQL / Redis', () => {
       slaDueAt: '2099-01-01T00:00:00Z',
     }).expect(400);
     await db.client.featureFlag.update({ where: { key: 'operations' }, data: { enabled: true } });
-    await http('get', base + '/ops/tasks?source=SYSTEM&status=OPEN&q=Operations').expect(200);
-    await http('get', base + `/ops/tasks/${r.id}`).expect(200);
+    const listing = base + '/ops/tasks?source=SYSTEM&status=OPEN&q=' + r.refId;
+    const url = base + '/ops/tasks/' + r.id;
+    for (const who of [admin, reader]) {
+      const expected = {
+        id: r.id,
+        canProcess: who === admin,
+        availableActions: who === admin ? ['ASSIGN', 'DONE', 'DISMISS'] : [],
+      };
+      expect(
+        (await http('get', listing, undefined, who).expect(200)).body.data.items,
+      ).toMatchObject([expected]);
+      expect((await http('get', url, undefined, who).expect(200)).body.data).toMatchObject(
+        expected,
+      );
+    }
+    for (const refId of [' ', 'event:' + ulid() + ':results', 'knowledge:' + ulid() + ':0'])
+      await http('post', base + '/ops/tasks', {
+        source: 'SYSTEM',
+        refType: 'MANUAL',
+        refId,
+        title: 'Reserved task origin',
+        priority: 1,
+        slaDueAt: '2099-01-01T00:00:00Z',
+      }).expect(400);
     await http('get', base + '/ops/tasks?status=bad').expect(400);
     await http('get', base + '/ops/assignees').expect(200);
   });
@@ -243,6 +275,21 @@ describe('operations center: real HTTP / MySQL / Redis', () => {
       assigneeAdminId: reader,
     }).expect(200);
     expect(assigned.body.data.assigneeAdminId).toBe(reader);
+    expect(assigned.body.data.assigneeName).toBe('Operations fixture');
+    for (const input of [
+      { action: 'ASSIGN' },
+      { action: 'ASSIGN', assigneeAdminId: null, decision: 'APPROVE' },
+      { action: 'ASSIGN', assigneeAdminId: ' ' },
+      { action: 'DONE', assigneeAdminId: null },
+      { action: 'DISMISS', decision: 'HIDE' },
+    ])
+      await http('post', url, { ...input, version: 2, reason: 'invalid command' }).expect(400);
+    expect((await http('get', url.replace('/transition', '')).expect(200)).body.data).toMatchObject(
+      {
+        assigneeAdminId: reader,
+        version: 2,
+      },
+    );
     const key = randomUUID(),
       body = { action: 'DONE', reason: 'done', version: 2 };
     const done = await http('post', url, body, admin, key).expect(200);
@@ -283,14 +330,14 @@ describe('operations center: real HTTP / MySQL / Redis', () => {
       ],
       command,
     }).expect(400);
+    const reverse = [a.id, b.id].sort().reverse();
     const done = await http('post', base + '/ops/tasks/batch', {
-      tasks: [
-        { id: a.id, version: 1 },
-        { id: b.id, version: 1 },
-      ],
+      tasks: reverse.map((id) => ({ id, version: 1 })),
       command,
     }).expect(200);
-    expect(done.body.data.every((r: { status: string }) => r.status === 'DONE')).toBe(true);
+    expect(done.body.data).toMatchObject(
+      reverse.map((id) => ({ id, version: 2, status: 'DONE', availableActions: ['REOPEN'] })),
+    );
   });
   test('domain hook requires domain permission and commits original state, task and notification together', async () => {
     const ops = app.get(EcosystemOperations);
@@ -326,10 +373,24 @@ describe('operations center: real HTTP / MySQL / Redis', () => {
       },
     });
     await http('post', url, body).expect(403);
+    const detail = async () =>
+      (await http('get', base + '/ops/tasks/' + task.id).expect(200)).body.data;
+    expect(await detail()).toMatchObject({ canProcess: false, availableActions: ['ASSIGN'] });
     await db.client.role.update({
       where: { id: role },
       data: { permissions: [...permissions, 'ecosystem_schools:write'] },
     });
+    expect(await detail()).toMatchObject({
+      canProcess: true,
+      availableActions: ['ASSIGN', 'DONE'],
+    });
+    const other = await manual();
+    const mixed = [task, other].map(({ id, version }) => ({ id, version }));
+    const batch = base + '/ops/tasks/batch';
+    await http('post', batch, { tasks: mixed, command: body }).expect(400);
+    expect((await detail()).version).toBe(1);
+    expect(await db.client.auditLog.count({ where: { resourceId: task.id } })).toBe(0);
+    expect(await db.client.notification.count({ where: { userId: user } })).toBe(0);
     await http('post', url, { ...body, reason: 'rollback' }).expect(400);
     expect((await db.client.school.findUniqueOrThrow({ where: { id: school } })).status).toBe(
       'PENDING',
@@ -340,6 +401,50 @@ describe('operations center: real HTTP / MySQL / Redis', () => {
       'ACTIVE',
     );
     expect(await db.client.notification.count({ where: { userId: user } })).toBe(1);
+  });
+  test('mixed tasks allow explicit delegation but keep decisions within their original business', async () => {
+    const ops = app.get(EcosystemOperations);
+    const records = await db.client.$transaction(async (tx) => {
+      const rows = [];
+      for (const refType of ['MODERATION_CASE', 'COMMUNITY_APPEAL'])
+        rows.push(
+          await ops.enqueue(tx, {
+            source: 'MODERATION',
+            refType,
+            refId: ulid(),
+            title: 'Review queue',
+            priority: 2,
+          }),
+        );
+      return rows;
+    });
+    tasks.push(...records.map((row) => row.id));
+    await db.client.role.update({
+      where: { id: role },
+      data: { permissions: [...permissions, 'ecosystem_moderation:write'] },
+    });
+    try {
+      const batch = base + '/ops/tasks/batch';
+      const input = records.map(({ id, version }) => ({ id, version }));
+      const command = { action: 'DONE', reason: 'no implicit hiding', version: 0 };
+      await http('post', batch, {
+        tasks: input,
+        command: { ...command, decision: 'APPROVE' },
+      }).expect(400);
+      await http('post', batch, {
+        tasks: [input[0]],
+        command: { ...command, decision: 'REJECT' },
+      }).expect(400);
+      const assigned = await http('post', batch, {
+        tasks: input,
+        command: { action: 'ASSIGN', assigneeAdminId: reader, version: 0, reason: 'triage' },
+      }).expect(200);
+      expect(assigned.body.data).toMatchObject(
+        input.map(({ id }) => ({ id, status: 'OPEN', assigneeAdminId: reader, version: 2 })),
+      );
+    } finally {
+      await db.client.role.update({ where: { id: role }, data: { permissions } });
+    }
   });
   test('automation catalog has single policy references, bounded configurable SLA and two feature gates', async () => {
     const catalog = (await http('get', base + '/automation-rules/catalog').expect(200)).body.data;
@@ -369,6 +474,41 @@ describe('operations center: real HTTP / MySQL / Redis', () => {
       enabled: false,
     }).expect(200);
     await http('get', base + '/automation-rules').expect(200);
+  });
+  test('configured deadlines respect the operations gate and explicit business deadlines', async () => {
+    const ops = app.get(EcosystemOperations);
+    const sla = AUTOMATION_RULES.find((r) => r.key === 'ops.sla')!;
+    await http('post', base + '/automation-rules', {
+      key: sla.key,
+      enabled: true,
+      params: sla.params.map((p) => ({ ...p, value: p.key === 'SCHOOL' ? '6' : p.value })),
+    }).expect(200);
+    const enqueue = async (slaDueAt?: string) => {
+      const row = await db.client.$transaction((tx) =>
+        ops.enqueue(tx, {
+          source: 'SCHOOL',
+          refType: 'SLA_TEST',
+          refId: ulid(),
+          title: 'School task',
+          priority: 1,
+          slaDueAt,
+        }),
+      );
+      tasks.push(row.id);
+      return row.slaDueAt;
+    };
+    await db.client.featureFlag.update({ where: { key: 'operations' }, data: { enabled: false } });
+    try {
+      const start = Date.now();
+      expect(+(await enqueue())).toBeGreaterThanOrEqual(start + 72 * 3600000);
+    } finally {
+      await db.client.featureFlag.update({ where: { key: 'operations' }, data: { enabled: true } });
+    }
+    const start = Date.now();
+    const due = +(await enqueue());
+    expect(due).toBeGreaterThanOrEqual(start + 6 * 3600000);
+    expect(due).toBeLessThanOrEqual(Date.now() + 6 * 3600000);
+    expect(await enqueue('2099-01-02T00:00:00Z')).toEqual(new Date('2099-01-02T00:00:00Z'));
   });
   test('reply templates persist, reject null and use optimistic versions', async () => {
     const body = {

@@ -7,7 +7,6 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
-  IsNumber,
   IsObject,
   IsOptional,
   IsString,
@@ -15,17 +14,28 @@ import {
   Matches,
   Max,
   Min,
+  ValidateBy,
   ValidateNested,
 } from 'class-validator';
 import { PublicShowRefDto, TeamRefDto, TeamResultEventDto } from '../review/review.dto';
 import { RESULT_AWARDS } from './result-awards';
+import { IMPORT_MESSAGES } from './result-import';
+const ResultScore = () =>
+  ValidateBy({
+    name: 'isResultScore',
+    validator: {
+      validate: (value: unknown) =>
+        typeof value === 'number' && Number.isFinite(value) && Number(value.toFixed(3)) === value,
+      defaultMessage: () => 'Score must be a number with at most three decimal places',
+    },
+  });
 export class ResultCaptionInputDto {
   @ApiProperty() @Matches(/^[A-Za-z0-9_-]{1,30}$/) code!: string;
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   @IsObject()
   name!: Record<string, string>;
   @ApiProperty({ minimum: 0, maximum: 999.999 })
-  @IsNumber({ maxDecimalPlaces: 3 })
+  @ResultScore()
   @Min(0)
   @Max(999.999)
   score!: number;
@@ -46,7 +56,7 @@ export class ResultInputDto {
   @ApiProperty() @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) teamId!: string;
   @ApiProperty({ type: 'integer', minimum: 1 }) @IsInt() @Min(1) @Max(2147483647) place!: number;
   @ApiProperty({ minimum: 0, maximum: 999.999 })
-  @IsNumber({ maxDecimalPlaces: 3 })
+  @ResultScore()
   @Min(0)
   @Max(999.999)
   totalScore!: number;
@@ -120,7 +130,30 @@ export class AdminResultDto {
 export class ResultRevisionDto {
   @ApiProperty() @Matches(/^[a-f0-9]{64}$/) expectedRevision!: string;
 }
+export class ImportResultErrorDto {
+  @ApiProperty({ type: 'integer' }) row!: number;
+  @ApiProperty({ enum: Object.keys(IMPORT_MESSAGES) }) code!: keyof typeof IMPORT_MESSAGES;
+  @ApiProperty() message!: string;
+}
+export class ImportResultsResultDto {
+  @ApiProperty({ type: 'integer' }) imported!: number;
+  @ApiProperty({ type: [ImportResultErrorDto] }) errors!: ImportResultErrorDto[];
+  @ApiProperty() receiptId!: string;
+  @ApiProperty() resultRevision!: string;
+  @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;
+}
+export class ResultImportReceiptDto extends ImportResultsResultDto {}
 export class ResultWorkspaceDto {
+  @ApiPropertyOptional({
+    type: () => ResultImportReceiptDto,
+    description: 'Latest import for this revision. Requires result:write.',
+  })
+  lastImport?: ResultImportReceiptDto;
+  @ApiPropertyOptional({
+    type: () => ResultImportReceiptDto,
+    description: 'Latest import by the current operator for this revision. Requires result:write.',
+  })
+  myImport?: ResultImportReceiptDto;
   @ApiPropertyOptional({ type: () => [ResultPublicationPreviewDto] })
   publication?: ResultPublicationPreviewDto[];
   @ApiProperty({ type: [AdminResultDto] }) working!: AdminResultDto[];
@@ -130,6 +163,8 @@ export class ResultWorkspaceDto {
 }
 export class ResultPublicationPreviewDto {
   @ApiProperty() teamId!: string;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  suggestedShowId?: string | null;
   @ApiProperty() name!: string;
   @ApiProperty({ type: String, nullable: true }) registrationStatus!: string | null;
   @ApiProperty({ enum: ['NONE', 'NAME', 'EXISTING_PROFILE'] }) mode!: string;
@@ -141,14 +176,6 @@ export class ResultPublicationPreviewDto {
 export class ImportResultsDto {
   @ApiPropertyOptional() @IsOptional() @Matches(/^[a-f0-9]{64}$/) expectedRevision?: string;
   @ApiProperty() @Matches(/^[0-9A-HJKMNP-TV-Z]{26}$/) fileId!: string;
-}
-export class ImportResultErrorDto {
-  @ApiProperty({ type: 'integer' }) row!: number;
-  @ApiProperty() message!: string;
-}
-export class ImportResultsResultDto {
-  @ApiProperty({ type: 'integer' }) imported!: number;
-  @ApiProperty({ type: [ImportResultErrorDto] }) errors!: ImportResultErrorDto[];
 }
 export class ResultCaptionDto {
   @ApiProperty() code!: string;

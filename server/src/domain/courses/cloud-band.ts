@@ -565,15 +565,12 @@ export class CloudBand implements OnApplicationBootstrap {
             where: { id: input.fileId },
           }),
           head = await this.providers.storage.headObject('PRIVATE', f.objectKey);
-        if (!head || head.size > 30 * 1024 * 1024) throw new Error('CLOUD_RENDER_MEDIA_INVALID');
+        if (!head || head.size < 1 || head.size > 30 * 1024 * 1024)
+          throw new Error('CLOUD_RENDER_MEDIA_INVALID');
         source.push({
-          bytes: await this.providers.storage.readRange(
-            'PRIVATE',
-            f.objectKey,
-            0,
-            head.size - 1,
-            head.etag,
-          ),
+          size: head.size,
+          load: () =>
+            this.providers.storage.readRange('PRIVATE', f.objectKey, 0, head.size - 1, head.etag),
           offsetMs: input.offsetMs,
           gain: input.gain,
         });

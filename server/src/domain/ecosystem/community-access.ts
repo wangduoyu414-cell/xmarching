@@ -39,10 +39,13 @@ export class CommunityAccess {
         write,
         feature,
       );
-    return this.access.db.client.$transaction(async (tx) => {
-      await this.access.feature(tx, feature);
-      return fn(tx);
-    });
+    return this.access.db.client.$transaction(
+      async (tx) => {
+        await this.access.feature(tx, feature);
+        return fn(tx);
+      },
+      { maxWait: 5000, timeout: 15000 },
+    );
   }
   async config(tx: GraphTx) {
     return communityNumbers(
@@ -54,31 +57,39 @@ export class CommunityAccess {
       ).value,
     );
   }
-  async enabledSection(tx: GraphTx, space: Space) {
-    if (space.kind !== 'SQUARE_SECTION') return true;
-    const p = await this.policies.forScope(tx, 'community.sections', {
+  private async enabledSections(tx: GraphTx) {
+    const policy = await this.policies.forScope(tx, 'community.sections', {
       scopeType: 'PLATFORM',
       scopeId: 'PLATFORM',
     });
-    return p.value.fields?.some((f) => f.key === space.code && f.value === 'true') ?? false;
+    return new Set(policy.value.fields?.filter((f) => f.value === 'true').map((f) => f.key));
   }
-  async readSpace(tx: GraphTx, p: Principal | undefined, s: Space) {
+  private async visibleSpace(
+    tx: GraphTx,
+    p: Principal | undefined,
+    s: Space,
+    sections?: ReadonlySet<string>,
+  ) {
     if (p?.typ === 'admin') return true;
-    if (
-      s.status !== 'ACTIVE' ||
-      !(await spaceScopeActive(tx, s)) ||
-      !(await this.enabledSection(tx, s))
-    )
+    if (s.status !== 'ACTIVE' || (!p && s.tier !== 'PUBLIC')) return false;
+    if (s.kind === 'SQUARE_SECTION' && !(sections ?? (await this.enabledSections(tx))).has(s.code))
       return false;
-    return s.tier === 'PUBLIC' || !!(p && (await spaceMembership(tx, s, p.id)));
+    return s.tier === 'PUBLIC' ? spaceScopeActive(tx, s) : !!p && spaceMembership(tx, s, p.id);
+  }
+  readSpace(tx: GraphTx, p: Principal | undefined, s: Space) {
+    return this.visibleSpace(tx, p, s);
   }
   async spaces(tx: GraphTx, p?: Principal) {
     const rows = await tx.space.findMany({
-      where: p?.typ === 'admin' ? {} : { status: 'ACTIVE' },
+      where: p?.typ === 'admin' ? {} : { status: 'ACTIVE', ...(!p ? { tier: 'PUBLIC' } : {}) },
       orderBy: [{ sort: 'asc' }, { id: 'asc' }],
     });
+    if (p?.typ === 'admin') return rows;
+    const sections = rows.some((s) => s.kind === 'SQUARE_SECTION')
+      ? await this.enabledSections(tx)
+      : undefined;
     const visible: Space[] = [];
-    for (const s of rows) if (await this.readSpace(tx, p, s)) visible.push(s);
+    for (const s of rows) if (await this.visibleSpace(tx, p, s, sections)) visible.push(s);
     return visible;
   }
   async space(tx: GraphTx, p: Principal | undefined, id: string) {
@@ -141,12 +152,15 @@ export class CommunityAccess {
       scopeRoles: [],
     };
   }
-  async postWhere(tx: GraphTx, p?: Principal): Promise<Prisma.CommunityPostWhereInput> {
-    if (p?.typ === 'admin') return {};
+  async postScope(tx: GraphTx, p?: Principal) {
     const spaces = await this.spaces(tx, p);
+    if (p?.typ === 'admin') return { spaces, where: {} };
     const teamIds: string[] = [];
-    if (p) for (const s of spaces) if (await spaceMembership(tx, s, p.id)) teamIds.push(s.id);
-    return {
+    if (p)
+      for (const s of spaces) {
+        if (s.tier !== 'PUBLIC' || (await spaceMembership(tx, s, p.id))) teamIds.push(s.id);
+      }
+    const where: Prisma.CommunityPostWhereInput = {
       spaceId: { in: spaces.map((s) => s.id) },
       author: { status: 'ACTIVE' },
       OR: [
@@ -155,6 +169,10 @@ export class CommunityAccess {
         ...(p ? [{ authorUserId: p.id, status: { not: 'REMOVED' } }] : []),
       ],
     };
+    return { spaces, where };
+  }
+  async postWhere(tx: GraphTx, p?: Principal): Promise<Prisma.CommunityPostWhereInput> {
+    return p?.typ === 'admin' ? {} : (await this.postScope(tx, p)).where;
   }
   async post(tx: GraphTx, p: Principal | undefined, id: string): Promise<CommunityPost> {
     const row = await tx.communityPost.findFirst({

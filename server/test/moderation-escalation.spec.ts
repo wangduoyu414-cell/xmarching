@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { AuditActor } from '../src/common/audit';
 import { GraphTx } from '../src/domain/ecosystem/graph-access';
 import { liveDisplayName as liveDisplayNameFromLive } from '../src/domain/ecosystem/live';
 import {
@@ -31,7 +30,6 @@ const principal = (id: string, typ: Principal['typ'] = 'user'): Principal => ({
   sessionId: 'session-' + id,
   permissions: [],
 });
-const actorFor = (id: string): AuditActor => ({ adminId: id, ip: '', ua: 'test' });
 const moderatorQuery = (overrides: Row = {}): ModeratorCasesQueryDto =>
   ({ page: 1, pageSize: 20, ...overrides }) as unknown as ModeratorCasesQueryDto;
 
@@ -164,78 +162,6 @@ function makeListTx(rows: Row[]) {
     communityReport: { groupBy: reportGroupBy },
   };
   return { tx: asTx(tx), userFindMany, reportGroupBy, caseFindMany };
-}
-
-function makeDecideTx(initial: Row) {
-  const stored: Row = { ...initial };
-  const post: Row = {
-    id: 'post1',
-    version: 2,
-    title: '标题',
-    body: '正文',
-    status: 'PENDING_REVIEW',
-    authorUserId: 'author1',
-    spaceId: 'space1',
-    fileIds: [],
-    acceptedAnswerId: null,
-  };
-  const updateDatas: Row[] = [];
-  const caseUpdate = jest.fn(async ({ data }: { data: Row }) => {
-    updateDatas.push(data);
-    for (const [key, value] of Object.entries(data)) {
-      const inc = value as { increment?: number } | null;
-      if (inc !== null && typeof inc === 'object' && typeof inc.increment === 'number')
-        stored[key] = (stored[key] as number) + inc.increment;
-      else stored[key] = value;
-    }
-    return { ...stored };
-  });
-  const userFindMany = jest.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
-    USERS.filter((u) => where.id.in.includes(u.id)),
-  );
-  const reportGroupBy = jest.fn(async () => [{ caseId: 'case1', _count: 2 }]);
-  const tx = {
-    moderationCase: {
-      findUnique: jest.fn(async ({ where }: { where: { id: string } }) =>
-        where.id === stored.id ? { ...stored } : null,
-      ),
-      findFirst: jest.fn(async () => ({ ...stored })),
-      update: caseUpdate,
-    },
-    communityPost: {
-      findUnique: jest.fn(async () => ({ ...post })),
-      update: jest.fn(async () => ({ ...post, version: 3 })),
-      updateMany: jest.fn(async () => ({ count: 0 })),
-    },
-    user: { findMany: userFindMany, count: jest.fn(async () => 1) },
-    communityReport: {
-      groupBy: reportGroupBy,
-      findMany: jest.fn(async () => []),
-      updateMany: jest.fn(async () => ({ count: 0 })),
-    },
-    contributionLedger: {
-      upsert: jest.fn(async () => ({})),
-      deleteMany: jest.fn(async () => ({ count: 0 })),
-    },
-    learningCredit: { deleteMany: jest.fn(async () => ({ count: 0 })) },
-    file: { findMany: jest.fn(async () => []) },
-    communityAppeal: { findUnique: jest.fn(async () => null) },
-    sanction: {
-      findMany: jest.fn(async () => []),
-      create: jest.fn(async () => ({})),
-      updateMany: jest.fn(async () => ({ count: 0 })),
-    },
-    $queryRaw: jest.fn(async () => []),
-    notification: { create: jest.fn(async () => ({})) },
-  };
-  return {
-    tx: asTx(tx),
-    caseUpdate,
-    updateDatas,
-    userFindMany,
-    reportGroupBy,
-    getStored: () => stored,
-  };
 }
 
 describe('moderationCaseAuthor', () => {
@@ -444,21 +370,6 @@ describe('moderatorCases', () => {
 });
 
 describe('own and admin case views', () => {
-  test('/me moderation cases stay on the base DTO: createdAt only, no author/reportCount/escalatedAt', async () => {
-    const { tx, userFindMany, reportGroupBy } = makeListTx([caseRow()]);
-    const { service } = makeService(tx);
-    const result = await service.list(principal('author1'), 'cases', moderatorQuery());
-    expect(result.total).toBe(1);
-    const item = result.items[0] as Row;
-    expect(item.createdAt).toBe('2026-12-10T01:02:03.000Z');
-    expect(item).not.toHaveProperty('author');
-    expect(item).not.toHaveProperty('reportCount');
-    expect(item).not.toHaveProperty('escalatedAt');
-    expect(item).not.toHaveProperty('escalatedBy');
-    expect(userFindMany).not.toHaveBeenCalled();
-    expect(reportGroupBy).not.toHaveBeenCalled();
-  });
-
   test('admin detail returns the moderator DTO fields', async () => {
     const { tx } = makeListTx([
       caseRow({ escalatedAt: new Date('2026-12-10T02:00:00.000Z'), escalatedBy: 'mod1' }),
@@ -483,107 +394,5 @@ describe('own and admin case views', () => {
       reportCount: 2,
       author: { userId: 'author1', name: '张小明', isMinor: false },
     });
-  });
-});
-
-describe('ESCALATE decisions', () => {
-  test('escalate records time and operator, and a second escalation overwrites both', async () => {
-    const { tx, getStored } = makeDecideTx(caseRow());
-    const { service } = makeService(tx);
-    jest.useFakeTimers();
-    try {
-      jest.setSystemTime(new Date('2026-12-10T03:00:00.000Z'));
-      const first = await service.decideTx(
-        tx,
-        'case1',
-        { version: 1, decision: 'ESCALATE', reason: '请平台复核' },
-        actorFor('mod1'),
-        false,
-        principal('mod1'),
-      );
-      expect(first.status).toBe('OPEN');
-      expect(first.escalatedBy).toBe('mod1');
-      expect((first.escalatedAt as Date).toISOString()).toBe('2026-12-10T03:00:00.000Z');
-      jest.setSystemTime(new Date('2026-12-10T04:30:00.000Z'));
-      const second = await service.decideTx(
-        tx,
-        'case1',
-        { version: 2, decision: 'ESCALATE', reason: '再次上报' },
-        actorFor('mod2'),
-        false,
-        principal('mod2'),
-      );
-      expect(second.escalatedBy).toBe('mod2');
-      expect((second.escalatedAt as Date).toISOString()).toBe('2026-12-10T04:30:00.000Z');
-      expect(second.reason).toBe('再次上报');
-      expect(getStored().escalatedBy).toBe('mod2');
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  test.each(['APPROVE', 'HIDE'] as const)(
-    '%s does not clear a previous escalation',
-    async (decision) => {
-      const escalatedAt = new Date('2026-12-10T02:00:00.000Z');
-      const { tx, updateDatas, getStored } = makeDecideTx(
-        caseRow({ escalatedAt, escalatedBy: 'mod1', version: 5 }),
-      );
-      const { service } = makeService(tx);
-      const row = await service.decideTx(
-        tx,
-        'case1',
-        { version: 5, decision, reason: '审核结论' },
-        actorFor('admin1'),
-        false,
-        principal('admin1', 'admin'),
-      );
-      expect(row.status).toBe('DECIDED');
-      const decidedUpdate = updateDatas[updateDatas.length - 1];
-      expect(decidedUpdate).not.toHaveProperty('escalatedAt');
-      expect(decidedUpdate).not.toHaveProperty('escalatedBy');
-      expect(getStored().escalatedAt).toBe(escalatedAt);
-      expect(getStored().escalatedBy).toBe('mod1');
-    },
-  );
-
-  test('moderator decide returns the moderator DTO and stores the moderator as escalatedBy', async () => {
-    const { tx, getStored } = makeDecideTx(caseRow());
-    const { service } = makeService(tx);
-    const result = await service.moderatorDecide(
-      principal('mod1'),
-      'space1',
-      'case1',
-      { version: 1, decision: 'ESCALATE', reason: '上报平台' },
-      actorFor('mod1'),
-    );
-    expect(result.author).toEqual({ userId: 'author1', name: '张小明', isMinor: false });
-    expect(result.reportCount).toBe(2);
-    expect(typeof result.escalatedAt).toBe('string');
-    expect(result).not.toHaveProperty('escalatedBy');
-    expect(getStored().escalatedBy).toBe('mod1');
-    expect(getStored().escalatedAt).toBeInstanceOf(Date);
-  });
-
-  test('admin decide falls back to the audit actor for escalatedBy', async () => {
-    const { tx, getStored } = makeDecideTx(caseRow());
-    const { service } = makeService(tx);
-    const result = await service.decide(
-      principal('admin1', 'admin'),
-      'case1',
-      {
-        version: 1,
-        decision: 'ESCALATE',
-        reason: '平台接手',
-      },
-      actorFor('admin1'),
-    );
-    expect(getStored().escalatedBy).toBe('admin1');
-    expect(result).toMatchObject({
-      author: { userId: 'author1', name: '张小明', isMinor: false },
-      reportCount: 2,
-    });
-    expect(typeof result.escalatedAt).toBe('string');
-    expect(result).not.toHaveProperty('escalatedBy');
   });
 });

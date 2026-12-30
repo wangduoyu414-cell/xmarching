@@ -12,6 +12,7 @@ import { lockConfiguration } from '../site/configuration';
 import { ContentPresentation } from '../content/presentation';
 import { GraphAccess, GraphTx } from './graph-access';
 import { EcosystemOperations } from './operations';
+import { advanceOpenTaskVersions } from './task-versions';
 import { EcosystemPolicies } from './policies';
 import { schoolNotice } from './school-access';
 import { communityText } from './community-rules';
@@ -275,6 +276,7 @@ export class ContentPacks implements OnApplicationBootstrap, OnModuleInit {
       );
       const sources = await contentPackSources(tx, eventId, 'zh-CN', this.graph, this.presentation),
         items = contentPackItems(input.items, sources);
+      await advanceOpenTaskVersions(tx, 'CONTENT', 'CONTENT_PACK', [eventId]);
       const row = await tx.contentPack.update({
         where: { eventId },
         data: { items, newsDrafts, version: { increment: 1 } },

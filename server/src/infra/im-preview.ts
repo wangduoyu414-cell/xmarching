@@ -27,7 +27,7 @@ export class ImPreview {
       if (value.expiresAt <= Date.now()) this.items.delete(token);
     const cached = [...this.items.values()].find((v) => v.key === key);
     if (cached) return cached;
-    if (this.rendering || [...this.items.values()].reduce((n, v) => n + v.data.length, 0) > limit)
+    if (this.rendering || this.cachedBytes() >= limit || this.items.size >= 128)
       throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'PREVIEW_BUSY' });
     this.rendering = true;
     try {
@@ -43,6 +43,8 @@ export class ImPreview {
       );
       const output = await renderImPreview(bytes, file.mime, mark);
       if (output.data.length > limit) throw new BizException('FILE_TOO_LARGE');
+      if (this.cachedBytes() + output.data.length > limit)
+        throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'PREVIEW_BUSY' });
       const result = {
         ...output,
         key,
@@ -50,15 +52,18 @@ export class ImPreview {
         expiresAt: Math.min(Date.now() + 60000, deadline),
       };
       if (result.expiresAt <= Date.now()) throw new BizException('NOT_FOUND');
-      this.items.set(result.token, result);
-      setTimeout(
-        () => this.items.delete(result.token),
-        Math.max(1, result.expiresAt - Date.now()),
-      ).unref();
+      const { token, expiresAt } = result;
+      this.items.set(token, result);
+      setTimeout(() => this.items.delete(token), Math.max(1, expiresAt - Date.now())).unref();
       return result;
     } finally {
       this.rendering = false;
     }
+  }
+  private cachedBytes() {
+    let bytes = 0;
+    for (const preview of this.items.values()) bytes += preview.data.length;
+    return bytes;
   }
   get(token: string, key: string) {
     const item = this.items.get(token);
@@ -138,7 +143,16 @@ export async function renderImPreview(bytes: Buffer, mime: string, mark: string)
       (
         await cloudCommand(
           'ffprobe',
-          ['-v', 'error', ...safe, '-show_streams', '-show_format', '-of', 'json', input],
+          [
+            '-v',
+            'error',
+            ...safe,
+            '-show_entries',
+            'stream=codec_type,width,height:format=duration',
+            '-of',
+            'json=compact=1',
+            input,
+          ],
           10000,
         )
       ).stdout,
@@ -160,8 +174,10 @@ export async function renderImPreview(bytes: Buffer, mime: string, mark: string)
     const label = mark
       ? `,drawtext=textfile='mark.txt':fontcolor=white:fontsize=14:box=1:boxcolor=black@0.7:boxborderw=5:x=10:y=h-th-10`
       : '';
+    const [width, height] =
+      video && (video.height ?? 0) > (video.width ?? 0) ? [360, 640] : [640, 360];
     const filter = video
-      ? `scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,setsar=1${label}`
+      ? `fps=15,scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,setsar=1${label}`
       : `color=c=black:s=640x360:r=10:d=${duration}${label}`;
     await cloudCommand(
       'ffmpeg',
@@ -188,14 +204,14 @@ export async function renderImPreview(bytes: Buffer, mime: string, mark: string)
         '-1',
         '-c:v',
         'libx264',
+        '-threads:v',
+        '2',
         '-preset',
         'ultrafast',
         '-pix_fmt',
         'yuv420p',
         '-b:v',
         '250k',
-        '-r',
-        '15',
         '-c:a',
         'aac',
         '-b:a',
@@ -211,10 +227,19 @@ export async function renderImPreview(bytes: Buffer, mime: string, mark: string)
     );
     const result = await readFile(output);
     const check = JSON.parse(
-      (await cloudCommand('ffprobe', ['-v', 'error', '-show_format', '-of', 'json', output], 10000))
-        .stdout,
+      (
+        await cloudCommand(
+          'ffprobe',
+          ['-v', 'error', '-show_entries', 'format=duration', '-of', 'json=compact=1', output],
+          10000,
+        )
+      ).stdout,
     ) as { format: { duration?: string } };
-    if (result.length > limit || Math.abs(Number(check.format.duration) - duration) > 0.3)
+    if (
+      result.length > limit ||
+      !Number.isFinite(Number(check.format.duration)) ||
+      Math.abs(Number(check.format.duration) - duration) > 0.3
+    )
       throw new BizException('FILE_TOO_LARGE');
     return { data: result, mime: 'video/mp4' };
   } finally {

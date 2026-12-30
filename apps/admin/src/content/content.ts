@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import type { ResponseData } from '@xmarching/api-types';
 import { call, client } from '../api';
 import { webUrl } from '../config';
+import { getLocale } from '../i18n';
 import type { ContentLocale } from './text';
+import { reusablePolicy, transferFile, UploadError, type UploadPolicy } from './upload-transfer';
 
 export * from './text';
 
@@ -59,34 +61,62 @@ type UploadPurpose =
   | 'RESULT_IMPORT'
   | 'REGISTRATION_DOCUMENT';
 
-export class UploadError extends Error {}
+export { UploadError };
 
 /**
  * 上传文件：向后端要签名 → 直接传到对象存储 → 通知后端核验。
  * 只有核验通过（complete）的文件才能被内容引用（P1 交接单“前端联调”）。
  */
-export async function uploadFile(file: File, purpose: UploadPurpose): Promise<UploadedFile> {
-  const policy = await call(() =>
-    client.POST('/api/admin/v1/uploads/policy', {
-      body: {
-        fileName: file.name,
-        contentType: file.type || 'application/octet-stream',
-        size: file.size,
-        purpose,
-      },
-    }),
+export async function uploadFile(
+  file: File,
+  purpose: UploadPurpose,
+  transfer?: {
+    signal: AbortSignal;
+    resume?: UploadPolicy;
+    sending: (policy: UploadPolicy) => void;
+    verifying: (id: string) => void;
+  },
+): Promise<UploadedFile> {
+  const signal = transfer?.signal;
+  signal?.throwIfAborted();
+  const policy =
+    reusablePolicy(transfer?.resume, Date.now()) ??
+    (await call(
+      () =>
+        client.POST('/api/admin/v1/uploads/policy', {
+          signal,
+          body: {
+            fileName: file.name,
+            contentType: file.type || 'application/octet-stream',
+            size: file.size,
+            purpose,
+          },
+        }),
+      signal,
+    ));
+  transfer?.sending(policy);
+  await transferFile(file, policy, signal);
+  transfer?.verifying(policy.fileId);
+  return completeUpload(policy.fileId, signal);
+}
+
+export async function completeUpload(fileId: string, signal?: AbortSignal): Promise<UploadedFile> {
+  signal?.throwIfAborted();
+  const confirmed = await call(
+    () =>
+      client.POST('/api/admin/v1/uploads/{fileId}/complete', {
+        signal,
+        params: { path: { fileId } },
+      }),
+    signal,
   );
-  const form = new FormData();
-  for (const [key, value] of Object.entries(policy.fields)) form.append(key, value);
-  // 对象存储要求文件是表单的最后一项
-  form.append('file', file);
-  const response = await fetch(policy.uploadUrl, { method: policy.method, body: form });
-  if (!response.ok) throw new UploadError(`upload ${response.status}`);
-  return call(() =>
-    client.POST('/api/admin/v1/uploads/{fileId}/complete', {
-      params: { path: { fileId: policy.fileId } },
-    }),
-  );
+  if (confirmed?.id !== fileId)
+    throw new UploadError(
+      getLocale() === 'en'
+        ? 'Check the uploaded file before retrying. The receipt could not be verified.'
+        : '未收到有效的入库回执，请先核对文件。',
+    );
+  return confirmed;
 }
 
 type PreviewType = 'article' | 'page' | 'expert' | 'base' | 'product' | 'team' | 'work' | 'event';

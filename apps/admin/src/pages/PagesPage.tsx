@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { consentReadiness } from '../content/consentReadiness';
 import { Link } from 'react-router';
 import { call, client, MAX_PAGE_SIZE } from '../api';
+import { recordColumns } from './recordList';
 import { useAuth } from '../auth';
 import { webUrl } from '../config';
 import { pickText, useContentLocales, type ContentPage, type LText } from '../content/content';
@@ -154,7 +155,8 @@ export function PagesPage() {
       )}
       <ProTable<ContentPage>
         rowKey="key"
-        columns={columns}
+        className="record-list"
+        columns={recordColumns(columns, 'title')}
         search={false}
         pagination={false}
         request={async () => {

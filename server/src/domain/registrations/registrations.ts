@@ -14,7 +14,7 @@ import { resolveText } from '../../common/i18n';
 import { pageResult, parseSort } from '../../common/pagination';
 import { HttpRequest } from '../../common/http';
 import { lockAccount, requireStudentName } from '../auth/account-state';
-import { lockConfiguration } from '../site/configuration';
+import { lockConfigurationForRead } from '../site/configuration';
 import { registrationSelection } from '../ecosystem/graph-registration';
 import { Verification } from '../auth/verification';
 import { Consents } from '../auth/consents';
@@ -345,7 +345,12 @@ export class Registrations {
           }).format(row.paymentDeadlineAt)
         : '',
       paymentInstructions: resolveText(config.paymentInstructions, user.locale, locales).value,
-      reason: row.rejectReason ?? row.cancelReason ?? row.refundRemark ?? '',
+      reason:
+        key === 'REGISTRATION_REJECTED'
+          ? (row.rejectReason ?? '')
+          : key === 'REGISTRATION_CANCELLED'
+            ? (row.cancelReason ?? '')
+            : '',
       link: '/me/registrations/' + row.no,
     };
     await this.notifications.user(key, user, params, tx);
@@ -386,7 +391,7 @@ export class Registrations {
     try {
       row = await this.db.client.$transaction(
         async (tx) => {
-          await lockConfiguration(tx);
+          await lockConfigurationForRead(tx);
           requireStudentName(await lockAccount(tx, p.id, { active: true, sessionId: p.sessionId }));
           if ((await this.consents.pending(p.id, lang, tx)).length)
             throw new BizException('CONSENT_REQUIRED');

@@ -73,7 +73,7 @@ export function OrgCenterView({ orgId, tab }: { orgId: string; tab: OrgTab }) {
   const name = i18nName(c.organization.name);
   const sub = c.subscription;
   return (
-    <main className="pb-10">
+    <main className="pb-10 [overflow-wrap:anywhere]">
       <AppBar title="机构中心" back={backHref} />
       <header className="px-4 pt-4">
         <p className="title text-[1.375rem] leading-snug">{name}</p>
@@ -84,7 +84,11 @@ export function OrgCenterView({ orgId, tab }: { orgId: string; tab: OrgTab }) {
           {!sub && ' · 还没开通会员'}
         </p>
       </header>
-      <div role="tablist" className="mt-3 flex gap-2 overflow-x-auto px-4">
+      <div
+        role="tablist"
+        aria-label="机构中心栏目"
+        className="mt-3 grid grid-cols-4 gap-1 px-4 sm:grid-cols-7 lg:gap-2"
+      >
         {TABS.map(([key, label]) => (
           <button
             key={key}
@@ -95,7 +99,7 @@ export function OrgCenterView({ orgId, tab }: { orgId: string; tab: OrgTab }) {
               router.replace(`/org/${orgId}${key === 'overview' ? '' : `?tab=${key}`}`)
             }
             className={clsx(
-              'h-9 shrink-0 rounded-[3px] px-3 text-sm font-semibold',
+              'min-h-11 min-w-0 rounded-btn px-1 text-sm font-semibold',
               tab === key
                 ? 'bg-navy text-white'
                 : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',

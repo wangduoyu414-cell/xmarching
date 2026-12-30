@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLocale } from 'next-intl';
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { getCaptchaTicket } from './captcha';
 import { api, call, isUnauthenticated, type Country, type Me } from './client';
 
@@ -48,6 +48,58 @@ function setSignedInHint(on: boolean, explicit = false) {
 }
 
 export const ME_KEY = ['me'] as const;
+
+export function accountTask(client: QueryClient, userId: string) {
+  const revision = readHint();
+  const controller = new AbortController();
+  const { signal } = controller;
+  const check = () => {
+    if (revision !== readHint() || client.getQueryData<Me | null>(ME_KEY)?.id !== userId)
+      controller.abort();
+  };
+  const stopHint = subscribeHint(check);
+  const stopQuery = client.getQueryCache().subscribe(({ query }) => {
+    if (query.queryKey[0] === ME_KEY[0]) check();
+  });
+  signal.addEventListener(
+    'abort',
+    () => {
+      stopHint();
+      stopQuery();
+    },
+    { once: true },
+  );
+  return {
+    signal,
+    assertCurrent() {
+      check();
+      signal.throwIfAborted();
+    },
+    dispose: () => controller.abort(),
+  };
+}
+
+/** 切换账号或离开页面时中止尚未结束的上传和收件信息核对。 */
+export function useAccountTask(userId?: string) {
+  const client = useQueryClient();
+  const current = useRef<ReturnType<typeof accountTask> | null>(null);
+  const revision = useSyncExternalStore(subscribeHint, readHint, () => '');
+  useEffect(() => {
+    if (!userId) return;
+    const task = accountTask(client, userId);
+    current.current = task;
+    return () => {
+      current.current = null;
+      task.dispose();
+    };
+  }, [client, userId, revision]);
+  return () => {
+    const task = current.current;
+    if (!task) throw new DOMException('Session ended', 'AbortError');
+    task.assertCurrent();
+    return task;
+  };
+}
 
 function clearPersonalQueries(client: QueryClient) {
   client.removeQueries({
@@ -131,6 +183,8 @@ export function useMe({
   return {
     me: enabled && query.isSuccess && !(verifyOnFocus && query.isFetching) ? query.data : null,
     loading: enabled && query.isLoading,
+    error: enabled ? query.error : null,
+    isFetching: enabled && query.isFetching,
     refetch: query.refetch,
   };
 }

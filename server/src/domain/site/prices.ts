@@ -42,15 +42,25 @@ export class Prices {
     if (!snapshot) throw new BizException('UPSTREAM_UNAVAILABLE');
     return { snapshot, config };
   }
-  async view(base: number, overrides: Record<string, number> | null = null) {
-    const [{ snapshot }, currencies] = await Promise.all([this.forPricing(), this.currencies()]);
-    return priceView(
-      base,
-      overrides,
-      currencies,
-      snapshot.rates as Record<string, string>,
-      snapshot.asOf,
-    );
+  private loadDisplayRates() {
+    return Promise.all([this.forPricing(), this.currencies()]);
+  }
+  displayForRequest() {
+    let lookup: ReturnType<Prices['loadDisplayRates']> | undefined;
+    return async (base: number, overrides: Record<string, number> | null) => {
+      lookup ??= this.loadDisplayRates();
+      const [{ snapshot }, currencies] = await lookup;
+      return priceView(
+        base,
+        overrides,
+        currencies,
+        snapshot.rates as Record<string, string>,
+        snapshot.asOf,
+      );
+    };
+  }
+  view(base: number, overrides: Record<string, number> | null = null) {
+    return this.displayForRequest()(base, overrides);
   }
   async validate(
     base: number | null | undefined,

@@ -12,6 +12,7 @@ import { Db } from '../src/infra/prisma';
 import { Env } from '../src/config/env';
 import { RedisStore } from '../src/infra/redis';
 import { Sessions } from '../src/domain/auth/sessions';
+import { lockConfiguration, lockConfigurationForRead } from '../src/domain/site/configuration';
 import { RegistrationTransitions } from '../src/domain/registrations/transitions';
 import { RegistrationReports } from '../src/domain/registrations/reports';
 import { RegistrationQueryDto } from '../src/domain/registrations/registration.dto';
@@ -406,6 +407,18 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
       ).body.data.items.some((r: { no: string }) => r.no === created.no),
     ).toBe(true);
   });
+  test('submission and approval can run alongside an independent configuration reader', async () => {
+    const e = await event();
+    await db.client.$transaction(lockConfiguration);
+    await db.client.$transaction(
+      async (tx) => {
+        await lockConfigurationForRead(tx);
+        const { no } = (await submit(e.id).expect(201)).body.data;
+        await transition(await idFor(no), 'APPROVE').expect(200);
+      },
+      { isolationLevel: 'ReadCommitted', timeout: 60000 },
+    );
+  });
   test('A2-4 ten concurrent approvals cannot overbook two remaining places', async () => {
     const e = await event({ quota: 2 }),
       ids: string[] = [];
@@ -500,6 +513,12 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
     await transition(id, 'CONFIRM_PAYMENT', {
       payment: { ...payment, paidAt: at(86400000).toISOString() },
     }).expect(400);
+    const receipt = () => db.client.registration.findUniqueOrThrow({ where: { id } });
+    expect(await receipt()).toMatchObject({
+      status: 'AWAITING_PAYMENT',
+      paidAt: null,
+      paidAmountBase: null,
+    });
     expect(
       (await transition(id, 'CONFIRM_PAYMENT', { payment }).expect(200)).body.data.status,
     ).toBe('CONFIRMED');
@@ -510,14 +529,39 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
         .expect(200)
     ).body.data;
     expect(JSON.stringify(userView)).not.toContain('internal bank reference');
+    await transition(id, 'CONFIRM_PAYMENT', { payment }).expect(422);
     await transition(id, 'REFUND', { refund: { amount: 334, remark: 'too much' } }).expect(400);
-    const refunded = (
-      await transition(id, 'REFUND', {
-        refund: { amount: 333, remark: 'internal refund note' },
-      }).expect(200)
-    ).body.data;
-    expect(refunded.status).toBe('REFUNDED');
-    expect(await db.client.registration.findUniqueOrThrow({ where: { id } })).toMatchObject({
+    expect(await receipt()).toMatchObject({
+      status: 'CONFIRMED',
+      paidAmountBase: 2401,
+      refundAmount: null,
+      refundedAt: null,
+    });
+    const key = 'REGISTRATION_REFUNDED';
+    const template = await db.client.notificationTemplate.findFirstOrThrow({
+      where: { key, channel: 'INBOX', locale: 'en' },
+    });
+    const where = { id: template.id };
+    const refund = { amount: 333, remark: 'internal refund note' };
+    try {
+      await db.client.notificationTemplate.update({
+        where,
+        data: { body: 'Refund {{no}} [{{reason}}]' },
+      });
+      await transition(id, 'REFUND', { refund }).expect(200);
+      await transition(id, 'REFUND', { refund }).expect(422);
+      expect(
+        await db.client.notification.findMany({
+          where: { key, userId: users[0].id, link: '/me/registrations/' + no },
+          select: { body: true },
+        }),
+      ).toEqual([{ body: `Refund ${no} []` }]);
+    } finally {
+      await db.client.notificationTemplate.update({ where, data: { body: template.body } });
+    }
+    expect(await receipt()).toMatchObject({
+      status: 'REFUNDED',
+      refundRemark: refund.remark,
       refundAmountBase: 2401,
       activeKey: null,
       teamActiveKey: null,
@@ -608,6 +652,42 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
     ).toBe('CANCELLED');
     await submit(paid.id).expect(201);
   });
+  test('a team can be corrected before a grant, and cannot be reassigned after a grant or withdrawal', async () => {
+    const free = await event({ priceBase: 0 });
+    const approve = async (index: number) => {
+      const { no } = (await submit(free.id, index).expect(201)).body.data;
+      return (await transition(await idFor(no), 'APPROVE').expect(200)).body.data;
+    };
+    const first = await approve(8);
+    const second = await approve(9);
+    const path = '/api/admin/v1/registrations/' + first.id;
+    const patch = (teamId: string | null) =>
+      api.patch(path).set(back).set('Cookie', admin).send({ teamId, adminRemark: 'Reviewed' });
+    const read = () => db.client.registration.findUniqueOrThrow({ where: { id: first.id } });
+    await patch(second.teamId).expect(200);
+    expect(await read()).toMatchObject({ teamId: second.teamId, publication: { mode: 'NONE' } });
+    await patch(first.teamId).expect(200);
+    for (const mode of ['NAME', 'NONE']) {
+      const original = await read();
+      await api
+        .put(path + '/publication')
+        .set(back)
+        .set('Cookie', admin)
+        .send({
+          mode,
+          reference: 'Signed decision',
+          expectedUpdatedAt: original.updatedAt.toISOString(),
+        })
+        .expect(200);
+      const decided = await read();
+      expect(decided.publication).toMatchObject({ mode, decidedAt: expect.any(String) });
+      await patch(second.teamId).expect(422);
+      await patch(null).expect(422);
+      expect(await read()).toEqual(decided);
+      await patch(first.teamId.toLowerCase()).expect(200);
+      expect((await read()).publication).toEqual(decided.publication);
+    }
+  });
   test('closed paid intake keeps free registration independent; approval, permission and publication are separate', async () => {
     const free = await event({ priceBase: 0 }),
       paid = await event();
@@ -676,11 +756,17 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
         })
         .expect(200)
     ).body.data;
+    const results = (
+      await api
+        .get(resultUrl + '/workspace')
+        .set('Cookie', admin)
+        .expect(200)
+    ).body.data;
     await api
       .put(resultUrl)
       .set(back)
       .set('Cookie', admin)
-      .send({ items: [entry], published: true })
+      .send({ items: [entry], published: true, expectedRevision: results.revision })
       .expect(200);
     const publicUrl = '/api/v1/events/' + free.slug + '/results';
     expect((await api.get(publicUrl).expect(200)).body.data.divisions[0].entries[0].team).toEqual({
@@ -695,18 +781,35 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
         .set('Cookie', admin)
         .send({ teamId: null });
     await detach().expect(422);
+    const readPublication = () =>
+      db.client.registration.findUniqueOrThrow({ where: { id: approved!.id } });
+    const beforeStaleDecision = await readPublication();
     await api
       .put(permissionUrl)
       .set(back)
       .set('Cookie', admin)
       .send({ mode: 'NONE', reference: 'Outdated window', expectedUpdatedAt: approved!.updatedAt })
       .expect(409);
+    expect(await readPublication()).toEqual(beforeStaleDecision);
+    const revisions = async () =>
+      (
+        await app
+          .get(RedisStore)
+          .client.mget(
+            ['rankings', 'works', 'teams', 'events', 'archive', 'community', 'home', 'seasons'].map(
+              (tag) => 'tag:' + tag,
+            ),
+          )
+      ).map(Number);
+    const beforeWithdrawal = await revisions();
     await api
       .put(permissionUrl)
       .set(back)
       .set('Cookie', admin)
       .send({ mode: 'NONE', reference: 'Written withdrawal', expectedUpdatedAt: granted.updatedAt })
       .expect(200);
+    const refreshed = await revisions();
+    refreshed.forEach((revision, i) => expect(revision).toBeGreaterThan(beforeWithdrawal[i]));
     await detach().expect(422);
     expect(
       (await api.get(publicUrl).expect(200)).body.data.divisions.flatMap(
@@ -789,5 +892,65 @@ describe('P2 event registration with real database and OpenAPI responses', () =>
     ).toBe(oldId);
     const another = await event({ priceBase: 0 });
     await submit(another.id, 10, { teamPhotoFileId: oldId }).expect(422);
+  });
+  test('only pending entries keep their place when repriced', async () => {
+    const key = 'registration.config';
+    const { value } = await db.client.siteSetting.findUniqueOrThrow({ where: { key } });
+    await db.client.siteSetting.update({
+      where: { key },
+      data: { value: { ...(value as object), quotaCountsSubmitted: true, maxAttachments: 8 } },
+    });
+    try {
+      const e = await event({ quota: 1, feeUnit: 'PER_PERSON', priceBase: 200 });
+      const { no } = (await submit(e.id).expect(201)).body.data;
+      expect((await api.get('/api/v1/events/' + e.slug).expect(200)).body.data).toMatchObject({
+        maxAttachments: 8,
+        venue: { lat: null, lng: null },
+        remainingQuota: 0,
+      });
+      expect((await quote(e.id).expect(422)).body.error.code).toBe('REGISTRATION_FULL');
+      const edit = { registrationNo: no, memberCount: 3 };
+      expect((await quote(e.id, 0, edit).expect(200)).body.data.quantity).toBe(3);
+      await quote(e.id, 1, edit).expect(404);
+      await quote((await event()).id, 0, edit).expect(404);
+      await submit(e.id, 0, edit).expect(400);
+      await db.client.event.update({
+        where: { id: e.id },
+        data: { registrationClosesAt: at(-1000) },
+      });
+      const { eventId, ...update } = body(e.id, 0, { memberCount: 3 });
+      const repriced = (await quote(eventId, 0, edit).expect(200)).body.data;
+      const updated = await api
+        .put('/api/v1/registrations/' + no)
+        .set(front)
+        .set('Cookie', cookies[0])
+        .set('Idempotency-Key', randomUUID())
+        .send(update)
+        .expect(200);
+      expect(updated.body.data).toMatchObject({
+        no,
+        status: 'SUBMITTED',
+        memberCount: 3,
+        quote: { quantity: 3, finalBase: repriced.finalBase },
+      });
+      await transition(await idFor(no), 'REJECT', { reason: 'Correct the roster' }).expect(200);
+      expect((await quote(eventId, 0, edit).expect(422)).body.error).toMatchObject({
+        code: 'REGISTRATION_CLOSED',
+        details: { reason: 'CLOSED' },
+      });
+    } finally {
+      await db.client.siteSetting.update({
+        where: { key },
+        data: { value: value as Prisma.InputJsonValue },
+      });
+    }
+  });
+  test('a confirmed entry cannot be repriced as an edit', async () => {
+    const e = await event({ priceBase: 0 });
+    const { no } = (await submit(e.id).expect(201)).body.data;
+    await transition(await idFor(no), 'APPROVE').expect(200);
+    expect((await quote(e.id, 0, { registrationNo: no }).expect(422)).body.error.code).toBe(
+      'INVALID_STATE_TRANSITION',
+    );
   });
 });

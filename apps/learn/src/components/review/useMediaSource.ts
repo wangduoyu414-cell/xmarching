@@ -2,11 +2,8 @@
 
 import { useEffect } from 'react';
 import { nativeHls } from '@/lib/hls';
+import { hlsBuffer, pauseOutsideVideo, releaseHlsWhenIdle, releaseMedia } from '@/lib/media-budget';
 
-/**
- * 给 video/audio 挂上作业录像。element 要用回调 ref 存进 state 传进来：
- * 元素换了（比如作业类型读到后从 audio 换成 video）会重新挂。
- */
 export function useMediaSource(
   element: HTMLMediaElement | null,
   media: { url?: string | null; hlsUrl?: string | null } | undefined,
@@ -16,27 +13,37 @@ export function useMediaSource(
   useEffect(() => {
     const src = hlsUrl ?? url;
     if (!element || !src) return;
-    if (!hlsUrl || !/\.m3u8(?:$|\?)/i.test(hlsUrl) || nativeHls(element)) {
-      // 用 setAttribute：hook 的参数不直接改属性（React 编译器的规则）
-      element.setAttribute('src', src);
-      return;
-    }
+    const stop = element instanceof HTMLVideoElement ? pauseOutsideVideo(element) : undefined;
     let destroyed = false;
-    let hls: { destroy: () => void } | null = null;
-    void import('hls.js').then(({ default: Hls }) => {
-      if (destroyed) return;
-      if (!Hls.isSupported()) {
-        element.setAttribute('src', hlsUrl);
-        return;
-      }
-      const instance = new Hls();
-      instance.loadSource(hlsUrl);
-      instance.attachMedia(element);
-      hls = instance;
-    });
+    let destroy: (() => void) | undefined;
+    if (!hlsUrl || !/\.m3u8(?:$|[?#])/i.test(hlsUrl) || nativeHls(element)) {
+      element.setAttribute('src', src);
+    } else {
+      const failed = () => {
+        if (!destroyed) element.dispatchEvent(new Event('error'));
+      };
+      void import('hls.js')
+        .then(({ default: Hls }) => {
+          if (destroyed) return;
+          if (!Hls.isSupported()) {
+            element.setAttribute('src', hlsUrl);
+            return;
+          }
+          const instance = new Hls(hlsBuffer('review'));
+          destroy = releaseHlsWhenIdle(element, instance);
+          instance.on(Hls.Events.ERROR, (_, data) => {
+            if (data.fatal) failed();
+          });
+          instance.loadSource(hlsUrl);
+          instance.attachMedia(element);
+        })
+        .catch(failed);
+    }
     return () => {
       destroyed = true;
-      hls?.destroy();
+      stop?.();
+      destroy?.();
+      releaseMedia(element);
     };
   }, [element, url, hlsUrl]);
 }

@@ -120,7 +120,9 @@ export class Files implements OnApplicationBootstrap {
     input: UploadInputDto & { homeworkId?: string },
     actor?: AuditActor,
   ) {
-    if (purpose === 'HOMEWORK_MEDIA' ? !input.homeworkId : input.homeworkId !== undefined)
+    const feedback = purpose === 'HOMEWORK_FEEDBACK' && p.typ === 'user';
+    const assignmentRequired = feedback || purpose === 'HOMEWORK_MEDIA';
+    if (assignmentRequired ? !input.homeworkId : input.homeworkId !== undefined)
       throw new BizException('VALIDATION_FAILED');
     const allowed: readonly string[] = p.typ === 'user' ? USER_PURPOSES : ADMIN_PURPOSES;
     if (!allowed.includes(purpose)) throw new BizException('FORBIDDEN');
@@ -172,9 +174,12 @@ export class Files implements OnApplicationBootstrap {
           await lockConfiguration(tx);
         await this.writer(tx, p);
         await this.learningUpload(tx, p, purpose);
-        const homeworkId = input.homeworkId
-          ? await this.homeworkAccess.upload(tx, p, input.homeworkId, input.contentType)
-          : undefined;
+        let homeworkId: string | undefined;
+        if (input.homeworkId) {
+          homeworkId = feedback
+            ? await this.homeworkAccess.feedback(tx, p, input.homeworkId, input.contentType)
+            : await this.homeworkAccess.upload(tx, p, input.homeworkId, input.contentType);
+        }
         if (purpose === 'MARKET_ASSET') await this.marketAccess.upload(tx, p);
         if (purpose === 'ASSESSMENT_AUDIO')
           await this.assessmentAccess.require(tx, p.id, 'RAW_AUDIO');
@@ -223,7 +228,7 @@ export class Files implements OnApplicationBootstrap {
         )
           throw new BizException('FEATURE_DISABLED');
         if (
-          (purpose === 'HOMEWORK_FEEDBACK' || purpose === 'CLOUD_BAND_MEDIA') &&
+          purpose === 'CLOUD_BAND_MEDIA' &&
           p.typ === 'user' &&
           !(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled
         )
@@ -297,7 +302,8 @@ export class Files implements OnApplicationBootstrap {
           if (
             purpose === 'ASSESSMENT_AUDIO' ||
             purpose === 'MARKET_ASSET' ||
-            purpose === 'HOMEWORK_MEDIA'
+            purpose === 'HOMEWORK_MEDIA' ||
+            (purpose === 'HOMEWORK_FEEDBACK' && p.typ === 'user')
           )
             await lockConfiguration(tx);
           await this.writer(tx, p);
@@ -328,6 +334,11 @@ export class Files implements OnApplicationBootstrap {
             if (!file.homeworkId || file.bucket !== 'PRIVATE')
               throw new BizException('FILE_NOT_READY');
             await this.homeworkAccess.upload(tx, p, file.homeworkId, file.mime);
+          }
+          if (file.purpose === 'HOMEWORK_FEEDBACK' && p.typ === 'user') {
+            if (!file.homeworkId || file.bucket !== 'PRIVATE')
+              throw new BizException('FILE_NOT_READY');
+            await this.homeworkAccess.feedback(tx, p, file.homeworkId, file.mime);
           }
           const limit = await this.limit(file.purpose),
             pending = pendingObjectKey(file.objectKey);

@@ -5,7 +5,7 @@ import { memberDisplayName } from '@xmarching/api-types';
 import { ArrowRight } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
-import { isActiveMembership } from '@/lib/membership';
+import { effectiveMembershipStatus } from '@/lib/membership';
 import { MembershipPass } from '../membership/MembershipPass';
 import { maskEmail, maskPhone } from '@/lib/account-rules';
 import { useMeSections, MePanel, useCurrentUser } from './MeShell';
@@ -41,8 +41,9 @@ export function MeOverview() {
   const format = useFormatter();
   const me = useCurrentUser();
   const displayName = memberDisplayName(me);
-  const membershipStatus = MEMBERSHIP_STATUS.find((status) => status === me.membership?.status);
-  const active = me.membership && isActiveMembership(me.membership) && me.membership.memberNo;
+  const currentStatus = me.membership && effectiveMembershipStatus(me.membership);
+  const membershipStatus = MEMBERSHIP_STATUS.find((status) => status === currentStatus);
+  const active = me.membership && membershipStatus === 'APPROVED' && me.membership.memberNo;
   const sections = useMeSections().filter(({ key }) =>
     ['registrations', 'orders', 'notifications', 'addresses', 'favorites', 'messages'].includes(
       key,

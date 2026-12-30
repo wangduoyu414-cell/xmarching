@@ -89,6 +89,12 @@ export function RegistrationDetailView({ no }: { no: string }) {
     );
 
   const data = entry.data;
+  const partialRefund =
+    data.status === 'REFUNDED' &&
+    data.paidAmount &&
+    data.refundAmount &&
+    data.paidAmount.currency === data.refundAmount.currency &&
+    data.refundAmount.amount < data.paidAmount.amount;
   const steps =
     data.quote.finalBase === 0
       ? ENTRY_STEPS.filter((step) => step !== 'AWAITING_PAYMENT')
@@ -126,20 +132,23 @@ export function RegistrationDetailView({ no }: { no: string }) {
 
   return (
     <div className="space-y-6">
-      <Link
-        href="/me/registrations"
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy hover:text-accent"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        {t('backToList')}
-      </Link>
-
-      <AskLink type="REGISTRATION" id={data.no} name={data.no} />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Link
+          href="/me/registrations"
+          className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-navy hover:text-accent"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {t('backToList')}
+        </Link>
+        <AskLink type="REGISTRATION" id={data.no} name={data.no} />
+      </div>
       <MePanel
         title={t('detailTitle', { no: data.no })}
         description={t('submittedAt', { time: date(data.submittedAt) })}
         actions={
-          <StatusStamp tone={ENTRY_STAMP[data.status]}>{t(`status.${data.status}`)}</StatusStamp>
+          <StatusStamp tone={ENTRY_STAMP[data.status]}>
+            {partialRefund ? t('partialRefund') : t(`status.${data.status}`)}
+          </StatusStamp>
         }
       >
         {ENTRY_STEPS.includes(data.status) && (
@@ -200,11 +209,15 @@ export function RegistrationDetailView({ no }: { no: string }) {
             </>
           )}
           {data.status === 'REFUNDED' && (
-            <p className="text-muted">
-              {data.refundAmount
-                ? t('refundedNote', { amount: money(data.refundAmount) })
-                : t(`status.REFUNDED`)}
-            </p>
+            <div className="space-y-2">
+              {data.paidAmount && <p>{t('paid', { amount: money(data.paidAmount) })}</p>}
+              <p className="font-semibold">
+                {data.refundAmount
+                  ? t('refundedNote', { amount: money(data.refundAmount) })
+                  : t('status.REFUNDED')}
+              </p>
+              <p className="text-muted">{t('refundClosed')}</p>
+            </div>
           )}
         </div>
         {error && (

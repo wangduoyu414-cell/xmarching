@@ -83,7 +83,7 @@ export class SiteAggregates {
           ],
           take,
         });
-        return Promise.all(rows.map((row) => this.articles.card(row, lang)));
+        return this.articles.cards(rows, lang, undefined, categories);
       };
       const [occupied, latestNews, latestLearning] = await Promise.all([
         this.eventManagement.occupied(events.map((e) => e.id)),
@@ -91,9 +91,7 @@ export class SiteAggregates {
         news('LEARNING', 3),
       ]);
       return {
-        upcomingEvents: await Promise.all(
-          events.map((e) => this.events.card(e, lang, occupied.get(e.id) ?? 0, now)),
-        ),
+        upcomingEvents: await this.events.cards(events, lang, occupied, now),
         latestNews,
         latestLearning,
         featuredExperts: experts.items,

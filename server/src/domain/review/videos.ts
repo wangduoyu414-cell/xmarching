@@ -46,6 +46,10 @@ export class Videos implements OnApplicationBootstrap {
   private row(kind: VideoKind, id: string, tx?: Prisma.TransactionClient, lock = false) {
     return this.catalog.row(kind, id, tx, lock) as Promise<VideoRow>;
   }
+  private requireVideoTarget(kind: VideoKind, row: VideoRow) {
+    if (kind === 'LESSON' && (typeof row.kind !== 'string' || !videoKind(row.kind)))
+      throw new BizException('INVALID_STATE_TRANSITION', 422, { reason: 'NOT_VIDEO_LESSON' });
+  }
   // Workshop playback never creates a learner token, analytics, or progress.
   async previewLesson(id: string) {
     const row = await this.db.client.lesson.findFirst({ where: { id, deletedAt: null } });
@@ -70,11 +74,15 @@ export class Videos implements OnApplicationBootstrap {
   async upload(id: string, input: VideoUploadDto, actor: AuditActor, kind: VideoKind = 'WORK') {
     // Validate existence before allocating a provider upload; the row lock then serializes replacements.
     const initial = await this.row(kind, id);
+    this.requireVideoTarget(kind, initial);
+    if (input.version != null && initial.version !== input.version)
+      throw new BizException('VERSION_CONFLICT', 409, { version: initial.version });
     this.requireProvider(initial.video as unknown as StoredVideo);
     const courseTemplate = this.env.get('VOD_COURSE_TEMPLATE_GROUP_ID');
     const auth = await this.providers.vod.createUploadAuth({
       title: id,
-      ...input,
+      fileName: input.fileName,
+      size: input.size,
       ...(kind === 'LESSON' && courseTemplate ? { templateGroupId: courseTemplate } : {}),
     });
     let saved: VideoRow;
@@ -82,6 +90,9 @@ export class Videos implements OnApplicationBootstrap {
       saved = await this.db.client.$transaction(async (tx) => {
         const old = await this.row(kind, id, tx, true);
         if (old.deletedAt) throw new BizException('NOT_FOUND');
+        this.requireVideoTarget(kind, old);
+        if (initial.version !== old.version)
+          throw new BizException('VERSION_CONFLICT', 409, { version: old.version });
         const before = old.video as unknown as StoredVideo;
         this.requireProvider(before);
         const video: StoredVideo = {
@@ -145,11 +156,13 @@ export class Videos implements OnApplicationBootstrap {
   async renewUpload(id: string, actor: AuditActor, kind: VideoKind = 'WORK') {
     const row = await this.row(kind, id),
       video = row.video as unknown as StoredVideo;
+    this.requireVideoTarget(kind, row);
     this.requireProvider(video);
     if (row.deletedAt || !video.videoId || video.status !== 'UPLOADING')
       throw new BizException('INVALID_STATE_TRANSITION');
     const auth = await this.providers.vod.refreshUploadAuth(video.videoId);
     const current = await this.row(kind, id);
+    this.requireVideoTarget(kind, current);
     const latest = current.video as unknown as StoredVideo;
     if (
       current.deletedAt ||

@@ -6,7 +6,7 @@ import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { HttpRequest } from '../../common/http';
 import { lockAccount } from '../auth/account-state';
-import { lockConfiguration } from '../site/configuration';
+import { lockConfigurationForRead } from '../site/configuration';
 import { Settings } from '../site/settings';
 import { OfflinePayments } from '../payments/offline';
 import { requireOffline, closePendingPayments } from '../payments/online-boundary';
@@ -72,7 +72,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
       await this.jobs.schedule('registration.paymentTimeout', 600000);
   }
   async locked(tx: Prisma.TransactionClient, id: string, actor: Actor) {
-    await lockConfiguration(tx);
+    await lockConfigurationForRead(tx);
     const found = await tx.registration.findFirst({ where: { id, targetType: 'EVENT' } });
     if (!found || (actor.type === 'USER' && found.userId !== actor.id))
       throw new BizException('NOT_FOUND');
@@ -218,7 +218,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
   async transition(id: string, input: RegistrationTransitionDto, actor: Actor, lang: string) {
     const saved = await this.db.client.$transaction(
       async (tx) => this.apply(tx, await this.locked(tx, id, actor), input, actor),
-      { isolationLevel: 'ReadCommitted', timeout: 30000 },
+      { isolationLevel: 'ReadCommitted', timeout: 30000, maxWait: 10000 },
     );
     await this.registrations.changed(saved.targetId);
     if (input.action === 'APPROVE' && saved.teamId) {

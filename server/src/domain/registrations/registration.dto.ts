@@ -46,7 +46,7 @@ export const PAYMENT_METHODS = [
   'ALIPAY',
   'PAYPAL',
 ];
-export class RegistrationQuoteInputDto {
+class RegistrationPriceInput {
   @ApiProperty() @IsString() @Length(26, 26) eventId!: string;
   @ApiPropertyOptional()
   @ValidateIf((_o, v) => v !== undefined)
@@ -64,7 +64,13 @@ export class RegistrationQuoteInputDto {
   memberNo?: string;
   @ApiProperty() @Matches(/^[A-Z]{3}$/) displayCurrency!: string;
 }
-export class RegistrationInputDto extends RegistrationQuoteInputDto {
+export class RegistrationQuoteInputDto extends RegistrationPriceInput {
+  @ApiPropertyOptional({ description: '修改或重提本场本人报名时传入原报名号' })
+  @ValidateIf((_o, v) => v !== undefined)
+  @Matches(/^R\d{14}$/)
+  registrationNo?: string;
+}
+export class RegistrationInputDto extends RegistrationPriceInput {
   @ApiPropertyOptional({ description: '已认领或有管理权限的乐团；graph 开关开启后可选' })
   @IsOptional()
   @IsString()

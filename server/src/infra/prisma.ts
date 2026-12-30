@@ -1,6 +1,6 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
-import { PrismaClient } from '../generated/prisma/client';
+import { Prisma, PrismaClient } from '../generated/prisma/client';
 import { Env } from '../config/env';
 export function createPrisma(url: string) {
   const u = new URL(url);
@@ -26,6 +26,9 @@ export class Db implements OnModuleInit, OnModuleDestroy {
   readonly client: PrismaClient;
   constructor(env: Env) {
     this.client = createPrisma(env.get('DATABASE_URL'));
+  }
+  publicRead<T>(read: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return this.client.$transaction(read, { maxWait: 5000, timeout: 15000 });
   }
   async onModuleInit() {
     if (process.env.OPENAPI_EXPORT !== 'true') await this.client.$connect();

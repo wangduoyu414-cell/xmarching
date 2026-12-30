@@ -10,7 +10,7 @@ import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { PLAY_KEY } from '../src/domain/courses/playback-state';
 import { Sessions } from '../src/domain/auth/sessions';
-import { FeatureFlag } from '../src/generated/prisma/client';
+import { FeatureFlag, Prisma } from '../src/generated/prisma/client';
 import { ResponseContract } from './support/openapi-contract';
 import { HomeworkService } from '../src/domain/courses/homework';
 import { Providers } from '../src/infra/providers';
@@ -254,9 +254,10 @@ describe('homework, private recordings and anchored reviews', () => {
 
   async function recording(
     actor: string,
-    homeworkId: string | null,
+    homeworkId: string,
     mime = 'video/mp4',
     complete = true,
+    purpose: 'HOMEWORK_MEDIA' | 'HOMEWORK_FEEDBACK' = 'HOMEWORK_MEDIA',
   ) {
     const data =
       mime === 'video/quicktime'
@@ -268,8 +269,8 @@ describe('homework, private recordings and anchored reviews', () => {
             : Buffer.from('ID3fixture');
     const p = (
       await http(actor, 'post', 'uploads/policy', {
-        purpose: homeworkId ? 'HOMEWORK_MEDIA' : 'HOMEWORK_FEEDBACK',
-        homeworkId: homeworkId ?? undefined,
+        purpose,
+        homeworkId,
         fileName:
           mime === 'video/quicktime'
             ? 'fixture.mov'
@@ -409,7 +410,40 @@ describe('homework, private recordings and anchored reviews', () => {
       body: 'bad anchor',
       anchor: { startMs: 1000, endMs: 0 },
     }).expect(400);
-    const audioFileId = await recording(users[2], null, 'audio/mpeg');
+    expect((await http(users[2], 'get', path).expect(200)).body.data.canReview).toBe(true);
+    expect((await http(users[0], 'get', path).expect(200)).body.data.canReview).toBe(false);
+    const input = {
+      purpose: 'HOMEWORK_FEEDBACK',
+      fileName: 'review.mp3',
+      contentType: 'audio/mpeg',
+      size: 10,
+    };
+    await http(users[2], 'post', 'uploads/policy', input).expect(400);
+    await http(users[0], 'post', 'uploads/policy', { ...input, homeworkId: homework }).expect(403);
+    const sectionAssignment = await db.client.homework.findFirstOrThrow({
+      where: { scopeType: 'SECTION', scopeId: team, sectionCode: section },
+    });
+    const otherAudio = await recording(
+      users[2],
+      sectionAssignment.id,
+      'audio/mpeg',
+      true,
+      'HOMEWORK_FEEDBACK',
+    );
+    await http(users[2], 'post', path + '/comments', {
+      body: '不能跨作业引用语音',
+      audioFileId: otherAudio,
+    }).expect(422);
+    const audioFileId = await recording(
+      users[2],
+      homework,
+      'audio/mpeg',
+      true,
+      'HOMEWORK_FEEDBACK',
+    );
+    expect(
+      (await db.client.file.findUniqueOrThrow({ where: { id: audioFileId } })).homeworkId,
+    ).toBe(homework);
     const anchor = {
       startMs: 500,
       endMs: 1000,
@@ -1097,7 +1131,7 @@ describe('homework, private recordings and anchored reviews', () => {
     }).expect(400);
     const fileId = await recording(users[0], h, 'audio/aac');
     await submit(other, fileId).expect(422);
-    const feedback = await recording(users[0], null, 'audio/mpeg');
+    const feedback = await recording(users[2], h, 'audio/mpeg', true, 'HOMEWORK_FEEDBACK');
     await submit(h, feedback).expect(422);
     const pendingId = await recording(users[0], h, 'audio/aac', false);
     await db.client.file.updateMany({
@@ -1566,17 +1600,31 @@ describe('homework, private recordings and anchored reviews', () => {
         state: 'OK',
         segments: [],
       });
+      const sectionOptions = (code: string) =>
+        options.replace('scopeType=TEAM', 'scopeType=SECTION&sectionCode=' + code);
+      await http(users[3], 'get', sectionOptions(section)).expect(403);
+      expect(
+        (await http(teacher, 'get', sectionOptions(section)).expect(200)).body.data.state,
+      ).toBe('OK');
+      expect(
+        (await http(teacher, 'get', sectionOptions('EMPTY_' + run)).expect(200)).body.data,
+      ).toEqual({ state: 'EMPTY_SCOPE', segments: [] });
       const task = (
         await http(teacher, 'post', 'homework', {
           scopeType: 'TEAM',
           scopeId: team,
-          lessonId: b,
+          lessonId: b.toLowerCase(),
           kind: 'CHECKIN',
           title: '课时 B',
           instructions: '完成练习并回答随堂题',
           dueAt: new Date(Date.now() + 86400000).toISOString(),
         }).expect(200)
       ).body.data;
+      expect(task.lessonId).toBe(b);
+      await db.client.homework.update({
+        where: { id: task.id },
+        data: { lessonId: b.toLowerCase() },
+      });
       const play = async (id: string) =>
         (await http(student, 'post', 'lessons/' + id + '/play', {}).expect(200)).body.data
           .playToken;
@@ -1784,5 +1832,513 @@ describe('homework, private recordings and anchored reviews', () => {
       await http(who, 'get', 'files/' + image + '/url').expect(404);
     }
     for (const who of [other, outsider]) await http(who, 'get', 'homework/' + h.id).expect(404);
+  });
+
+  test('assigns to a roster section without a specialty and rechecks the audience after a transfer', async () => {
+    const [student, peer, teacher, outsider] = users;
+    const member = await db.client.teamMember.findFirstOrThrow({
+      where: { teamId: team, userId: student, status: 'CONFIRMED' },
+    });
+    const where = { id: member.id };
+    const input = { ...exercise(), kind: 'CHECKIN', sectionCode: 'BRASS' };
+    const empty = { field: 'sectionCode', reason: 'EMPTY_SCOPE' };
+    const roster = 'manage/teams/' + team + '/members?status=CONFIRMED';
+    try {
+      await db.client.teamMember.update({ where, data: { sectionCode: input.sectionCode } });
+      expect((await http(teacher, 'get', roster).expect(200)).body.data.items).toContainEqual(
+        expect.objectContaining({ userId: student, sectionCode: input.sectionCode }),
+      );
+      await http(outsider, 'post', 'homework', input).expect(403);
+      await http(student, 'post', 'homework', input).expect(403);
+      for (const patch of [{ sectionCode: '' }, { sectionCode: '  ' }, { scopeType: 'TEAM' }])
+        await http(teacher, 'post', 'homework', { ...input, ...patch }).expect(400);
+      const image = await attachment(teacher, 'HOMEWORK_IMAGE');
+      const withImage = { ...input, imageFileIds: [image] };
+      const invalid = await http(teacher, 'post', 'homework', {
+        ...withImage,
+        sectionCode: section,
+      }).expect(400);
+      expect(invalid.body.error.details).toEqual(empty);
+      const task = (await http(teacher, 'post', 'homework', withImage).expect(200)).body.data;
+      expect(task).toMatchObject({ scopeType: 'SECTION', scopeId: team, sectionCode: 'BRASS' });
+      const path = 'homework/' + task.id;
+      expect((await teacherDetail(task.id)).missingStudents).toEqual([
+        expect.objectContaining({ userId: student }),
+      ]);
+      expect((await http(student, 'get', path).expect(200)).body.data.imageUrls).toHaveLength(1);
+      await http(peer, 'get', path).expect(404);
+      await http(outsider, 'get', path).expect(404);
+      for (const field of [
+        'sectionCode',
+        'title',
+        'instructions',
+        'practiceTarget',
+        'lessonId',
+        'dueAt',
+        'kind',
+        'status',
+      ])
+        await http(teacher, 'patch', path, { version: task.version, [field]: null }).expect(400);
+      await http(teacher, 'patch', path, { version: task.version, scopeType: 'TEAM' }).expect(400);
+
+      await db.client.teamMember.update({ where, data: { sectionCode: member.sectionCode } });
+      await http(student, 'get', path).expect(404);
+      await http(student, 'post', path + '/submissions', { checkInId: ulid() }).expect(403);
+      expect((await teacherDetail(task.id)).missingStudents).toEqual([]);
+      expect(
+        (await http(teacher, 'post', 'homework', input).expect(400)).body.error.details,
+      ).toEqual(empty);
+      const closed = await http(teacher, 'patch', path, {
+        version: task.version,
+        status: 'CLOSED',
+      }).expect(200);
+      const reopen = { version: closed.body.data.version, status: 'OPEN' };
+      expect((await http(teacher, 'patch', path, reopen).expect(400)).body.error.details).toEqual(
+        empty,
+      );
+      await db.client.homework.update({ where: { id: task.id }, data: { remindedAt: new Date() } });
+      await http(teacher, 'patch', path, { ...reopen, sectionCode: section }).expect(200);
+      expect(
+        (await db.client.homework.findUniqueOrThrow({ where: { id: task.id } })).remindedAt,
+      ).toBeNull();
+      await http(student, 'get', path).expect(200);
+      await http(peer, 'get', path).expect(404);
+    } finally {
+      await db.client.teamMember.update({ where, data: { sectionCode: member.sectionCode } });
+    }
+  });
+
+  test('previews an audience without personal details and rejects a same-size substitution before binding images', async () => {
+    const [student, peer, teacher, outsider] = users;
+    const preview =
+      'manage/homework-audience?scopeType=SECTION&scopeId=' +
+      team +
+      '&sectionCode=' +
+      encodeURIComponent(section);
+    await http(student, 'get', preview).expect(403);
+    await http(outsider, 'get', preview).expect(403);
+    const first = (await http(teacher, 'get', preview).expect(200)).body.data;
+    expect(first).toEqual({ count: 1, revision: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    const image = await attachment(teacher, 'HOMEWORK_IMAGE');
+    const input = {
+      ...exercise(),
+      kind: 'CHECKIN',
+      imageFileIds: [image],
+      audienceRevision: first.revision,
+    };
+    const move = (userId: string, sectionCode: string) =>
+      db.client.teamMember.updateMany({
+        where: { teamId: team, userId },
+        data: { sectionCode },
+      });
+    try {
+      await move(student, 'COLOR_GUARD');
+      expect((await http(teacher, 'get', preview).expect(200)).body.data.count).toBe(0);
+      await move(peer, section);
+      const next = (await http(teacher, 'get', preview).expect(200)).body.data;
+      expect(next.count).toBe(1);
+      expect(next.revision).not.toBe(first.revision);
+      const conflict = await http(teacher, 'post', 'homework', input).expect(409);
+      expect(conflict.body.error.details.reason).toBe('AUDIENCE_CHANGED');
+      expect(
+        (await db.client.file.findUniqueOrThrow({ where: { id: image } })).homeworkId,
+      ).toBeNull();
+      const sent = await http(teacher, 'post', 'homework', {
+        ...input,
+        audienceRevision: next.revision,
+      }).expect(200);
+      const path = 'homework/' + sent.body.data.id;
+      const closed = await http(teacher, 'patch', path, {
+        version: sent.body.data.version,
+        status: 'CLOSED',
+      }).expect(200);
+      const reopen = { version: closed.body.data.version, status: 'OPEN' };
+      const stale = await http(teacher, 'patch', path, {
+        ...reopen,
+        audienceRevision: first.revision,
+      }).expect(409);
+      expect(stale.body.error.details.reason).toBe('AUDIENCE_CHANGED');
+      await http(teacher, 'patch', path, { ...reopen, audienceRevision: next.revision }).expect(
+        200,
+      );
+      expect((await teacherDetail(sent.body.data.id)).missingStudents).toEqual([
+        expect.objectContaining({ userId: peer }),
+      ]);
+    } finally {
+      await move(peer, 'COLOR_GUARD');
+      await move(student, section);
+    }
+  });
+
+  test('a fresh same-day practice supports a new task and one return without extra attendance or stamps', async () => {
+    const [student, , teacher] = users;
+    const practice = () =>
+      http(student, 'post', 'check-ins', {
+        teamId: team,
+        method: 'MANUAL',
+        completion: 100,
+      }).expect(200);
+    const attendance = (await practice()).body.data;
+    const original = await db.client.checkIn.findUniqueOrThrow({ where: { id: attendance.id } });
+    const task = (
+      await http(teacher, 'post', 'homework', { ...exercise(), kind: 'CHECKIN' }).expect(200)
+    ).body.data;
+    const submit = () =>
+      http(student, 'post', 'homework/' + task.id + '/submissions', { checkInId: attendance.id });
+    expect((await studentDetail(task.id)).eligibleCheckIn).toBeUndefined();
+    await submit().expect(404);
+    expect((await practice()).body.data.id).toBe(attendance.id);
+    const first = (await submit().expect(200)).body.data;
+    await http(teacher, 'post', submissionPath(first.id) + '/return', {
+      version: first.version,
+      reason: '再练一次',
+    }).expect(200);
+    expect((await studentDetail(task.id)).eligibleCheckIn).toBeUndefined();
+    await submit().expect(409);
+    expect((await practice()).body.data.id).toBe(attendance.id);
+    expect((await submit().expect(200)).body.data).toMatchObject({
+      attempt: 2,
+      previousSubmissionId: first.id,
+    });
+    const { date, scopeKey, userId, stampCodes, createdAt } = original;
+    const rows = await db.client.checkIn.findMany({ where: { date, scopeKey, userId } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ stampCodes, createdAt, sectionCode: section });
+  });
+
+  test('a change of section keeps original attendance separate from the latest practice', async () => {
+    const [student, peer, teacher] = users;
+    const member = await db.client.teamMember.findFirstOrThrow({
+      where: { teamId: team, userId: peer },
+    });
+    const where = { id: member.id };
+    const practice = () =>
+      http(peer, 'post', 'check-ins', { teamId: team, method: 'MANUAL', completion: 100 }).expect(
+        200,
+      );
+    const first = (await practice()).body.data;
+    const image = await attachment(teacher, 'HOMEWORK_IMAGE');
+    const h = (
+      await http(teacher, 'post', 'homework', {
+        ...exercise(),
+        kind: 'CHECKIN',
+        imageFileIds: [image],
+      }).expect(200)
+    ).body.data;
+    try {
+      await db.client.teamMember.update({ where, data: { role: 'STAFF', sectionCode: section } });
+      await http(peer, 'get', 'homework/' + h.id).expect(404);
+      await http(student, 'get', 'homework/' + h.id).expect(200);
+      await db.client.teamMember.update({ where, data: { role: member.role } });
+      expect((await practice()).body.data.id).toBe(first.id);
+      const sent = (
+        await http(peer, 'post', 'homework/' + h.id + '/submissions', {
+          checkInId: first.id,
+        }).expect(200)
+      ).body.data;
+      await db.client.teamMember.update({ where, data: { role: 'STAFF' } });
+      await http(teacher, 'get', submissionPath(sent.id)).expect(200);
+      await http(teacher, 'post', submissionPath(sent.id) + '/return', {
+        version: sent.version,
+        reason: '请重交',
+      }).expect(422);
+      expect(
+        await db.client.homeworkSubmission.findUniqueOrThrow({ where: { id: sent.id } }),
+      ).toMatchObject({ status: 'SUBMITTED', version: sent.version });
+      expect(await db.client.checkIn.findUniqueOrThrow({ where: { id: first.id } })).toMatchObject({
+        sectionCode: member.sectionCode,
+        practiceSectionCode: section,
+      });
+    } finally {
+      await db.client.teamMember.update({
+        where,
+        data: { role: member.role, sectionCode: member.sectionCode },
+      });
+    }
+  });
+
+  test('publishing under a disabled media policy requires an eligible offline path', async () => {
+    await withRecordingDisabled(async () => {
+      for (const kind of ['AUDIO', 'VIDEO']) {
+        const rejected = await http(users[2], 'post', 'homework', { ...exercise(), kind }).expect(
+          400,
+        );
+        expect(rejected.body.error.details.reason).toBe('RECORDING_DISABLED');
+      }
+    });
+  });
+
+  test('rejects a section when only non-learners or former members remain', async () => {
+    const member = await db.client.teamMember.findFirstOrThrow({
+      where: { teamId: team, userId: users[0] },
+    });
+    const where = { id: member.id };
+    const original = { role: member.role, status: member.status, graduatedAt: member.graduatedAt };
+    try {
+      for (const change of [
+        { role: 'STAFF' },
+        { status: 'PENDING' },
+        { graduatedAt: new Date() },
+      ]) {
+        await db.client.teamMember.update({ where, data: { ...original, ...change } });
+        const result = await http(users[2], 'post', 'homework', exercise()).expect(400);
+        expect(result.body.error.details).toEqual({ field: 'sectionCode', reason: 'EMPTY_SCOPE' });
+      }
+    } finally {
+      await db.client.teamMember.update({ where, data: original });
+    }
+  });
+
+  test('reminders follow active learners across a scope change, without repeat delivery', async () => {
+    const [student, peer, teacher] = users;
+    const { sectionCode: _section, ...input } = exercise();
+    const dueAt = new Date(Date.now() + 4 * 3600000).toISOString();
+    const group = { ...input, scopeType: 'TEAM', kind: 'CHECKIN', dueAt };
+    const empty = await http(users[3], 'post', 'homework', { ...group, scopeId: otherTeam }).expect(
+      400,
+    );
+    expect(empty.body.error.details.reason).toBe('EMPTY_SCOPE');
+    const audience = 'homework-audience?scopeType=TEAM&scopeId=' + team;
+    const preview = (await http(admin, 'get', audience).expect(200)).body.data;
+    expect(preview.count).toBe(2);
+    const member = await db.client.teamMember.findFirstOrThrow({
+      where: { userId: peer, teamId: team },
+    });
+    const where = { id: member.id };
+    try {
+      await db.client.teamMember.update({ where, data: { role: 'STAFF' } });
+      await http(admin, 'post', 'homework', {
+        ...group,
+        audienceRevision: preview.revision,
+      }).expect(409);
+      const task = (await http(teacher, 'post', 'homework', group).expect(200)).body.data;
+      const path = 'homework/' + task.id;
+      const sent = (userId: string) =>
+        db.client.notification.count({
+          where: { userId, link: '/learn/' + path, key: 'homework_deadline' },
+        });
+      await runMaintenance();
+      expect(await sent(student)).toBe(1);
+      expect(await sent(peer)).toBe(0);
+      const narrowed = (
+        await http(teacher, 'patch', path, {
+          version: task.version,
+          scopeType: 'SECTION',
+          sectionCode: section,
+        }).expect(200)
+      ).body.data;
+      await runMaintenance();
+      expect(await sent(student)).toBe(1);
+      await db.client.teamMember.update({ where, data: { role: 'MEMBER', sectionCode: section } });
+      await db.client.homework.update({
+        where: { id: task.id },
+        data: { remindedAt: new Date(Date.now() - 16 * 60000) },
+      });
+      await runMaintenance();
+      await runMaintenance();
+      expect(await sent(student)).toBe(1);
+      expect(await sent(peer)).toBe(1);
+      await db.client.notification.updateMany({
+        where: { userId: student, link: '/learn/' + path, key: 'homework_deadline' },
+        data: { data: Prisma.DbNull },
+      });
+      await http(teacher, 'patch', path, {
+        version: narrowed.version,
+        dueAt: new Date(Date.now() + 5 * 3600000).toISOString(),
+      }).expect(200);
+      await runMaintenance();
+      expect(await sent(student)).toBe(2);
+      expect(await sent(peer)).toBe(2);
+    } finally {
+      await db.client.teamMember.update({
+        where,
+        data: { role: member.role, sectionCode: member.sectionCode },
+      });
+    }
+  });
+
+  test('an unavailable former team does not block another team’s reminders', async () => {
+    const near = new Date(Date.now() + 3600000);
+    const old = await db.client.homework.create({
+      data: {
+        id: ulid(),
+        scopeType: 'TEAM',
+        scopeId: otherTeam,
+        kind: 'VIDEO',
+        title: '合并前练习',
+        instructions: '录制片段',
+        creatorType: 'user',
+        createdBy: users[3],
+        dueAt: near,
+        status: 'OPEN',
+      },
+    });
+    const active = (
+      await http(users[2], 'post', 'homework', {
+        ...exercise(),
+        kind: 'CHECKIN',
+        dueAt: new Date(+near + 60000).toISOString(),
+      }).expect(200)
+    ).body.data;
+    const sent = (id: string) =>
+      db.client.notification.count({
+        where: { key: 'homework_deadline', link: '/learn/homework/' + id },
+      });
+    const where = { id: otherTeam };
+    try {
+      await db.client.team.update({ where, data: { deletedAt: new Date() } });
+      await runMaintenance();
+      expect(await sent(old.id)).toBe(0);
+      expect(
+        (await db.client.homework.findUniqueOrThrow({ where: { id: old.id } })).remindedAt,
+      ).not.toBeNull();
+      expect(await sent(active.id)).toBe(1);
+    } finally {
+      await db.client.team.update({ where, data: { deletedAt: null } });
+    }
+  });
+
+  test('check-in reminders skip a disabled school region and resume once the region returns', async () => {
+    const schoolId = ulid(),
+      code = ulid();
+    const task = (
+      await http(users[2], 'post', 'homework', {
+        ...exercise(),
+        kind: 'CHECKIN',
+        dueAt: new Date(Date.now() + 3600000).toISOString(),
+      }).expect(200)
+    ).body.data;
+    const sent = () =>
+      db.client.notification.count({
+        where: { key: 'homework_deadline', link: '/learn/homework/' + task.id },
+      });
+    await db.client.region.create({ data: { code, name: code } });
+    try {
+      await db.client.school.create({
+        data: {
+          id: schoolId,
+          name: schoolId,
+          aliases: [],
+          regionCode: code,
+          type: 'PRIMARY',
+          status: 'ACTIVE',
+          source: 'ADMIN',
+        },
+      });
+      await db.client.team.update({ where: { id: team }, data: { schoolId } });
+      const image = await attachment(users[2], 'HOMEWORK_IMAGE');
+      const draft = { ...exercise(), kind: 'CHECKIN', imageFileIds: [image] };
+      await db.client.region.update({ where: { code }, data: { enabled: false } });
+      await http(users[2], 'post', 'homework', draft).expect(404);
+      expect(
+        (await db.client.file.findUniqueOrThrow({ where: { id: image } })).homeworkId,
+      ).toBeNull();
+      await runMaintenance();
+      expect(await sent()).toBe(0);
+      await db.client.region.update({ where: { code }, data: { enabled: true } });
+      const created = await http(users[2], 'post', 'homework', draft).expect(200);
+      expect((await db.client.file.findUniqueOrThrow({ where: { id: image } })).homeworkId).toBe(
+        created.body.data.id,
+      );
+      await db.client.homework.update({
+        where: { id: task.id },
+        data: { remindedAt: new Date(Date.now() - 16 * 60000) },
+      });
+      await runMaintenance();
+      expect(await sent()).toBe(1);
+    } finally {
+      await db.client.team.update({ where: { id: team }, data: { schoolId: null } });
+      await db.client.school.deleteMany({ where: { id: schoolId } });
+      await db.client.region.deleteMany({ where: { code } });
+    }
+  });
+
+  test('scope changes invalidate pending and uploaded recordings but extensions keep them', async () => {
+    const [student, , teacher] = users;
+    const { sectionCode, ...base } = exercise();
+    const created = (
+      await http(teacher, 'post', 'homework', { ...base, scopeType: 'TEAM', kind: 'VIDEO' }).expect(
+        200,
+      )
+    ).body.data;
+    const path = 'homework/' + created.id;
+    const pending = await recording(student, created.id, 'video/mp4', false);
+    const ready = await recording(student, created.id);
+    const changed = (
+      await http(teacher, 'patch', path, {
+        version: created.version,
+        scopeType: 'SECTION',
+        sectionCode,
+      }).expect(200)
+    ).body.data;
+    await http(student, 'post', 'uploads/' + pending + '/complete').expect(422);
+    await http(student, 'post', path + '/submissions', { fileId: ready }).expect(422);
+    const replacement = await recording(student, created.id, 'video/mp4', false);
+    await http(teacher, 'patch', path, {
+      version: changed.version,
+      dueAt: new Date(Date.now() + 4 * 86400000).toISOString(),
+    }).expect(200);
+    await http(student, 'post', 'uploads/' + replacement + '/complete').expect(200);
+    await http(student, 'post', path + '/submissions', { fileId: replacement }).expect(200);
+  });
+
+  test('disabled recording reminders only reach learners eligible for offline demonstration', async () => {
+    const [student, adult, teacher] = users;
+    const member = await db.client.teamMember.findFirstOrThrow({
+      where: { userId: adult, teamId: team },
+    });
+    const where = { id: member.id };
+    await withRecordingDisabled(async () => {
+      const task = (
+        await http(teacher, 'post', 'homework', {
+          ...exercise(),
+          requiresRecordingConsent: true,
+          dueAt: new Date(Date.now() + 4 * 3600000).toISOString(),
+        }).expect(200)
+      ).body.data;
+      try {
+        await db.client.teamMember.update({ where, data: { sectionCode: section } });
+        await runMaintenance();
+        const recipients = await db.client.notification.findMany({
+          where: { key: 'homework_deadline', link: '/learn/homework/' + task.id },
+          select: { userId: true },
+        });
+        expect(recipients).toEqual([{ userId: student }]);
+      } finally {
+        await db.client.teamMember.update({ where, data: { sectionCode: member.sectionCode } });
+      }
+    });
+  });
+
+  test('changing the target requires a fresh practice while changing a deadline preserves it', async () => {
+    const [student, , teacher] = users;
+    const task = (
+      await http(teacher, 'post', 'homework', { ...exercise(), kind: 'CHECKIN' }).expect(200)
+    ).body.data;
+    const path = 'homework/' + task.id;
+    const practice = async () =>
+      (
+        await http(student, 'post', 'check-ins', {
+          teamId: team,
+          method: 'MANUAL',
+          completion: 100,
+        }).expect(200)
+      ).body.data;
+    const previous = await practice();
+    const changed = (
+      await http(teacher, 'patch', path, {
+        version: task.version,
+        practiceTarget: { ...practiceTarget, bpm: 104 },
+      }).expect(200)
+    ).body.data;
+    const submit = () => http(student, 'post', path + '/submissions', { checkInId: previous.id });
+    await submit().expect(404);
+    expect((await practice()).id).toBe(previous.id);
+    await http(teacher, 'patch', path, {
+      version: changed.version,
+      title: '第五拍复核',
+      dueAt: new Date(Date.now() + 4 * 86400000).toISOString(),
+    }).expect(200);
+    await submit().expect(200);
   });
 });

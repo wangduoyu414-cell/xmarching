@@ -3,15 +3,16 @@ import { isLearnPath } from './account-rules';
 
 type Params = Pick<URLSearchParams, 'getAll'>;
 
-// 只带回公开列表的筛选条件。草稿、邀请码、订单、支付回调等由各自入口处理。
+// 只保留公开列表筛选和可由服务端复核的报名、登记目标。
 const routes = [
   { section: 'academy', pattern: /^\/learning(?:\/[\w-]+)?$/ },
   { section: 'events', pattern: /^\/(?:season|events\/[\w-]+(?:\/(?:register|results))?)$/ },
-  { section: 'community', pattern: /^\/(?:community(?:\/[\w-]+){0,2}|shows\/[\w-]+)$/ },
+  { section: 'community', pattern: /^\/community(?:\/[\w-]+){0,2}$/ },
+  { section: 'community', pattern: /^\/(?:teams|shows|people|orgs|gear)\/[\w-]+$/ },
   { section: 'experts', pattern: /^\/experts(?:\/[\w-]+)?$/ },
   { section: 'shop', pattern: /^\/shop$/ },
   { section: 'about', pattern: /^\/about(?:\/(?:bases\/)?[\w-]+)?$/ },
-  { section: 'community', pattern: /^\/(?:review(?:\/rankings)?|works\/[\w-]+|teams\/[\w-]+)$/ },
+  { section: 'community', pattern: /^\/(?:review(?:\/rankings)?|works\/[\w-]+)$/ },
 ] as const;
 
 export function loginSection(from: string) {
@@ -47,6 +48,10 @@ export function publicLoginHref(path: string, params: Params, hash: string) {
   } else if (path === '/community') {
     copy('tab', /^latest$/);
     copy('type', /^(QUESTION|SHOW|RESULT|OPPORTUNITY|GEAR|CARD|CLINIC)$/);
+  } else if (/^\/events\/[\w-]+\/register$/.test(path)) {
+    copy('edit', /^R\d{14}$/);
+  } else if (path === '/about/join') {
+    copy('reapply', /^1$/);
   } else if (path.startsWith('/events/') && hash === '#event-entry') {
     anchor = hash;
   }

@@ -1,4 +1,5 @@
 import { HeaderSocial } from '../social/SocialHub';
+import type { ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
@@ -11,7 +12,7 @@ import { NavLinks, type NavItem } from './NavLinks';
 import { CurrencyMenu, LocaleMenu } from './PreferenceMenus';
 
 /** 官网和学堂共用同一条主导航，窄屏收起导航时保留学堂快捷入口。 */
-export function SiteHeader({ site }: { site: SiteView }) {
+export function SiteHeader({ site, children }: { site: SiteView; children: ReactNode }) {
   const t = useTranslations('nav');
   const items: NavItem[] = [
     { href: '/', label: t('home') },
@@ -29,10 +30,11 @@ export function SiteHeader({ site }: { site: SiteView }) {
         <Link href="/" aria-label={site.name} className="shrink-0">
           <Logo className="h-7 xl:h-8" />
         </Link>
-        <div className="flex h-full items-center gap-1 xl:gap-2">
+        <div className="header-actions flex h-full min-w-0 items-center gap-1 xl:gap-2">
           <NavLinks items={items} label={t('main')} />
           <span className="header-divider mx-1 h-5 w-px bg-line" aria-hidden="true" />
           <HeaderSocial />
+          {children}
           <Link
             href="/search"
             className="grid size-11 shrink-0 place-items-center rounded text-ink hover:text-navy"

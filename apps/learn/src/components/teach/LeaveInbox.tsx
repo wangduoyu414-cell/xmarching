@@ -2,17 +2,23 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Section, Skeleton } from '@/components/States';
+import { ErrorState, Section, Skeleton } from '@/components/States';
+import { collectPages } from '@/lib/homework-pages';
 import { dayLabel } from '@/lib/checkin';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
 
 type Leave = NonNullable<Awaited<ReturnType<typeof fetchLeaves>>>['items'][number];
 
-function fetchLeaves(teamId: string) {
-  return call(() =>
-    api.GET('/api/v1/me/leave-requests', {
-      params: { query: { scopeId: teamId, status: 'PENDING', pageSize: 50 } },
-    }),
+function fetchLeaves(teamId: string, signal: AbortSignal) {
+  return collectPages(
+    (page) =>
+      call(() =>
+        api.GET('/api/v1/me/leave-requests', {
+          params: { query: { scopeId: teamId, status: 'PENDING', page, pageSize: 50 } },
+          signal,
+        }),
+      ),
+    signal,
   );
 }
 
@@ -20,18 +26,22 @@ function fetchLeaves(teamId: string) {
 export function LeaveInbox({ teamId }: { teamId: string }) {
   const leaves = useQuery({
     queryKey: ['leave-requests', 'team', teamId],
-    queryFn: () => fetchLeaves(teamId),
+    queryFn: ({ signal }) => fetchLeaves(teamId, signal),
   });
   const items = leaves.data?.items ?? [];
   return (
     <Section
       title="待批请假"
       more={
-        items.length ? <span className="font-num text-sm text-muted">{items.length}</span> : null
+        leaves.isSuccess && items.length ? (
+          <span className="font-num text-sm text-muted">{leaves.data.total}</span>
+        ) : null
       }
     >
       {leaves.isPending ? (
         <Skeleton rows={1} />
+      ) : leaves.isError ? (
+        <ErrorState error={leaves.error} retry={() => void leaves.refetch()} />
       ) : items.length ? (
         <ul className="space-y-2">
           {items.map((leave) => (

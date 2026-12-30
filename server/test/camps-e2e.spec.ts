@@ -242,14 +242,36 @@ describe('camp enrollment, challenges and private teacher workflow', () => {
     await http(null, 'get', 'challenges/' + challenge).expect(404);
     await http(users[3], 'get', 'challenges/' + challenge).expect(404);
     await http(enrolled, 'get', 'challenges/' + challenge).expect(200);
-    const h = await http(users[2], 'post', 'homework', {
+    const assignment = {
       scopeType: 'CAMP',
       scopeId: camp,
       title: '营内作业',
       instructions: '完成打卡',
       kind: 'CHECKIN',
       dueAt: endAt,
-    }).expect(200);
+    };
+    const schedule = await db.client.camp.findUniqueOrThrow({ where: { id: camp } });
+    try {
+      const future = new Date(Date.now() + 86400000);
+      await db.client.camp.update({ where: { id: camp }, data: { startAt: future } });
+      const early = await http(users[2], 'post', 'homework', {
+        ...assignment,
+        dueAt: future.toISOString(),
+      }).expect(400);
+      expect(early.body.error.details.reason).toBe('CAMP_WINDOW');
+      await db.client.camp.update({ where: { id: camp }, data: { status: 'CLOSED' } });
+      const closed = await http(users[2], 'post', 'homework', assignment).expect(400);
+      expect(closed.body.error.details.reason).toBe('CAMP_CLOSED');
+      await http(users[2], 'get', 'manage/homework-audience?scopeType=CAMP&scopeId=' + camp).expect(
+        400,
+      );
+    } finally {
+      await db.client.camp.update({
+        where: { id: camp },
+        data: { status: schedule.status, startAt: schedule.startAt },
+      });
+    }
+    const h = await http(users[2], 'post', 'homework', assignment).expect(200);
     homework = h.body.data.id;
     const check = await http(enrolled, 'post', 'check-ins', {
       challengeId: challenge,

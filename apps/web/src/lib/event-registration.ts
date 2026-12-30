@@ -4,11 +4,15 @@ import type { EventDetail } from './types';
 export function registrationClosedReason(
   event: Pick<EventDetail, 'registrationMode' | 'registrationStatus' | 'phase'>,
   online: boolean,
-): 'disabled' | 'contact' | 'closed' | 'full' | 'notOpen' | null {
-  if (!online) return 'disabled';
-  if (event.registrationMode !== 'ONLINE') return 'contact';
+): 'disabled' | 'contact' | 'external' | 'closed' | 'full' | 'notOpen' | null {
   if (event.phase === 'ENDED' || event.registrationStatus === 'CLOSED') return 'closed';
   if (event.registrationStatus === 'FULL') return 'full';
   if (event.registrationStatus !== 'OPEN') return 'notOpen';
-  return null;
+  if (event.registrationMode === 'EXTERNAL') return 'external';
+  if (event.registrationMode === 'CONTACT') return 'contact';
+  return online ? null : 'disabled';
+}
+
+export function registrationWindowClosed(reason: ReturnType<typeof registrationClosedReason>) {
+  return reason === 'closed' || reason === 'full' || reason === 'notOpen';
 }

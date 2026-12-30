@@ -67,7 +67,7 @@ const LAYER: Record<string, string> = {
 export function ChildDetail({ id }: { id: string }) {
   const { me, loading } = useMe();
   const children = useQuery({
-    queryKey: ['children'],
+    queryKey: ['children', me?.id],
     queryFn: () => call(() => api.GET('/api/v1/me/children')),
     enabled: Boolean(me),
   });
@@ -90,7 +90,7 @@ export function ChildDetail({ id }: { id: string }) {
       </main>
     );
   return (
-    <main className="pb-10">
+    <main className="academy-columns pb-10 [overflow-wrap:anywhere]">
       <AppBar title={child.nickname} back="/children" />
       <div className="px-4 pt-4">
         <div className="card px-4 py-4">
@@ -98,9 +98,20 @@ export function ChildDetail({ id }: { id: string }) {
           <ChildWeekly id={id} />
         </div>
       </div>
-      <Settings childId={id} />
-      <Contacts childId={id} />
-      <Unbind bindingId={child.bindingId} nickname={child.nickname} />
+      <nav className="academy-index" aria-label="家长设置">
+        <a href="#child-settings">使用权限</a>
+        <a href="#child-contacts">私聊对象</a>
+        <a href="#child-binding">绑定管理</a>
+      </nav>
+      <div id="child-settings" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+        <Settings childId={id} />
+      </div>
+      <div id="child-contacts" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+        <Contacts childId={id} />
+      </div>
+      <div id="child-binding" tabIndex={-1} className="scroll-mt-16 lg:scroll-mt-32">
+        <Unbind bindingId={child.bindingId} nickname={child.nickname} />
+      </div>
     </main>
   );
 }

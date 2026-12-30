@@ -1,3 +1,9 @@
+import {
+  hlsBuffer,
+  pauseOutsideVideo,
+  releaseHlsWhenIdle,
+  releaseMedia,
+} from '@xmarching/community-ui/media';
 import { PauseCircleOutlined, PlayCircleOutlined, RedoOutlined } from '@ant-design/icons';
 import {
   activeNarrationAt,
@@ -46,6 +52,7 @@ function useVideoSource(video: RefObject<HTMLVideoElement | null>, url: string |
       /iPhone|iPad|iPod|Macintosh/.test(ua) &&
       !/Chrome|CriOS|FxiOS|Android/.test(ua) &&
       el.canPlayType('application/vnd.apple.mpegurl');
+    const stop = pauseOutsideVideo(el);
     el.addEventListener('error', fail);
     if (!/\.m3u8(?:$|[?#])/i.test(src) || native) el.setAttribute('src', src);
     else
@@ -53,8 +60,8 @@ function useVideoSource(video: RefObject<HTMLVideoElement | null>, url: string |
         .then(({ default: Hls }) => {
           if (cancelled) return;
           if (!Hls.isSupported()) return fail();
-          const hls = new Hls();
-          destroy = () => hls.destroy();
+          const hls = new Hls(hlsBuffer('lesson'));
+          destroy = releaseHlsWhenIdle(el, hls);
           hls.on(Hls.Events.ERROR, (_, data) => {
             if (data.fatal) fail();
           });
@@ -65,10 +72,9 @@ function useVideoSource(video: RefObject<HTMLVideoElement | null>, url: string |
     return () => {
       cancelled = true;
       el.removeEventListener('error', fail);
+      stop();
       destroy?.();
-      el.pause();
-      el.removeAttribute('src');
-      el.load();
+      releaseMedia(el);
     };
   }, [src, video]);
   return src;
@@ -356,6 +362,7 @@ export function Timeline3DPreview({
             <video
               ref={video}
               preload="metadata"
+              onPause={() => setPlaying(false)}
               playsInline
               aria-label={pick(['课时视频', 'Lesson video'])}
               onLoadedMetadata={(e) => {

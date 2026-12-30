@@ -536,7 +536,17 @@ describe('P1 seasons, events, schedule and public documents', () => {
     await get(`events/${row.id}/media`).expect(200);
     await patch(`events/${row.id}/schedule-items/${schedule.id}`, {
       title: { en: 'Opening ceremony' },
+      expectedUpdatedAt: schedule.updatedAt,
     }).expect(200);
+    await patch(`events/${row.id}/schedule-items/${schedule.id}`, {
+      title: { en: 'Stale session title' },
+      expectedUpdatedAt: schedule.updatedAt,
+    }).expect(409);
+    const current = await db.client.eventScheduleItem.findUniqueOrThrow({
+      where: { id: schedule.id },
+    });
+    expect(current.title).toMatchObject({ en: 'Opening ceremony' });
+    expect(+current.updatedAt).toBeGreaterThan(Date.parse(schedule.updatedAt));
     await patch(`events/${row.id}/media/${doc.id}`, { caption: { en: 'Rules' } }).expect(200);
     for (const [path, id] of [
       ['schedule-items', schedule.id],

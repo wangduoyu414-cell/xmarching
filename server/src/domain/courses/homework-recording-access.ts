@@ -257,6 +257,19 @@ export class HomeworkRecordingAccess {
     return choice.request?.id ?? null;
   }
 
+  async feedback(tx: GraphTx, p: Principal, id: string, mime: string) {
+    if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+    if (!mime.startsWith('audio/')) throw new BizException('FILE_TYPE_NOT_ALLOWED');
+    await this.access.feature(tx, 'learning');
+    await tx.$queryRaw`SELECT id FROM homework WHERE id=${id} FOR UPDATE`;
+    const h = await this.row(tx, id);
+    if (!(await this.managed(tx, p, h))) throw new BizException('FORBIDDEN');
+    if (h.kind !== 'CHECKIN') {
+      const rules = await this.rules(tx, h);
+      if (!rules.enabled || rules.viewers === 'PRIVATE') throw new BizException('FORBIDDEN');
+    }
+    return h.id;
+  }
   async upload(tx: GraphTx, p: Principal, id: string, mime: string) {
     await this.access.feature(tx, 'learning');
     const h = await this.submissionAccess(tx, p, id);

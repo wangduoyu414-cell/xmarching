@@ -8,15 +8,30 @@ type DraftAction =
   | { kind: 'import'; file: File; expectedRevision: string }
   | { kind: 'discard'; expectedRevision: string };
 
-export function useResultWorkspace(id: string) {
+export function useResultWorkspace(
+  id: string,
+  operatorId: string | undefined,
+  canWrite: boolean,
+  locale: string,
+) {
   const cache = useQueryClient();
   const queryKey = ['desk', 'results', id];
+  const eventKey = ['desk', 'result-event', id, operatorId];
+  const event = useQuery({
+    queryKey: eventKey,
+    queryFn: () => request<Schemas['AdminEventDto']>('get', 'events/{id}', { keys: { id } }),
+  });
   const query = useQuery({
-    queryKey,
+    queryKey: [...queryKey, operatorId, canWrite, locale],
     queryFn: () =>
       request<ResultWorkspace>('get', 'events/{id}/results/workspace', { keys: { id } }),
   });
-  const refresh = () => cache.invalidateQueries({ queryKey });
+  const refresh = async () => {
+    await Promise.all([
+      cache.invalidateQueries({ queryKey }),
+      cache.invalidateQueries({ queryKey: eventKey }),
+    ]);
+  };
   const draft = useMutation({
     mutationFn: async (action: DraftAction) => {
       const { expectedRevision } = action;
@@ -36,5 +51,5 @@ export function useResultWorkspace(id: string) {
     },
     onSettled: refresh,
   });
-  return { query, draft, refresh };
+  return { query, event, draft, refresh };
 }

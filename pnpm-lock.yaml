@@ -71,6 +71,9 @@ importers:
       '@xmarching/api-types':
         specifier: workspace:*
         version: link:../../packages/api-types
+      '@xmarching/community-ui':
+        specifier: workspace:*
+        version: link:../../packages/community-ui
       '@xmarching/image-editor':
         specifier: workspace:*
         version: link:../../packages/image-editor

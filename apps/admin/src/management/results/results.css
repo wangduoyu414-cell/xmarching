@@ -1,0 +1,214 @@
+.results-layout,
+.result-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.results-layout {
+  container-type: inline-size;
+  margin-block: 16px 28px;
+}
+.result-event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 38rem);
+  gap: 8px 16px;
+  align-items: center;
+}
+.result-event > strong,
+.results-empty h3,
+.result-entry-nav strong,
+.result-receipt h3 {
+  margin: 0;
+  color: var(--sheet-navy);
+  font-family: var(--admin-heading);
+}
+.results-empty {
+  padding: clamp(28px, 7vw, 84px) 12px;
+  text-align: center;
+  color: var(--sheet-muted);
+  border-block-start: 1px solid #ded8cb;
+}
+.results-empty .anticon {
+  font-size: 32px;
+  color: var(--sheet-brass-text);
+  margin-block-end: 12px;
+}
+.results-empty p {
+  margin-block: 6px 0;
+}
+.results-toolbar,
+.results-toolbar > div,
+.result-receipt header,
+.result-receipt footer,
+.result-entry-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+.results-toolbar > div {
+  justify-content: flex-start;
+  color: var(--sheet-muted);
+}
+.results-toolbar .ant-tag {
+  margin: 0;
+}
+.result-guide {
+  font-size: 13px;
+  color: var(--sheet-muted);
+}
+.result-guide summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--sheet-navy);
+}
+.result-guide p {
+  margin: 6px 0;
+  max-width: 60rem;
+}
+.result-receipt {
+  --receipt-accent: #287859;
+  border: 1px solid #e0ded5;
+  border-inline-start: 3px solid var(--receipt-accent);
+  background: white;
+  padding: 14px 18px;
+  border-radius: 6px;
+}
+.result-receipt[data-warning='true'] {
+  --receipt-accent: var(--sheet-brass-text);
+}
+.result-receipt h3 {
+  font-size: 16px;
+  margin-block-start: 4px;
+}
+.result-receipt h3 .anticon {
+  color: var(--receipt-accent);
+  margin-inline-end: 8px;
+}
+.result-issues {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid #e4e7e8;
+}
+.result-issues li {
+  display: grid;
+  grid-template-columns: 6rem minmax(8rem, 18%) 1fr;
+  gap: 3px 12px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-block-end: 1px solid #e4e7e8;
+}
+.result-issues b {
+  color: var(--receipt-accent);
+}
+.result-issues strong {
+  color: var(--sheet-navy);
+  font-weight: 600;
+}
+.result-receipt footer {
+  color: var(--sheet-muted);
+  font-size: 13px;
+}
+.results-layout .ant-tabs {
+  min-width: 0;
+}
+.results-layout .ant-tab {
+  white-space: normal;
+}
+.results-layout .ant-tabs-tabpane > p {
+  margin-block: 0 12px;
+}
+.results-layout .ant-tabs-tabpane > .ant-alert {
+  margin-block-end: 12px;
+}
+.results-layout .result-search {
+  width: min(100%, 24rem);
+  margin-block-end: 12px;
+}
+.results-layout .ant-table-cell {
+  vertical-align: middle;
+}
+.result-details {
+  display: grid;
+  grid-template-columns: minmax(4rem, auto) 1fr;
+  gap: 6px 12px;
+  margin: 4px;
+}
+.result-details dt {
+  color: var(--sheet-muted);
+}
+.result-details dd {
+  margin: 0;
+}
+.result-captions {
+  max-width: 18rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.result-edit .ant-alert {
+  margin-block-end: 14px;
+}
+.result-entry-nav {
+  border-block-start: 1px solid #ded8cb;
+  padding-block: 14px;
+}
+.result-edit .ant-select {
+  min-width: 0;
+}
+@container (max-width: 640px) {
+  .result-issues li {
+    grid-template-columns: auto 1fr;
+  }
+  .result-issues li span {
+    grid-column: 1 / -1;
+  }
+  .result-receipt {
+    padding: 12px;
+  }
+  .result-event {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .results-toolbar .ant-btn {
+    height: auto;
+    min-height: 36px;
+    padding-inline: 10px;
+    white-space: normal;
+  }
+  .results-layout .ant-alert {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    align-items: flex-start;
+  }
+  .results-layout .ant-alert-content {
+    min-width: 75%;
+  }
+  .results-layout .ant-alert-action {
+    margin-inline-start: 0;
+  }
+}
+@media (max-width: 600px) {
+  .results-desk .ant-pro-page-container-children-container {
+    padding-inline: 12px;
+  }
+  .result-edit .ant-alert {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+}
+.result-comparison {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.result-receipt > p {
+  margin: 8px 0 0;
+  color: var(--sheet-muted);
+  font-size: 13px;
+}

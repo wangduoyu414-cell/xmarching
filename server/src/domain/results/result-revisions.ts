@@ -4,7 +4,7 @@ import { BizException } from '../../common/errors/biz.exception';
 import { EventResult, Prisma, ResultDraft } from '../../generated/prisma/client';
 import type { ReplaceResultsDto } from './result.dto';
 
-export function resultKey(row: { divisionCode: string | null; teamId: string }) {
+export function resultKey(row: { divisionCode?: string | null; teamId: string }) {
   return (row.divisionCode ?? '').toLowerCase() + ':' + row.teamId;
 }
 
@@ -28,7 +28,11 @@ export function resultWorkspace(records: EventResult[], draft: Pick<ResultDraft,
 type Workspace = ReturnType<typeof resultWorkspace>;
 
 export function checkResultRevision(current: Workspace, expected?: string) {
-  if (expected ? expected !== current.revision : current.hasDraft || current.official.length > 0)
+  if (
+    expected
+      ? expected !== current.revision
+      : current.hasDraft || current.working.length > 0 || current.official.length > 0
+  )
     throw new BizException('VERSION_CONFLICT');
 }
 
@@ -48,7 +52,7 @@ export function planReplacement(current: Workspace, input: ReplaceResultsDto) {
   return { correcting, reason, draftOnly: correcting && !input.published };
 }
 
-type ResultWrite = Omit<
+export type ResultWrite = Omit<
   EventResult,
   'createdAt' | 'updatedAt' | 'totalScore' | 'awardLabel' | 'captions'
 > & {
@@ -56,6 +60,20 @@ type ResultWrite = Omit<
   awardLabel: Prisma.InputJsonValue | typeof Prisma.DbNull;
   captions: Prisma.InputJsonValue;
 };
+
+export function sameResultContent(
+  prior: EventResult,
+  row: Pick<ResultWrite, 'place' | 'totalScore' | 'showId' | 'award' | 'awardLabel' | 'captions'>,
+) {
+  return (
+    prior.place === row.place &&
+    Number(prior.totalScore) === row.totalScore &&
+    prior.showId === row.showId &&
+    prior.award === row.award &&
+    isDeepStrictEqual(prior.awardLabel, row.awardLabel === Prisma.DbNull ? null : row.awardLabel) &&
+    isDeepStrictEqual(prior.captions, JSON.parse(JSON.stringify(row.captions)))
+  );
+}
 
 /** Participation cards, resume privacy and content links refer to stable result IDs. */
 export function resultChanges(existing: EventResult[], rows: ResultWrite[]) {
@@ -71,20 +89,41 @@ export function resultChanges(existing: EventResult[], rows: ResultWrite[]) {
     }
     remaining.delete(key);
     if (
-      prior.place === row.place &&
-      Number(prior.totalScore) === row.totalScore &&
-      prior.showId === row.showId &&
-      prior.award === row.award &&
       prior.published === row.published &&
       prior.sort === row.sort &&
-      isDeepStrictEqual(
-        prior.awardLabel,
-        row.awardLabel === Prisma.DbNull ? null : row.awardLabel,
-      ) &&
-      isDeepStrictEqual(prior.captions, JSON.parse(JSON.stringify(row.captions)))
+      sameResultContent(prior, row)
     )
       continue;
     updated.push({ ...row, id: prior.id });
   }
   return { added, updated, removed: [...remaining.values()].map((row) => row.id) };
+}
+
+export async function writeResults(
+  tx: Prisma.TransactionClient,
+  changes: Pick<ReturnType<typeof resultChanges>, 'added' | 'updated'>,
+) {
+  const { added, updated } = changes;
+  const batchSize = 200;
+  for (let i = 0; i < added.length; i += batchSize)
+    await tx.eventResult.createMany({ data: added.slice(i, i + batchSize) });
+  // Reuse the locked IDs and created_at timestamps referenced by participation records.
+  for (let i = 0; i < updated.length; i += batchSize) {
+    const values = updated.slice(i, i + batchSize).map(
+      (row) => Prisma.sql`(
+      ${row.id}, ${row.eventId}, ${row.divisionCode}, ${row.teamId}, ${row.showId},
+      ${row.place}, ${row.totalScore}, ${row.award},
+      ${row.awardLabel === Prisma.DbNull ? null : JSON.stringify(row.awardLabel)},
+      ${JSON.stringify(row.captions)}, ${row.published}, ${row.sort}, UTC_TIMESTAMP(3)
+    )`,
+    );
+    await tx.$executeRaw`INSERT INTO event_results
+      (id, event_id, division_code, team_id, show_id, place, total_score, award, award_label,
+       captions, published, sort, updated_at)
+      VALUES ${Prisma.join(values)} AS incoming
+      ON DUPLICATE KEY UPDATE
+      show_id=incoming.show_id, place=incoming.place, total_score=incoming.total_score,
+      award=incoming.award, award_label=incoming.award_label, captions=incoming.captions,
+      published=incoming.published, sort=incoming.sort, updated_at=incoming.updated_at`;
+  }
 }

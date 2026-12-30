@@ -82,12 +82,14 @@ export function LivePanel({
     onSettled: () => void queryClient.invalidateQueries({ queryKey: ['live-sessions'] }),
   });
 
-  // 刚保存的场次滚到眼前（手机上它常在首屏之外）
-  const loaded = list.isSuccess;
+  const groups = scopeLiveSessions(list.data?.items ?? [], scope);
+  const visible =
+    !!highlight &&
+    Object.values(groups).some((rows) => rows.some((session) => session.id === highlight));
   useEffect(() => {
-    if (loaded && highlight)
+    if (visible)
       document.getElementById(`live-row-${highlight}`)?.scrollIntoView({ block: 'center' });
-  }, [loaded, highlight]);
+  }, [visible, highlight]);
 
   const newHref = `/teach/live/new?${scopeQuery(scope)}`;
   const addLink = canSchedule && (
@@ -103,7 +105,6 @@ export function LivePanel({
   if (list.isPending) return <Skeleton rows={3} />;
   if (list.isError) return <ErrorState error={list.error} retry={() => void list.refetch()} />;
 
-  const groups = scopeLiveSessions(list.data.items, scope);
   const empty = !groups.live.length && !groups.upcoming.length && !groups.past.length;
 
   const row = (s: LiveSession) => (
@@ -113,7 +114,7 @@ export function LivePanel({
         me={me}
         group={scope.name}
         canSchedule={canSchedule}
-        fresh={s.id === highlight && s.status !== 'CANCELLED'}
+        selected={s.id === highlight}
         busy={cancel.isPending && cancel.variables?.id === s.id}
         onCancel={async () => {
           if (
@@ -152,6 +153,15 @@ export function LivePanel({
         <span className="min-w-0">{notice?.text}</span>
       </p>
 
+      {highlight && !visible && !list.isFetching && (
+        <p role="status" className="mx-4 mt-4 text-sm text-muted">
+          当前课表未列出指定场次。请核对教学范围，或查看
+          <Link href="/live" className="ml-1 underline">
+            全部直播课表
+          </Link>
+          。
+        </p>
+      )}
       {!canSchedule && !empty && (
         <p className="mx-4 mt-4 text-sm text-muted">{blockedReason(scope, me)}</p>
       )}
@@ -230,7 +240,7 @@ function LiveRow({
   me,
   group,
   canSchedule,
-  fresh,
+  selected,
   busy,
   onCancel,
 }: {
@@ -240,7 +250,7 @@ function LiveRow({
   group: string;
   /** 服务端改、取消都要求主讲仍能管这个范围（成年、管理员或教练） */
   canSchedule: boolean;
-  fresh: boolean;
+  selected: boolean;
   busy: boolean;
   onCancel: () => void;
 }) {
@@ -258,9 +268,10 @@ function LiveRow({
   return (
     <article
       id={`live-row-${s.id}`}
+      aria-current={selected ? 'true' : undefined}
       className={clsx(
         'card-flat px-4 py-3',
-        fresh && 'shadow-[inset_3px_0_0_var(--color-lv)]',
+        selected && 'shadow-[inset_3px_0_0_var(--color-lv)]',
         s.status === 'CANCELLED' && 'opacity-70',
       )}
     >
@@ -269,7 +280,7 @@ function LiveRow({
           {s.status === 'LIVE' && <Radio aria-hidden="true" className="size-3" />}
           {st.label}
         </span>
-        {fresh && <span className="text-xs font-semibold text-lv-deep">刚保存</span>}
+        {selected && <span className="text-xs font-semibold text-lv-deep">所选场次</span>}
         <span className="font-num text-xs text-muted">{liveWindow(s.startAt, s.endAt)}</span>
       </div>
       <h3 className="mt-1.5 truncate text-[0.9375rem] font-semibold text-ink">{s.title}</h3>

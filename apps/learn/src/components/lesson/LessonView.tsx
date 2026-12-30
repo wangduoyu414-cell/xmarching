@@ -1153,6 +1153,7 @@ function Playback({
         intro={{
           lessonCover: play.data.cover?.url,
           courseCover,
+          duration: durationSec,
           courseTitle: lesson.course.title,
           title: lesson.title,
         }}

@@ -24,7 +24,16 @@ export function Illustration({
 }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- 官网的静态图，不走本应用的图片优化
-    <img src={ART[name]} alt="" aria-hidden="true" width={256} height={256} className={className} />
+    <img
+      src={ART[name]}
+      loading="lazy"
+      decoding="async"
+      alt=""
+      aria-hidden="true"
+      width={256}
+      height={256}
+      className={className}
+    />
   );
 }
 
@@ -40,7 +49,7 @@ export function Empty({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center px-6 py-10 text-center">
+    <div className="academy-empty flex min-w-0 flex-col items-center px-6 py-10 text-center [overflow-wrap:anywhere]">
       <Illustration name={art} />
       <p className="title mt-4 text-lg">{title}</p>
       {body && <p className="mt-2 max-w-xs text-sm leading-relaxed text-muted">{body}</p>}
@@ -55,7 +64,7 @@ export function ErrorState({ error, retry }: { error: unknown; retry?: () => voi
     <Empty
       art="paused"
       title={feature ? '还没开放' : '没能打开'}
-      body={errorText(error)}
+      body={<span role="alert">{errorText(error)}</span>}
       action={
         retry &&
         !feature && (
@@ -131,7 +140,7 @@ export function Section({
 }) {
   return (
     <section className="mt-7 px-4">
-      <div className="mb-3 flex items-end justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere] [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center">
         <h2 className="title text-[1.0625rem]">{title}</h2>
         {more}
       </div>

@@ -66,7 +66,7 @@ export default async function OrgsPage({ params, searchParams }: Props) {
                   href={query({ category: c.code || undefined })}
                   aria-current={active ? 'page' : undefined}
                   className={clsx(
-                    'inline-flex h-9 items-center rounded-btn px-3 text-sm font-semibold',
+                    'inline-flex min-h-11 max-w-full items-center rounded-btn px-3 py-1.5 text-sm font-semibold [overflow-wrap:anywhere]',
                     active ? 'bg-navy text-white' : 'border border-line text-muted hover:text-navy',
                   )}
                 >
@@ -77,17 +77,22 @@ export default async function OrgsPage({ params, searchParams }: Props) {
           </nav>
         )}
         {list.items.length ? (
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {list.items.map((org) => (
               <li key={org.id}>
                 <Link
                   href={`/orgs/${org.slug}`}
-                  className="card flex h-full gap-4 px-5 py-4 transition-shadow hover:shadow-lift"
+                  className="card flex h-full gap-3 px-4 py-4 transition-shadow hover:shadow-lift sm:gap-4 sm:px-5"
                 >
                   <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-btn bg-surface">
                     {org.logo ? (
                       // eslint-disable-next-line @next/next/no-img-element -- 机构徽标来自 CDN
-                      <img src={org.logo.url} alt="" className="size-full object-contain" />
+                      <img
+                        src={org.logo.url}
+                        alt=""
+                        loading="lazy"
+                        className="size-full object-contain"
+                      />
                     ) : (
                       <span
                         aria-hidden="true"
@@ -97,11 +102,11 @@ export default async function OrgsPage({ params, searchParams }: Props) {
                       </span>
                     )}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-serif text-lg font-bold leading-snug text-ink">
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <span className="block font-serif text-lg font-bold leading-snug text-ink">
                       {org.name}
                     </span>
-                    <span className="mt-0.5 block truncate text-sm text-muted">
+                    <span className="mt-1 block text-sm leading-relaxed text-muted">
                       {[
                         oneOf(ORG_TYPES, org.type) ? t(`orgType.${org.type}`) : null,
                         org.categories.map((code) => names.get(code) ?? code).join('、') || null,

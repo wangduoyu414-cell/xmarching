@@ -72,6 +72,8 @@ export function WebsiteImage({
         width={props.width}
         height={props.height}
         sizes={props.sizes}
+        loading={props.loading}
+        fetchPriority={props.fetchPriority}
         className={props.className}
         unoptimized={!fill}
       />
@@ -80,6 +82,8 @@ export function WebsiteImage({
   const photo = (
     // eslint-disable-next-line @next/next/no-img-element -- Uploaded assets use the configured public media origin.
     <img
+      loading="lazy"
+      decoding="async"
       {...props}
       src={image}
       alt={description}

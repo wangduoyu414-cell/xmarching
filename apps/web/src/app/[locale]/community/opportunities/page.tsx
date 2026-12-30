@@ -31,7 +31,8 @@ export default async function OpportunitiesPage({ params, searchParams }: Props)
   const { locale } = await params;
   setRequestLocale(locale);
   const { page: raw } = await searchParams;
-  const page = Math.max(1, Number(raw) || 1);
+  const requested = Number(raw);
+  const page = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
   const [t, list] = await Promise.all([
     getTranslations('opportunity'),
     getOpportunities(locale, page),

@@ -90,6 +90,10 @@ export function RequestDetail({ id }: { id: string }) {
   if (!request.data) return <Skeleton rows={4} />;
   const r = request.data;
   const fieldOf = (key: string) => r.templateFields.find((f) => f.key === key);
+  const fieldLabel = (key: string) =>
+    fieldOf(key)?.label ??
+    (key === 'title' ? '需求标题' : key === 'description' ? '需求说明' : key);
+  const buyer = Array.isArray(r.selectedOrgIds);
   const live = r.status === 'OPEN' || r.status === 'EVALUATING';
 
   return (
@@ -118,8 +122,10 @@ export function RequestDetail({ id }: { id: string }) {
           <dl className="card-flat mt-3 divide-y divide-line text-sm">
             {r.fields.map((a) => (
               <div key={a.key} className="flex gap-3 px-4 py-2.5">
-                <dt className="w-24 shrink-0 text-muted">{fieldOf(a.key)?.label ?? a.key}</dt>
-                <dd className="min-w-0 whitespace-pre-line">{answerText(fieldOf(a.key), a)}</dd>
+                <dt className="w-24 shrink-0 text-muted">{fieldLabel(a.key)}</dt>
+                <dd className="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]">
+                  {answerText(fieldOf(a.key), a)}
+                </dd>
               </div>
             ))}
             <div className="flex gap-3 px-4 py-2.5">
@@ -169,59 +175,66 @@ export function RequestDetail({ id }: { id: string }) {
               ? '草稿，还没发布'
               : `${DAY.format(new Date(r.expiresAt))} 截止报价`}
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {r.status === 'DRAFT' && (
-              <button
-                type="button"
-                disabled={act.isPending}
-                onClick={() => act.mutate('publish')}
-                className="btn btn-flag btn-sm"
-              >
-                发布
-              </button>
-            )}
-            {r.status === 'OPEN' && (
-              <button
-                type="button"
-                disabled={act.isPending}
-                onClick={async () => {
-                  if (
-                    await confirm({
-                      title: '结束报价？',
-                      body: '之后不再接受新报价，可以在已有报价里定标。',
-                      confirmText: '结束报价',
-                      tone: 'danger',
-                    })
-                  )
-                    act.mutate('close');
-                }}
-                className="btn btn-ghost btn-sm"
-              >
-                结束报价
-              </button>
-            )}
-            {(live || r.status === 'DRAFT') && (
-              <button
-                type="button"
-                disabled={act.isPending}
-                onClick={async () => {
-                  if (
-                    await confirm({
-                      title: '取消这张需求单？',
-                      body: '报价方会收到通知。',
-                      confirmText: '取消需求',
-                      cancelText: '再想想',
-                      tone: 'danger',
-                    })
-                  )
-                    act.mutate('cancel');
-                }}
-                className="h-9 px-2 text-sm text-muted"
-              >
-                取消需求
-              </button>
-            )}
-          </div>
+          {buyer && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {r.status === 'DRAFT' && (
+                <button
+                  type="button"
+                  disabled={act.isPending}
+                  onClick={() => act.mutate('publish')}
+                  className="btn btn-flag btn-sm"
+                >
+                  发布
+                </button>
+              )}
+              {r.status === 'OPEN' && (
+                <button
+                  type="button"
+                  disabled={act.isPending}
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: '结束报价？',
+                        body: '之后不再接受新报价，可以在已有报价里定标。',
+                        confirmText: '结束报价',
+                        tone: 'danger',
+                      })
+                    )
+                      act.mutate('close');
+                  }}
+                  className="btn btn-ghost btn-sm"
+                >
+                  结束报价
+                </button>
+              )}
+              {(live || r.status === 'DRAFT') && (
+                <button
+                  type="button"
+                  disabled={act.isPending}
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: '取消这张需求单？',
+                        body: '报价方会收到通知。',
+                        confirmText: '取消需求',
+                        cancelText: '再想想',
+                        tone: 'danger',
+                      })
+                    )
+                      act.mutate('cancel');
+                  }}
+                  className="h-9 px-2 text-sm text-muted"
+                >
+                  取消需求
+                </button>
+              )}
+            </div>
+          )}
+          {openAttachment.isError && (
+            <p role="alert" className="mt-2 text-sm text-zhu">
+              {errorText(openAttachment.error)}
+            </p>
+          )}
           {act.isError && <p className="mt-2 text-sm text-zhu">{errorText(act.error)}</p>}
         </section>
         {r.status !== 'DRAFT' && <Quotes request={r} onChange={refresh} />}
@@ -250,14 +263,15 @@ function Quotes({ request, onChange }: { request: MatchingRequest; onChange: () 
   if (quotes.isError)
     return <ErrorState error={quotes.error} retry={() => void quotes.refetch()} />;
   const items = [...quotes.data.items].sort((a, b) => a.amount - b.amount);
-  const canAward = request.status === 'OPEN' || request.status === 'EVALUATING';
+  const buyer = Array.isArray(request.selectedOrgIds);
+  const canAward = buyer && (request.status === 'OPEN' || request.status === 'EVALUATING');
   return (
     <section className="px-4 pt-6 lg:pt-4">
       <div className="flex items-center justify-between">
         <h2 className="title text-[1.0625rem]">
           报价 <span className="font-num text-sm font-normal text-muted">{items.length}</span>
         </h2>
-        {items.length > 1 && (
+        {buyer && items.length > 1 && (
           <span className="flex gap-3 text-xs">
             {(['xlsx', 'pdf'] as const).map((f) => (
               <a
@@ -320,7 +334,7 @@ function Quotes({ request, onChange }: { request: MatchingRequest; onChange: () 
                       href={`#quote-${q.id}`}
                       className="font-semibold text-navy underline underline-offset-2"
                     >
-                      沟通 / 定标
+                      {canAward ? '沟通 / 定标' : '查看详情'}
                     </a>
                   </td>
                 </tr>
@@ -337,7 +351,11 @@ function Quotes({ request, onChange }: { request: MatchingRequest; onChange: () 
         </ul>
       ) : (
         <p className="mt-2 text-sm text-muted">
-          还没有报价。报价期内认证机构和个人会陆续报价，有新报价会通知你。
+          {buyer
+            ? canAward
+              ? '还没有报价。收到新报价后会通知你。'
+              : '这张需求单没有报价。'
+            : '你还没有提交报价。'}
         </p>
       )}
     </section>
@@ -412,10 +430,11 @@ function QuoteRow({
     <li id={`quote-${q.id}`} className="card-flat scroll-mt-16 px-4 py-3 text-sm">
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0">
-          <span className="block font-semibold">{q.providerName}</span>
+          <span className="block font-semibold [overflow-wrap:anywhere]">{q.providerName}</span>
           <span className="text-xs text-muted">
             {q.providerType === 'ORG' ? '机构' : '个人'} · 交期 {q.leadTimeDays} 天
-            {q.sampleOffered && ' · 可先打样'} · 报价有效到 {DAY.format(new Date(q.validUntil))}
+            {q.sampleOffered && ' · 可先打样'}{' '}
+            <span className="inline-block">报价有效到 {DAY.format(new Date(q.validUntil))}</span>
           </span>
         </p>
         <p className="shrink-0 text-right">

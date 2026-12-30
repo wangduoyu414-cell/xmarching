@@ -386,16 +386,19 @@ export function RegisterForm({ from }: { from: string }) {
   const published = ['USER_AGREEMENT', 'PRIVACY_POLICY'].every((key) =>
     site.registrationConsents.some((page) => page.key === key),
   );
-  if (intake.block)
+  if (intake.block || !published)
     return (
       <div className="space-y-4">
-        <IntakeNotice state={intake} />
+        {intake.block ? (
+          <IntakeNotice state={intake} />
+        ) : (
+          <Alert tone="warning">{t('termsUnavailable')}</Alert>
+        )}
         <Link href={'/login?from=' + encodeURIComponent(from)} className="btn btn-ghost">
           {t('login')}
         </Link>
       </div>
     );
-  if (!published) return <Alert tone="warning">{t('termsUnavailable')}</Alert>;
   if (joinPending)
     return (
       <div className="space-y-5">

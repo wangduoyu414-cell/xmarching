@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { useRouter } from 'next/navigation';
@@ -19,6 +19,14 @@ import {
   type LessonPreset,
 } from '@/lib/homework-lesson';
 import { useMe } from '@/lib/session';
+import { sectionLabel } from '@/lib/learn';
+import {
+  assignmentAudience,
+  AudienceChanged,
+  audienceReady,
+  sameAudience,
+  teachingSections,
+} from '@/lib/homework-audience';
 import { collectPages } from '@/lib/homework-pages';
 import { emptyTarget, targetText } from '@/lib/review-timing';
 import {
@@ -40,7 +48,7 @@ type Kind = 'VIDEO' | 'AUDIO' | 'CHECKIN';
 const KIND_HINT: Record<Kind, string> = {
   VIDEO: '学生用手机录一段交上来，你在录像上逐拍点评。',
   AUDIO: '学生录一段音交上来，适合节奏和音准练习。',
-  CHECKIN: '学生完成一次练习打卡就算交了，适合每天的基本功。',
+  CHECKIN: '学生先打卡，再回到作业选择该次记录并确认提交。',
 };
 
 /**
@@ -92,7 +100,9 @@ function HomeworkForm({
   preset?: LessonPreset;
 }) {
   const router = useRouter();
-  const key = useRef(idempotencyKey());
+  const queryClient = useQueryClient();
+  const request = useRef<{ signature: string; key: string } | null>(null);
+  const [reconfirm, setReconfirm] = useState(false);
   const [lifetime] = useState(submissionLifetime);
   useEffect(() => {
     lifetime.start();
@@ -135,14 +145,47 @@ function HomeworkForm({
         signal,
       ),
     enabled: scope.type === 'TEAM',
+    refetchOnMount: 'always',
   });
-  const sections = [
-    ...new Map(
-      (members.data?.items ?? [])
-        .filter((m) => m.sectionCode)
-        .map((m) => [m.sectionCode!, m.sectionName || m.sectionCode!]),
-    ),
-  ];
+  const sections = teachingSections(members.data?.items ?? [], scope.id);
+  const sectionUnavailable = Boolean(section && !sections.has(section));
+  const audience = assignmentAudience(scope, section);
+  const rosterReady =
+    scope.type !== 'TEAM' ||
+    (members.isFetchedAfterMount && members.isSuccess && !sectionUnavailable);
+  const audienceQuery = useQuery({
+    queryKey: ['homework-audience', userId, audience],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/manage/homework-audience', {
+          params: { query: audience },
+          signal,
+          cache: 'no-store',
+        }),
+      ),
+    enabled: rosterReady,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  });
+  const effective =
+    rosterReady &&
+    audienceQuery.isSuccess &&
+    !audienceQuery.isFetching &&
+    (scope.type !== 'TEAM' || !members.isFetching)
+      ? audienceQuery.data
+      : undefined;
+  const sectionName = (code: string) => {
+    const name = sections.get(code);
+    const label = name && name !== code ? name : sectionLabel(code);
+    return label.endsWith('声部') ? label : label + '声部';
+  };
+  const audienceLabel = scope.type === 'CAMP' ? '全营' : section ? sectionName(section) : '全团';
+  const recipients = audienceReady(effective)
+    ? audienceLabel + ' · ' + effective.count + ' 人'
+    : '';
   const courses = useQuery({
     queryKey: ['homework-courses', userId],
     queryFn: ({ signal }) =>
@@ -159,12 +202,6 @@ function HomeworkForm({
   });
   const { course, lessons } = useCourseDirectory(courseSlug, userId);
   const lesson = course.isSuccess && lessons.find((l) => l.id === lessonId);
-  const audience = {
-    scopeId: scope.id,
-    ...(scope.type === 'TEAM' && section
-      ? { scopeType: 'SECTION' as const, sectionCode: section }
-      : { scopeType: scope.type }),
-  };
   const options = useQuery({
     queryKey: ['homework-lesson', userId, audience, lessonId, kind],
     queryFn: ({ signal }) =>
@@ -175,7 +212,7 @@ function HomeworkForm({
           cache: 'no-store',
         }),
       ),
-    enabled: Boolean(lesson && lesson.ready && lesson.accessAllowed),
+    enabled: rosterReady && Boolean(lesson && lesson.ready && lesson.accessAllowed),
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
   });
@@ -218,6 +255,11 @@ function HomeworkForm({
         await requireTeachingAccount(userId);
         if (!lifetime.active()) throw new TeachingAccountChanged('已离开布置作业页面。');
       };
+      if (reconfirm || !audienceReady(effective)) throw new AudienceChanged();
+      setUploading('核对接收名单…');
+      await assertSession();
+      const fresh = await audienceQuery.refetch({ throwOnError: true });
+      if (!sameAudience(effective, fresh.data)) throw new AudienceChanged();
       const imageFileIds: string[] = [];
       for (const [index, file] of images.entries()) {
         const progress = (ratio: number) =>
@@ -240,25 +282,44 @@ function HomeworkForm({
       }
       setUploading('');
       await assertSession();
+      const body = {
+        ...audience,
+        audienceRevision: effective.revision,
+        ...(imageFileIds.length ? { imageFileIds } : {}),
+        kind,
+        ...(kind !== 'CHECKIN' ? { requiresRecordingConsent } : {}),
+        title: title.trim(),
+        instructions: instructions.trim(),
+        ...(target ? { practiceTarget: target } : {}),
+        dueAt: beijingInputToIso(due),
+        ...(lessonId ? { lessonId } : {}),
+      };
+      const signature = JSON.stringify(body);
+      if (request.current?.signature !== signature)
+        request.current = { signature, key: idempotencyKey() };
+      const { key } = request.current;
       return call(() =>
         api.POST('/api/v1/homework', {
-          params: { header: { 'Idempotency-Key': key.current } },
-          body: {
-            ...audience,
-            ...(imageFileIds.length ? { imageFileIds } : {}),
-            kind,
-            ...(kind !== 'CHECKIN' ? { requiresRecordingConsent } : {}),
-            title: title.trim(),
-            instructions: instructions.trim(),
-            ...(target ? { practiceTarget: target } : {}),
-            dueAt: beijingInputToIso(due),
-            ...(lessonId ? { lessonId } : {}),
-          },
+          params: { header: { 'Idempotency-Key': key } },
+          body,
         }),
       );
     },
     onError: (error) => {
       setUploading('');
+      const reason =
+        error instanceof ApiError
+          ? (error.details as { reason?: string } | undefined)?.reason
+          : undefined;
+      if (
+        error instanceof AudienceChanged ||
+        reason === 'AUDIENCE_CHANGED' ||
+        reason === 'EMPTY_SCOPE'
+      ) {
+        setReconfirm(true);
+        if (!(error instanceof AudienceChanged)) void audienceQuery.refetch();
+        if (scope.type === 'TEAM') void members.refetch();
+      }
       if (error instanceof ApiError && error.code === 'FILE_NOT_READY')
         uploaded.current = new WeakMap();
       if (error instanceof ApiError && [400, 403, 404].includes(error.status) && lessonId) {
@@ -268,6 +329,8 @@ function HomeworkForm({
     },
     // created=1：详情页顶部提示已布置，并给“发到班级群”
     onSuccess: (homework) => {
+      void queryClient.invalidateQueries({ queryKey: ['homework'] });
+      void queryClient.invalidateQueries({ queryKey: ['my-homework'] });
       if (lifetime.active()) router.replace(`/teach/homework/${homework.id}?created=1`);
     },
   });
@@ -276,27 +339,33 @@ function HomeworkForm({
     Boolean(instructions.trim()) &&
     due > beijingNowInput() &&
     (!courseSlug || (usable && !options.isFetching)) &&
-    (!section || sections.some(([code]) => code === section)) &&
+    audienceReady(effective) &&
+    !reconfirm &&
     (!needsTarget || Boolean(target));
   const errorInfo =
     create.error instanceof ApiError
       ? (create.error.details as { field?: string; reason?: string } | undefined)
       : undefined;
+  function blockReason(reason?: string) {
+    return reason && Object.hasOwn(assignmentBlock, reason)
+      ? assignmentBlock[reason as keyof typeof assignmentBlock]
+      : undefined;
+  }
   const assignmentError =
-    errorInfo?.field === 'practiceTarget'
-      ? '课时段落或拍号已变更，请重新选择练习段落。'
-      : errorInfo?.field === 'lessonId' &&
-          errorInfo.reason &&
-          Object.hasOwn(assignmentBlock, errorInfo.reason)
-        ? assignmentBlock[errorInfo.reason as keyof typeof assignmentBlock]
-        : null;
+    errorInfo?.reason === 'AUDIENCE_CHANGED' || create.error instanceof AudienceChanged
+      ? '接收名单发生变化，作业尚未布置。请核对人数并重新确认。'
+      : errorInfo?.field === 'practiceTarget'
+        ? '课时段落或拍号已变更，请重新选择练习段落。'
+        : blockReason(errorInfo?.reason);
+  const audienceError =
+    audienceQuery.error instanceof ApiError
+      ? blockReason((audienceQuery.error.details as { reason?: string } | undefined)?.reason)
+      : undefined;
 
   return (
     <main className="pb-10">
       <AppBar title="布置作业" back={'/teach' + teachQuery(scope, 'daily')} />
-      <p className="mx-4 mt-4 font-semibold">
-        {scope.type === 'CAMP' ? '学习营' : '乐团'} · {scope.name}
-      </p>
+
       <form
         className="mx-4 mt-4 max-w-3xl space-y-5"
         aria-busy={create.isPending}
@@ -306,6 +375,68 @@ function HomeworkForm({
           if (valid && !create.isPending) create.mutate();
         }}
       >
+        <section
+          id="assignment-scope"
+          className="card-flat scroll-mt-32 border-l-4 border-l-teng px-4 py-3"
+          aria-label="接收范围"
+        >
+          <p className="title text-lg text-navy">{scope.name}</p>
+          {scope.type === 'TEAM' && (
+            <label className="mt-3 block text-sm font-semibold">
+              布置给
+              <select
+                disabled={members.isPending || members.isError}
+                value={section}
+                onChange={(event) => {
+                  setSection(event.target.value);
+                  setReconfirm(false);
+                  create.reset();
+                }}
+                className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 text-base font-normal"
+              >
+                <option value="">全团</option>
+                {sectionUnavailable && (
+                  <option value={section} disabled>
+                    {sectionName(section)} · 暂不可选
+                  </option>
+                )}
+                {[...sections].map(([code]) => (
+                  <option key={code} value={code}>
+                    {sectionName(code)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div role="status" className="mt-2 text-sm leading-relaxed">
+            {scope.type === 'TEAM' && members.isError ? (
+              <button
+                type="button"
+                className="min-h-11 text-zhu-text underline"
+                onClick={() => void members.refetch()}
+              >
+                名单读取失败，重新读取
+              </button>
+            ) : sectionUnavailable ? (
+              <p className="text-zhu-text">所选声部已没有在团学员。请选择其他范围。</p>
+            ) : audienceQuery.isError ? (
+              <button
+                type="button"
+                className="min-h-11 text-zhu-text underline"
+                onClick={() => void audienceQuery.refetch()}
+              >
+                {audienceError ?? '接收名单读取失败。'}
+                重新核对
+              </button>
+            ) : !effective ? (
+              '正在核对可接收作业的学员…'
+            ) : !recipients ? (
+              <p className="text-zhu-text">{assignmentBlock.EMPTY_SCOPE}</p>
+            ) : (
+              <p className="font-semibold text-field">接收范围 · {recipients}</p>
+            )}
+          </div>
+        </section>
         <fieldset>
           <legend className="text-sm font-semibold">类型</legend>
           <div className="mt-2 grid grid-cols-3 gap-2">
@@ -314,7 +445,10 @@ function HomeworkForm({
                 key={k}
                 type="button"
                 aria-pressed={kind === k}
-                onClick={() => setKind(k)}
+                onClick={() => {
+                  setKind(k);
+                  if (errorInfo?.reason === 'RECORDING_DISABLED' && k === 'CHECKIN') create.reset();
+                }}
                 className={clsx(
                   'h-11 rounded-[3px] text-sm font-semibold',
                   kind === k
@@ -346,27 +480,6 @@ function HomeworkForm({
             </div>
           )}
         </fieldset>
-
-        {scope.type === 'TEAM' && (
-          <label className="block text-sm font-semibold">
-            布置给
-            {members.isError && (
-              <span className="block text-zhu">声部列表读取失败，请刷新页面后再试。</span>
-            )}
-            <select
-              value={section}
-              onChange={(event) => setSection(event.target.value)}
-              className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 text-base font-normal"
-            >
-              <option value="">全团</option>
-              {sections.map(([code, name]) => (
-                <option key={code} value={code}>
-                  {name} 声部
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
 
         <fieldset className="card-flat min-w-0 space-y-3 px-4 py-3">
           <legend className="text-sm font-semibold">跟练课时（可选）</legend>
@@ -560,7 +673,7 @@ function HomeworkForm({
           )}
         </label>
         {create.isError && (
-          <p className="text-sm text-zhu">
+          <p role="alert" className="text-sm text-zhu-text">
             {create.error instanceof UploadError
               ? '图片上传中断，请检查网络后重试。'
               : create.error instanceof TeachingAccountChanged
@@ -568,13 +681,50 @@ function HomeworkForm({
                 : (assignmentError ?? errorText(create.error))}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={!valid || create.isPending}
-          className="btn btn-flag disabled:opacity-50"
-        >
-          {create.isPending ? uploading || '布置中…' : '布置给学生'}
-        </button>
+        {errorInfo?.reason === 'RECORDING_DISABLED' && kind !== 'CHECKIN' && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              setKind('CHECKIN');
+              create.reset();
+            }}
+          >
+            改用打卡作业
+          </button>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold text-navy">{scope.name}</p>
+            <p className="mt-1 text-muted">
+              {HOMEWORK_KIND[kind]} · {recipients || '请先核对接收范围'}
+              {images.length ? ' · 配图 ' + images.length + ' 张' : ''}
+            </p>
+          </div>
+          {reconfirm && audienceReady(effective) ? (
+            <button
+              type="button"
+              className="btn btn-navy"
+              onClick={() => {
+                setReconfirm(false);
+                create.reset();
+              }}
+            >
+              确认新名单 · {effective.count} 人
+            </button>
+          ) : !recipients && !create.isPending ? (
+            <a className="btn btn-ghost" href="#assignment-scope">
+              查看接收范围
+            </a>
+          ) : null}
+          <button
+            type="submit"
+            disabled={!valid || create.isPending || create.isSuccess}
+            className="btn btn-flag disabled:opacity-50"
+          >
+            {create.isPending ? uploading || '布置中…' : create.isSuccess ? '已布置' : '布置给学生'}
+          </button>
+        </div>
       </form>
     </main>
   );

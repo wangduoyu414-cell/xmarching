@@ -35,7 +35,12 @@ export class ScheduleInputDto {
 }
 export class SchedulePatchDto extends PartialType(ScheduleInputDto, {
   skipNullProperties: false,
-}) {}
+}) {
+  @ApiPropertyOptional({ type: String, format: 'date-time' })
+  @ValidateIf((_o, v) => v !== undefined)
+  @IsISO8601({ strict: true })
+  expectedUpdatedAt?: string;
+}
 export class AdminScheduleDto {
   @ApiProperty() id!: string;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt!: Date;

@@ -82,10 +82,14 @@ export function WeekCard({
 
   return (
     <Section title="本周出勤">
-      {attendance.isPending || recent.isPending ? (
+      {attendance.isPending || recent.isPending || leaves.isPending ? (
         <Skeleton rows={1} />
       ) : attendance.isError ? (
         <ErrorState error={attendance.error} retry={() => void attendance.refetch()} />
+      ) : recent.isError ? (
+        <ErrorState error={recent.error} retry={() => void recent.refetch()} />
+      ) : leaves.isError ? (
+        <ErrorState error={leaves.error} retry={() => void leaves.refetch()} />
       ) : (
         <div className="card-flat px-3 py-4">
           <ol className="grid grid-cols-7 gap-1 text-center">
@@ -101,7 +105,7 @@ export function WeekCard({
                     onClick={() => setPicked(day)}
                     aria-label={`${dayLabel(day)}：${STATE_LABEL[s]}${canMakeUp ? '，点一下补卡' : ''}`}
                     className={clsx(
-                      'grid size-10 place-items-center rounded-full font-num text-[0.9375rem] font-semibold',
+                      'grid aspect-square min-h-10 w-full max-w-11 place-items-center rounded-full font-num text-[0.9375rem] font-semibold',
                       s === 'done' && 'bg-navy text-white',
                       s === 'leave' && 'border-[1.5px] border-dashed border-line-strong text-muted',
                       s === 'today' && 'text-navy shadow-[inset_0_0_0_2px_var(--color-teng)]',

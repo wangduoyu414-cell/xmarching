@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { createApp } from '../src/bootstrap';
+import { ContentPresentation } from '../src/domain/content/presentation';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { TaggedCache } from '../src/common/redis-tools';
@@ -121,6 +122,18 @@ describe('P1 home and sitemap aggregates', () => {
       await cleanup.$disconnect();
     }
   });
+  test('batch image lookup preserves legacy file references and omits unavailable files', async () => {
+    const presentation = app.get(ContentPresentation);
+    const locales = await db.client.locale.findMany();
+    const original = await presentation.image(fileId, 'zh-CN', locales);
+    expect(original?.id).toBe(fileId);
+    const alternate = fileId.toLowerCase();
+    const missing = ulid();
+    const images = await presentation.images([alternate, fileId, missing], 'zh-CN', locales);
+    expect(images.get(alternate)).toEqual(original);
+    expect(images.get(fileId)).toEqual(original);
+    expect(images.has(missing)).toBe(false);
+  });
   test('FR-53 content doors only expose public current-week questions and playable free lessons', async () => {
     const course = ulid(),
       lesson = ulid(),
@@ -175,6 +188,15 @@ describe('P1 home and sitemap aggregates', () => {
           publishedAt: new Date(Date.now() - 1000),
         },
       });
+      await db.client.lesson.createMany({
+        data: Array.from({ length: 50 }, (_, index) => ({
+          id: ulid(),
+          courseId: course,
+          title: text,
+          sort: index - 50,
+          video: { provider: 'MOCK', status: 'PROCESSING' },
+        })),
+      });
       await db.client.lesson.create({
         data: {
           id: lesson,
@@ -215,7 +237,7 @@ describe('P1 home and sitemap aggregates', () => {
       ).toBe('/learn/opportunities');
     } finally {
       await db.client.communityPost.deleteMany({ where: { id: question } });
-      await db.client.lesson.deleteMany({ where: { id: lesson } });
+      await db.client.lesson.deleteMany({ where: { courseId: course } });
       await db.client.course.deleteMany({ where: { id: course } });
       await db.client.user.deleteMany({ where: { id: user } });
       for (const flag of flags)

@@ -33,7 +33,7 @@
 .headerTrigger:hover {
   background: var(--color-surface);
 }
-@media (max-width: 370px) {
+@media (max-width: 480px) {
   .headerTrigger span {
     display: none;
   }

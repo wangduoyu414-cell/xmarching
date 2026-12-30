@@ -26,7 +26,7 @@ export function ServiceContact({
             <Phone className="size-4 shrink-0 text-accent" aria-label={t('phone')} />
             <a
               href={`tel:${item.phone.replace(/[^\d+]/g, '')}`}
-              className="text-ink hover:text-navy"
+              className="inline-flex min-h-11 items-center text-ink [overflow-wrap:anywhere] hover:text-navy"
             >
               {item.phone}
             </a>
@@ -35,7 +35,10 @@ export function ServiceContact({
         {item.email && (
           <li className="flex items-center gap-3">
             <Mail className="size-4 shrink-0 text-accent" aria-label={t('email')} />
-            <a href={`mailto:${item.email}`} className="truncate text-ink hover:text-navy">
+            <a
+              href={`mailto:${item.email}`}
+              className="inline-flex min-h-11 min-w-0 items-center text-ink [overflow-wrap:anywhere] hover:text-navy"
+            >
               {item.email}
             </a>
           </li>
@@ -43,7 +46,7 @@ export function ServiceContact({
         {item.wechatId && (
           <li className="flex items-center gap-3">
             <MessageCircle className="size-4 shrink-0 text-accent" aria-label={t('wechat')} />
-            <span className="text-ink">{item.wechatId}</span>
+            <span className="text-ink [overflow-wrap:anywhere]">{item.wechatId}</span>
           </li>
         )}
       </ul>

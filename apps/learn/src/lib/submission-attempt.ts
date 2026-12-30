@@ -1,16 +1,22 @@
 /** An unmounted form must never continue a pending upload with a new login. */
 export function submissionLifetime() {
-  let active = true;
+  let controller = new AbortController();
   return {
     start: () => {
-      active = true;
+      if (controller.signal.aborted) controller = new AbortController();
     },
     stop: () => {
-      active = false;
+      controller.abort();
     },
-    active: () => active,
+    active: () => !controller.signal.aborted,
+    signal: () => {
+      controller.signal.throwIfAborted();
+      return controller.signal;
+    },
   };
 }
+
+export type PendingSubmission<Body> = { request?: { body: Body; key: string } };
 
 /** One in-memory attempt owns one immutable payload and key until its receipt is known. */
 export function submissionAttempt<Body, Receipt>(deps: {
@@ -20,24 +26,26 @@ export function submissionAttempt<Body, Receipt>(deps: {
   send: (body: Body, key: string) => Promise<Receipt>;
   /** An explicit rejection plus a successful empty receipt check permits correcting the form. */
   rejected?: (error: unknown) => boolean;
+  memory?: PendingSubmission<Body>;
 }) {
-  let attempted: { body: Body; key: string } | undefined;
+  const memory: PendingSubmission<Body> = deps.memory ?? {};
   let pending: Promise<Receipt> | undefined;
   let received: Receipt | undefined;
   return {
     get attempted() {
-      return Boolean(attempted);
+      return Boolean(memory.request);
     },
     submit(body: Body): Promise<Receipt> {
       if (pending) return pending;
       pending = (async () => {
         await deps.assertSession();
         if (received !== undefined) return received;
-        if (attempted) {
+        if (memory.request) {
           const receipt = await deps.receipt();
           await deps.assertSession();
           if (receipt !== null) return (received = receipt);
-        } else attempted = { body: structuredClone(body), key: deps.key() };
+        } else memory.request = { body: structuredClone(body), key: deps.key() };
+        const attempted = memory.request;
         try {
           received = await deps.send(attempted.body, attempted.key);
           await deps.assertSession();
@@ -48,7 +56,7 @@ export function submissionAttempt<Body, Receipt>(deps: {
           const receipt = await deps.receipt();
           await deps.assertSession();
           if (receipt !== null) return (received = receipt);
-          if (deps.rejected?.(error)) attempted = undefined;
+          if (deps.rejected?.(error) && memory.request === attempted) memory.request = undefined;
           throw error;
         }
       })().finally(() => {

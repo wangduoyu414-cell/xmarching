@@ -8,15 +8,23 @@ import { clsx } from 'clsx';
 import { ImageOff, Loader2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
-import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { useMemo, useRef, useState } from 'react';
+import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { api, call } from '@/lib/client';
 import { formatMoney } from '@/lib/currency';
+import {
+  checkoutSelection,
+  matchesAddress,
+  matchesCheckout,
+  shippingSnapshot,
+  type SavedAddress,
+} from '@/lib/purchase-selection';
 import { supportedMethods } from '@/lib/payment-state';
 import type { OrderQuote } from '@/lib/types';
-import { useMe } from '@/lib/session';
+import { useAccountTask, useMe } from '@/lib/session';
+import { QueryRetry } from '../account/QueryRetry';
 import { useErrorText } from '../account/errors';
 import { CountrySelect, defaultCallingCode, PhoneFields, TextField } from '../account/fields';
 import { EmptyState } from '../brand/EmptyState';
@@ -27,7 +35,6 @@ interface Values {
   name: string;
   phone: { countryCode: string; number: string };
   email: string;
-  addressId: string;
   receiverName: string;
   receiverPhone: { countryCode: string; number: string };
   country: string;
@@ -47,6 +54,25 @@ const NEW_ADDRESS = '';
  * 金额以报价为准，提交时带上报价的金额，价格变了后端会拒绝并要求重新确认（协作文档 §5.5）。
  */
 export function Checkout() {
+  const params = useSearchParams();
+  const identity = useMe({ required: true });
+  const selection = checkoutSelection(params);
+  return (
+    <CheckoutForm
+      key={JSON.stringify([identity.me?.id, selection?.skuId, selection?.quantity])}
+      identity={identity}
+      selection={selection}
+    />
+  );
+}
+
+function CheckoutForm({
+  identity,
+  selection,
+}: {
+  identity: ReturnType<typeof useMe>;
+  selection: ReturnType<typeof checkoutSelection>;
+}) {
   const t = useTranslations('shop');
   const payment = useTranslations('shopPayment');
   const online = useTranslations('onlinePay');
@@ -61,18 +87,17 @@ export function Checkout() {
   const queryClient = useQueryClient();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { me, loading } = useMe({ required: true });
+  const { me, loading } = identity;
+  const currentTask = useAccountTask(me?.id);
+  const shippingGroup = useRef<HTMLFieldSetElement>(null);
+  const submitting = useRef(false);
   const { enabled: exchangeRates, currency, currencies } = useCurrency();
-  const skuId = searchParams.get('sku') ?? '';
-  const quantity = Math.min(
-    99,
-    Math.max(1, Number.parseInt(searchParams.get('qty') ?? '1', 10) || 1),
-  );
+  const { skuId, quantity } = selection ?? { skuId: '', quantity: 0 };
   const [formError, setFormError] = useState<string | null>(null);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   const quote = useQuery({
-    queryKey: ['order-quote', skuId, quantity, currency],
+    queryKey: ['order-quote', me?.id, skuId, quantity, currency],
     queryFn: () =>
       call(() =>
         api.POST('/api/v1/orders/quote', {
@@ -82,13 +107,22 @@ export function Checkout() {
     enabled: !!me && !!skuId && !intake.block,
   });
   const addresses = useQuery({
-    queryKey: ['addresses'],
-    queryFn: () => call(() => api.GET('/api/v1/me/addresses')),
-    enabled: !!me,
+    queryKey: ['address-book', me?.id],
+    queryFn: ({ signal }) =>
+      call(() => api.GET('/api/v1/me/addresses', { signal, cache: 'no-store' })),
+    enabled: !!me && !!skuId && !intake.block,
   });
+  const [savedAddress, chooseAddress] = useState<SavedAddress | null>();
+  if (savedAddress === undefined && (addresses.isSuccess || addresses.isError)) {
+    chooseAddress(addresses.data?.find((item) => item.isDefault) ?? addresses.data?.[0] ?? null);
+  }
+  const addressChanged = !!savedAddress && !matchesAddress(savedAddress, addresses.data ?? []);
+  const addressId = addressChanged ? undefined : (savedAddress?.id ?? NEW_ADDRESS);
 
   const schema = useMemo(() => {
     const required = z.string().trim().min(1, tf('required'));
+    const addressText = (min: number, max: number) =>
+      savedAddress ? z.string() : z.string().trim().max(max, tf('length', { min, max }));
     const phone = z.object({
       countryCode: z.string().min(1, tf('required')),
       number: z
@@ -101,33 +135,14 @@ export function Checkout() {
         name: required.max(50, tf('length', { min: 1, max: 50 })),
         phone,
         email: z.union([z.literal(''), z.string().trim().email(tf('invalidEmail'))]),
-        addressId: z.string(),
-        receiverName: z
-          .string()
-          .trim()
-          .max(50, tf('length', { min: 1, max: 50 })),
+        receiverName: addressText(1, 50),
         receiverPhone: z.object({ countryCode: z.string(), number: z.string().trim() }),
         country: z.string(),
-        province: z
-          .string()
-          .trim()
-          .max(50, tf('length', { min: 1, max: 50 })),
-        city: z
-          .string()
-          .trim()
-          .max(50, tf('length', { min: 1, max: 50 })),
-        district: z
-          .string()
-          .trim()
-          .max(50, tf('length', { min: 0, max: 50 })),
-        addressLine: z
-          .string()
-          .trim()
-          .max(200, tf('length', { min: 1, max: 200 })),
-        postcode: z
-          .string()
-          .trim()
-          .max(20, tf('length', { min: 0, max: 20 })),
+        province: addressText(1, 50),
+        city: addressText(1, 50),
+        district: addressText(0, 50),
+        addressLine: addressText(1, 200),
+        postcode: addressText(0, 20),
         saveAddress: z.boolean(),
         buyerRemark: z
           .string()
@@ -135,7 +150,7 @@ export function Checkout() {
           .max(500, tf('length', { min: 0, max: 500 })),
       })
       .superRefine((values, ctx) => {
-        if (values.addressId) return;
+        if (savedAddress) return;
         for (const field of ['receiverName', 'country', 'province', 'city', 'addressLine'] as const)
           if (!values[field].trim())
             ctx.addIssue({ code: 'custom', path: [field], message: tf('required') });
@@ -146,7 +161,7 @@ export function Checkout() {
             message: tf('invalidPhone'),
           });
       });
-  }, [tf]);
+  }, [tf, savedAddress]);
 
   const calling = defaultCallingCode(locale);
   const verifiedPhone = me?.phone?.verified ? me.phone : null;
@@ -160,10 +175,6 @@ export function Checkout() {
             number: verifiedPhone?.number ?? '',
           },
           email: me.email?.verified ? me.email.address : '',
-          addressId:
-            addresses.data?.find((item) => item.isDefault)?.id ??
-            addresses.data?.[0]?.id ??
-            NEW_ADDRESS,
           receiverName: me.realName || me.nickname,
           receiverPhone: {
             countryCode: verifiedPhone?.countryCode ?? calling,
@@ -181,8 +192,8 @@ export function Checkout() {
       : undefined,
     resetOptions: { keepDirtyValues: true },
   });
-  const addressId = useWatch({ control: form.control, name: 'addressId' });
 
+  if (identity.error) return <QueryRetry query={identity} />;
   if (loading || (me && (quote.isLoading || addresses.isLoading)))
     return (
       <div className="flex justify-center py-20 text-navy/50">
@@ -212,10 +223,19 @@ export function Checkout() {
         </Link>
       </div>
     );
-  if (!skuId || quote.isError || !quote.data)
+  if (quote.isError)
+    return (
+      <div className="space-y-4">
+        <QueryRetry query={quote} />
+        <Link href="/shop" className="btn btn-ghost">
+          {t('backToShop')}
+        </Link>
+      </div>
+    );
+  if (!skuId || !quote.data || !matchesCheckout(quote.data.items, skuId, quantity))
     return (
       <EmptyState
-        text={quote.error ? errorText(quote.error) : t('nothingToOrder')}
+        text={t('nothingToOrder')}
         action={
           <Link href="/shop" className="btn btn-navy">
             {t('backToShop')}
@@ -227,7 +247,12 @@ export function Checkout() {
   const data = quote.data;
   const exponent = currencies.find((item) => item.code === data.display.currency)?.exponent ?? 2;
   const money = (amount: number) => formatMoney(amount, data.display.currency, exponent, locale);
-  const issue = data.items.some((item) => item.issue);
+  const itemIssue = data.items.find((item) => item.issue);
+  const blocked =
+    !!itemIssue ||
+    addressChanged ||
+    quote.isFetching ||
+    (!!savedAddress && (addresses.isFetching || addresses.isError));
   const methods = supportedMethods(
     data.onlineMethods,
     typeof navigator === 'undefined' ? '' : navigator.userAgent,
@@ -244,12 +269,23 @@ export function Checkout() {
   const cny = (amount: number) => formatMoney(amount, 'CNY', 2, locale);
   const immediate = data.shippingFeeBase !== null;
 
-  const onSubmit = form.handleSubmit(async (values) => {
-    if (!selected || issue || quote.isFetching) return;
+  const submitOrder = async (values: Values) => {
+    if (!selected || blocked || submitting.current) return;
+    submitting.current = true;
     setFormError(null);
     try {
-      const order = await call(() =>
-        api.POST('/api/v1/orders', {
+      const task = currentTask();
+      if (savedAddress) {
+        const fresh = await addresses.refetch();
+        task.assertCurrent();
+        if (!fresh.isSuccess || !matchesAddress(savedAddress, fresh.data)) {
+          shippingGroup.current?.focus();
+          return;
+        }
+      }
+      const order = await call(() => {
+        task.assertCurrent();
+        return api.POST('/api/v1/orders', {
           params: { header: { 'Idempotency-Key': idempotencyKey } },
           body: {
             items: [{ skuId, quantity }],
@@ -262,8 +298,8 @@ export function Checkout() {
               phone: values.phone,
               ...(values.email ? { email: values.email.trim() } : {}),
             },
-            shipping: values.addressId
-              ? { addressId: values.addressId }
+            shipping: savedAddress
+              ? shippingSnapshot(savedAddress)
               : {
                   receiverName: values.receiverName.trim(),
                   phone: values.receiverPhone,
@@ -274,12 +310,16 @@ export function Checkout() {
                   addressLine: values.addressLine.trim(),
                   ...(values.postcode.trim() ? { postcode: values.postcode.trim() } : {}),
                 },
-            saveAddress: !values.addressId && values.saveAddress,
+            saveAddress: !savedAddress && values.saveAddress,
             ...(values.buyerRemark.trim() ? { buyerRemark: values.buyerRemark.trim() } : {}),
           },
-        }),
-      );
+        });
+      });
+      task.assertCurrent();
       queryClient.setQueryData(['submitted-order', order.orderNo, me.id], true);
+      void queryClient.invalidateQueries({ queryKey: ['my-orders', me.id] });
+      if (!savedAddress && values.saveAddress)
+        void queryClient.invalidateQueries({ queryKey: ['address-book', me.id] });
       router.push(`/me/orders/${order.orderNo}`);
     } catch (error) {
       if (
@@ -288,18 +328,39 @@ export function Checkout() {
       )
         await quote.refetch();
       setFormError(errorText(error));
+    } finally {
+      submitting.current = false;
     }
-  });
+  };
 
   return (
     <FormProvider {...form}>
       <form
-        onSubmit={onSubmit}
+        onSubmit={(event) => void form.handleSubmit(submitOrder)(event)}
         noValidate
-        className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]"
+        className="grid grid-cols-1 gap-6 [overflow-wrap:anywhere] lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10"
       >
-        <div className="space-y-8">
-          <fieldset className="space-y-5 card p-5 sm:p-6">
+        <div className="min-w-0 space-y-6">
+          {itemIssue?.issue && (
+            <Alert tone="warning">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong>
+                  {itemIssue.productName} · {t(`issue.${itemIssue.issue}`)}
+                </strong>
+                <Link
+                  href={
+                    itemIssue.productSlug
+                      ? '/shop/' + encodeURIComponent(itemIssue.productSlug)
+                      : '/shop'
+                  }
+                  className="btn btn-ghost"
+                >
+                  {itemIssue.productSlug ? t('details') : t('backToShop')}
+                </Link>
+              </div>
+            </Alert>
+          )}
+          <fieldset className="min-w-0 space-y-5 card p-4 sm:p-6">
             <legend className="px-1 font-serif text-lg font-bold text-navy">{t('contact')}</legend>
             <TextField name="name" label={t('contactName')} autoComplete="name" />
             <PhoneFields name="phone" label={t('contactPhone')} />
@@ -312,31 +373,47 @@ export function Checkout() {
             />
           </fieldset>
 
-          <fieldset className="space-y-5 card p-5 sm:p-6">
+          <fieldset
+            ref={shippingGroup}
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-24 space-y-5 card p-4 sm:p-6"
+          >
             <legend className="px-1 font-serif text-lg font-bold text-navy">{t('shipping')}</legend>
-            {(addresses.data ?? []).length > 0 && (
+            {addresses.isError && <QueryRetry query={addresses} />}
+            {addressChanged && <Alert tone="warning">{t('addressChanged')}</Alert>}
+            {((addresses.data ?? []).length > 0 || addressChanged) && (
               <div className="space-y-2">
                 {(addresses.data ?? []).map((address) => (
                   <label
                     key={address.id}
                     className={clsx(
-                      'flex cursor-pointer gap-3 border p-3 text-sm',
+                      'flex min-h-12 cursor-pointer gap-3 border p-3 text-sm focus-within:ring-2 focus-within:ring-navy/20',
                       addressId === address.id ? 'border-navy bg-navy/5' : 'border-line',
                     )}
                   >
                     <input
                       type="radio"
                       value={address.id}
-                      {...form.register('addressId')}
-                      className="mt-1"
+                      name="addressId"
+                      checked={addressId === address.id}
+                      disabled={form.formState.isSubmitting}
+                      onChange={() => chooseAddress(address)}
+                      className="mt-1 size-4 shrink-0 accent-navy"
                     />
-                    <span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
                       <span className="font-semibold">{address.receiverName}</span>{' '}
                       <span className="text-muted">
                         {address.phone.countryCode} {address.phone.number}
                       </span>
                       <span className="mt-0.5 block text-muted">
-                        {[address.province, address.city, address.district, address.addressLine]
+                        {[
+                          address.country,
+                          address.province,
+                          address.city,
+                          address.district,
+                          address.addressLine,
+                          address.postcode,
+                        ]
                           .filter(Boolean)
                           .join(' ')}
                       </span>
@@ -345,11 +422,19 @@ export function Checkout() {
                 ))}
                 <label
                   className={clsx(
-                    'flex cursor-pointer gap-3 border p-3 text-sm',
+                    'flex min-h-12 cursor-pointer gap-3 border p-3 text-sm focus-within:ring-2 focus-within:ring-navy/20',
                     addressId === NEW_ADDRESS ? 'border-navy bg-navy/5' : 'border-line',
                   )}
                 >
-                  <input type="radio" value={NEW_ADDRESS} {...form.register('addressId')} />
+                  <input
+                    type="radio"
+                    className="size-4 shrink-0 self-center accent-navy"
+                    value={NEW_ADDRESS}
+                    name="addressId"
+                    checked={addressId === NEW_ADDRESS}
+                    disabled={form.formState.isSubmitting}
+                    onChange={() => chooseAddress(null)}
+                  />
                   {t('newAddress')}
                 </label>
               </div>
@@ -400,7 +485,7 @@ export function Checkout() {
         </div>
 
         {/* 汇总像一张签收单：商品、数量、小计，运费说明，提交按钮 */}
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+        <aside className="checkout-summary min-w-0 lg:self-start lg:top-24">
           <section className="relative overflow-hidden card">
             <h2 className="p-5 pb-4 font-serif text-lg font-bold text-navy">{t('summary')}</h2>
             <ul className="space-y-4 px-5 pb-5">
@@ -481,6 +566,7 @@ export function Checkout() {
                         className="size-4 shrink-0 accent-navy"
                         value={route}
                         checked={selected === route}
+                        disabled={form.formState.isSubmitting}
                         onChange={() => choose(route)}
                       />
                       {labels[route]}
@@ -508,7 +594,7 @@ export function Checkout() {
                 type="submit"
                 variant="accent"
                 loading={form.formState.isSubmitting}
-                disabled={issue || !selected || quote.isFetching}
+                disabled={blocked || !selected}
                 className="w-full"
               >
                 {immediate && selected === 'BANK_TRANSFER'

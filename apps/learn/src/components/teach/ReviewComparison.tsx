@@ -1,17 +1,26 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@xmarching/api-types';
 import clsx from 'clsx';
-import { useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useRef, useState, useTransition } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import type { ResponseData } from '@xmarching/api-types';
 import { ErrorState, Skeleton } from '@/components/States';
+import { useHomeworkAction } from '@/components/homework/HomeworkConnection';
 import { ShapeLayer } from '@/components/review/ShapeLayer';
 import { useMediaSource } from '@/components/review/useMediaSource';
 import { api, call, idempotencyKey } from '@/lib/client';
 import { requireTeachingAccount, teachingError } from '@/lib/teach';
 import type { Homework, Submission } from '@/lib/homework';
+import { homeworkAction } from '@/lib/homework-recovery';
 import { mediaMs } from '@/lib/review-flow';
+import {
+  positionDecision,
+  recheckFields,
+  reconcileRecheck,
+  type PositionDraft,
+  type RecheckDraft,
+} from '@/lib/review-recheck';
 import { anchorActive } from '@/lib/shapes';
 import {
   comparisonPoints,
@@ -26,43 +35,48 @@ import {
 } from '@/lib/review-timing';
 import { FollowUpAction, ScoreInput } from './FollowUpAction';
 import { PointInput, TimingInputs } from './TimingInputs';
+import { useReviewMetadata } from './useReviewMetadata';
 
 type Comparison = ResponseData<'/api/v1/homework-submissions/{id}/comparison', 'get'>;
 type Alignment = NonNullable<Comparison['alignment']>;
-type Outcome = NonNullable<Submission['outcome']>;
 type Props = {
   actorId: string;
+  pair: Comparison;
+  positionDraft?: PositionDraft;
+  setPositionDraft: (value: PositionDraft | undefined) => void;
+  draft?: RecheckDraft;
+  setDraft: (value: RecheckDraft | undefined) => void;
   submission: Submission;
   homework: Homework;
   current: HTMLMediaElement | null;
+  currentRevision: number;
   currentDuration?: number;
   children: ReactNode;
   notes: (showCurrent: () => void) => ReactNode;
   drafting: boolean;
-  flow: { nextId: string | null; listHref: string; resolveNext: () => Promise<string> } | null;
+  flow: { nextId: string | null; listHref: string; resolveNext: () => Promise<void> } | null;
 };
 
 /** 首交、重交各自求签名和定位，不能用重交的权限延长首交的可见期。 */
-export function ReviewComparison(props: Props) {
-  const { id } = props.submission;
-  const pair = useQuery({
-    queryKey: ['submission-comparison', id, props.actorId],
+export function useReviewPair(id: string, actorId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['submission-comparison', id, actorId],
     queryFn: ({ signal }) =>
       call(() =>
         api.GET('/api/v1/homework-submissions/{id}/comparison', {
           params: { path: { id } },
           signal,
+          cache: 'no-store',
         }),
       ),
+    enabled,
+    refetchOnReconnect: false,
     refetchInterval: (query) => {
       const until = query.state.data?.previous?.retainUntil;
       return until ? Math.min(5000, Math.max(1000, Date.parse(until) - Date.now() + 100)) : false;
     },
     gcTime: 0,
   });
-  if (pair.isError) return <ErrorState error={pair.error} retry={() => void pair.refetch()} />;
-  if (pair.isPending) return <Skeleton rows={3} />;
-  return <Compare {...props} pair={pair.data} />;
 }
 
 function pauseAt(player: HTMLMediaElement | null, at?: number) {
@@ -75,18 +89,23 @@ function playAtSpeed(player: HTMLMediaElement | null, speed: number) {
   if (player) player.playbackRate = speed;
 }
 
-function Compare({
+export function ReviewComparison({
   actorId,
   pair,
+  draft,
+  setDraft,
+  positionDraft,
+  setPositionDraft,
   submission,
   homework,
   current,
+  currentRevision,
   currentDuration,
   children,
   notes,
   drafting,
   flow,
-}: Props & { pair: Comparison }) {
+}: Props) {
   const previous = pair.previousExpired ? undefined : pair.previous;
   const oldId = previous?.id;
   const primary = previous ? pair.primaryComment : undefined;
@@ -106,9 +125,16 @@ function Compare({
     staleTime: 4 * 60000,
   });
   const [prior, setPrior] = useState<HTMLMediaElement | null>(null);
-  const [oldDuration, setOldDuration] = useState<number>();
+  const metadata = useReviewMetadata();
+  const { duration: oldDuration, failed: oldFailed, reset: resetMetadata } = metadata;
+  const attach = useCallback(
+    (node: HTMLMediaElement | null) => {
+      setPrior(node);
+      if (!node) resetMetadata();
+    },
+    [resetMetadata],
+  );
   const [oldMs, setOldMs] = useState(0);
-  const [oldFailed, setOldFailed] = useState(false);
   const [aspect, setAspect] = useState(16 / 9);
   const oldReady =
     previous?.mediaStatus === 'READY' &&
@@ -116,15 +142,31 @@ function Compare({
     Boolean(priorMedia.data.url || priorMedia.data.hlsUrl);
   useMediaSource(prior, oldReady ? priorMedia.data : undefined);
   const [oldSide, setOldSide] = useState(false);
-  const [mode, setMode] = useState<Alignment['mode']>(steady ? 'BEAT' : 'MANUAL');
-  const [timing, setTiming] = useState(emptyTiming);
-  const [sameSection, setSameSection] = useState(false);
-  const [originalSeconds, setOriginalSeconds] = useState(point ? seconds(point.startMs) : '');
-  const [currentSeconds, setCurrentSeconds] = useState('');
-  const [confirmed, setConfirmed] = useState(false);
-  const [skip, setSkip] = useState(false);
+  const position: PositionDraft =
+    oldId && positionDraft?.previousId === oldId
+      ? positionDraft
+      : {
+          previousId: oldId ?? '',
+          mode: steady ? 'BEAT' : 'MANUAL',
+          timing: emptyTiming,
+          sameSection: false,
+          originalSeconds: point ? seconds(point.startMs) : '',
+          currentSeconds: '',
+          skip: false,
+        };
+  const { mode, timing, sameSection, originalSeconds, currentSeconds, skip } = position;
+  const [confirmation, setConfirmation] = useState<string>();
+  const changePosition = (patch: Partial<PositionDraft>) => {
+    setPositionDraft({ ...position, ...patch });
+    setConfirmation(undefined);
+  };
   const both =
-    canAlign && oldReady && !oldFailed && inClip(0, oldDuration) && inClip(0, currentDuration);
+    canAlign &&
+    Boolean(prior && current) &&
+    oldReady &&
+    !oldFailed &&
+    inClip(0, oldDuration) &&
+    inClip(0, currentDuration);
   const candidate =
     both && !skip
       ? comparisonPoints({
@@ -139,6 +181,19 @@ function Compare({
           newDuration: currentDuration,
         })
       : null;
+  const signature = JSON.stringify([
+    oldId,
+    previous?.version,
+    submission.id,
+    submission.version,
+    metadata.revision,
+    currentRevision,
+    oldDuration,
+    currentDuration,
+    candidate,
+  ]);
+  const confirmed = Boolean(candidate && signature === confirmation);
+  const decision = positionDecision(canAlign ? oldId : undefined, positionDraft, both, confirmed);
   const saved = submission.outcome ? pair.alignment : undefined;
   const points = both ? (submission.outcome ? saved : (candidate ?? undefined)) : undefined;
   const positions = replayPositions(
@@ -163,7 +218,10 @@ function Compare({
     if (!positions || !prior || !current) return;
     pauseAt(prior, first);
     pauseAt(current, second);
-    setConfirmed(true);
+    if (!saved) {
+      setPositionDraft(position);
+      setConfirmation(signature);
+    }
   };
   const switchSide = (old: boolean) => {
     pauseAt(prior, confirmed || saved ? first : undefined);
@@ -184,14 +242,13 @@ function Compare({
   const oldProps = {
     controls: true,
     preload: 'metadata',
-    onDurationChange: () => setOldDuration((prior?.duration ?? Number.NaN) * 1000),
+    ...metadata.events,
     onLoadedMetadata: () => {
-      setOldFailed(false);
-      setOldDuration((prior?.duration ?? Number.NaN) * 1000);
+      if (!prior) return;
+      metadata.loaded(prior);
       if (prior instanceof HTMLVideoElement && prior.videoHeight)
         setAspect(prior.videoWidth / prior.videoHeight);
     },
-    onError: () => setOldFailed(true),
     onSeeked: () => setOldMs(mediaMs(prior?.currentTime ?? 0)),
     onTimeUpdate: () => setOldMs(mediaMs(prior?.currentTime ?? 0)),
   };
@@ -209,7 +266,8 @@ function Compare({
       ) : homework.kind === 'VIDEO' ? (
         <div className="relative w-full bg-navy-deep" style={{ aspectRatio: aspect }}>
           <video
-            ref={setPrior}
+            key={metadata.playerKey}
+            ref={attach}
             playsInline
             {...oldProps}
             aria-label="首交录像"
@@ -221,14 +279,24 @@ function Compare({
         </div>
       ) : (
         <div className="px-4 lg:px-0">
-          <audio ref={setPrior} {...oldProps} aria-label="首交录音" className="w-full" />
+          <audio
+            key={metadata.playerKey}
+            ref={attach}
+            {...oldProps}
+            aria-label="首交录音"
+            className="w-full"
+          />
         </div>
       )}
       {oldFailed || oldDuration === 0 ? (
         <button
           type="button"
           className="mx-4 min-h-11 text-sm font-semibold text-navy underline lg:mx-0"
-          onClick={() => void priorMedia.refetch()}
+          disabled={priorMedia.isFetching}
+          onClick={async () => {
+            const next = await priorMedia.refetch();
+            if (next.isSuccess) metadata.reload();
+          }}
         >
           首交无法播放，重新获取
         </button>
@@ -359,9 +427,7 @@ function Compare({
                   className={modeButton(!skip && !manual)}
                   aria-pressed={!skip && !manual}
                   onClick={() => {
-                    setMode('BEAT');
-                    setConfirmed(false);
-                    setSkip(false);
+                    changePosition({ mode: 'BEAT', skip: false });
                   }}
                 >
                   按拍定位
@@ -372,9 +438,7 @@ function Compare({
                 className={modeButton(!skip && manual)}
                 aria-pressed={!skip && manual}
                 onClick={() => {
-                  setMode('MANUAL');
-                  setConfirmed(false);
-                  setSkip(false);
+                  changePosition({ mode: 'MANUAL', skip: false });
                 }}
               >
                 手动定位
@@ -384,8 +448,7 @@ function Compare({
                 className={modeButton(skip)}
                 aria-pressed={skip}
                 onClick={() => {
-                  setSkip(true);
-                  setConfirmed(false);
+                  changePosition({ skip: true });
                 }}
               >
                 不记录位置
@@ -406,8 +469,7 @@ function Compare({
                     value={originalSeconds}
                     disabled={!inClip(0, oldDuration)}
                     onChange={(value) => {
-                      setOriginalSeconds(value);
-                      setConfirmed(false);
+                      changePosition({ originalSeconds: value });
                     }}
                   />
                   <PointInput
@@ -416,8 +478,7 @@ function Compare({
                     value={currentSeconds}
                     disabled={!inClip(0, currentDuration)}
                     onChange={(value) => {
-                      setCurrentSeconds(value);
-                      setConfirmed(false);
+                      changePosition({ currentSeconds: value });
                     }}
                   />
                 </div>
@@ -430,8 +491,7 @@ function Compare({
                     checked={sameSection}
                     className="mt-0.5 size-5 shrink-0"
                     onChange={(event) => {
-                      setSameSection(event.target.checked);
-                      setConfirmed(false);
+                      changePosition({ sameSection: event.target.checked });
                     }}
                   />
                   <span>
@@ -444,8 +504,7 @@ function Compare({
                   player={() => current}
                   disabled={!inClip(0, currentDuration)}
                   onChange={(value) => {
-                    setTiming(value);
-                    setConfirmed(false);
+                    changePosition({ timing: value });
                   }}
                 />
                 <p className="mt-2 text-sm text-muted">
@@ -522,10 +581,12 @@ function Compare({
         <Recheck
           actorId={actorId}
           submission={submission}
+          draft={draft}
+          setDraft={setDraft}
           flow={flow}
           drafting={drafting}
-          alignment={confirmed && candidate ? candidate : undefined}
-          needsDecision={both && !skip && !(confirmed && candidate)}
+          alignment={decision === 'confirmed' && candidate ? candidate : undefined}
+          needsDecision={decision === 'confirm'}
         />
       </div>
     </div>
@@ -535,30 +596,39 @@ function Compare({
 function Recheck({
   actorId,
   submission,
+  draft,
+  setDraft,
   flow,
   alignment,
   drafting,
   needsDecision,
-}: Pick<Props, 'submission' | 'flow' | 'drafting' | 'actorId'> & {
+}: Pick<Props, 'submission' | 'flow' | 'drafting' | 'actorId' | 'draft' | 'setDraft'> & {
   alignment?: Alignment;
   needsDecision: boolean;
 }) {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const [leaving, startLeaving] = useTransition();
-  const [outcome, setOutcome] = useState<Outcome>();
-  const [feedback, setFeedback] = useState(submission.feedback ?? '');
-  const [score, setScore] = useState(submission.grade != null ? String(submission.grade) : '');
+  const fields = draft ?? recheckFields(submission);
+  const { outcome, feedback, score, base } = fields;
+  const changed = base.version !== submission.version;
   const scoreAllowed = outcome && outcome !== 'UNDETERMINED';
+  const lifetime = useHomeworkAction(!needsDecision && !changed && !submission.outcome);
   const recheck = useMutation({
+    ...homeworkAction,
     mutationFn: async (_action: 'stay' | 'next') => {
+      if (changed || submission.outcome || !outcome || needsDecision)
+        throw new Error('复核资料已更新');
+      const signal = lifetime.signal();
       await requireTeachingAccount(actorId);
+      signal.throwIfAborted();
+      const key = idempotencyKey();
       return call(() =>
         api.POST('/api/v1/homework-submissions/{id}/recheck', {
-          params: { path: { id: submission.id }, header: { 'Idempotency-Key': idempotencyKey() } },
+          signal,
+          params: { path: { id: submission.id }, header: { 'Idempotency-Key': key } },
           body: {
-            version: submission.version,
-            outcome: outcome!,
+            version: base.version,
+            outcome,
             feedback: feedback.trim(),
             ...(scoreAllowed && score ? { grade: Number(score) } : {}),
             ...(alignment ? { alignment } : {}),
@@ -566,7 +636,17 @@ function Recheck({
         }),
       );
     },
+    onError: async (error) => {
+      if (error instanceof ApiError && [401, 403, 404, 409, 410].includes(error.status))
+        await Promise.all(
+          ['submission', 'submission-comparison'].map((key) =>
+            queryClient.invalidateQueries({ queryKey: [key, submission.id, actorId] }),
+          ),
+        );
+    },
     onSuccess: (record, action) => {
+      if (!lifetime.active()) return;
+      setDraft(undefined);
       queryClient.setQueryData(['submission', submission.id, actorId], {
         ...submission,
         ...record,
@@ -580,11 +660,15 @@ function Recheck({
         'my-homework',
       ])
         void queryClient.invalidateQueries({ queryKey: [key] });
-      if (action === 'next' && flow)
-        startLeaving(async () => router.replace(await flow.resolveNext()));
+      if (action === 'next' && flow) startLeaving(flow.resolveNext);
     },
   });
+  const edit = (patch: Partial<RecheckDraft>) => {
+    recheck.reset();
+    setDraft({ ...fields, ...patch });
+  };
   const disabled =
+    changed ||
     !outcome ||
     !feedback.trim() ||
     (scoreAllowed && Number(score) > 100) ||
@@ -606,52 +690,108 @@ function Recheck({
           {submission.feedback && (
             <p className="mt-2 whitespace-pre-line text-sm">{submission.feedback}</p>
           )}
+          {draft && changed && (
+            <details className="mt-3 text-sm text-muted">
+              <summary className="cursor-pointer font-semibold text-navy">
+                已完成复核，查看本页未交草稿
+              </summary>
+              <p className="mt-2 whitespace-pre-wrap">
+                {outcome && outcomeLabels[outcome]} {score && scoreAllowed && score + ' 分'}{' '}
+                {feedback}
+              </p>
+            </details>
+          )}
           <FollowUpAction submission={submission} actorId={actorId} />
+          {flow && (
+            <button
+              type="button"
+              className="btn btn-ghost mt-3"
+              disabled={drafting || leaving}
+              onClick={() => startLeaving(flow.resolveNext)}
+            >
+              {flow.nextId ? '批下一份' : '回到列表'}
+            </button>
+          )}
         </>
       ) : (
         <>
-          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="复核结论">
-            {(['IMPROVED', 'NEEDS_PRACTICE', 'UNDETERMINED'] as const).map((item) => (
-              <button
-                type="button"
-                key={item}
-                aria-pressed={outcome === item}
-                onClick={() => setOutcome(item)}
-                className={clsx(
-                  'min-h-11 rounded-[3px] px-3 text-sm font-semibold',
-                  outcome === item ? 'bg-navy text-white' : 'bg-surface text-navy',
-                )}
-              >
-                {outcomeLabels[item]}
-              </button>
-            ))}
-          </div>
-          {outcome && (
-            <p className="mt-2 text-sm text-muted">
-              {outcome === 'IMPROVED'
-                ? '记录本次改善。'
-                : outcome === 'NEEDS_PRACTICE'
-                  ? '保存后加入待分排清单。'
-                  : '保存后加入当面核对清单，现场确认后再评分。'}
-            </p>
+          {changed && (
+            <div className="mt-3 border-l-4 border-teng bg-teng-soft px-3 py-3 text-sm">
+              <p role="alert" className="font-semibold text-navy">
+                提交已更新，请核对最新结果和下方草稿。
+              </p>
+              <p className="mt-2 whitespace-pre-wrap">
+                {submission.grade != null && submission.grade + ' 分 · '}
+                {submission.feedback || '暂无总评'}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    recheck.reset();
+                    setDraft(undefined);
+                  }}
+                >
+                  采用最新结果
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-navy"
+                  onClick={() => {
+                    recheck.reset();
+                    setDraft(reconcileRecheck(submission, fields));
+                  }}
+                >
+                  保留我的修改
+                </button>
+              </div>
+            </div>
           )}
-          {scoreAllowed && <ScoreInput score={score} onChange={setScore} />}
-          <label className="mt-3 block text-sm font-semibold">
-            复核反馈（学生可见）
-            <textarea
-              maxLength={2000}
-              rows={3}
-              value={feedback}
-              onChange={(event) => setFeedback(event.target.value)}
-              placeholder="这次有什么变化，下一步练什么"
-              className="mt-1 block w-full resize-y rounded-[3px] bg-surface px-3 py-2 text-base font-normal"
-            />
-          </label>
+          <fieldset disabled={changed || recheck.isPending || leaving} className="min-w-0">
+            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="复核结论">
+              {(['IMPROVED', 'NEEDS_PRACTICE', 'UNDETERMINED'] as const).map((item) => (
+                <button
+                  type="button"
+                  key={item}
+                  aria-pressed={outcome === item}
+                  onClick={() => edit({ outcome: item })}
+                  className={clsx(
+                    'min-h-11 rounded-[3px] px-3 text-sm font-semibold',
+                    outcome === item ? 'bg-navy text-white' : 'bg-surface text-navy',
+                  )}
+                >
+                  {outcomeLabels[item]}
+                </button>
+              ))}
+            </div>
+            {outcome && (
+              <p className="mt-2 text-sm text-muted">
+                {outcome === 'IMPROVED'
+                  ? '记录本次改善。'
+                  : outcome === 'NEEDS_PRACTICE'
+                    ? '保存后加入待分排清单。'
+                    : '保存后加入当面核对清单，现场确认后再评分。'}
+              </p>
+            )}
+            {scoreAllowed && <ScoreInput score={score} onChange={(score) => edit({ score })} />}
+            <label className="mt-3 block text-sm font-semibold">
+              复核反馈（学生可见）
+              <textarea
+                maxLength={2000}
+                rows={3}
+                value={feedback}
+                onChange={(event) => edit({ feedback: event.target.value })}
+                placeholder="这次有什么变化，下一步练什么"
+                className="mt-1 block w-full resize-y rounded-[3px] bg-surface px-3 py-2 text-base font-normal"
+              />
+            </label>
+          </fieldset>
           {drafting && <p className="mt-2 text-sm text-muted">先保存或取消正在写的点评。</p>}
           {needsDecision && (
             <p className="mt-2 text-sm text-muted">请先确认两版位置，或选择“不记录位置”。</p>
           )}
-          {recheck.isError && (
+          {recheck.isError && !changed && (
             <p role="alert" className="mt-2 text-sm text-zhu-text">
               {teachingError(recheck.error)}
             </p>

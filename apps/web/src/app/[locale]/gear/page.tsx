@@ -54,7 +54,7 @@ export default async function GearPage({ params, searchParams }: Props) {
                   href={c.code ? `/gear?category=${encodeURIComponent(c.code)}` : '/gear'}
                   aria-current={(category ?? '') === c.code ? 'page' : undefined}
                   className={clsx(
-                    'inline-flex h-9 items-center rounded-btn px-3 text-sm font-semibold',
+                    'inline-flex min-h-11 max-w-full items-center rounded-btn px-3 py-1.5 text-sm font-semibold [overflow-wrap:anywhere]',
                     (category ?? '') === c.code
                       ? 'bg-navy text-white'
                       : 'border border-line text-muted hover:text-navy',
@@ -66,7 +66,7 @@ export default async function GearPage({ params, searchParams }: Props) {
             </nav>
           )}
           {list.items.length ? (
-            <ul className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {list.items.map((g) => (
                 <li key={g.id}>
                   <Link
@@ -79,6 +79,7 @@ export default async function GearPage({ params, searchParams }: Props) {
                         <img
                           src={g.images[0].url}
                           alt={g.images[0].alt || g.name}
+                          loading="lazy"
                           className="size-full object-contain"
                         />
                       ) : (
@@ -90,7 +91,7 @@ export default async function GearPage({ params, searchParams }: Props) {
                         </span>
                       )}
                     </span>
-                    <span className="px-4 py-3">
+                    <span className="px-4 py-3 [overflow-wrap:anywhere]">
                       <span className="block font-serif font-bold leading-snug text-ink">
                         {g.name}
                       </span>

@@ -4,6 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { MePanel, useCurrentUser } from '../account/MeShell';
+import { QueryRetry } from '../account/QueryRetry';
 import { useMembership } from './hooks';
 import { Loading } from './JoinFlow';
 import { MembershipStatus } from './MembershipStatus';
@@ -18,6 +19,8 @@ export function MyMembership() {
     <MePanel title={t('membership')}>
       {membership.isLoading ? (
         <Loading />
+      ) : membership.isError ? (
+        <QueryRetry query={membership} />
       ) : membership.data ? (
         <MembershipStatus
           membership={membership.data}
@@ -28,7 +31,7 @@ export function MyMembership() {
           <p className="text-sm text-muted">{t('membershipNone')}</p>
           <Link
             href="/about/join"
-            className="inline-flex items-center gap-1.5 rounded bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark"
           >
             {t('membershipJoin')}
             <ArrowRight className="size-4" aria-hidden="true" />

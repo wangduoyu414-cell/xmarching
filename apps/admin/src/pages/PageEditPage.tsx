@@ -1,3 +1,4 @@
+import { useExitGuard } from '../content/useExitGuard';
 import { EditorialActions } from '../content/EditorialActions';
 import { focusEditorialError } from '../content/editorial-errors';
 import { EditorVersionNotice } from '../content/EditorVersionNotice';
@@ -138,6 +139,7 @@ function PageEditPageWorkspace() {
     setDirty(false);
   }, [page, form, setDirty]);
 
+  useExitGuard(dirty, locked);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       (dirtyRef.current || uploading || saving.current) &&

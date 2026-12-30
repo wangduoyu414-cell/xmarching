@@ -115,9 +115,13 @@ export class Events implements OnApplicationBootstrap {
   }
   async occupied(ids: string[], tx: Prisma.TransactionClient = this.db.client) {
     if (!ids.length) return new Map<string, number>();
-    const { quotaCountsSubmitted } = await this.settings.get<{ quotaCountsSubmitted: boolean }>(
-      'registration.config',
-    );
+    return (await this.registrationSummary(ids, tx)).occupied;
+  }
+  async registrationSummary(ids: string[], tx: Prisma.TransactionClient = this.db.client) {
+    const { quotaCountsSubmitted, maxAttachments } = await this.settings.get<{
+      quotaCountsSubmitted: boolean;
+      maxAttachments: number;
+    }>('registration.config', tx);
     const rows = await tx.registration.groupBy({
       by: ['targetId'],
       where: {
@@ -131,7 +135,7 @@ export class Events implements OnApplicationBootstrap {
       },
       _count: { _all: true },
     });
-    return new Map(rows.map((r) => [r.targetId, r._count._all]));
+    return { occupied: new Map(rows.map((r) => [r.targetId, r._count._all])), maxAttachments };
   }
   async row(id: string, tx: Prisma.TransactionClient = this.db.client, lock = false) {
     if (lock) await tx.$queryRaw`SELECT id FROM events WHERE id=${id} FOR UPDATE`;

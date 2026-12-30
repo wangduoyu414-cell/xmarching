@@ -132,6 +132,7 @@ export function CourseTile({
           src={courseArt(course)}
           alt=""
           loading="lazy"
+          decoding="async"
           className="size-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-march motion-safe:group-hover:scale-105 motion-safe:group-focus-visible:scale-105"
         />
         <span

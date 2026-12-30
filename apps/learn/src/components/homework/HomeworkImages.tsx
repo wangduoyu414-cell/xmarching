@@ -122,7 +122,7 @@ export function HomeworkImagePicker({
 
 export function HomeworkImages({ urls }: { urls?: string[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [selected, setSelected] = useState(0);
+  const [selected, setSelected] = useState<number | null>(null);
   if (!urls?.length) return null;
   return (
     <div className="mt-3 max-w-2xl">
@@ -151,18 +151,17 @@ export function HomeworkImages({ urls }: { urls?: string[] }) {
       </div>
       <dialog
         ref={dialog}
+        onClose={() => setSelected(null)}
         aria-label="作业图片"
         className="m-auto max-h-[95dvh] max-w-[96vw] rounded bg-paper p-2 text-ink backdrop:bg-night/75"
       >
         <div className="flex items-center justify-between gap-6 px-2 pb-2 text-sm">
-          <span>
-            作业配图 {selected + 1} / {urls.length}
-          </span>
+          <span>{selected !== null && `作业配图 ${selected + 1} / ${urls.length}`}</span>
           <button type="button" className="btn btn-ghost" onClick={() => dialog.current?.close()}>
             关闭
           </button>
         </div>
-        {urls[selected] && (
+        {selected !== null && urls[selected] && (
           <Image
             unoptimized
             loading="eager"

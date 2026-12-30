@@ -1,9 +1,10 @@
 import { useLayoutEffect, useState } from 'react';
 import { App } from 'antd';
 import { useI18n } from '../i18n';
+import { editorStatus, leaveDecision, type EditorStatus } from './editor-leave';
 import { useDailyLeave } from './useDailyLeave';
 
-export type DialogStatus = 'idle' | 'dirty' | 'busy';
+export type DialogStatus = EditorStatus;
 export type ReportDialogStatus = (status: DialogStatus) => void;
 
 /** The page owns the only router blocker, even when a dialog changes editors. */
@@ -16,15 +17,16 @@ export function useDialogLeave() {
 export function useDialogGuard(report: ReportDialogStatus, dirty: boolean, busy: boolean) {
   const { modal } = App.useApp();
   const { pick } = useI18n();
-  const status = busy ? 'busy' : dirty ? 'dirty' : 'idle';
+  const status = editorStatus(dirty, busy);
   useLayoutEffect(() => {
     report(status);
     return () => report('idle');
   }, [report, status]);
 
   return (next: () => void, action: 'close' | 'reload' = 'close') => {
-    if (busy) return;
-    if (!dirty && action === 'close') return next();
+    const decision = leaveDecision(status, action);
+    if (decision === 'stay') return;
+    if (decision === 'proceed') return next();
     modal.confirm({
       title:
         action === 'reload'

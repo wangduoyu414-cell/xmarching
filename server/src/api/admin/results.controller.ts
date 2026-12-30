@@ -1,8 +1,9 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiPayloadTooLargeResponse, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { AdminAudience, RequirePermissions } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
+import { ErrorResponseDto } from '../../common/response.dto';
 import { auditActor, Audit, TransactionalAudit } from '../../common/audit';
 import { HttpRequest } from '../../common/http';
 import { ApiXlsxResponse, sendWorkbook } from '../../common/exports';
@@ -45,8 +46,13 @@ export class AdminResultsController {
   @Get(':id/results/workspace')
   @RequirePermissions('event:read')
   @ApiDataResponse(ResultWorkspaceDto)
-  workspace(@Param('id') id: string) {
-    return this.results.workspace(id);
+  workspace(@Param('id') id: string, @Req() req: HttpRequest) {
+    return this.results.workspace(
+      id,
+      req.principal!.permissions.includes('result:write'),
+      req.acceptsLanguages('zh-CN', 'en') || 'zh-CN',
+      req.principal!.id,
+    );
   }
   @Post(':id/results/discard')
   @HttpCode(200)
@@ -56,12 +62,14 @@ export class AdminResultsController {
     return this.results.discard(id, input.expectedRevision, auditActor(req));
   }
   @Put(':id/results')
+  @ApiPayloadTooLargeResponse({ type: ErrorResponseDto })
   @RequirePermissions('result:write')
   @ApiDataResponse(AdminResultDto, { array: true })
   replace(@Param('id') id: string, @Body() input: ReplaceResultsDto, @Req() req: HttpRequest) {
     return this.results.replace(id, input, auditActor(req));
   }
   @Post(':id/results/import')
+  @ApiPayloadTooLargeResponse({ type: ErrorResponseDto })
   @HttpCode(200)
   @RequirePermissions('result:write')
   @ApiDataResponse(ImportResultsResultDto)

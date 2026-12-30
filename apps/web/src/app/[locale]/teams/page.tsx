@@ -55,7 +55,7 @@ export default async function TeamsPage({ params, searchParams }: Props) {
       />
       <section className="container-content py-10 md:py-14">
         {list.items.length ? (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {list.items.map((team) => {
               const type = TYPES.find((item) => item === team.type);
               return (
@@ -82,7 +82,7 @@ export default async function TeamsPage({ params, searchParams }: Props) {
                         </span>
                       )}
                     </span>
-                    <span className="min-w-0">
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                       <span className="block font-serif text-lg font-bold leading-snug text-ink group-hover:text-navy">
                         {team.name}
                       </span>

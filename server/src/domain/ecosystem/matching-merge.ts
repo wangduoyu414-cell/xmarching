@@ -1,5 +1,6 @@
 import { BizException } from '../../common/errors/biz.exception';
 import { GraphTx } from './graph-access';
+import { advanceModerationDependents, advanceOpenTaskVersions } from './task-versions';
 
 /** Preserve private matching records when an administrator merges duplicate entities. */
 export async function mergeMatchingParty(
@@ -34,6 +35,16 @@ export async function mergeMatchingParty(
       where: { teamId: source },
       data: { teamId: target, version: { increment: 1 } },
     });
+    const pending = await tx.resultsInquiry.findMany({
+      where: { teamId: source, status: { in: ['SUBMITTED', 'ACCEPTED'] } },
+      select: { id: true },
+    });
+    await advanceOpenTaskVersions(
+      tx,
+      'INQUIRY',
+      'RESULTS_INQUIRY',
+      pending.map((i) => i.id),
+    );
     await tx.resultsInquiry.updateMany({
       where: { teamId: source },
       data: { teamId: target, version: { increment: 1 } },
@@ -118,7 +129,20 @@ export async function mergeMatchingParty(
     }
   }
   if (['TEAM', 'ORG'].includes(type)) {
-    const rows = await tx.opportunity.findMany({ where: { posterType: type, posterId: source } });
+    const rows = await tx.opportunity.findMany({
+      where: { posterType: type, posterId: source },
+      select: { id: true, version: true },
+    });
+    if (!rows.length) return;
+    const versions = new Map(rows.map((row) => [row.id, row.version]));
+    const reviews = await tx.moderationCase.findMany({
+      where: { targetType: 'OPPORTUNITY', targetId: { in: [...versions.keys()] }, status: 'OPEN' },
+      select: { id: true, targetId: true, targetVersion: true },
+    });
+    await advanceModerationDependents(
+      tx,
+      reviews.filter((c) => c.targetVersion === versions.get(c.targetId)).map((c) => c.id),
+    );
     for (const old of rows) {
       const row = await tx.opportunity.update({
         where: { id: old.id },

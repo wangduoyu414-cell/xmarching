@@ -1,3 +1,4 @@
+import { EcosystemPolicies } from '../src/domain/ecosystem/policies';
 import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { Response } from 'express';
@@ -309,6 +310,25 @@ describe('check-ins, stamps and team attendance', () => {
     expect(
       await db.client.notification.count({ where: { userId: users[1], key: 'leave_result' } }),
     ).toBe(1);
+    const policies = app.get(EcosystemPolicies);
+    await db.client.$transaction(
+      async (tx) => {
+        const ids = users.slice(0, 2);
+        const visible = await policies.rosterVisibility(tx, team, [...ids, ids[0]]);
+        expect(visible.size).toBe(ids.length);
+        for (const id of ids) {
+          const scope = { scopeType: 'TEAM' as const, scopeId: team };
+          const rank = await policies.forDomain(tx, 'ranking.individual', id, scope);
+          const display = await policies.forDomain(tx, 'roster.display', id, scope);
+          const showName = display.value.choice === 'NICKNAME';
+          expect(visible.get(id)).toEqual({
+            showName,
+            ranked: showName && rank.value.choice !== 'OFF',
+          });
+        }
+      },
+      { timeout: 30000 },
+    );
     const stats = (
       await http(users[2], 'get', `teams/${team}/attendance?date=${lastTraining}`).expect(200)
     ).body.data;

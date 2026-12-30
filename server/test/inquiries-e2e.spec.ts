@@ -85,6 +85,7 @@ describe('results publication, discussion and private inquiry lifecycle', () => 
           'ecosystem_season:write',
           'ecosystem_operations:read',
           'ecosystem_operations:write',
+          'audit:read',
           'result:write',
           'event:read',
         ],
@@ -479,6 +480,15 @@ describe('results publication, discussion and private inquiry lifecycle', () => 
         version: inquiry.version,
       }).expect(200)
     ).body.data;
+    await http(admin, 'post', `ops/tasks/${task.id}/transition`, {
+      version: task.version,
+      action: 'DONE',
+      decision: 'APPROVE',
+      reason: '过期待办答复',
+    }).expect(409);
+    expect(
+      (await http(leader, 'get', `inquiries/${inquiry.id}`).expect(200)).body.data,
+    ).toMatchObject({ status: 'ACCEPTED', version: inquiry.version });
     await http(admin, 'post', `inquiries/${inquiry.id}/answer`, {
       answer: '联盟答复',
       publishAnonymized: true,
@@ -537,6 +547,116 @@ describe('results publication, discussion and private inquiry lifecycle', () => 
       reason: '已归档',
       version: inquiry.version,
     }).expect(200);
+    const privateText = '内部问询内容' + ulid();
+    const answered: string[] = [];
+    const taskIds: string[] = [];
+    for (const decision of ['APPROVE', 'REJECT', 'DIRECT_REJECT']) {
+      const created = (
+        await http(leader, 'post', `events/${event}/inquiries`, {
+          ...body,
+          question: privateText + decision,
+        }).expect(200)
+      ).body.data;
+      const entry = await db.client.opsTask.findUniqueOrThrow({
+        where: {
+          source_refType_refId: {
+            source: 'INQUIRY',
+            refType: 'RESULTS_INQUIRY',
+            refId: created.id,
+          },
+        },
+      });
+      answered.push(created.id);
+      taskIds.push(entry.id);
+      const reason =
+        decision === 'DIRECT_REJECT' ? privateText.padEnd(2000, '字') : privateText + decision;
+      if (decision === 'DIRECT_REJECT') {
+        await http(admin, 'post', `inquiries/${created.id}/action`, {
+          version: created.version,
+          action: 'REJECT',
+          reason,
+        }).expect(200);
+      } else {
+        const completed = await http(admin, 'post', 'ops/tasks/batch', {
+          tasks: [{ id: entry.id, version: entry.version }],
+          command: { action: 'DONE', version: entry.version, decision, reason },
+        }).expect(200);
+        expect(completed.body.data).toMatchObject([{ id: entry.id, status: 'DONE' }]);
+        expect(JSON.stringify(completed.body)).not.toContain(privateText);
+      }
+      const answer = (await http(leader, 'get', `inquiries/${created.id}`).expect(200)).body.data;
+      expect(answer).toMatchObject({
+        status: decision === 'APPROVE' ? 'ANSWERED' : 'REJECTED',
+        answer: reason,
+        publishAnonymized: false,
+      });
+      await http(outsider, 'get', `inquiries/${created.id}`).expect(404);
+    }
+    const logs = await db.client.auditLog.findMany({
+      where: { resourceId: { in: [...answered, ...taskIds] } },
+    });
+    expect(logs.filter((r) => r.action === 'ops.done')).toHaveLength(2);
+    expect(logs).toContainEqual(expect.objectContaining({ action: 'inquiry.reject' }));
+    expect(logs).toContainEqual(expect.objectContaining({ action: 'ops.domain_complete' }));
+    expect(JSON.stringify(logs)).not.toContain(privateText);
+    const historic = [
+      { resourceType: 'ops_tasks', resourceId: taskIds[0], action: 'ops.done' },
+      { resourceType: 'ops_tasks', resourceId: taskIds[2], action: 'ops.domain_complete' },
+      { resourceType: 'RESULTS_INQUIRY', resourceId: answered[2], action: 'inquiry.reject' },
+      { resourceType: 'ops_tasks', resourceId: ulid(), action: 'ops.done' },
+    ];
+    for (const old of historic) {
+      const auditId = ulid();
+      await db.client.auditLog.create({
+        data: {
+          ...old,
+          id: auditId,
+          adminId: admin,
+          ip: '127.0.0.1',
+          ua,
+          reason: privateText,
+          before: { status: 'OPEN', question: privateText },
+          after: { status: 'DONE', reason: privateText, answer: privateText },
+        },
+      });
+      const page = (await http(admin, 'get', 'audit-logs?resourceId=' + old.resourceId).expect(200))
+        .body.data;
+      expect(page.items).toContainEqual(
+        expect.objectContaining({
+          id: auditId,
+          reason: null,
+          before: { status: 'OPEN' },
+          after: { status: 'DONE' },
+        }),
+      );
+      expect(JSON.stringify(page)).not.toContain(privateText);
+      expect((await db.client.auditLog.findUniqueOrThrow({ where: { id: auditId } })).reason).toBe(
+        privateText,
+      );
+    }
+    const manual = (
+      await http(admin, 'post', 'ops/tasks', {
+        source: 'SYSTEM',
+        refType: 'MANUAL',
+        refId: ulid(),
+        title: '现场确认',
+        priority: 1,
+        slaDueAt: '2099-01-01T00:00:00Z',
+      }).expect(200)
+    ).body.data;
+    try {
+      await http(admin, 'post', `ops/tasks/${manual.id}/transition`, {
+        action: 'DONE',
+        version: manual.version,
+        reason: '核对完成',
+      }).expect(200);
+      expect(
+        (await http(admin, 'get', 'audit-logs?resourceId=' + manual.id).expect(200)).body.data
+          .items,
+      ).toContainEqual(expect.objectContaining({ action: 'ops.done', reason: '核对完成' }));
+    } finally {
+      await db.client.opsTask.deleteMany({ where: { id: manual.id } });
+    }
     await db.client.event.update({
       where: { id: event },
       data: { resultsPublishedAt: new Date(Date.now() - 8 * 86400000) },

@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SponsorBadge } from '@xmarching/community-ui';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
+import { campPages } from '@/lib/checkin';
+import { collectPages } from '@/lib/homework-pages';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, Section, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
@@ -30,12 +32,21 @@ export function CampsView() {
   const queryClient = useQueryClient();
   const open = useQuery({
     queryKey: ['camps', 'OPEN'],
-    queryFn: () =>
-      call(() => api.GET('/api/v1/camps', { params: { query: { status: 'OPEN', pageSize: 50 } } })),
+    queryFn: ({ signal }) =>
+      collectPages(
+        (page) =>
+          call(() =>
+            api.GET('/api/v1/camps', {
+              params: { query: { status: 'OPEN', page, pageSize: 100 } },
+              signal,
+            }),
+          ),
+        signal,
+      ),
   });
   const mine = useQuery({
-    queryKey: ['my-camps'],
-    queryFn: () => call(() => api.GET('/api/v1/me/camps', { params: { query: { pageSize: 50 } } })),
+    queryKey: ['my-camps', me?.id],
+    queryFn: ({ signal }) => campPages(signal),
     enabled: Boolean(me),
   });
   const enrolled = new Set(
@@ -69,9 +80,10 @@ export function CampsView() {
   const myCamps = (mine.data?.items ?? []).filter((e) => e.status === 'ENROLLED');
 
   return (
-    <main className="pb-8">
+    <main className="academy-columns pb-8 [overflow-wrap:anywhere]">
       <AppBar title="学习营" back="/" />
-      {me && myCamps.length > 0 && (
+      {me && mine.isError && <ErrorState error={mine.error} retry={() => void mine.refetch()} />}
+      {me && mine.isSuccess && myCamps.length > 0 && (
         <Section title="我的学习营">
           <ul className="space-y-2">
             {myCamps.map((e) => (
@@ -89,7 +101,7 @@ export function CampsView() {
                   type="button"
                   disabled={leave.isPending}
                   onClick={() => leave.mutate({ id: e.id, version: e.version })}
-                  className="h-9 px-1 text-sm font-semibold text-muted"
+                  className="min-h-11 px-2 text-sm font-semibold text-muted"
                 >
                   退营
                 </button>
@@ -106,7 +118,7 @@ export function CampsView() {
         ) : open.isError ? (
           <ErrorState error={open.error} retry={() => void open.refetch()} />
         ) : open.data.items.length ? (
-          <ul className="space-y-3">
+          <ul className="grid gap-3 lg:grid-cols-2">
             {open.data.items.map((camp) => (
               <li key={camp.id} className="card px-4 py-4">
                 <p className="title text-[1.125rem] leading-snug">{camp.title}</p>
@@ -123,6 +135,10 @@ export function CampsView() {
                   </span>
                   {!me ? (
                     <span className="text-sm text-muted">登录后报名</span>
+                  ) : !mine.isSuccess ? (
+                    <span className="text-sm text-muted">
+                      {mine.isError ? '请先重试报名记录' : '核对报名记录中…'}
+                    </span>
                   ) : enrolled.has(camp.id) ? (
                     <span className="tag">已报名</span>
                   ) : (
@@ -152,15 +168,28 @@ export function CampsView() {
 
 function Challenges({ me }: { me: Me | null | undefined }) {
   const challenges = useQuery({
-    queryKey: ['challenges', 'OPEN'],
-    queryFn: () =>
-      call(() =>
-        api.GET('/api/v1/challenges', { params: { query: { status: 'OPEN', pageSize: 20 } } }),
+    queryKey: ['challenges', 'OPEN', me?.id],
+    queryFn: ({ signal }) =>
+      collectPages(
+        (page) =>
+          call(() =>
+            api.GET('/api/v1/challenges', {
+              params: { query: { status: 'OPEN', pageSize: 100, page } },
+              signal,
+            }),
+          ),
+        signal,
       ),
     enabled: Boolean(me),
     retry: false,
   });
   const items = challenges.data?.items ?? [];
+  if (me && challenges.isError)
+    return (
+      <Section title="挑战">
+        <ErrorState error={challenges.error} retry={() => void challenges.refetch()} />
+      </Section>
+    );
   if (!me || !items.length) return null;
   return (
     <Section title="挑战">

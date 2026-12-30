@@ -61,6 +61,7 @@ export default async function LocaleLayout({ children, params }: Props) {
     getTranslations({ locale, namespace: 'nav' }),
   ]);
 
+  const services = getCustomerServices(locale);
   return (
     <html
       lang={locale}
@@ -94,13 +95,23 @@ export default async function LocaleLayout({ children, params }: Props) {
                   )}
                 </aside>
               )}
-              <SiteHeader site={site} />
+              <SiteHeader site={site}>
+                <Suspense
+                  fallback={
+                    <span aria-hidden="true" className="customer-inline size-11 shrink-0" />
+                  }
+                >
+                  {services.then((items) => (
+                    <CustomerService items={items} inline />
+                  ))}
+                </Suspense>
+              </SiteHeader>
               <AccountNotices />
               <main id="main" className="flex-1">
                 {children}
               </main>
               <Suspense fallback={null}>
-                <FooterResources site={site} locale={locale} />
+                <FooterResources site={site} locale={locale} services={services} />
               </Suspense>
             </SocialHub>
           </AppProviders>
@@ -113,19 +124,21 @@ export default async function LocaleLayout({ children, params }: Props) {
 async function FooterResources({
   site,
   locale,
+  services,
 }: {
   site: Awaited<ReturnType<typeof getSite>>;
   locale: string;
+  services: ReturnType<typeof getCustomerServices>;
 }) {
   const [customerServices, legalNotice] = await Promise.all([
-    getCustomerServices(locale),
+    services,
     getPage(locale, 'LEGAL_NOTICE').catch(() => null),
   ]);
   return (
     <>
       <SiteFooter site={site} services={customerServices} hasLegalNotice={!!legalNotice} />
       <SocialRail />
-      <CustomerService items={customerServices} />
+      <CustomerService items={customerServices} inline={false} />
     </>
   );
 }

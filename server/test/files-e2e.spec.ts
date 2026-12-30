@@ -169,7 +169,7 @@ describe('P1 file uploads, ownership and object integrity with real MinIO', () =
     for (const input of [
       recording,
       { ...recording, homeworkId: null },
-      { ...recording, homeworkId: ulid(), purpose: 'HOMEWORK_FEEDBACK' },
+      { ...recording, purpose: 'HOMEWORK_FEEDBACK' },
       { ...recording, homeworkId: ulid(), purpose: 'AVATAR', contentType: 'image/png' },
     ])
       await api

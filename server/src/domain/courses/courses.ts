@@ -287,34 +287,37 @@ export class Courses {
       : encrypted
         ? await this.providers.vod.playAuth!(video.videoId, ttl)
         : await this.providers.vod.signPlayUrl(video.videoId, ttl);
-    await this.db.client.$transaction(async (tx) => {
-      await lockConfiguration(tx);
-      if (userId)
-        await lockAccount(tx, userId, { active: true, sessionId: req.principal!.sessionId });
-      const fresh = await this.authorizedLesson(lessonId, userId, tx);
-      if (
-        fresh.course.id !== course.id ||
-        fresh.lesson.version !== lesson.version ||
-        JSON.stringify(fresh.lesson.video) !== JSON.stringify(lesson.video)
-      )
-        throw new BizException('VERSION_CONFLICT');
-      if (userId)
-        await this.redis.client.set(
-          PLAY_KEY(userId),
-          JSON.stringify({ token: playToken, lessonId, issuedAt: new Date().toISOString() }),
-          'EX',
-          PLAY_TTL_SEC,
-        );
-      if (userId && progressTracked && (await analyticsEnabled(tx)))
-        await recordActivity(tx, {
-          type: 'lesson_started',
-          userId,
-          targetType: 'LESSON',
-          targetId: lessonId,
-          context: { courseId: course.id },
-          dedupeKey: 'play:' + playToken,
-        });
-    });
+    await this.db.client.$transaction(
+      async (tx) => {
+        await lockConfiguration(tx);
+        if (userId)
+          await lockAccount(tx, userId, { active: true, sessionId: req.principal!.sessionId });
+        const fresh = await this.authorizedLesson(lessonId, userId, tx);
+        if (
+          fresh.course.id !== course.id ||
+          fresh.lesson.version !== lesson.version ||
+          JSON.stringify(fresh.lesson.video) !== JSON.stringify(lesson.video)
+        )
+          throw new BizException('VERSION_CONFLICT');
+        if (userId && progressTracked && (await analyticsEnabled(tx)))
+          await recordActivity(tx, {
+            type: 'lesson_started',
+            userId,
+            targetType: 'LESSON',
+            targetId: lessonId,
+            context: { courseId: course.id },
+            dedupeKey: 'play:' + playToken,
+          });
+        if (userId)
+          await this.redis.client.set(
+            PLAY_KEY(userId),
+            JSON.stringify({ token: playToken, lessonId, issuedAt: new Date().toISOString() }),
+            'EX',
+            PLAY_TTL_SEC,
+          );
+      },
+      { maxWait: 10000, timeout: 30000 },
+    );
     const progress = userId
       ? await this.db.client.lessonProgress.findUnique({
           where: { userId_lessonId: { userId, lessonId: lesson.id } },
@@ -358,69 +361,72 @@ export class Courses {
   async progress(lessonId: string, input: LessonProgressInputDto, req: HttpRequest) {
     const userId = req.principal!.id;
     await this.rate.check('course-progress:' + userId, 120, 60000);
-    return this.db.client.$transaction(async (tx) => {
-      await lockConfiguration(tx);
-      await lockAccount(tx, userId, { active: true, sessionId: req.principal!.sessionId });
-      const { lesson } = await this.currentPlayback(lessonId, userId, input.playToken, tx);
-      const stored = lessonSeconds(lesson);
-      const duration = stored ?? input.durationSec ?? null;
-      const position = duration ? Math.min(input.positionSec, duration) : input.positionSec;
-      let done = !!duration && position >= duration * COMPLETE_RATIO;
-      let passedTimelineVersion: number | null = null;
-      let requiresQuiz = false;
-      if (lesson.timelineId) {
-        // The published revision remains authoritative even while the workshop holds a newer draft.
-        const published = await tx.lessonTimeline.findFirst({
-          where: { id: lesson.timelineId, lessonId, status: 'PUBLISHED' },
-          select: { version: true, cues: true },
+    return this.db.client.$transaction(
+      async (tx) => {
+        await lockConfiguration(tx);
+        await lockAccount(tx, userId, { active: true, sessionId: req.principal!.sessionId });
+        const { lesson } = await this.currentPlayback(lessonId, userId, input.playToken, tx);
+        const stored = lessonSeconds(lesson);
+        const duration = stored ?? input.durationSec ?? null;
+        const position = duration ? Math.min(input.positionSec, duration) : input.positionSec;
+        let done = !!duration && position >= duration * COMPLETE_RATIO;
+        let passedTimelineVersion: number | null = null;
+        let requiresQuiz = false;
+        if (lesson.timelineId) {
+          // The published revision remains authoritative even while the workshop holds a newer draft.
+          const published = await tx.lessonTimeline.findFirst({
+            where: { id: lesson.timelineId, lessonId, status: 'PUBLISHED' },
+            select: { version: true, cues: true },
+          });
+          requiresQuiz = !!published && hasQuestions(published);
+          done = done && !!published && answeredPublishedQuestions(published, input);
+          passedTimelineVersion = published?.version ?? null;
+        }
+        const key = { userId_lessonId: { userId, lessonId: lesson.id } };
+        const old = await tx.lessonProgress.findUnique({ where: key });
+        const evidence = done && stored ? { passedAt: new Date(), passedTimelineVersion } : {};
+        const saved = await tx.lessonProgress.upsert({
+          where: key,
+          create: {
+            userId,
+            lessonId: lesson.id,
+            courseId: lesson.courseId,
+            positionSec: position,
+            durationSec: duration,
+            completed: done,
+            ...evidence,
+          },
+          update: {
+            positionSec: position,
+            durationSec: duration,
+            completed: done || !!old?.completed,
+            ...evidence,
+          },
         });
-        requiresQuiz = !!published && hasQuestions(published);
-        done = done && !!published && answeredPublishedQuestions(published, input);
-        passedTimelineVersion = published?.version ?? null;
-      }
-      const key = { userId_lessonId: { userId, lessonId: lesson.id } };
-      const old = await tx.lessonProgress.findUnique({ where: key });
-      const evidence = done && stored ? { passedAt: new Date(), passedTimelineVersion } : {};
-      const saved = await tx.lessonProgress.upsert({
-        where: key,
-        create: {
-          userId,
-          lessonId: lesson.id,
-          courseId: lesson.courseId,
-          positionSec: position,
-          durationSec: duration,
-          completed: done,
-          ...evidence,
-        },
-        update: {
-          positionSec: position,
-          durationSec: duration,
-          completed: done || !!old?.completed,
-          ...evidence,
-        },
-      });
-      if (saved.completed && !old?.completed && stored && (await analyticsEnabled(tx)))
-        await recordActivity(tx, {
-          type: 'lesson_completed',
-          userId,
-          targetType: 'LESSON',
-          targetId: lessonId,
-          context: { courseId: lesson.courseId },
-          dedupeKey: 'completed:' + userId + ':' + lessonId,
-        });
-      if (!old || (saved.completed && !old.completed))
-        await recordSkillProgress(tx, lesson, userId);
-      if (
-        done &&
-        stored &&
-        (!old?.passedAt ||
-          old.passedTimelineVersion !== passedTimelineVersion ||
-          beijingDay(old.passedAt) !== beijingDay() ||
-          position > old.positionSec)
-      )
-        await this.checkIns.onLessonCompleted(tx, userId, lessonId);
-      return { positionSec: saved.positionSec, completed: requiresQuiz ? done : saved.completed };
-    });
+        if (saved.completed && !old?.completed && stored && (await analyticsEnabled(tx)))
+          await recordActivity(tx, {
+            type: 'lesson_completed',
+            userId,
+            targetType: 'LESSON',
+            targetId: lessonId,
+            context: { courseId: lesson.courseId },
+            dedupeKey: 'completed:' + userId + ':' + lessonId,
+          });
+        if (!old || (saved.completed && !old.completed))
+          await recordSkillProgress(tx, lesson, userId);
+        if (
+          done &&
+          stored &&
+          (!old?.passedAt ||
+            old.passedTimelineVersion !== passedTimelineVersion ||
+            beijingDay(old.passedAt) !== beijingDay() ||
+            position > old.positionSec)
+        )
+          await this.checkIns.onLessonCompleted(tx, lesson, saved);
+        return { positionSec: saved.positionSec, completed: requiresQuiz ? done : saved.completed };
+      },
+      { maxWait: 10000, timeout: 30000 },
+    );
   }
   async mine(userId: string, lang: string) {
     const rows = await this.db.client.lessonProgress.findMany({

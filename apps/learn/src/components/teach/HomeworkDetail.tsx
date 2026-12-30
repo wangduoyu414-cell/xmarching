@@ -170,6 +170,14 @@ export function HomeworkDetail({
                 {h.status === 'OPEN' ? dueText(h.dueAt) : '已关闭'}
                 {h.lesson ? ` · 对应课时：${h.lesson.title}` : ''}
               </p>
+              {h.kind !== 'CHECKIN' && h.mediaEnabled === false && (
+                <p className="mt-2 text-sm text-zhu" role="status">
+                  当前已停用录音和录像提交。
+                  {h.requiresRecordingConsent
+                    ? '可为符合条件的未成年学员确认线下示范。'
+                    : '请调整作业要求，或联系管理员核对录制设置。'}
+                </p>
+              )}
               {h.lessonId &&
                 (!h.lesson ||
                   h.lesson.targetAvailable === false ||
@@ -278,8 +286,12 @@ export function HomeworkDetail({
               </Section>
             )}
             <Section
-              title={`可见提交 · ${items.length} 人`}
-              more={<span className="text-sm text-muted">待点评 {pendingCount}</span>}
+              title={submissions.isSuccess ? `可见提交 · ${items.length} 人` : '可见提交'}
+              more={
+                submissions.isSuccess && (
+                  <span className="text-sm text-muted">待点评 {pendingCount}</span>
+                )
+              }
             >
               {submissions.isPending ? (
                 <Skeleton rows={2} />

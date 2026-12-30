@@ -3,6 +3,7 @@ import { Camera } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { practiceClock, practiceReport, practiceTarget, type PracticeDemo } from '@/lib/practice';
+import { observePlaybackArea } from '@/lib/media-budget';
 import { useSessionPause } from '@/lib/session';
 
 export function MirrorPractice({
@@ -64,6 +65,13 @@ export function MirrorPractice({
   }, [finish, phase]);
   useEffect(() => release, [release]);
   useEffect(() => {
+    const camera = video.current;
+    if (phase !== 'active' || !camera) return;
+    return observePlaybackArea(camera, (visible) => {
+      if (!visible && stream.current) finish();
+    });
+  }, [phase, finish]);
+  useEffect(() => {
     if (phase !== 'active') return;
     const measure = () => {
       const track = stream.current?.getVideoTracks()[0];
@@ -87,7 +95,12 @@ export function MirrorPractice({
     tick.current = practiceClock();
     try {
       const media = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: 480, height: 360 },
+        video: {
+          facingMode: 'user',
+          width: { ideal: 480 },
+          height: { ideal: 360 },
+          frameRate: { ideal: 24 },
+        },
         audio: false,
       });
       if (current !== token.current || !video.current || document.hidden) {

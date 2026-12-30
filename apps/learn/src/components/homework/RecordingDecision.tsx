@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
 import { recordingScope, recordingTermsKnown, type Homework } from '@/lib/homework';
 import { collectPages } from '@/lib/homework-pages';
+import { homeworkAction } from '@/lib/homework-recovery';
+import { useHomeworkAction } from './HomeworkConnection';
 
 /** 只有当前作业的决定能开放上传。跟练镜、原始录音及别的作业的授权都不能代替。 */
 export function RecordingDecision({ me, homework: h }: { me: Me; homework: Homework }) {
@@ -34,12 +36,16 @@ export function RecordingDecision({ me, homework: h }: { me: Me; homework: Homew
   );
   const guardian =
     approved.find((b) => b.id === selected) ?? (approved.length === 1 ? approved[0] : undefined);
+  const lifetime = useHomeworkAction();
   const decision = useMutation({
+    ...homeworkAction,
     mutationFn: async (action: 'offline' | 'ask') => {
+      const signal = lifetime.signal();
       const header = { 'Idempotency-Key': idempotencyKey() };
       if (action === 'offline') {
         await call(() =>
           api.POST('/api/v1/homework/{id}/request-offline', {
+            signal,
             params: { path: { id: h.id }, header },
             body: { version: h.version },
           }),
@@ -47,6 +53,7 @@ export function RecordingDecision({ me, homework: h }: { me: Me; homework: Homew
       } else if (guardian && mayRequest) {
         await call(() =>
           api.POST('/api/v1/me/guardian-requests', {
+            signal,
             params: { header },
             body: {
               kind: 'HOMEWORK_RECORDING',

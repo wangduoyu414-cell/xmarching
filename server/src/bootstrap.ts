@@ -3,6 +3,7 @@ import { documentPolicyValues } from './domain/ecosystem/policy-value';
 import { ErrorResponseDto } from './common/response.dto';
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { INestApplication } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
@@ -14,6 +15,7 @@ import { Env } from './config/env';
 import { trustedProxies } from './config/proxy';
 import { ErrorsFilter, HttpRequest, ResponseInterceptor, validationPipe } from './common/http';
 import { Response, NextFunction } from 'express';
+import { RESULTS_PUT_LIMIT, resultSizeError } from './domain/results/result-size';
 import { logger } from './common/logging';
 export function document(app: INestApplication) {
   return documentTransport(
@@ -36,7 +38,10 @@ export function document(app: INestApplication) {
   );
 }
 export async function createApp() {
-  const app = await NestFactory.create(AppModule, { logger: false, rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: false,
+    rawBody: true,
+  });
   const env = app.get(Env);
   app.getHttpAdapter().getInstance().set('case sensitive routing', true);
   app
@@ -78,6 +83,22 @@ export async function createApp() {
     ],
     exposedHeaders: ['X-Request-Id', 'Retry-After'],
   });
+  app.useBodyParser('json', {
+    limit: RESULTS_PUT_LIMIT,
+    type: (request) => {
+      const req = request as HttpRequest;
+      return (
+        req.method === 'PUT' &&
+        /^\/api\/admin\/v1\/events\/[^/]+\/results\/?$/.test(req.path) &&
+        !!req.is('application/json')
+      );
+    },
+  });
+  app.use((error: { type?: string }, _req: HttpRequest, _res: Response, next: NextFunction) =>
+    next(error?.type === 'entity.too.large' ? resultSizeError() : error),
+  );
+  // A custom JSON parser suppresses Nest's default registration. Keep its defaults for every other route.
+  app.useBodyParser('json');
   app.useGlobalPipes(validationPipe());
   app.useGlobalFilters(new ErrorsFilter());
   app.useGlobalInterceptors(new ResponseInterceptor());

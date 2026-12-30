@@ -110,7 +110,7 @@ export class SanctionDto {
   scopeId!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200, format: 'date-time' })
   until?: string;
-  @ApiProperty({ type: 'string', maxLength: 200 })
+  @ApiProperty({ type: 'string', maxLength: 20000 })
   reason!: string;
   @ApiProperty({ type: 'string', maxLength: 64 })
   caseId!: string;
@@ -191,6 +191,8 @@ export class ModerationCaseDto {
   createdAt!: string;
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
   appealStatus?: string;
+  @ApiPropertyOptional({ type: Boolean, description: '作者本人当前是否可申诉' })
+  canAppeal?: boolean;
   @ApiProperty({ type: 'integer', minimum: 0 })
   version!: number;
 }

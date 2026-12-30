@@ -48,6 +48,7 @@ export type TeamShowCard = ResponseData<'/api/v1/teams/{id}/shows', 'get'>[numbe
 export type PersonPublic = ResponseData<'/api/v1/people/{id}', 'get'>;
 export type ResumeItem = PersonPublic['items'][number];
 export type OrgPublic = ResponseData<'/api/v1/orgs/{slug}', 'get'>;
+export type OrgProducts = ResponseData<'/api/v1/orgs/{orgId}/products', 'get'>;
 export type OrgList = ResponseData<'/api/v1/orgs', 'get'>;
 export type OrgCategory = ResponseData<'/api/v1/org-categories', 'get'>[number];
 export type Disclosure = ResponseData<'/api/v1/disclosures', 'get'>[number];

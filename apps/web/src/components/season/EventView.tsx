@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { eventWhen, scheduleWhen } from '@/lib/event-dates';
-import { registrationClosedReason } from '@/lib/event-registration';
+import { registrationClosedReason, registrationWindowClosed } from '@/lib/event-registration';
 import { zonedTime } from '@/lib/format';
 import { fileSize } from '@/lib/file-size';
 import type { EventDetail } from '@/lib/types';
@@ -49,7 +49,8 @@ function EntryCard({
   const ended = event.phase === 'ENDED';
   const closedReason = registrationClosedReason(event, online);
   const canRegister = closedReason === null;
-  const external = !ended && event.registrationMode === 'EXTERNAL' && !!event.officialUrl;
+  const windowClosed = registrationWindowClosed(closedReason);
+  const external = closedReason === 'external' && !!event.officialUrl;
   const date = (iso: string) => zonedTime(iso, locale, event.timezone);
 
   return (
@@ -60,7 +61,7 @@ function EntryCard({
       <div className="p-5">
         <h2 className="font-serif text-lg font-bold text-navy">{t('entry')}</h2>
         <EventRegistrationProgress eventId={event.id} />
-        {!charterFees && (
+        {!charterFees && (!windowClosed || event.price || event.feeNote) && (
           <>
             <p className="mt-3 text-sm text-muted">{t('fee')}</p>
             {event.price ? (
@@ -104,7 +105,10 @@ function EntryCard({
             <h3 className="text-sm font-semibold text-navy">{t('divisions')}</h3>
             <ul className="mt-2 divide-y divide-line text-sm">
               {event.divisions.map((division) => (
-                <li key={division.code} className="flex items-baseline justify-between gap-3 py-2">
+                <li
+                  key={division.code}
+                  className="flex flex-wrap items-baseline justify-between gap-3 py-2"
+                >
                   <span>{division.name}</span>
                   {division.price && (
                     <Price
@@ -118,11 +122,13 @@ function EntryCard({
           </div>
         )
       )}
-      <dl className="space-y-2 p-5 text-sm">
-        <div className="flex justify-between gap-3">
-          <dt className="text-muted">{t('mode')}</dt>
-          <dd className="text-right">{tAll(modeKey(event.registrationMode))}</dd>
-        </div>
+      <dl className="space-y-2 p-5 text-sm empty:p-0">
+        {!windowClosed && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted">{t('mode')}</dt>
+            <dd className="text-right">{tAll(modeKey(event.registrationMode))}</dd>
+          </div>
+        )}
         {(event.registrationOpensAt || event.registrationClosesAt) && (
           <div className="flex justify-between gap-3">
             <dt className="text-muted">{t('window')}</dt>
@@ -151,7 +157,7 @@ function EntryCard({
         {event.allowInvitationLetter && <p className="text-xs text-muted">{t('invitation')}</p>}
       </dl>
       <div className="border-t border-line p-5">
-        {!ended && event.registrationMode === 'ONLINE' && closedReason && (
+        {!ended && closedReason && closedReason !== 'external' && closedReason !== 'contact' && (
           <p className="mb-3 text-sm leading-relaxed text-muted">
             {tAll(`registration.closed.${closedReason}`)}
           </p>
@@ -179,7 +185,8 @@ function EntryCard({
               </Link>
             )}
           </>
-        ) : event.customerServices.length > 0 ? (
+        ) : (closedReason === 'contact' || closedReason === 'disabled') &&
+          event.customerServices.length > 0 ? (
           <a href="#contacts" className="btn btn-navy w-full">
             {t('contactCta')}
           </a>
@@ -223,7 +230,8 @@ export function EventView({
   const place = [event.venue.name, event.city, event.country.name].filter(Boolean).join(' · ');
   const calendar = event.datePrecision === 'DAY' && event.phase !== 'ENDED';
   const ended = event.phase === 'ENDED';
-  const canRegister = registrationClosedReason(event, online) === null;
+  const reason = registrationClosedReason(event, online);
+  const canRegister = reason === null;
 
   return (
     <>
@@ -275,7 +283,7 @@ export function EventView({
                       href={event.mapUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-navy underline-offset-4 hover:underline"
+                      className="inline-flex min-h-11 items-center gap-1 text-navy underline-offset-4 hover:underline"
                     >
                       {t('map')}
                       <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -311,7 +319,7 @@ export function EventView({
                 })}
               </p>
             )}
-            <div className="event-actions mt-6 flex flex-wrap items-start gap-3">
+            <div className="event-actions mt-5 flex flex-wrap items-start gap-2">
               {hasResults && ended ? (
                 <Link href={`/events/${event.slug}/results`} className="btn btn-flag">
                   {t('viewResults')}
@@ -322,8 +330,18 @@ export function EventView({
                 </Link>
               ) : null}
               {event.scheduleItems.length > 0 && (
-                <a href="#event-schedule" className="btn btn-ghost">
+                <a
+                  href="#event-schedule"
+                  className={
+                    registrationWindowClosed(reason) && !ended ? 'btn btn-flag' : 'btn btn-ghost'
+                  }
+                >
                   {t('schedule')}
+                </a>
+              )}
+              {event.documents.length > 0 && (
+                <a href="#event-documents" className="btn btn-ghost">
+                  {t('documents')}
                 </a>
               )}
               {event.works.length > 0 && (
@@ -332,7 +350,14 @@ export function EventView({
                 </a>
               )}
               {!ended && (
-                <a href="#event-entry" className={canRegister ? 'btn btn-ghost' : 'btn btn-flag'}>
+                <a
+                  href="#event-entry"
+                  className={
+                    canRegister || registrationWindowClosed(reason)
+                      ? 'btn btn-ghost'
+                      : 'btn btn-flag'
+                  }
+                >
                   {t('entry')}
                 </a>
               )}
@@ -384,8 +409,8 @@ export function EventView({
       </section>
 
       {broadcast}
-      <div className="container-content grid gap-10 py-12 [overflow-wrap:anywhere] md:py-16 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
-        <aside className="min-w-0 space-y-6 lg:col-start-2 lg:row-start-1 lg:sticky lg:top-24 lg:self-start">
+      <div className="container-content grid grid-cols-1 gap-8 py-7 [overflow-wrap:anywhere] md:py-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
+        <aside className="min-w-0 space-y-6 lg:col-start-2 lg:row-start-1 lg:self-start">
           <EntryCard event={event} online={online} hasResults={hasResults} />
           {event.customerServices.length > 0 && (
             <section id="contacts" className="scroll-mt-24 card p-5">
@@ -510,7 +535,7 @@ export function EventView({
           )}
 
           {event.documents.length > 0 && (
-            <section>
+            <section id="event-documents" className="scroll-mt-24">
               <SectionTitle title={t('documents')} captionSlot="event.downloads" en="Downloads" />
               <ul className="divide-y divide-line border-y border-line">
                 {event.documents.map((doc) => (

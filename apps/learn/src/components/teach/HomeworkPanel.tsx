@@ -3,11 +3,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
-import { type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { ErrorState, Section, Skeleton } from '@/components/States';
 import { sectionLabel } from '@/lib/learn';
 import { managedTasks } from '@/lib/homework-pages';
-import { dueText, HOMEWORK_KIND } from '@/lib/homework';
+import { dueText, HOMEWORK_KIND, isPastDue } from '@/lib/homework';
 import type { WorkScope } from '@/lib/teach';
 import { RowLink } from './TeachHome';
 import { useMe } from '@/lib/session';
@@ -42,12 +42,31 @@ export function HomeworkPanel({ scope }: { scope: WorkScope }) {
     queryFn: ({ signal }) => managedTasks(scope, signal),
     enabled: Boolean(me),
   });
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const next = homework.data?.items.reduce((earliest, item) => {
+      const due = Date.parse(item.dueAt);
+      return item.status === 'OPEN' && due > now ? Math.min(earliest, due) : earliest;
+    }, Infinity);
+    if (!next || !Number.isFinite(next)) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.min(2_147_483_647, Math.max(0, next - Date.now())),
+    );
+    return () => window.clearTimeout(timer);
+  }, [homework.data, now]);
+  const active = (item: { status: string; dueAt: string }) =>
+    item.status === 'OPEN' && !isPastDue(item.dueAt, now);
   const items = [...(homework.data?.items ?? [])].sort(
     (a, b) =>
-      Number(b.status === 'OPEN') - Number(a.status === 'OPEN') || b.dueAt.localeCompare(a.dueAt),
+      Number(active(b)) - Number(active(a)) ||
+      (active(a) ? a.dueAt.localeCompare(b.dueAt) : b.dueAt.localeCompare(a.dueAt)),
   );
   return (
-    <Section title="作业" more={<NewHomeworkLink scope={scope} />}>
+    <Section
+      title="作业"
+      more={homework.isSuccess && <span className="text-sm text-muted">{items.length} 份</span>}
+    >
       {homework.isError ? (
         <ErrorState error={homework.error} retry={() => void homework.refetch()} />
       ) : homework.isPending ? (
@@ -65,11 +84,11 @@ export function HomeworkPanel({ scope }: { scope: WorkScope }) {
                     className="tag shrink-0"
                     style={
                       {
-                        '--tag': h.status === 'OPEN' ? 'var(--color-navy)' : 'var(--color-faint)',
+                        '--tag': active(h) ? 'var(--color-navy)' : 'var(--color-faint)',
                       } as CSSProperties
                     }
                   >
-                    {h.status === 'OPEN' ? '进行中' : '已关闭'}
+                    {active(h) ? '进行中' : h.status === 'OPEN' ? '已截止' : '已关闭'}
                   </span>
                 }
               />

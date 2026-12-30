@@ -67,7 +67,18 @@ export function CourseDetailView({ slug }: { slug: string }) {
   const groups = groupLessons(lessons, stages.data ?? []);
   return (
     <main>
-      <AppBar title={data.title} back="/courses" />
+      <AppBar
+        title={data.title}
+        back="/courses"
+        right={
+          <a
+            href="#lesson-directory"
+            className="inline-flex min-h-11 shrink-0 items-center px-2 text-sm font-semibold text-navy"
+          >
+            课时目录
+          </a>
+        }
+      />
       <div className="lg:mx-4 lg:mt-8 lg:grid lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start lg:gap-7 xl:gap-10">
         <div className="relative overflow-hidden bg-navy-deep lg:rounded-card">
           {/* eslint-disable-next-line @next/next/no-img-element -- 封面来自 CDN 或官网静态图 */}
@@ -146,7 +157,11 @@ export function CourseDetailView({ slug }: { slug: string }) {
         </section>
       </div>
 
-      <section className="mt-3 pb-8 lg:mt-6">
+      <section
+        id="lesson-directory"
+        tabIndex={-1}
+        className="mt-3 scroll-mt-16 pb-8 lg:mt-6 lg:scroll-mt-32"
+      >
         <h2 className="section-flag title mx-4 border-b-2 border-navy pb-3 pt-3 text-xl lg:text-2xl">
           课时目录
         </h2>

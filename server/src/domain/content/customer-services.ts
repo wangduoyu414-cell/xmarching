@@ -16,7 +16,7 @@ export class CustomerServices {
     private readonly policies: EcosystemPolicies,
   ) {}
   async publicList(q: CustomerServicesQueryDto, lang: string, p?: Principal) {
-    return this.db.client.$transaction(async (tx) => {
+    return this.db.publicRead(async (tx) => {
       if (q.targetId) await this.target(tx, q.scene, q.targetId);
       const user =
         p?.typ === 'user'
@@ -92,37 +92,40 @@ export class CustomerServices {
       });
     let rows = await load(scene);
     if (!rows.length && scene !== 'GENERAL') rows = await load('GENERAL');
+    if (!rows.length) return [];
     const locales = await tx.locale.findMany();
+    const ids = rows
+      .flatMap((r) => [r.avatarFileId, r.wechatQrFileId])
+      .filter((id): id is string => !!id);
+    const images = await this.presentation.images(ids, lang, locales, tx);
     const preferred = (languages: unknown) =>
       Array.isArray(languages) && languages.includes(lang) ? 0 : 1;
     rows.sort((a, b) => preferred(a.languages) - preferred(b.languages) || a.sort - b.sort);
-    return Promise.all(
-      rows.map(async (r) => {
-        const name = resolveText(r.name, lang, locales).value,
-          params: Record<string, string> = {
-            name,
-            phone: r.phone ?? '',
-            email: r.email ?? '',
-            wechatId: r.wechatId ?? '',
-          };
-        return {
-          id: r.id,
-          contactUrl: serviceLink(r.serviceUrl, r.sceneParamTemplate, scene, targetId, lang),
-          softPromptAllowed: !!r.serviceUrl && softPromptAllowed,
+    return rows.map((r) => {
+      const name = resolveText(r.name, lang, locales).value,
+        params: Record<string, string> = {
           name,
-          avatar: await this.presentation.image(r.avatarFileId, lang, locales, tx),
-          phone: r.phone,
-          wechatId: r.wechatId,
-          wechatQr: await this.presentation.image(r.wechatQrFileId, lang, locales, tx),
-          email: r.email,
-          workingHours: resolveText(r.workingHours, lang, locales).value,
-          languages: r.languages as string[],
-          autoReply: resolveText(r.autoReply, lang, locales).value.replace(
-            /\{(name|phone|email|wechatId)\}/g,
-            (_match, key: string) => params[key],
-          ),
+          phone: r.phone ?? '',
+          email: r.email ?? '',
+          wechatId: r.wechatId ?? '',
         };
-      }),
-    );
+      return {
+        id: r.id,
+        contactUrl: serviceLink(r.serviceUrl, r.sceneParamTemplate, scene, targetId, lang),
+        softPromptAllowed: !!r.serviceUrl && softPromptAllowed,
+        name,
+        avatar: r.avatarFileId ? (images.get(r.avatarFileId) ?? null) : null,
+        phone: r.phone,
+        wechatId: r.wechatId,
+        wechatQr: r.wechatQrFileId ? (images.get(r.wechatQrFileId) ?? null) : null,
+        email: r.email,
+        workingHours: resolveText(r.workingHours, lang, locales).value,
+        languages: r.languages as string[],
+        autoReply: resolveText(r.autoReply, lang, locales).value.replace(
+          /\{(name|phone|email|wechatId)\}/g,
+          (_match, key: string) => params[key],
+        ),
+      };
+    });
   }
 }

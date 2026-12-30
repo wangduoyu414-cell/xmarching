@@ -1,3 +1,4 @@
+import { teachingTarget, type TeachingParams } from '@/lib/teach';
 import type { Metadata } from 'next';
 import { CheckInView } from '@/components/checkin/CheckInView';
 
@@ -7,8 +8,16 @@ export const metadata: Metadata = { title: '打卡与印章册' };
 export default async function CheckInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ team?: string; camp?: string }>;
+  searchParams: Promise<TeachingParams & { homework?: string | string[] }>;
 }) {
-  const { team, camp } = await searchParams;
-  return <CheckInView initial={team ? `TEAM:${team}` : camp ? `CAMP:${camp}` : undefined} />;
+  const params = await searchParams;
+  const initial = teachingTarget(params);
+  const homework = typeof params.homework === 'string' ? params.homework : undefined;
+  return (
+    <CheckInView
+      key={JSON.stringify([initial, homework])}
+      initial={initial}
+      homeworkId={homework}
+    />
+  );
 }

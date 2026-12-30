@@ -5,7 +5,7 @@ import { ExternalLink, MapPin } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 import { ticketWhen } from '@/lib/event-dates';
-import { registrationClosedReason } from '@/lib/event-registration';
+import { registrationClosedReason, registrationWindowClosed } from '@/lib/event-registration';
 import { zonedTime } from '@/lib/format';
 import type { EventCard, RegistrationStatus } from '@/lib/types';
 import { FlagTag, REGISTRATION_TONE, type FlagTone } from '../brand/FlagTag';
@@ -62,14 +62,15 @@ export function EventTicket({
   );
   const status = eventStatus(event);
   const ended = event.phase === 'ENDED';
-  const canRegister = registrationClosedReason(event, registrationEnabled) === null;
-  const external = !ended && event.registrationMode === 'EXTERNAL' && !!event.officialUrl;
+  const reason = registrationClosedReason(event, registrationEnabled);
+  const canRegister = reason === null;
+  const external = reason === 'external' && !!event.officialUrl;
   const href = `/events/${event.slug}`;
   const cta = ended
     ? t('home.eventReview')
     : canRegister
       ? t('home.register')
-      : event.registrationMode === 'CONTACT'
+      : reason === 'contact'
         ? t('home.consult')
         : t('home.details');
 
@@ -134,9 +135,11 @@ export function EventTicket({
           </summary>
           <div className="pb-2 leading-relaxed text-muted">
             {event.summary && <p>{event.summary}</p>}
-            <p>
-              {t('event.mode')} · {t(modeKey(event.registrationMode))}
-            </p>
+            {!registrationWindowClosed(reason) && (
+              <p>
+                {t('event.mode')} · {t(modeKey(event.registrationMode))}
+              </p>
+            )}
             {event.datePrecision === 'DAY' ? (
               <p>{t('event.localTime', { zone: event.timezone })}</p>
             ) : (

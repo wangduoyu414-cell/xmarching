@@ -3,6 +3,7 @@
  * 看出勤率，不看连续天数；可以请假、补卡（补卡期限由乐团设置，默认 7 天）。
  * 日期一律按北京时间算，和后端的“今天”一致。
  */
+import { collectPages } from './homework-pages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, type ResponseData, type Schemas } from '@xmarching/api-types';
 import { api, call, errorText, idempotencyKey, type Me } from './client';
@@ -74,10 +75,34 @@ export function checkInErrorText(error: unknown): string {
 }
 
 /** 已确认加入、还没毕业的乐团（打卡、请假都按乐团算） */
+export const membershipPages = (signal: AbortSignal) =>
+  collectPages(
+    (page) =>
+      call(() =>
+        api.GET('/api/v1/me/team-members', {
+          params: { query: { page, pageSize: 100 } },
+          signal,
+        }),
+      ),
+    signal,
+  );
+
+export const campPages = (signal: AbortSignal) =>
+  collectPages(
+    (page) =>
+      call(() =>
+        api.GET('/api/v1/me/camps', {
+          params: { query: { page, pageSize: 100 } },
+          signal,
+        }),
+      ),
+    signal,
+  );
+
 export function useMemberships(me: Me | null | undefined) {
   return useQuery({
-    queryKey: ['my-teams'],
-    queryFn: () => call(() => api.GET('/api/v1/me/team-members')),
+    queryKey: ['my-teams', me?.id],
+    queryFn: ({ signal }) => membershipPages(signal),
     enabled: Boolean(me),
     select: (data) =>
       data.items.filter(
@@ -93,10 +118,17 @@ export function useMemberships(me: Me | null | undefined) {
 /** 我在某一天的打卡（一天可能有乐团、学习营、挑战几条） */
 export function useDayCheckIns(me: Me | null | undefined, day: string) {
   return useQuery({
-    queryKey: ['check-ins', day],
-    queryFn: () =>
-      call(() =>
-        api.GET('/api/v1/me/check-ins', { params: { query: { date: day, pageSize: 20 } } }),
+    queryKey: ['check-ins', day, me?.id],
+    queryFn: ({ signal }) =>
+      collectPages(
+        (page) =>
+          call(() =>
+            api.GET('/api/v1/me/check-ins', {
+              params: { query: { date: day, page, pageSize: 100 } },
+              signal,
+            }),
+          ),
+        signal,
       ),
     enabled: Boolean(me),
   });
@@ -105,7 +137,7 @@ export function useDayCheckIns(me: Me | null | undefined, day: string) {
 /** 我最近的打卡，够算本周和补卡 */
 export function useRecentCheckIns(me: Me | null | undefined) {
   return useQuery({
-    queryKey: ['check-ins', 'recent'],
+    queryKey: ['check-ins', 'recent', me?.id],
     queryFn: () =>
       call(() => api.GET('/api/v1/me/check-ins', { params: { query: { pageSize: 50 } } })),
     enabled: Boolean(me),
@@ -114,7 +146,7 @@ export function useRecentCheckIns(me: Me | null | undefined) {
 
 export function useStamps(me: Me | null | undefined) {
   return useQuery({
-    queryKey: ['stamps'],
+    queryKey: ['stamps', me?.id],
     queryFn: () => call(() => api.GET('/api/v1/me/stamps')),
     enabled: Boolean(me),
   });
@@ -132,7 +164,7 @@ export function useCheckIn(onDone: (checkIn: CheckIn) => void) {
         }),
       ),
     onSuccess: (checkIn) => {
-      for (const key of ['check-ins', 'stamps', 'wall', 'attendance'])
+      for (const key of ['check-ins', 'stamps', 'wall', 'attendance', 'homework', 'my-homework'])
         void queryClient.invalidateQueries({ queryKey: [key] });
       onDone(checkIn);
     },
@@ -143,8 +175,8 @@ type CheckInBody = Schemas['CheckInInputDto'];
 /** 我报名的学习营（个人学员按学习营打卡，09 §4.2） */
 export function useMyCamps(me: Me | null | undefined) {
   return useQuery({
-    queryKey: ['my-camps'],
-    queryFn: () => call(() => api.GET('/api/v1/me/camps', { params: { query: { pageSize: 20 } } })),
+    queryKey: ['my-camps', me?.id],
+    queryFn: ({ signal }) => campPages(signal),
     enabled: Boolean(me),
     select: (data) => data.items.filter((c) => c.status === 'ENROLLED'),
   });
@@ -154,6 +186,13 @@ export function useMyCamps(me: Me | null | undefined) {
 export type Scope =
   | { type: 'TEAM'; id: string; name: string; membership: Membership }
   | { type: 'CAMP'; id: string; name: string };
+
+export function checkInScope<T extends Pick<Scope, 'id' | 'type'>>(
+  scopes: T[],
+  picked: string | null,
+) {
+  return picked == null ? scopes[0] : scopes.find((s) => s.type + ':' + s.id === picked);
+}
 
 /** 某条打卡是不是这个范围的 */
 export function inScope(checkIn: CheckIn, scope: Scope | undefined): boolean {
