@@ -10,6 +10,8 @@ import { imageAccept } from '../content/ImageUpload';
 import { useResourceActivity } from './ResourceLeave';
 import { useI18n, type Bilingual } from '../i18n';
 import { AssetThumbnail } from './AssetThumbnail';
+import { AssetNames } from './AssetNames';
+import { nameable } from './asset-names';
 import {
   assetEntry,
   attemptEntries,
@@ -317,6 +319,9 @@ export function AssetUploads() {
               }
             }}
           />
+        )}
+        {!lockedUI && nameable(entries) && (
+          <AssetNames purpose={purpose} entries={entries} onChange={setEntries} />
         )}
         <span className="admin-meta">
           {purpose === 'DOCUMENT'

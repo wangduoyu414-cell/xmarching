@@ -153,7 +153,7 @@ export function LiveScheduleEdit({ id }: { id: string }) {
         <ErrorState error={scopes.error} retry={() => void scopes.refetch()} />
       ) : s!.hostUserId !== me.id ? (
         blocked('只有主讲老师能修改这场直播', '要改时间或助教，请联系这场的主讲老师。')
-      ) : s!.status !== 'SCHEDULED' ? (
+      ) : s!.status !== 'SCHEDULED' && s!.status !== 'MISSED' ? (
         blocked('这场直播已经开始或结束了', '只有还没开始的场次能修改。')
       ) : !scope || !canScheduleLive(roles, scope, me) ? (
         blocked(

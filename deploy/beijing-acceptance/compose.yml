@@ -10,6 +10,7 @@ x-api: &api
   # Enforce the same explicit scope during upgrade preflight and at API startup.
   environment:
     ACCEPTANCE_SITE: "true"
+    JOB_CONCURRENCY: "1"
 services:
   mysql:
     <<: *runtime

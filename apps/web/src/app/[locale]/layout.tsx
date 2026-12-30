@@ -13,7 +13,7 @@ import { getPathname } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 import { websiteReader } from '@/i18n/website-reader';
 import { websiteMetadata } from '@/i18n/website';
-import { getCustomerServices, getPage, getSite } from '@/lib/api';
+import { getCustomerServices, getSite } from '@/lib/api';
 import { defaultCurrencyFor } from '@/lib/currency';
 import { alternateLanguages, shareCard } from '@/lib/seo';
 import { SITE_ORIGIN } from '@/lib/site-origin';
@@ -111,7 +111,7 @@ export default async function LocaleLayout({ children, params }: Props) {
                 {children}
               </main>
               <Suspense fallback={null}>
-                <FooterResources site={site} locale={locale} services={services} />
+                <FooterResources site={site} services={services} />
               </Suspense>
             </SocialHub>
           </AppProviders>
@@ -123,17 +123,13 @@ export default async function LocaleLayout({ children, params }: Props) {
 
 async function FooterResources({
   site,
-  locale,
   services,
 }: {
   site: Awaited<ReturnType<typeof getSite>>;
-  locale: string;
   services: ReturnType<typeof getCustomerServices>;
 }) {
-  const [customerServices, legalNotice] = await Promise.all([
-    services,
-    getPage(locale, 'LEGAL_NOTICE').catch(() => null),
-  ]);
+  const customerServices = await services;
+  const legalNotice = site.publicPageKeys?.includes('LEGAL_NOTICE');
   return (
     <>
       <SiteFooter site={site} services={customerServices} hasLegalNotice={!!legalNotice} />

@@ -33,7 +33,16 @@ export function readContent() {
   const input = JSON.parse(
     readFileSync(new URL('./acceptance-content.json', import.meta.url), 'utf8'),
   );
-  const { event, articles } = input;
+  const { event, articles, campExample } = input;
+  check(
+    campExample.categoryCode === 'NEWS' &&
+      campExample.tags?.length === 1 &&
+      campExample.tags[0] === '学习营示例' &&
+      !campExample.activity &&
+      campExample.title['zh-CN'].includes('示例') &&
+      campExample.content['zh-CN'].includes('不开放报名'),
+    '学习营仅允许无报名的示例文章',
+  );
   const from = Date.parse(event.startAt);
   const until = Date.parse(event.endAt);
   let end = from;
@@ -43,13 +52,13 @@ export function readContent() {
     end = Date.parse(slot.endAt);
     check(end > start && end <= until, '场次时间超出排练范围');
   }
-  const slugs = [event, ...articles].map((row) => row.slug);
+  const slugs = [event, campExample, ...articles].map((row) => row.slug);
   check(
     slugs.every((slug) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) &&
       new Set(slugs).size === slugs.length,
     '短链接重复或格式异常',
   );
-  for (const body of [event.description, ...articles.map((a) => a.content)]) {
+  for (const body of [event.description, campExample.content, ...articles.map((a) => a.content)]) {
     for (const locale of ['zh-CN', 'en'])
       check(
         body[locale] && !/[<>]/.test(body[locale].replace(/<\/?(?:h2|p|ol|li)>/g, '')),
@@ -61,7 +70,7 @@ export function readContent() {
 
 export async function append(tx, mode, rememberArticle, validateEventTiming) {
   const { event, articles, season: year } = readContent();
-  const key = (name) => scenarioId('acceptance-content:' + name);
+  const key = contentId;
   const {
     slots,
     photos,
@@ -210,26 +219,142 @@ export async function append(tx, mode, rememberArticle, validateEventTiming) {
   return { mode, expected, inserted: mode === 'apply' ? expected : 0 };
 }
 
-async function main() {
-  const mode = process.argv[2]?.slice(2) ?? 'preview';
+const contentId = (slug) => scenarioId('acceptance-content:' + slug);
+
+async function appendCamp(tx, mode, rememberArticle) {
+  const { season: year, campExample } = readContent();
+  const { slug, categoryCode, cover, tags, title, summary, content } = campExample;
+  const id = contentId(slug);
+  const found = await tx.article.findMany({
+    where: { OR: [{ id }, { slug }] },
+    select: { id: true, slug: true, status: true, deletedAt: true },
+  });
+  if (found.length) {
+    check(
+      found.length === 1 && found[0].id === id && found[0].slug === slug && !found[0].deletedAt,
+      '示例短链接冲突或已删除，保留人工操作',
+    );
+    return { mode, inserted: 0, existing: 1, states: [found[0].status] };
+  }
+  check(mode !== 'verify', '尚未导入学习营示例');
+  const season = await tx.season.findFirstOrThrow({
+    where: { year, status: 'PUBLISHED', deletedAt: null },
+    select: { id: true },
+  });
   check(
-    process.argv.length <= 3 &&
-      (!process.argv[2] || ['--apply', '--verify'].includes(process.argv[2])),
-    '仅支持预览、--apply 或 --verify',
+    (await tx.articleCategory.count({
+      where: { code: categoryCode, channel: 'NEWS', enabled: true },
+    })) === 1,
+    '示例栏目不可用',
   );
+  const files = await tx.file.findMany({
+    where: { originalName: cover, bucket: 'PUBLIC', purpose: 'CONTENT_IMAGE', status: 'READY' },
+    select: { id: true },
+    take: 2,
+  });
+  check(files.length === 1, '学习营封面缺失或重名');
+  if (mode === 'apply') {
+    const row = await tx.article.create({
+      data: {
+        id,
+        slug,
+        categoryCode,
+        seasonId: season.id,
+        coverFileId: files[0].id,
+        tags,
+        title,
+        summary,
+        content,
+        pinned: false,
+        seo: {},
+        publishedAt: new Date(),
+        status: 'PUBLISHED',
+      },
+    });
+    await rememberArticle(tx, null, row, 'create', null);
+  }
+  return { mode, expected: 1, inserted: mode === 'apply' ? 1 : 0 };
+}
+
+async function syncSearch(req, withCamp) {
+  const { createApp } = req('./dist/src/bootstrap.js');
+  const { Search } = req('./dist/src/domain/search/search.js');
+  const { TaggedCache } = req('./dist/src/common/redis-tools.js');
+  const { event, articles, campExample } = readContent();
+  const entries = [['EVENT', event], ...articles.map((row) => ['ARTICLE', row])];
+  if (withCamp) entries.push(['ARTICLE', campExample]);
+  // 仅解析服务依赖，避免在一次性导入进程中启动队列消费者和计划任务。
+  const app = await createApp();
+  try {
+    const search = app.get(Search);
+    await app.get(TaggedCache).invalidate(['articles', 'events', 'home', 'sitemap']);
+    for (const [type, row] of entries) await search.sync(type, contentId(row.slug));
+    let visible = 0;
+    for (const [type, row] of entries) {
+      const id = contentId(row.slug);
+      const [current] = await search.documents(type, 'zh-CN', [id]);
+      if (!current) continue;
+      const result = await search.query(
+        { q: current.title.slice(0, 50), type, page: 1, pageSize: 50 },
+        'zh-CN',
+      );
+      check(
+        result.items.some((item) => item.id === id && item.title === current.title),
+        '搜索未命中当前标题',
+      );
+      visible++;
+    }
+    return { synced: entries.length, visible };
+  } finally {
+    await app.close();
+  }
+}
+
+async function main() {
+  const flags = process.argv.slice(2);
+  const withCamp = flags.includes('--camp');
+  const args = flags.filter((flag) => flag !== '--camp');
+  check(
+    new Set(flags).size === flags.length &&
+      args.length <= 1 &&
+      (!args.length || ['--apply', '--verify', '--sync-search'].includes(args[0])),
+    '仅支持单一操作及可选 --camp',
+  );
+  const mode = args[0]?.slice(2) ?? 'preview';
   const destination = target(process.env);
+  check(destination !== 'trial' || mode !== 'sync-search', '隔离恢复库不连接站点搜索');
   const req = createRequire(resolve('package.json'));
   req('reflect-metadata');
   const { createPrisma } = req('./dist/src/infra/prisma.js');
   const { rememberArticle } = req('./dist/src/domain/content/article-versions.js');
   const { validateEventTiming } = req('./dist/src/domain/events/event-state.js');
+  if (mode === 'sync-search') {
+    const search = await syncSearch(req, withCamp);
+    console.log(JSON.stringify({ destination, mode, search }));
+    return;
+  }
   const db = createPrisma(process.env.DATABASE_URL);
   try {
     const result = await db.$transaction(
-      (tx) => append(tx, mode, rememberArticle, validateEventTiming),
+      (tx) =>
+        withCamp
+          ? appendCamp(tx, mode, rememberArticle)
+          : append(tx, mode, rememberArticle, validateEventTiming),
       { timeout: 30000 },
     );
     console.log(JSON.stringify({ destination, ...result }));
+    if (mode === 'apply' && destination !== 'trial') {
+      try {
+        const search = await syncSearch(req, withCamp);
+        console.log(JSON.stringify({ destination, search }));
+      } catch {
+        throw new Error(
+          '内容事务已提交，搜索校验失败，请用 --sync-search' +
+            (withCamp ? ' --camp' : '') +
+            ' 重试',
+        );
+      }
+    }
   } finally {
     await db.$disconnect();
   }
@@ -237,7 +362,7 @@ async function main() {
 if (import.meta.main)
   main().catch((error) => {
     console.error(
-      '未导入，保留原记录。',
+      '操作未完成。',
       error.code ??
         (error.name === 'Error' && !/[\/\n@]/.test(error.message)
           ? error.message.slice(0, 90)

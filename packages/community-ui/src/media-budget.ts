@@ -1,5 +1,25 @@
-export function hlsBuffer(kind: 'lesson' | 'review') {
+type ConnectionHint = { saveData?: boolean; effectiveType?: string };
+function networkHint() {
+  if (typeof navigator === 'undefined') return undefined;
+  return (navigator as Navigator & { connection?: ConnectionHint }).connection;
+}
+
+export function hlsBuffer(
+  kind: 'lesson' | 'review',
+  connection: ConnectionHint | undefined = networkHint(),
+) {
   const review = kind === 'review';
+  const limited =
+    connection?.saveData || ['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '');
+  if (limited)
+    return {
+      capLevelToPlayerSize: true,
+      startLevel: 0,
+      maxBufferLength: review ? 8 : 12,
+      maxMaxBufferLength: review ? 12 : 24,
+      backBufferLength: review ? 8 : 12,
+      maxBufferSize: (review ? 6 : 12) * 1024 * 1024,
+    };
   return {
     capLevelToPlayerSize: true,
     maxBufferLength: review ? 8 : 18,

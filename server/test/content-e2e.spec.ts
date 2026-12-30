@@ -440,6 +440,9 @@ describe('P1 content publication, localization, previews and response contracts'
       200,
     );
     const published = await api.get('/api/v1/pages/LEGAL_NOTICE?lang=zh-CN').expect(200);
+    expect(
+      (await api.get('/api/v1/site?lang=zh-CN').expect(200)).body.data.publicPageKeys,
+    ).toContain('LEGAL_NOTICE');
     expect(published.body.data.title).toBe('法律说明 v1');
     expect(published.body.data.isBindingLocale).toBe(true);
     const token = await api

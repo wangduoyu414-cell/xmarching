@@ -126,12 +126,17 @@ export default async function SearchPage({ params, searchParams }: Props) {
     <>
       <section className="relative overflow-hidden bg-card text-navy">
         <DrillX className="pointer-events-none absolute -right-6 top-1/2 hidden h-[120%] -translate-y-1/2 text-navy/10 md:block" />
-        <div className="container-content relative py-7 md:py-12">
-          <h1 className="font-serif text-3xl font-bold md:text-[2.75rem]">{tp('search')}</h1>
+        <div className={clsx('container-content relative', q ? 'py-4 md:py-5' : 'py-7 md:py-12')}>
+          <h1 className={q ? 'sr-only' : 'font-serif text-3xl font-bold md:text-[2.75rem]'}>
+            {tp('search')}
+          </h1>
           <Form
             action={getPathname({ href: '/search', locale })}
             role="search"
-            className="mt-5 flex max-w-3xl items-center gap-3 border-b-2 border-line-strong transition-colors focus-within:border-navy"
+            className={clsx(
+              !q && 'mt-5',
+              'flex max-w-3xl items-center gap-3 border-b-2 border-line-strong transition-colors focus-within:border-navy',
+            )}
           >
             <SearchIcon className="size-6 shrink-0 text-navy" aria-hidden="true" />
             <input
@@ -165,7 +170,12 @@ export default async function SearchPage({ params, searchParams }: Props) {
         <div aria-hidden="true" className="yard-ruler h-2.5" />
       </section>
 
-      <div className="container-content py-6 [overflow-wrap:anywhere] md:py-10">
+      <div
+        className={clsx(
+          'container-content [overflow-wrap:anywhere]',
+          q ? 'py-4 md:py-5' : 'py-6 md:py-10',
+        )}
+      >
         {!q ? (
           browse
         ) : !result ? (
@@ -195,17 +205,27 @@ export default async function SearchPage({ params, searchParams }: Props) {
         ) : (
           <>
             <p className="text-sm text-muted">
-              {partial && type && (
-                <span className="mr-2 font-semibold text-navy">{t(`type.${type}`)}</span>
+              {type && <span className="mr-2 font-semibold text-navy">{t(`type.${type}`)}</span>}
+              {t('resultCount', { count: result.total, q })}
+              {type && overall && (
+                <span className="ml-2 inline-block">
+                  · {t('all')} {overall.total}
+                </span>
               )}
-              {t('resultCount', { count: total, q })}
             </p>
             <nav
               aria-label={t('filter')}
               className="mt-4 flex flex-wrap gap-2 border-b border-line pb-5"
             >
               {[undefined, ...WEB_SEARCH_TYPES].map((item) => {
-                const count = item ? (counts[item] ?? 0) : partial ? undefined : total;
+                const count =
+                  item && item === type
+                    ? result.total
+                    : item
+                      ? (counts[item] ?? 0)
+                      : partial
+                        ? undefined
+                        : total;
                 if (item && item !== type && !count) return null;
                 const Icon = item ? TYPE_ICON[item] : null;
                 return (
@@ -235,8 +255,8 @@ export default async function SearchPage({ params, searchParams }: Props) {
                 illustration="search"
                 text={
                   result.total > 0
-                    ? t('resultCount', { count: result.total, q })
-                    : t('empty', { q })
+                    ? t('viewAll', { count: result.total })
+                    : t(`type.${type}`) + ' · ' + t('empty', { q })
                 }
                 action={
                   <Link
@@ -248,7 +268,9 @@ export default async function SearchPage({ params, searchParams }: Props) {
                   >
                     {result.total > 0 && page > 1
                       ? t('viewAll', { count: result.total })
-                      : t('all')}
+                      : overall?.total
+                        ? t('viewAll', { count: overall.total })
+                        : t('all')}
                   </Link>
                 }
               />

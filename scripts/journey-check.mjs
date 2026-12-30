@@ -1,6 +1,7 @@
 // 用含冬季赛事和行进课的本地演示数据走真实链接。默认访客，可选本机测试会员。
 // 不提交报名、不发短信，不打印登录信息、Cookie 或任何接口正文。
 import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
 import { writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { loopback } from './local-origin.mjs';
@@ -28,7 +29,11 @@ const results = [];
 const relative = (url) => url.pathname + url.search + url.hash;
 const accepted = (url) => [site, admin].includes(url.origin);
 
+let nextSession = 0;
 async function journey(name, width, run, { signIn = false, playback = false } = {}) {
+  // 各访客共享本机 IP 的每分钟 300 次额度，单次旅程内保持连续点击。
+  if (nextSession > Date.now()) await delay(nextSession - Date.now());
+  nextSession = Date.now() + 4000;
   const context = await browser.newContext({
     viewport: { width, height: width < 600 ? 844 : 900 },
     locale: 'zh-CN',
@@ -86,7 +91,7 @@ async function journey(name, width, run, { signIn = false, playback = false } = 
   );
   page.on('response', (res) => {
     if (
-      res.status() >= 500 &&
+      (res.status() === 429 || res.status() >= 500) &&
       ['document', 'script', 'stylesheet', 'fetch', 'xhr'].includes(res.request().resourceType())
     ) {
       const { pathname } = new URL(res.url());
@@ -99,7 +104,7 @@ async function journey(name, width, run, { signIn = false, playback = false } = 
     await check();
     record.ok = errors.length === 0;
   } catch (error) {
-    errors.push(error.message.split('\n')[0].slice(0, 135));
+    errors.push(error.message.split('\n')[0].slice(0, 135), new URL(page.url()).pathname);
   } finally {
     await context.close();
     console.log(record.ok ? 'PASS' : 'FAIL', width, name, ...errors);

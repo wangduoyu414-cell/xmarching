@@ -106,5 +106,12 @@ test('检查与另存复用兼容音画，竖片等比缩小，批内拒绝无�
   assert.equal(scaled.fps, 12);
   assert.equal(scaled.video, 'h264');
   assert.deepEqual(await bytes(tall, 'a'), await bytes(scaled.output, 'a'));
+  const low = JSON.parse(
+    (await prepare('--scene', 'lesson', '--economy', '--output', join(dir, 'slow'), tall)).stdout,
+  );
+  assert.equal(low.economy, true);
+  assert.deepEqual(low.frame, [540, 960]);
+  assert.equal(low.fps, scaled.fps);
+  assert.deepEqual(await bytes(tall, 'a'), await bytes(low.output, 'a'));
   assert.deepEqual((await readdir(out)).sort(), ['小组.mp4', '竖屏作业.mp4']);
 });

@@ -11,6 +11,20 @@ describe('播放与录制资源', () => {
     expect(lesson.maxBufferLength).toBeGreaterThanOrEqual(lesson.backBufferLength);
   });
 
+  it('弱网或省流模式从最低档开始，减半缓冲目标并保留回看区间', () => {
+    for (const connection of [
+      { saveData: true },
+      { effectiveType: '3g' },
+      { effectiveType: 'slow-2g' },
+    ]) {
+      const single = hlsBuffer('lesson', connection);
+      const paired = hlsBuffer('review', connection);
+      expect(single.startLevel).toBe(0);
+      expect(single.maxBufferSize).toBe(2 * paired.maxBufferSize);
+      expect(single.maxBufferSize * 2).toBe(hlsBuffer('lesson', {}).maxBufferSize);
+      expect(paired.backBufferLength).toBeGreaterThanOrEqual(8);
+    }
+  });
   it('演奏保留高码率，短语音点评减半，保留浏览器已支持的音频类型', () => {
     for (const mime of ['audio/mp4', 'audio/webm;codecs=opus']) {
       expect(audioOptions(mime, 'music')).toEqual({ mimeType: mime, audioBitsPerSecond: 192000 });

@@ -105,7 +105,8 @@ export function LivePanel({
   if (list.isPending) return <Skeleton rows={3} />;
   if (list.isError) return <ErrorState error={list.error} retry={() => void list.refetch()} />;
 
-  const empty = !groups.live.length && !groups.upcoming.length && !groups.past.length;
+  const empty =
+    !groups.live.length && !groups.upcoming.length && !groups.missed.length && !groups.past.length;
 
   const row = (s: LiveSession) => (
     <li key={s.id}>
@@ -203,6 +204,11 @@ export function LivePanel({
             </Section>
           </div>
           <div>
+            {groups.missed.length > 0 && (
+              <Section title="过期未开播">
+                <ul className="space-y-2">{groups.missed.map(row)}</ul>
+              </Section>
+            )}
             {groups.past.length > 0 && (
               <Section
                 title="已结束或取消"
@@ -257,7 +263,7 @@ function LiveRow({
   const st = LIVE_STATUS[s.status];
   const isHost = Boolean(me && s.hostUserId === me.id);
   const isAssistant = Boolean(me && !isHost && s.assistantIds.includes(me.id));
-  const editable = canSchedule && isHost && s.status === 'SCHEDULED';
+  const editable = canSchedule && isHost && (s.status === 'SCHEDULED' || s.status === 'MISSED');
   const active = s.status === 'LIVE' || s.status === 'SCHEDULED';
   // 我是助教时不再把自己列进助教名单
   const names = s.assistants
@@ -299,7 +305,7 @@ function LiveRow({
             href={`/live/${s.id}`}
             className={clsx('btn btn-sm', s.status === 'LIVE' ? 'btn-navy' : 'btn-ghost')}
           >
-            进入直播间
+            {active ? '进入直播间' : '查看场次'}
           </Link>
           {active && (isHost || isAssistant) && (
             <ClassNoticeButton
@@ -311,7 +317,7 @@ function LiveRow({
           {editable && (
             <>
               <Link href={`/teach/live/${s.id}/edit`} className="btn btn-ghost btn-sm">
-                修改
+                {s.status === 'MISSED' ? '重新排期' : '修改'}
               </Link>
               <button
                 type="button"

@@ -43,6 +43,15 @@ test('演示排练和阅读材料包含双语正文、图片与按顺序排列�
   assert.equal(event.slots.length, 3);
   assert.equal(event.photos.length, 3);
   assert.equal(articles.length, 2);
+  const { campExample } = readContent();
+  assert.equal(campExample.categoryCode, 'NEWS');
+  assert.equal(campExample.activity, undefined);
+  assert.deepEqual(campExample.tags, ['学习营示例']);
+  for (const locale of ['zh-CN', 'en'])
+    assert.ok(
+      campExample.title[locale] && campExample.summary[locale] && campExample.content[locale],
+    );
+  assert.match(campExample.content['zh-CN'], /不开放报名/);
   for (const row of [event, ...articles]) assert.ok(row.cover.endsWith('.webp'));
   for (const locale of ['zh-CN', 'en']) {
     assert.ok(event.name[locale]);

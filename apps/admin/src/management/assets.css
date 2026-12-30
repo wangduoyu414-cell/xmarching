@@ -146,3 +146,25 @@
     width: 100%;
   }
 }
+
+.asset-folder,
+.asset-names {
+  overflow-wrap: anywhere;
+  margin-block: 12px;
+}
+.asset-names {
+  max-height: min(36dvh, 340px);
+  overflow: auto;
+  padding-inline: 0 8px;
+}
+.asset-names li {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 4px 14px;
+  color: #536476;
+  padding-block: 9px;
+  border-bottom: 1px solid #e3e7ea;
+}
+.asset-names strong {
+  color: var(--sheet-navy);
+}

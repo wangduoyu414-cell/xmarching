@@ -182,6 +182,7 @@ export class Live implements OnApplicationBootstrap {
     p: Principal,
     r: LiveSession,
     users?: ReadonlyMap<string, LiveNameUser>,
+    now = new Date(),
   ) {
     const names =
       users ?? (await loadLiveUsers(tx, [r.hostUserId, ...(r.assistantIds as string[])]));
@@ -232,7 +233,7 @@ export class Live implements OnApplicationBootstrap {
           })
         ).value.boolean === true,
       trtcRoomId: r.id,
-      status: r.status,
+      status: r.status === 'SCHEDULED' && r.endAt <= now ? 'MISSED' : r.status,
       ...(recording
         ? {
             recording: {
@@ -257,11 +258,20 @@ export class Live implements OnApplicationBootstrap {
     if (!!q.scopeType !== !!q.scopeId) throw new BizException('VALIDATION_FAILED');
     return this.run(p, false, async (tx) => {
       if (id) return this.view(tx, p, await this.readable(tx, p, id));
+      const now = new Date();
+      const status: Prisma.LiveSessionWhereInput =
+        q.status === 'MISSED'
+          ? { status: 'SCHEDULED', endAt: { lte: now } }
+          : q.status === 'SCHEDULED'
+            ? { status: 'SCHEDULED', endAt: { gt: now } }
+            : q.status
+              ? { status: q.status }
+              : {};
       const where: Prisma.LiveSessionWhereInput = {
         AND: [
           p.typ === 'admin' ? {} : await liveAudienceWhere(tx, p.id),
           q.q ? { title: { contains: q.q } } : {},
-          q.status ? { status: q.status } : {},
+          status,
           q.scopeType && q.scopeId ? { scopeType: q.scopeType, scopeId: q.scopeId } : {},
         ],
       };
@@ -278,7 +288,11 @@ export class Live implements OnApplicationBootstrap {
         tx,
         rows.flatMap((r) => [r.hostUserId, ...(r.assistantIds as string[])]),
       );
-      return pageResult(await Promise.all(rows.map((r) => this.view(tx, p, r, users))), total, q);
+      return pageResult(
+        await Promise.all(rows.map((r) => this.view(tx, p, r, users, now))),
+        total,
+        q,
+      );
     });
   }
   async save(

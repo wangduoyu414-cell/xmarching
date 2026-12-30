@@ -31,6 +31,15 @@ for (const file of [
 ])
   md.set(file, read(file));
 
+const header = read('apps/web/src/components/layout/SiteHeader.tsx');
+const academy = header.match(/href:\s*'([^']+)',\s*label: t\('academy'\)/)?.[1];
+check(
+  academy &&
+    header.includes('href="' + academy + '"') &&
+    md.get('docs/current.md').includes('「学堂」直达 `' + academy + '`') &&
+    existsSync(resolve(root, 'apps/learn/src/app/page.tsx')),
+  '核对主导航、窄屏入口与现状说明中的学堂路径',
+);
 let links = 0;
 let archived = 0;
 for (const [file, body] of md) {

@@ -69,6 +69,7 @@ export class EventOperations {
         scopeId: 'PLATFORM',
         courseId: null,
         status: { in: ['SCHEDULED', 'LIVE'] },
+        endAt: { gt: new Date() },
       },
     });
   }

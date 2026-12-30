@@ -2,6 +2,7 @@ import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Meilisearch, EnqueuedTaskPromise, Settings as MeiliSettings } from 'meilisearch';
 import sanitizeHtml from 'sanitize-html';
+import type { Locale } from '../../generated/prisma/client';
 import { Db } from '../../infra/prisma';
 import { Env } from '../../config/env';
 import { RedisStore } from '../../infra/redis';
@@ -118,7 +119,30 @@ export class Search implements OnApplicationBootstrap {
       ),
     );
   }
-  private async settings(lang: string): Promise<MeiliSettings> {
+  private async synonyms() {
+    const terms = await this.db.client.communityTerm.findMany({ orderBy: { id: 'asc' } });
+    const linkedIds = terms.flatMap((term) => (term.glossaryTermId ? [term.glossaryTermId] : []));
+    const rows = linkedIds.length
+      ? await this.db.client.glossaryTerm.findMany({
+          where: { enabled: true, id: { in: linkedIds } },
+          select: { id: true, term: true, translations: true },
+        })
+      : [];
+    const glossary = new Map(rows.map((row) => [row.id, row]));
+    return searchSynonyms(
+      terms.map((t) => {
+        const linked = t.glossaryTermId ? glossary.get(t.glossaryTermId) : undefined;
+        return [
+          t.term,
+          ...(t.synonyms as string[]),
+          ...(linked
+            ? [linked.term, ...Object.values(linked.translations as Record<string, string>)]
+            : []),
+        ];
+      }),
+    );
+  }
+  private settings(lang: string, synonyms: Record<string, string[]>): MeiliSettings {
     const languages: Record<string, string> = {
       'zh-CN': 'cmn',
       'zh-TW': 'cmn',
@@ -137,26 +161,8 @@ export class Search implements OnApplicationBootstrap {
       it: 'ita',
       nl: 'nld',
     };
-    const terms = await this.db.client.communityTerm.findMany({ orderBy: { id: 'asc' } });
-    const glossary = await this.db.client.glossaryTerm.findMany({
-      where: {
-        enabled: true,
-        id: { in: terms.flatMap((t) => (t.glossaryTermId ? [t.glossaryTermId] : [])) },
-      },
-    });
     return {
-      synonyms: searchSynonyms(
-        terms.map((t) => {
-          const linked = glossary.find((g) => g.id === t.glossaryTermId);
-          return [
-            t.term,
-            ...(t.synonyms as string[]),
-            ...(linked
-              ? [linked.term, ...Object.values(linked.translations as Record<string, string>)]
-              : []),
-          ];
-        }),
-      ),
+      synonyms,
       searchableAttributes: ['title', 'summary', 'tags', 'body'],
       filterableAttributes: ['id', 'type', 'category', 'categoryId', 'inStock'],
       sortableAttributes: ['date'],
@@ -175,8 +181,8 @@ export class Search implements OnApplicationBootstrap {
         : [],
     };
   }
-  private async ensure(uid: string, lang: string) {
-    const expected = await this.settings(lang);
+  private async ensure(uid: string, lang: string, synonyms: Record<string, string[]>) {
+    const expected = this.settings(lang, synonyms);
     let actual: MeiliSettings | null = null;
     try {
       actual = await this.client.index(uid).getSettings();
@@ -233,10 +239,10 @@ export class Search implements OnApplicationBootstrap {
     for (const row of rows) if (await this.graph.personPublic(db, row)) visible.push(row.id);
     return visible;
   }
-  async documents(type: SearchType, lang: string, ids?: string[]) {
+  async documents(type: SearchType, lang: string, ids?: string[], languages?: Locale[]) {
     if (ids?.length === 0) return [];
     const common = { deletedAt: null, ...(ids ? { id: { in: ids } } : {}) },
-      locales = await this.db.client.locale.findMany(),
+      locales = languages ?? (await this.db.client.locale.findMany()),
       docs: SearchDocument[] = [];
     const text = (value: unknown) => resolveText(value, lang, locales).value;
     const image = async (id: string | null) =>
@@ -384,22 +390,31 @@ export class Search implements OnApplicationBootstrap {
   }
   async sync(type: SearchType, id: string) {
     await this.exclusive(async () => {
-      for (const locale of await this.db.client.locale.findMany({ where: { enabled: true } })) {
+      const locales = await this.db.client.locale.findMany();
+      const synonyms = await this.synonyms();
+      const pending: EnqueuedTaskPromise[] = [];
+      // 顺序提交后再核对每个任务，避免为每种语言单独空等轮询周期。
+      for (const locale of locales) {
+        if (!locale.enabled) continue;
         const uid = this.prefix + locale.code;
-        await this.ensure(uid, locale.code);
-        const docs = await this.documents(type, locale.code, [id]);
-        if (docs.length) await this.completed(this.client.index(uid).addDocuments(docs));
-        else
-          await this.completed(
-            this.client.index(uid).deleteDocument(type + '_' + id.toUpperCase()),
-          );
+        await this.ensure(uid, locale.code, synonyms);
+        const docs = await this.documents(type, locale.code, [id], locales);
+        const index = this.client.index(uid);
+        const task = docs.length
+          ? index.addDocuments(docs)
+          : index.deleteDocument(type + '_' + id.toUpperCase());
+        await task;
+        pending.push(task);
       }
+      for (const task of pending) await this.completed(task);
     });
     await this.cache.invalidate(['search', 'products']);
   }
   async rebuild() {
     await this.exclusive(async () => {
-      const locales = await this.db.client.locale.findMany({ where: { enabled: true } }),
+      const languages = await this.db.client.locale.findMany(),
+        locales = languages.filter((locale) => locale.enabled),
+        synonyms = await this.synonyms(),
         suffix = randomUUID().replaceAll('-', ''),
         staging: string[] = [];
       try {
@@ -408,10 +423,10 @@ export class Search implements OnApplicationBootstrap {
           const live = this.prefix + locale.code,
             temp = live + '_build_' + suffix;
           staging.push(temp);
-          await this.ensure(live, locale.code);
-          await this.ensure(temp, locale.code);
+          await this.ensure(live, locale.code, synonyms);
+          await this.ensure(temp, locale.code, synonyms);
           for (const type of SEARCH_TYPES) {
-            const docs = await this.documents(type, locale.code);
+            const docs = await this.documents(type, locale.code, undefined, languages);
             for (let i = 0; i < docs.length; i += 500)
               await this.completed(this.client.index(temp).addDocuments(docs.slice(i, i + 500)));
           }

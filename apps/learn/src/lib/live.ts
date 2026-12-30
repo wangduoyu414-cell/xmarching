@@ -17,6 +17,7 @@ export type LiveSummary = ResponseData<'/api/v1/live/{id}/summary', 'get'>;
 export const LIVE_STATUS: Record<LiveSession['status'], { label: string; tone: string }> = {
   LIVE: { label: '正在直播', tone: 'var(--color-zhu)' },
   SCHEDULED: { label: '即将开始', tone: 'var(--color-teng-text)' },
+  MISSED: { label: '已过期未开播', tone: 'var(--color-muted)' },
   REPLAY_READY: { label: '回放可看', tone: 'var(--color-lv)' },
   ENDED: { label: '已结束', tone: 'var(--color-muted)' },
   CANCELLED: { label: '已取消', tone: 'var(--color-faint)' },
@@ -141,9 +142,19 @@ export function isLiveStaff(session: LiveSession, me: Me | null | undefined): bo
   return session.hostUserId === me.id || session.assistantIds.includes(me.id);
 }
 
+export function nextLiveRefresh(items: Pick<LiveSession, 'status' | 'endAt'>[], now: number) {
+  const pending = items
+    .filter((s) => s.status === 'SCHEDULED')
+    .map((s) => Date.parse(s.endAt))
+    .filter(Number.isFinite);
+  if (!pending.length) return false;
+  return Math.max(10000, Math.min(86400000, Math.min(...pending) - now + 500));
+}
+
 export function useLiveList(me: Me | null | undefined) {
   return useQuery({
     queryKey: ['live-sessions'],
+    refetchInterval: (query) => nextLiveRefresh(query.state.data?.items ?? [], Date.now()),
     queryFn: () => call(() => api.GET('/api/v1/live', { params: { query: { pageSize: 50 } } })),
     enabled: Boolean(me),
   });
@@ -154,7 +165,13 @@ export function useLiveSession(id: string, me: Me | null | undefined, poll = fal
     queryKey: ['live-session', id],
     queryFn: () => call(() => api.GET('/api/v1/live/{id}', { params: { path: { id } } })),
     enabled: Boolean(me && id),
-    refetchInterval: poll ? 8000 : false,
+    refetchInterval: (query) => {
+      if (!poll) return false;
+      const current = query.state.data;
+      if (!current || current.status === 'LIVE') return 8000;
+      if (current.status !== 'SCHEDULED') return false;
+      return Math.min(300000, Math.max(8000, Date.parse(current.startAt) - Date.now()));
+    },
   });
 }
 
@@ -319,7 +336,7 @@ export function livePatchBody(
 /** 工作台“直播”标签：只看这个乐团或学习营的场次，分成正在直播、即将开始、已结束或取消（最近 5 场） */
 export function scopeLiveSessions<
   T extends Pick<LiveSession, 'audienceScope' | 'status' | 'startAt'>,
->(items: T[], scope: LiveScope): { live: T[]; upcoming: T[]; past: T[] } {
+>(items: T[], scope: LiveScope): { live: T[]; upcoming: T[]; missed: T[]; past: T[] } {
   const mine = items.filter(
     (s) => s.audienceScope.scopeType === scope.type && s.audienceScope.scopeId === scope.id,
   );
@@ -327,8 +344,9 @@ export function scopeLiveSessions<
   return {
     live: mine.filter((s) => s.status === 'LIVE').sort(byStart),
     upcoming: mine.filter((s) => s.status === 'SCHEDULED').sort(byStart),
+    missed: mine.filter((s) => s.status === 'MISSED').sort((a, b) => byStart(b, a)),
     past: mine
-      .filter((s) => s.status !== 'LIVE' && s.status !== 'SCHEDULED')
+      .filter((s) => s.status !== 'LIVE' && s.status !== 'SCHEDULED' && s.status !== 'MISSED')
       .sort((a, b) => byStart(b, a))
       .slice(0, 5),
   };
@@ -376,6 +394,7 @@ export function assistantCandidates(
 export function useLiveSchedule(me: Me | null | undefined, scope: LiveScope) {
   return useQuery({
     queryKey: ['live-sessions', 'scope', scope.type, scope.id],
+    refetchInterval: (query) => nextLiveRefresh(query.state.data?.items ?? [], Date.now()),
     queryFn: () =>
       call(() =>
         api.GET('/api/v1/live', {

@@ -239,6 +239,56 @@ describe('live session attendance, moderation and private replay', () => {
       await app?.close();
     }
   });
+  test('expired schedules stay editable, leave upcoming results and cannot start', async () => {
+    const times = () => ({
+      startAt: new Date(Date.now() - 60000).toISOString(),
+      endAt: new Date(Date.now() + 3600000).toISOString(),
+    });
+    const { id, version } = (
+      await http(admin, 'post', 'live-sessions', {
+        title: 'Missed rehearsal',
+        hostUserId: teacher,
+        assistantIds: [],
+        audienceScope: { scopeType: 'TEAM', scopeId: team },
+        ...times(),
+        allowBulletComments: true,
+        inviteOnlyMic: true,
+        replayDownload: false,
+        quizzes: [],
+      }).expect(200)
+    ).body.data;
+    const expire = () =>
+      db.client.liveSession.update({
+        where: { id },
+        data: { startAt: new Date(Date.now() - 3600000), endAt: new Date(Date.now() - 1000) },
+      });
+    await expire();
+    const path = `live/${id}`;
+    expect((await http(member, 'get', path).expect(200)).body.data).toMatchObject({
+      status: 'MISSED',
+      version,
+    });
+    await http(stranger, 'get', path).expect(403);
+    for (const [status, count] of [
+      ['MISSED', 1],
+      ['SCHEDULED', 0],
+    ] as const) {
+      const result = (await http(member, 'get', `live?status=${status}&q=Missed`).expect(200)).body
+        .data;
+      expect(result.total).toBe(count);
+      expect(result.items).toHaveLength(count);
+    }
+    await http(teacher, 'post', path + '/start', { version }).expect(422);
+    const saved = (await http(teacher, 'patch', path, { version, ...times() }).expect(200)).body
+      .data;
+    expect(saved.status).toBe('SCHEDULED');
+    await expire();
+    await http(teacher, 'post', path + '/cancel', { version }).expect(409);
+    expect(
+      (await http(teacher, 'post', path + '/cancel', { version: saved.version }).expect(200)).body
+        .data.status,
+    ).toBe('CANCELLED');
+  });
   test('current audience, server attendance, invitation, review and course replay form one workflow', async () => {
     const created = await http(admin, 'post', 'live-sessions', {
       title: 'Live workflow',

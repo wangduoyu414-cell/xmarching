@@ -74,6 +74,24 @@
       }
     ]
   },
+  "campExample": {
+    "slug": "three-day-ensemble-camp",
+    "categoryCode": "NEWS",
+    "cover": "practice-hall.webp",
+    "tags": ["学习营示例"],
+    "title": {
+      "zh-CN": "从齐步到合奏 · 三日学习营示例",
+      "en": "Three days from marching to ensemble playing · Sample camp"
+    },
+    "summary": {
+      "zh-CN": "适合刚开始合练的队员。每天用一段短练习，从统一脚步、分声部接力到全团收拍，核对三次合练的目标。",
+      "en": "A beginner practice plan for matching steps, passing a phrase between sections and finishing together."
+    },
+    "content": {
+      "zh-CN": "<p>这是一份学习营训练安排示例，不开放报名，不收取费用。可在学堂课程目录中选择相关练习。</p><h2>第一天 · 齐步和停步</h2><p>不带乐器，先在平地站成一排。听预备拍后走八步，最后一步停稳。轮流从队列侧面观察第一步和最后一步是否同时落地。</p><h2>第二天 · 声部接力</h2><p>两组轮流拍手。第一组拍四拍，第二组在第五拍接入。交换顺序再做一轮，记录最容易抢拍的位置。</p><h2>第三天 · 合奏和收拍</h2><p>把熟悉的短句分给两个声部。先原地完成，再加上第一天的步法。收拍时看指挥，结束后每组说出一个已经同步的动作和一个需要再练的片段。</p>",
+      "en": "<p>This sample schedule is for demonstration only. Registration and payments are unavailable.</p><h2>Day one · Match steps</h2><p>Line up on level ground without instruments. Walk eight steps after the count-in. Check the first step and halt from the side.</p><h2>Day two · Pass the pulse</h2><p>One section claps four beats. The other starts on beat five. Swap parts and notice where the tempo changes.</p><h2>Day three · Finish together</h2><p>Play a short phrase standing still, then add the steps. Follow the conductor for the cutoff. Each section notes one improvement and a passage to repeat.</p>"
+    }
+  },
   "articles": [
     {
       "slug": "eight-count-spacing-practice",

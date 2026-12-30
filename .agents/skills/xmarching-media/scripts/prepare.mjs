@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, mkdtemp, rm, stat, statfs } from 'node:fs/promises';
+import { copyFile, link, lstat, mkdir, mkdtemp, rm, stat, statfs } from 'node:fs/promises';
 import { basename, extname, join, resolve } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 
@@ -74,8 +74,8 @@ async function inspect(path) {
   };
 }
 
-function plan(info, scene) {
-  const profile = profiles[scene];
+function plan(info, scene, economy) {
+  const profile = economy ? { edge: 960, crf: 24 } : profiles[scene];
   const { video, audio, width, height, seconds, size } = info;
   if (scene === 'ensemble' && !audio)
     throw new Error('合奏分轨缺少声音，请选择带 AAC 音轨的原片。');
@@ -85,8 +85,11 @@ function plan(info, scene) {
   const rate = Number(video.bit_rate) || (size * 8) / seconds;
   const scale = Math.max(width, height) > profile.edge;
   const copyVideo =
-    !scale && video.codec_name === 'h264' && video.pix_fmt === 'yuv420p' && rate <= 2500000;
-  return { ...profile, copySound, copyVideo, scale };
+    !scale &&
+    video.codec_name === 'h264' &&
+    video.pix_fmt === 'yuv420p' &&
+    rate <= (economy ? 1200000 : 2500000);
+  return { ...profile, copySound, copyVideo, scale, economy };
 }
 
 function verify(before, after, plan) {
@@ -131,6 +134,7 @@ async function encode(input, output, info, plan) {
         'veryfast',
         '-crf',
         String(crf),
+        ...(plan.economy ? ['-maxrate:v', '1200k', '-bufsize:v', '2400k'] : []),
         '-pix_fmt',
         'yuv420p',
         '-g',
@@ -171,15 +175,16 @@ async function encode(input, output, info, plan) {
   );
 }
 
-async function prepare(input, scene, destination) {
+async function prepare(input, scene, destination, economy) {
   const file = await lstat(input);
   if (!file.isFile() || !/\.(mp4|mov|webm)$/i.test(input))
     throw new Error('只处理明确指定的 MP4、MOV 或 WebM 普通文件。');
   const before = await inspect(input),
-    mode = plan(before, scene);
+    mode = plan(before, scene, economy);
   const summary = {
     file: basename(input),
     scene,
+    economy,
     dimensions: [before.width, before.height],
     fps: before.fps,
     seconds: before.seconds,
@@ -222,7 +227,12 @@ async function prepare(input, scene, destination) {
     const original = await stat(input);
     if (original.size !== file.size || original.mtimeMs !== file.mtimeMs)
       throw new Error('处理期间原文件已变化，请重新选择。');
-    await copyFile(temp, output, constants.COPYFILE_EXCL);
+    try {
+      await link(temp, output);
+    } catch (error) {
+      if (!['ENOTSUP', 'EOPNOTSUPP', 'EPERM', 'EXDEV', 'ENOSYS'].includes(error.code)) throw error;
+      await copyFile(temp, output, constants.COPYFILE_EXCL);
+    }
     return {
       ...summary,
       video,
@@ -238,7 +248,11 @@ async function prepare(input, scene, destination) {
 
 async function main() {
   const { values, positionals } = parseArgs({
-    options: { scene: { type: 'string' }, output: { type: 'string' } },
+    options: {
+      scene: { type: 'string' },
+      output: { type: 'string' },
+      economy: { type: 'boolean', default: false },
+    },
     allowPositionals: true,
   });
   if (!Object.hasOwn(profiles, values.scene) || !positionals.length || values.output === '')
@@ -250,7 +264,9 @@ async function main() {
   for (const name of positionals) {
     if (controller.signal.aborted) break;
     try {
-      console.log(JSON.stringify(await prepare(resolve(name), values.scene, destination)));
+      console.log(
+        JSON.stringify(await prepare(resolve(name), values.scene, destination, values.economy)),
+      );
     } catch (error) {
       const reason = controller.signal.aborted
         ? '已停止。'

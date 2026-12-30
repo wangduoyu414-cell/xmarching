@@ -46,7 +46,7 @@ local_ui ps -a
 
 ### 同源与权限验证
 
-- [本机前端覆盖文件](docker-compose.frontends.yml)在内部启动学堂。用官网端口打开 `/learn`、`/learn/` 和学堂静态资源，确认 `/zh-cn/learning` 仍为官网课程目录，登录后写操作保持同源。构建与运行时的 `LEARN_ORIGIN` 都应为 `http://learn:3081`。
+- [本机前端覆盖文件](docker-compose.frontends.yml)在内部启动学堂。用官网端口打开 `/learn`、`/learn/` 和学堂静态资源，确认 `/zh-cn/learning` 仍为官网课程介绍、培训研学和资讯页，登录后写操作保持同源。构建与运行时的 `LEARN_ORIGIN` 都应为 `http://learn:3081`。
 - [后台镜像代理](nginx/admin.conf)只额外放行 `GET /api/v1/site` 与 `GET /api/v1/countries`。验证验证码、国家选项、后台登录，以及其他访客接口与这两个接口的写请求被拒。执行 `node --test deploy/routing.test.mjs` 检查模板规则，实际转发仍需容器实测。
 
 ### 切回源码
@@ -102,7 +102,7 @@ EXPERIENCE_SITE=http://localhost:3001 EXPERIENCE_ADMIN=http://localhost:3002 \
   JOURNEY_REPORT=journey.json node scripts/journey-check.mjs
 ```
 
-脚本在 390 和 1440 像素宽度下点击真实入口。检查镜头复位、赛季到赛事、活动分类与登录回退、课程方向与详情返回、指定乐团直播到注册、社区提问及后台外链。筛选同时核对地址和页面选中项。未提供账号时只读，不提交报名、注册或提问。
+脚本在 390 和 1440 像素宽度下点击真实入口。各会话的启动时间至少相隔 4 秒，单次会话内连续操作，页面和接口返回 429 或 5xx 会记为失败。官网导航默认点击时再请求页面，带查询条件的链接始终关闭预取。检查镜头复位、赛季到赛事、活动分类与登录回退、课程方向与详情返回、指定乐团直播到注册、社区提问及后台外链。筛选同时核对地址和页面选中项。未提供账号时只读，不提交报名、注册或提问。
 
 本机展示库含乐团直播「铜管分部合排 · 八拍换位与呼吸」时，可设置 `EXPERIENCE_TEACHING=1`，通过 `EXPERIENCE_LOGIN` 和 `EXPERIENCE_PASSWORD` 注入该团老师的本机会员账号。脚本从指定场次进入官网登录，返回后检查直播标签和场次，刷新再核对一次，切换标签后检查旧定位已清除。额外查询参数不会传给登录页。脚本不修改排期或开播。
 

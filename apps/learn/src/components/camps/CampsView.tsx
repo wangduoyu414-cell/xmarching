@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SponsorBadge } from '@xmarching/community-ui';
 import { ChevronRight } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { campPages } from '@/lib/checkin';
 import { collectPages } from '@/lib/homework-pages';
@@ -10,7 +11,8 @@ import { AppBar } from '@/components/AppBar';
 import { ErrorState, Section, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey, type Me } from '@/lib/client';
 import { sectionLabel } from '@/lib/learn';
-import { useMe } from '@/lib/session';
+import { IntakeNotice, useIntake } from '@/components/IntakeNotice';
+import { loginHref, siteHref, useMe } from '@/lib/session';
 
 const DATE = new Intl.DateTimeFormat('zh-CN', {
   month: 'long',
@@ -29,6 +31,7 @@ const KIND: Record<string, string> = {
  */
 export function CampsView() {
   const { me, loading } = useMe();
+  const intake = useIntake({ kind: 'write' });
   const queryClient = useQueryClient();
   const open = useQuery({
     queryKey: ['camps', 'OPEN'],
@@ -99,7 +102,7 @@ export function CampsView() {
                 </Link>
                 <button
                   type="button"
-                  disabled={leave.isPending}
+                  disabled={leave.isPending || !!intake.block}
                   onClick={() => leave.mutate({ id: e.id, version: e.version })}
                   className="min-h-11 px-2 text-sm font-semibold text-muted"
                 >
@@ -112,7 +115,10 @@ export function CampsView() {
         </Section>
       )}
 
-      <Section title="开放报名">
+      <Section title={intake.block ? '学习营安排' : '开放报名'}>
+        {((open.data?.items.length ?? 0) > 0 || myCamps.length > 0) && (
+          <IntakeNotice state={intake} />
+        )}
         {open.isPending ? (
           <Skeleton rows={2} />
         ) : open.isError ? (
@@ -133,14 +139,16 @@ export function CampsView() {
                   <span className="text-sm">
                     剩 <b className="font-num text-navy">{camp.remaining}</b> 个名额
                   </span>
-                  {!me ? (
-                    <span className="text-sm text-muted">登录后报名</span>
+                  {loading ? null : enrolled.has(camp.id) ? (
+                    <span className="tag">已报名</span>
+                  ) : intake.block ? null : !me ? (
+                    <a className="btn btn-ghost btn-sm" href={loginHref('/camps')}>
+                      登录后报名
+                    </a>
                   ) : !mine.isSuccess ? (
                     <span className="text-sm text-muted">
                       {mine.isError ? '请先重试报名记录' : '核对报名记录中…'}
                     </span>
-                  ) : enrolled.has(camp.id) ? (
-                    <span className="tag">已报名</span>
                   ) : (
                     <button
                       type="button"
@@ -156,13 +164,65 @@ export function CampsView() {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted">现在没有开放报名的学习营，开班时会在消息里通知。</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted">目前没有开放报名的学习营，你可以先选一节课练习。</p>
+            <Link href="/courses" className="btn btn-ghost btn-sm">
+              去选课
+            </Link>
+          </div>
         )}
         {enroll.isError && <p className="mt-2 text-sm text-zhu">{errorText(enroll.error)}</p>}
       </Section>
 
+      <CampExamples />
       {!loading && <Challenges me={me} />}
     </main>
+  );
+}
+
+function CampExamples() {
+  const examples = useQuery({
+    queryKey: ['camp-examples'],
+    queryFn: ({ signal }) =>
+      call(() =>
+        api.GET('/api/v1/articles', {
+          params: { query: { tag: '学习营示例', channel: 'NEWS', pageSize: 3 } },
+          signal,
+        }),
+      ),
+    staleTime: 60000,
+    retry: false,
+  });
+  const items = examples.data?.items.filter((item) => !item.activity);
+  if (!items?.length) return null;
+  return (
+    <Section title="学习营示例">
+      <ul className="grid gap-3 lg:grid-cols-2">
+        {items.map((item) => (
+          <li key={item.id} className="card overflow-hidden">
+            <a
+              className="group block h-full"
+              href={siteHref('/learning/' + encodeURIComponent(item.slug))}
+            >
+              {item.cover && (
+                <div className="relative h-32 md:h-40">
+                  <Image src={item.cover.url} alt="" fill unoptimized className="object-cover" />
+                </div>
+              )}
+              <div className="p-4">
+                <span className="tag">仅供演示 · 不开放报名</span>
+                <h3 className="title mt-2 text-lg leading-snug">{item.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted">{item.summary}</p>
+                <span className="mt-4 inline-flex items-center gap-1 font-semibold text-navy group-hover:underline">
+                  查看训练安排
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </span>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 

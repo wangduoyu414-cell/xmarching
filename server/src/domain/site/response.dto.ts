@@ -99,6 +99,7 @@ export class SiteConfigDto {
   @ApiProperty({ type: SiteAuthDto }) auth!: SiteAuthDto;
   @ApiProperty() wechatShare!: boolean;
   @ApiProperty({ type: SiteCaptchaDto }) captcha!: SiteCaptchaDto;
+  @ApiProperty({ type: [String] }) publicPageKeys!: string[];
   @ApiProperty({ type: [ConsentReqDto] }) registrationConsents!: ConsentReqDto[];
   @ApiProperty({ type: [ConsentReqDto] }) membershipConsents!: ConsentReqDto[];
   @ApiProperty({ type: ConsentReqDto, nullable: true }) guardianConsent!: ConsentReqDto | null;

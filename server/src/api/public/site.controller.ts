@@ -136,29 +136,45 @@ export class SiteService {
             }
           : null;
       };
-      const [logo, favicon, social, season, registrationConsents, membershipConsents, guardian] =
-        await Promise.all([
-          image(basic.logoFileId),
-          image(basic.faviconFileId),
-          socials
-            .map((s) => ({
-              id: s.id ?? s.platform,
-              platform: s.platform,
-              label: s.label?.trim() || null,
-              accountName: s.accountName?.trim() || null,
-              url: s.url || null,
-              qr: image(s.qrFileId),
-              icon: image(s.iconFileId),
-              placements: s.placements ?? [...SOCIAL_PLACEMENTS],
-            }))
-            .filter((s) => s.placements.length && (s.accountName || s.url || s.qr)),
-          this.db.client.season.findFirst({
-            where: { isCurrent: true, status: 'PUBLISHED', deletedAt: null },
-          }),
-          this.consents.current(REGISTRATION_CONSENTS, lang),
-          this.consents.current(['MEMBERSHIP_NOTICE', 'ID_INFO_NOTICE'], lang),
-          this.consents.current(['GUARDIAN_NOTICE'], lang),
-        ]);
+      const [
+        logo,
+        favicon,
+        social,
+        season,
+        registrationConsents,
+        membershipConsents,
+        guardian,
+        publicPages,
+      ] = await Promise.all([
+        image(basic.logoFileId),
+        image(basic.faviconFileId),
+        socials
+          .map((s) => ({
+            id: s.id ?? s.platform,
+            platform: s.platform,
+            label: s.label?.trim() || null,
+            accountName: s.accountName?.trim() || null,
+            url: s.url || null,
+            qr: image(s.qrFileId),
+            icon: image(s.iconFileId),
+            placements: s.placements ?? [...SOCIAL_PLACEMENTS],
+          }))
+          .filter((s) => s.placements.length && (s.accountName || s.url || s.qr)),
+        this.db.client.season.findFirst({
+          where: { isCurrent: true, status: 'PUBLISHED', deletedAt: null },
+        }),
+        this.consents.current(REGISTRATION_CONSENTS, lang),
+        this.consents.current(['MEMBERSHIP_NOTICE', 'ID_INFO_NOTICE'], lang),
+        this.consents.current(['GUARDIAN_NOTICE'], lang),
+        this.db.client.page.findMany({
+          where: {
+            key: { in: ['LEGAL_NOTICE', 'COMMUNITY_RULES', 'COMMUNITY_GOVERNANCE'] },
+            currentVersion: { gt: 0 },
+            publishedAt: { lte: new Date() },
+          },
+          select: { key: true },
+        }),
+      ]);
       return {
         name: resolveText(basic?.name, lang, locales).value,
         logo,
@@ -218,6 +234,7 @@ export class SiteService {
         registrationConsents,
         membershipConsents,
         guardianConsent: guardian[0] ?? null,
+        publicPageKeys: publicPages.map(({ key }) => key).sort(),
         defaultLocale: locales.find((l) => l.isDefault)!.code,
         locales: locales
           .filter((l) => l.enabled)
@@ -247,7 +264,7 @@ export class SiteService {
           '/api/v1/site',
           {
             ...query,
-            schema: 6,
+            schema: 7,
             placementAware,
             oauth: oauthFeatures(this.env, {
               googleLogin: true,

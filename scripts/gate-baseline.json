@@ -1,8 +1,8 @@
 {
   "meta": {
-    "date": "2026-12-11",
-    "head": "baf9980",
-    "node": "v24.21.0",
+    "date": "2026-12-30",
+    "head": "74ced6f",
+    "node": "v24.24.0",
     "note": "由 --write-baseline 收紧"
   },
   "results": {
@@ -19,32 +19,32 @@
     "front.tests": {
       "perPackage": {
         "@xmarching/web": {
-          "passed": 58,
-          "failed": 0,
-          "files": 12
-        },
-        "@xmarching/learn": {
-          "passed": 341,
+          "passed": 149,
           "failed": 0,
           "files": 36
         },
-        "@xmarching/admin": {
-          "passed": 43,
+        "@xmarching/learn": {
+          "passed": 527,
           "failed": 0,
-          "files": 8
+          "files": 64
+        },
+        "@xmarching/admin": {
+          "passed": 205,
+          "failed": 0,
+          "files": 36
         },
         "@xmarching/timeline": {
-          "passed": 23,
+          "passed": 64,
           "failed": 0,
-          "files": 2
+          "files": 7
         },
         "@xmarching/api-types": {
-          "passed": 5,
+          "passed": 19,
           "failed": 0,
-          "files": 1
+          "files": 3
         },
         "@xmarching/community-ui": {
-          "passed": 14,
+          "passed": 16,
           "failed": 0,
           "files": 2
         }
@@ -63,9 +63,9 @@
         "G08": 0,
         "G09": 0,
         "G10": 0,
-        "G11": 81,
+        "G11": 75,
         "G12": 0,
-        "G13": 36
+        "G13": 64
       }
     },
     "server.eslint": {
@@ -76,9 +76,9 @@
       "unformatted": []
     },
     "server.unit": {
-      "passed": 407,
+      "passed": 654,
       "failed": 0,
-      "suites": 96,
+      "suites": 125,
       "failures": []
     },
     "server.e2e": {
@@ -87,6 +87,9 @@
       "suites": 10,
       "failures": [],
       "pattern": "assessments checkins cloud-band companion curriculum homework live market"
+    },
+    "boundaries": {
+      "ok": true
     }
   }
 }

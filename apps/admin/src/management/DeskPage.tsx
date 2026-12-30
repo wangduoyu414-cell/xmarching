@@ -202,7 +202,7 @@ export function DeskPage({ node }: { node: MenuNode }) {
   const { pick } = useI18n(),
     [params] = useSearchParams(),
     path = node.path;
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const workshop = (courseId: string, lessonId?: string) =>
     can('ecosystem_learning:read') && (
       <Link
@@ -481,7 +481,11 @@ export function DeskPage({ node }: { node: MenuNode }) {
         initialFilters={initialFilters}
         rowChildren={detail}
         rowAction={path === '/learning/courses' ? (row) => workshop(String(row.id)) : undefined}
-        extra={path === '/settings/files' && can('file:write') ? <AssetUploads /> : undefined}
+        extra={
+          path === '/settings/files' && can('file:write') ? (
+            <AssetUploads key={me?.id} />
+          ) : undefined
+        }
       />
     );
   }

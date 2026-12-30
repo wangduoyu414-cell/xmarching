@@ -13,6 +13,7 @@ import {
   livePatchBody,
   liveHostName,
   scopeLiveSessions,
+  nextLiveRefresh,
   liveModeLabel,
   liveReviewers,
   liveRoleLabel,
@@ -247,6 +248,12 @@ describe('B17：提交给服务端的内容', () => {
   });
 });
 
+it('按最近一次排期结束时间刷新，历史记录不触发轮询', () => {
+  const endAt = '2026-12-02T12:00:00Z';
+  const now = Date.parse(endAt) - 60000;
+  expect(nextLiveRefresh([{ status: 'MISSED', endAt }], now)).toBe(false);
+  expect(nextLiveRefresh([{ status: 'SCHEDULED', endAt }], now)).toBe(60500);
+});
 describe('B17：工作台直播标签按范围分组', () => {
   const s = (id: string, status: string, startAt: string, scopeId = 't1') => ({
     id,
@@ -265,8 +272,10 @@ describe('B17：工作台直播标签按范围分组', () => {
         s(`p${d}`, 'ENDED', `2026-12-${d}T11:00:00Z`),
       ),
       s('c1', 'CANCELLED', '2026-12-09T11:00:00Z'),
+      s('m1', 'MISSED', '2026-12-02T11:00:00Z'),
     ];
     const g = scopeLiveSessions(items, { type: 'TEAM', id: 't1' });
+    expect(g.missed.map((x) => x.id)).toEqual(['m1']);
     expect(g.live.map((x) => x.id)).toEqual(['l1']);
     expect(g.upcoming.map((x) => x.id)).toEqual(['u1', 'u2']);
     expect(g.past.map((x) => x.id)).toEqual(['c1', 'p06', 'p05', 'p04', 'p03']);

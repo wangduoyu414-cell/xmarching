@@ -131,14 +131,14 @@ function LiveRoomWorkspace({
   const s = session.data;
   const staff = Boolean(s && isLiveStaff(s, me));
   const isLive = s?.status === 'LIVE';
-  const courses = useCourses();
+  const courses = useCourses('directory', Boolean(isLive && staff && s?.courseId));
   // 老师端：本场直播绑定课程里带 3D 时间轴的课时（服务端只接受本课程的课时）
   const courseSlug = courseSlugForSession(courses.data, s?.courseId);
   const courseDetail = useQuery({
     queryKey: ['course', courseSlug],
     queryFn: () =>
       call(() => api.GET('/api/v1/courses/{slug}', { params: { path: { slug: courseSlug! } } })),
-    enabled: staff && Boolean(courseSlug),
+    enabled: isLive && staff && Boolean(courseSlug),
   });
   const presOptions = presentationOptions(courseDetail.data?.lessons);
   // 学员端：同步的是课时就按课时拉时间轴；拉不到或是旧的时间轴 id 时明确提示
@@ -149,7 +149,7 @@ function LiveRoomWorkspace({
       call(() =>
         api.GET('/api/v1/lessons/{id}/timeline', { params: { path: { id: fetchLessonId! } } }),
       ),
-    enabled: Boolean(me && fetchLessonId),
+    enabled: Boolean(me && s?.status !== 'MISSED' && fetchLessonId),
     retry: false,
   });
   const presentationKind = s?.presentation?.kind;
@@ -266,7 +266,7 @@ function LiveRoomWorkspace({
           params: { path: { id }, query: { pageSize: 100 } },
         }),
       ),
-    enabled: Boolean(me && s && (isLive || staff)),
+    enabled: Boolean(me && s && s.status !== 'MISSED' && (isLive || staff)),
     refetchInterval: isLive ? 5000 : false,
     retry: false,
   });
@@ -353,7 +353,7 @@ function LiveRoomWorkspace({
           params: { path: { id }, query: { pageSize: 100 } },
         }),
       ),
-    enabled: Boolean(me && staff),
+    enabled: Boolean(me && staff && s?.status !== 'MISSED'),
     refetchInterval: isLive ? 8000 : false,
     retry: false,
   });
@@ -361,7 +361,7 @@ function LiveRoomWorkspace({
   const summary = useQuery({
     queryKey: ['live-summary', id],
     queryFn: () => call(() => api.GET('/api/v1/live/{id}/summary', { params: { path: { id } } })),
-    enabled: Boolean(me && staff),
+    enabled: Boolean(me && staff && s?.status !== 'MISSED'),
     retry: false,
   });
 
@@ -394,6 +394,42 @@ function LiveRoomWorkspace({
   const st = LIVE_STATUS[s.status];
   const scope = SCOPE_LABEL[s.audienceScope.scopeType] ?? s.audienceScope.scopeType;
   const host = liveHostName(s);
+  if (s.status === 'MISSED') {
+    return (
+      <main className="pb-12">
+        <AppBar title="直播场次" back="/live" />
+        <section className="card mx-4 mt-4 max-w-2xl p-5 md:mx-auto">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="tag" style={{ '--tag': st.tone } as CSSProperties}>
+              {st.label}
+            </span>
+            <span className="tag">{scope}</span>
+          </div>
+          <h2 className="title mt-3 text-xl leading-snug">{s.title}</h2>
+          <p className="mt-2 flex items-center gap-2 text-sm text-muted">
+            <CalendarClock aria-hidden="true" className="size-4 shrink-0" />
+            <span>{liveWindow(s.startAt, s.endAt)}（北京时间）</span>
+          </p>
+          {host && <p className="mt-1 text-sm text-muted">主讲 {host}</p>}
+          <p className="mt-4 border-t border-line pt-4 text-sm">
+            本场在排期内未开播，请留意新的排期。
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {staff &&
+              s.hostUserId === me.id &&
+              ['TEAM', 'CAMP'].includes(s.audienceScope.scopeType) && (
+                <Link href={`/teach/live/${s.id}/edit`} className="btn btn-flag btn-sm">
+                  重新排期
+                </Link>
+              )}
+            <Link href="/live" className="btn btn-ghost btn-sm">
+              返回直播课表
+            </Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
   const allMessages = messages.data?.items ?? [];
   const approvedMessages = allMessages.filter((m) => m.status === 'APPROVED');
   const pendingMessages = allMessages.filter((m) => m.status === 'PENDING_REVIEW');
@@ -540,15 +576,19 @@ function LiveRoomWorkspace({
                     </div>
                   ) : (
                     <p className="text-center text-sm text-white/75">
-                      {s.status === 'REPLAY_READY'
-                        ? '直播已结束并生成受权限保护的回放课时。'
-                        : ticket && !mediaEnabled
-                          ? '已进入同步课堂：可以签到、发弹幕、做随堂测；老师开始同步后，这里显示 3D 队形。'
-                          : ticket?.provider === 'MOCK'
-                            ? '已进入演练互动课堂，支持在线签到、弹幕互动、连麦与 3D 队形同步跟练。'
-                            : isLive
-                              ? '点击“进入课堂”后开始记录在线时长。'
-                              : '等待主讲老师开播。'}
+                      {s.status === 'CANCELLED'
+                        ? '本场排期已取消。'
+                        : s.status === 'ENDED'
+                          ? '本场已结束，暂无可用回放。'
+                          : s.status === 'REPLAY_READY'
+                            ? '直播已结束并生成受权限保护的回放课时。'
+                            : ticket && !mediaEnabled
+                              ? '已进入同步课堂：可以签到、发弹幕、做随堂测；老师开始同步后，这里显示 3D 队形。'
+                              : ticket?.provider === 'MOCK'
+                                ? '已进入演练互动课堂，支持在线签到、弹幕互动、连麦与 3D 队形同步跟练。'
+                                : isLive
+                                  ? '点击“进入课堂”后开始记录在线时长。'
+                                  : '等待主讲老师开播。'}
                     </p>
                   )}
                 </div>
@@ -608,11 +648,15 @@ function LiveRoomWorkspace({
               {staff && s.status === 'SCHEDULED' && (
                 <button
                   type="button"
-                  disabled={transition.isPending}
+                  disabled={
+                    transition.isPending ||
+                    session.dataUpdatedAt < Date.parse(s.startAt) ||
+                    session.dataUpdatedAt >= Date.parse(s.endAt)
+                  }
                   onClick={() => transition.mutate('start')}
                   className="btn btn-flag btn-sm"
                 >
-                  开始直播
+                  {session.dataUpdatedAt < Date.parse(s.startAt) ? '未到开播时间' : '开始直播'}
                 </button>
               )}
               {staff && isLive && (

@@ -215,8 +215,8 @@ export class LiveSessionDto extends PlanRecordDto {
   replayDownload!: boolean;
   @ApiPropertyOptional({ type: 'string', maxLength: 200 })
   trtcRoomId?: string;
-  @ApiProperty({ enum: ['SCHEDULED', 'LIVE', 'ENDED', 'REPLAY_READY', 'CANCELLED'] })
-  status!: 'SCHEDULED' | 'LIVE' | 'ENDED' | 'REPLAY_READY' | 'CANCELLED';
+  @ApiProperty({ enum: ['SCHEDULED', 'MISSED', 'LIVE', 'ENDED', 'REPLAY_READY', 'CANCELLED'] })
+  status!: 'SCHEDULED' | 'MISSED' | 'LIVE' | 'ENDED' | 'REPLAY_READY' | 'CANCELLED';
   @ApiPropertyOptional({ type: 'string', maxLength: 64 })
   replayLessonId?: string;
 }

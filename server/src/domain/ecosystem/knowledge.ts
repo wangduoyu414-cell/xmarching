@@ -537,7 +537,10 @@ export class Knowledge implements OnApplicationBootstrap {
             scopeType: 'PLATFORM',
             scopeId: 'PLATFORM',
             courseId: null,
-            status: { in: ['SCHEDULED', 'LIVE', 'REPLAY_READY'] },
+            OR: [
+              { status: 'REPLAY_READY' },
+              { status: { in: ['SCHEDULED', 'LIVE'] }, endAt: { gt: new Date() } },
+            ],
           },
         }));
     }

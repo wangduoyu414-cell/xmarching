@@ -46,4 +46,5 @@ pnpm --dir server exec prisma generate
 - API 先改服务端 DTO 和实现。运行 `pnpm --dir server openapi:export`、`pnpm api:types`，同步[契约说明](contracts/CHANGELOG.md)。生成物随功能一起交付。
 - `node scripts/gate.mjs` 检查类型、格式、静态规则和测试。后端使用项目的 TypeScript 配置统一检查类型并编译至临时目录，再分四组串行运行单元测试，逐组释放内存并汇总结果。涉及接口再加 `--contract`，涉及数据库可加 `--e2e=cloud-band` 等过滤条件。完整接口测试用 `pnpm --dir server test:e2e`，需要专用测试库和 Redis 15。
 - `node --test deploy/beijing-acceptance/checks.test.mjs` 检查数据准入逻辑。三个前端分别运行 `pnpm --filter @xmarching/web build`、`pnpm --filter @xmarching/learn build`、`pnpm --filter @xmarching/admin build`。构建官网时需可访问的 API。
-- 日常开发在 `dev`，验收后合并到 `main`。只暂存本次负责的文件，不提交 `.env`、`.local/`、测试数据、证件、手机号或访问凭证。
+- 日常开发使用 `dev`。验收通过后将 `main` 与 `dev` 同步至同一提交，按[发布清单](docs/release.md)标记版本。[合并检查](.github/workflows/quality.yml)在提交到这两条分支的拉取请求或手动运行时串行检查文档、模块边界、接口契约、媒体工具和九组业务流程。直接推送前在本机执行检查，全部通过后可用 `node scripts/gate.mjs --contract --write-baseline` 收紧检查基线。
+- 仅提交获准的可编辑示例数据、造数脚本和演示素材。历史交接记录中不提交视频的说明已由本次素材授权更新，19 段源文件归档在 `docs/showcase-videos/`。不提交本机数据库、`.env`、`.local/`、证件、手机号或访问凭证。

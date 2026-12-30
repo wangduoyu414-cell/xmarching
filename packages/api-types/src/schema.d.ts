@@ -25357,7 +25357,7 @@ export interface components {
             replayDownload: boolean;
             trtcRoomId?: string;
             /** @enum {string} */
-            status: "SCHEDULED" | "LIVE" | "ENDED" | "REPLAY_READY" | "CANCELLED";
+            status: "SCHEDULED" | "MISSED" | "LIVE" | "ENDED" | "REPLAY_READY" | "CANCELLED";
             replayLessonId?: string;
         };
         LiveSessionDtoPageDto: {
@@ -34260,6 +34260,7 @@ export interface components {
             auth: components["schemas"]["SiteAuthDto"];
             wechatShare: boolean;
             captcha: components["schemas"]["SiteCaptchaDto"];
+            publicPageKeys: string[];
             registrationConsents: components["schemas"]["ConsentReqDto"][];
             membershipConsents: components["schemas"]["ConsentReqDto"][];
             guardianConsent: components["schemas"]["ConsentReqDto"] | null;

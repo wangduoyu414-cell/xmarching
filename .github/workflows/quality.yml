@@ -1,0 +1,55 @@
+name: 仓库与业务检查
+
+on:
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      CI: 'true'
+      NEXT_TELEMETRY_DISABLED: '1'
+      VITEST_MAX_WORKERS: '1'
+      JOB_CONCURRENCY: '1'
+      PNPM_CONFIG_WORKSPACE_CONCURRENCY: '1'
+      PNPM_CONFIG_CHILD_CONCURRENCY: '1'
+      NODE_OPTIONS: --max-old-space-size=3072
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 准备独立环境
+        run: |
+          npm install --global pnpm@11.25.0
+          node server/scripts/init-local.cjs
+          pnpm install --frozen-lockfile
+          pnpm --dir server install --frozen-lockfile
+          pnpm --dir server exec prisma generate
+      - name: 文档、类型、契约与测试
+        run: |
+          pnpm check:docs
+          pnpm check:boundaries
+          node scripts/gate.mjs --contract
+          git diff --exit-code -- contracts packages/api-types
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          node --test --test-concurrency=1 deploy/beijing-acceptance/*.test.mjs .agents/skills/xmarching-media/scripts/*.test.mjs
+      - name: 报名、结算、教学与内容回归
+        run: |
+          docker compose --env-file server/.env -f deploy/docker-compose.yml up -d --wait --wait-timeout 150 mysql redis meilisearch minio mailpit
+          cd server
+          node --env-file=.env scripts/storage-init.cjs
+          node scripts/e2e.cjs --runTestsByPath test/{registrations,payments,orders,results,homework,live,camps,content,search-graph}-e2e.spec.ts

@@ -186,7 +186,7 @@ export function getArticle(locale: string, slug: string): Promise<ArticleDetail 
 }
 
 export function getPage(locale: string, key: string): Promise<PageView | null> {
-  // 页脚也要查询尚未发布的法律声明。缓存 null，并在发布或下线时按原标签失效。
+  // 缓存未发布状态，单页发布或下线时按标签失效。
   return unstable_cache(
     () => orNull(apiGet<PageView>(`/pages/${key}`, locale, 'no-store')),
     ['published-page', API_ORIGIN, locale, key],

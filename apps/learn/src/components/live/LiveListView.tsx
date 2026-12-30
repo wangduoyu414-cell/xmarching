@@ -19,13 +19,14 @@ import {
 } from '@/lib/live';
 import { useMe } from '@/lib/session';
 
-type Filter = 'ALL' | 'LIVE' | 'SCHEDULED' | 'REPLAY_READY';
+type Filter = 'ALL' | 'LIVE' | 'SCHEDULED' | 'REPLAY_READY' | 'MISSED';
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'ALL', label: '全部' },
   { key: 'LIVE', label: '正在直播' },
   { key: 'SCHEDULED', label: '即将开始' },
   { key: 'REPLAY_READY', label: '可看回放' },
+  { key: 'MISSED', label: '过期未开播' },
 ];
 
 const STATUS_ORDER: Record<LiveSession['status'], number> = {
@@ -33,7 +34,8 @@ const STATUS_ORDER: Record<LiveSession['status'], number> = {
   SCHEDULED: 1,
   REPLAY_READY: 2,
   ENDED: 3,
-  CANCELLED: 4,
+  MISSED: 4,
+  CANCELLED: 5,
 };
 
 /** 直播课表（`/learn/live`）：正在直播置顶，其次待开始与可回放场次 */
@@ -62,7 +64,7 @@ export function LiveListView() {
         <ErrorState error={list.error} retry={() => void list.refetch()} />
       ) : (
         <>
-          <div className="flex gap-2 overflow-x-auto px-4 pt-3">
+          <div className="flex flex-wrap gap-2 px-4 pt-3">
             {FILTERS.map((f) => (
               <button
                 key={f.key}
@@ -70,7 +72,7 @@ export function LiveListView() {
                 aria-pressed={filter === f.key}
                 onClick={() => setFilter(f.key)}
                 className={clsx(
-                  'h-9 shrink-0 rounded-[3px] px-3 text-sm font-semibold',
+                  'min-h-11 shrink-0 rounded-[3px] px-3 text-sm font-semibold',
                   filter === f.key
                     ? 'bg-navy text-white'
                     : 'bg-card text-muted shadow-[0_0_0_1px_var(--color-line)]',
@@ -92,7 +94,11 @@ export function LiveListView() {
           ) : (
             <Empty
               title={filter === 'ALL' ? '最近还没有直播排期' : '这一类暂时没有直播'}
-              body="开播前会在消息里提醒；错过的场次转好回放后也能在这里补课。"
+              body={
+                filter === 'MISSED'
+                  ? '到结束时间仍未开播的排期会列在这里。'
+                  : '开播前请查看排期，已生成的回放可以在这里补课。'
+              }
               action={
                 filter !== 'ALL' ? (
                   <button

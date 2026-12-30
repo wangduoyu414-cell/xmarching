@@ -76,9 +76,10 @@ export function appPath(path: string): string {
   return rest === '' ? '/' : rest;
 }
 
-export function useCourses(view: 'directory' | 'recommendations' = 'directory') {
+export function useCourses(view: 'directory' | 'recommendations' = 'directory', enabled = true) {
   return useQuery({
     queryKey: ['courses', view],
+    enabled,
     queryFn: async ({ signal }) =>
       view === 'recommendations'
         ? (

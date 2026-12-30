@@ -320,6 +320,7 @@ const words: Record<string, string> = {
   ALLIANCE: '联盟',
   PENDING_REVIEW: '待审核',
   SCHEDULED: '待开播',
+  MISSED: '已过期未开播',
   LIVE: '直播中',
   ENDED: '已结束',
   REPLAY_READY: '回放就绪',

@@ -270697,6 +270697,7 @@
             "type": "string",
             "enum": [
               "SCHEDULED",
+              "MISSED",
               "LIVE",
               "ENDED",
               "REPLAY_READY",
@@ -306932,6 +306933,12 @@
           "captcha": {
             "$ref": "#/components/schemas/SiteCaptchaDto"
           },
+          "publicPageKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "registrationConsents": {
             "type": "array",
             "items": {
@@ -306991,6 +306998,7 @@
           "auth",
           "wechatShare",
           "captcha",
+          "publicPageKeys",
           "registrationConsents",
           "membershipConsents",
           "guardianConsent",

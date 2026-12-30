@@ -12,13 +12,10 @@ const {
 } = createNavigation(routing);
 export { redirect, usePathname, useRouter, getPathname };
 
-/**
- * 中文前缀会在 beforeFiles 改写。当前 Next 版本在预取时可能把查询标为空，
- * 导致网址已切换但仍显示原列表。筛选、分页和登录回跳在点击时取数，普通导航保留预取。
- */
+// 可见链接批量预取会占用同一服务器的公开请求额度。带查询的链接还需避开前缀重写时的旧列表。
 export function Link(props: ComponentProps<typeof LocaleLink>) {
   const { href } = props;
   const hasQuery =
     typeof href === 'string' ? href.includes('?') : Boolean(href.query || href.search);
-  return createElement(LocaleLink, { ...props, prefetch: hasQuery ? false : props.prefetch });
+  return createElement(LocaleLink, { ...props, prefetch: !hasQuery && props.prefetch === true });
 }

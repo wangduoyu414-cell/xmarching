@@ -13,7 +13,13 @@ export function LivePage() {
     idempotent: true,
     fields: [],
     prepare: (row) => ({ version: row.version }),
-    allowed: (row) => row.status === status,
+    allowed: (row) => {
+      if (action === 'cancel' && row.status === 'MISSED') return true;
+      if (row.status !== status) return false;
+      if (action !== 'start') return true;
+      const now = Date.now();
+      return Date.parse(String(row.startAt)) <= now && now < Date.parse(String(row.endAt));
+    },
   });
   return (
     <PageContainer title={pick(['直播排期与出勤', 'Live sessions and attendance'])}>
