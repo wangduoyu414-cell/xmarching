@@ -15,6 +15,7 @@ export function useIntake(intent: IntakeIntent) {
     refetchOnWindowFocus: 'always',
   });
   return {
+    pending: query.isPending,
     block: intakeBlock(query.isError ? undefined : query.data, intent),
     retry: () => void query.refetch(),
   };
@@ -22,6 +23,12 @@ export function useIntake(intent: IntakeIntent) {
 
 export function IntakeNotice({ state }: { state: ReturnType<typeof useIntake> }) {
   if (!state.block) return null;
+  if (state.pending)
+    return (
+      <p role="status" aria-busy="true" className="px-4 py-3 text-sm text-muted">
+        正在加载…
+      </p>
+    );
   return (
     <p className="rounded-[4px] bg-surface px-4 py-3 text-sm text-muted" role="status">
       {intakeMessage(state.block, true)}{' '}

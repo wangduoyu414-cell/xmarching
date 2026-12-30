@@ -16,6 +16,7 @@ export function useIntake(intent: IntakeIntent) {
     refetchOnWindowFocus: 'always',
   });
   return {
+    pending: query.isPending,
     block: intakeBlock(query.isError ? undefined : query.data, intent),
     retry: () => void query.refetch(),
   };
@@ -23,7 +24,14 @@ export function useIntake(intent: IntakeIntent) {
 
 export function IntakeNotice({ state }: { state: ReturnType<typeof useIntake> }) {
   const t = useTranslations('intake');
+  const pages = useTranslations('pages');
   if (!state.block) return null;
+  if (state.pending)
+    return (
+      <p role="status" aria-busy="true" className="px-4 py-3 text-sm text-muted">
+        {pages('loading')}
+      </p>
+    );
   return (
     <p
       className="rounded-[4px] border border-line bg-surface px-4 py-3 text-sm text-muted"

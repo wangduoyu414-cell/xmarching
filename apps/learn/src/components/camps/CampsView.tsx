@@ -198,18 +198,25 @@ function CampExamples() {
   return (
     <Section title="学习营示例">
       <ul className="grid gap-3 lg:grid-cols-2">
-        {items.map((item) => (
-          <li key={item.id} className="card overflow-hidden">
+        {items.map((item, index) => (
+          <li key={item.id} className="card overflow-hidden only:col-span-full">
             <a
-              className="group block h-full"
+              className="group flex h-full flex-col sm:flex-row"
               href={siteHref('/learning/' + encodeURIComponent(item.slug))}
             >
               {item.cover && (
-                <div className="relative h-32 md:h-40">
-                  <Image src={item.cover.url} alt="" fill unoptimized className="object-cover" />
+                <div className="relative min-h-32 bg-surface sm:w-[36%] sm:max-w-sm sm:shrink-0">
+                  <Image
+                    src={item.cover.url}
+                    alt=""
+                    fill
+                    unoptimized
+                    loading={index === 0 ? 'eager' : 'lazy'}
+                    className="object-cover"
+                  />
                 </div>
               )}
-              <div className="p-4">
+              <div className="min-w-0 p-4 sm:flex-1 sm:self-center sm:p-5">
                 <span className="tag">仅供演示 · 不开放报名</span>
                 <h3 className="title mt-2 text-lg leading-snug">{item.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted">{item.summary}</p>

@@ -63,6 +63,7 @@ export function ArticleView({
   const t = useTranslations('learning');
   const home = useTranslations('home');
   const tEnroll = useTranslations('enroll');
+  const footer = useTranslations('footer');
   const format = useFormatter();
   const locale = useLocale();
   const { activity } = article;
@@ -291,7 +292,9 @@ export function ArticleView({
             )}
             {contacts.length > 0 && (
               <section className="card p-5">
-                <h2 className="mb-4 font-serif text-lg font-bold text-navy">{t('contact')}</h2>
+                <h2 className="mb-4 font-serif text-lg font-bold text-navy">
+                  {activity ? t('contact') : footer('contact')}
+                </h2>
                 <div className="space-y-5">
                   {contacts.map((item) => (
                     <div key={item.id}>
