@@ -1,4 +1,5 @@
 import { summarizeLive } from './live-summary';
+import { LiveParticipants } from './live-participants';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -14,14 +15,14 @@ import { Env } from '../../config/env';
 import { Principal } from '../auth/sessions';
 import { CheckIns } from '../courses/checkins';
 import { curriculumAccess } from '../courses/curriculum-access';
-import { lockConfiguration } from '../site/configuration';
+import { lockConfiguration, lockConfigurationForRead } from '../site/configuration';
 import { GraphAccess, GraphTx } from './graph-access';
 import { activeRoles, parseInstant } from './identity';
 import { EcosystemPolicies, policyMinor } from './policies';
 import { liveDisplayName, schoolName, schoolRecord } from './school-access';
 import { analyticsEnabled, recordActivity } from './activity-facts';
 import { liveAudience, liveAudienceWhere, LiveScope } from './live-access';
-import { liveSeconds, liveWindow } from './live-rules';
+import { assertLiveTicket, liveSeconds, liveWindow } from './live-rules';
 import {
   LiveSessionInputDto,
   LiveSessionPatchDto,
@@ -47,6 +48,21 @@ export interface LiveNameUser {
   status?: string;
 }
 export { liveDisplayName };
+function readPresentation(value: Prisma.JsonValue) {
+  if (
+    value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    typeof value.kind === 'string' &&
+    ['NONE', 'DEMO', 'TIMELINE', 'LESSON'].includes(value.kind) &&
+    typeof value.positionSeconds === 'number' &&
+    value.positionSeconds >= 0 &&
+    value.positionSeconds <= 86400 &&
+    typeof value.playing === 'boolean'
+  )
+    return value;
+  return { kind: 'NONE', positionSeconds: 0, playing: false };
+}
 export function livePerson(
   userId: string,
   users: ReadonlyMap<string, LiveNameUser>,
@@ -81,6 +97,9 @@ const attendanceView = (r: LiveAttendance, users: ReadonlyMap<string, LiveNameUs
 });
 @Injectable()
 export class Live implements OnApplicationBootstrap {
+  // Keep admission bursts outside the ten-connection pool until a transaction can start.
+  private readonly participants = new LiveParticipants(6, 250, 25_000);
+
   summary(p: Principal, id: string) {
     return this.run(p, false, async (tx) => {
       const live = await this.host(tx, p, id);
@@ -139,6 +158,7 @@ export class Live implements OnApplicationBootstrap {
   }
   private async staff(tx: GraphTx, p: Principal, r: LiveSession) {
     if (p.typ === 'admin') return true;
+    if (r.hostUserId !== p.id && !(r.assistantIds as string[]).includes(p.id)) return false;
     if (!(await clinicLiveStaff(tx, r.id, p.id))) return false;
     if (!(await liveAudience(tx, r, p.id))) return false;
     if (r.hostUserId === p.id) return r.scopeType === 'PLATFORM' || this.manager(tx, p.id, r);
@@ -246,9 +266,7 @@ export class Live implements OnApplicationBootstrap {
         : {}),
       ...(r.courseId ? { courseId: r.courseId } : {}),
       ...(r.replayLessonId && contentAllowed ? { replayLessonId: r.replayLessonId } : {}),
-      presentation: contentAllowed
-        ? r.presentation
-        : { kind: 'NONE', positionSeconds: 0, playing: false },
+      presentation: readPresentation(contentAllowed ? r.presentation : null),
       quizzes: (contentAllowed ? (r.quizzes as unknown as LiveQuizInputDto[]) : []).map(
         ({ correctIndex, ...q }) => ({ ...q, ...(staff ? { correctIndex } : {}) }),
       ),
@@ -466,9 +484,39 @@ export class Live implements OnApplicationBootstrap {
     if (action !== 'start') await this.applyRtc({ sessionId: id });
     return result;
   }
+  private participant<T>(p: Principal, fn: (tx: GraphTx) => Promise<T>) {
+    return this.participants.run(() =>
+      this.access.db.client.$transaction(
+        async (tx) => {
+          await lockConfigurationForRead(tx);
+          await this.access.authorizeUser(tx, p, 'live');
+          return fn(tx);
+        },
+        { isolationLevel: 'ReadCommitted', timeout: 30000, maxWait: 10000 },
+      ),
+    );
+  }
+  private async reserveSeat(
+    tx: GraphTx,
+    r: LiveSession,
+    old: LiveAttendance | null,
+    staff: boolean,
+  ) {
+    const limits = staff ? undefined : await this.limits(tx, r.id);
+    // Serialize the final seat decision per room, after audience and account checks.
+    await tx.$queryRaw`SELECT id FROM live_sessions WHERE id=${r.id} FOR UPDATE`;
+    this.active(r);
+    const cutoff = new Date(Date.now() - 90000);
+    if (!limits || (old && !old.leftAt && old.lastSeenAt >= cutoff)) return limits;
+    const occupied = await tx.liveAttendance.count({
+      where: { sessionId: r.id, leftAt: null, lastSeenAt: { gte: cutoff } },
+    });
+    if (occupied >= limits.capacity)
+      throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'LIVE_CAPACITY' });
+    return limits;
+  }
   async join(p: Principal, id: string, mode?: LiveJoinQueryDto['mode']) {
-    return this.run(p, true, async (tx) => {
-      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+    return this.participant(p, async (tx) => {
       const r = await this.readable(tx, p, id);
       this.active(r);
       const old = await tx.liveAttendance.findUnique({
@@ -477,16 +525,8 @@ export class Live implements OnApplicationBootstrap {
       if (old?.micStatus === 'REMOVED') throw new BizException('FORBIDDEN');
       if (mode === 'RTC' && this.providers.rtc.provider === 'OFF')
         throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'RTC_OFF' });
-      const limits = await this.limits(tx, id);
       const staff = await this.staff(tx, p, r);
-      if (
-        (!old || old.leftAt || +old.lastSeenAt < Date.now() - 90000) &&
-        !staff &&
-        (await tx.liveAttendance.count({
-          where: { sessionId: id, leftAt: null, lastSeenAt: { gte: new Date(Date.now() - 90000) } },
-        })) >= limits.capacity
-      )
-        throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'LIVE_CAPACITY' });
+      const limits = await this.reserveSeat(tx, r, old, staff);
       const media = mode !== 'COURSEWARE' && this.providers.rtc.provider !== 'OFF';
       const role: LiveRole = staff
         ? r.hostUserId === p.id
@@ -502,17 +542,7 @@ export class Live implements OnApplicationBootstrap {
             ttlSeconds: Math.max(1, Math.min(300, Math.floor((+r.endAt - Date.now()) / 1000))),
           })
         : null;
-      if (
-        media &&
-        (!ticket ||
-          !ticket.sdkAppId ||
-          !ticket.userSig ||
-          ticket.roomId !== id ||
-          !(Date.parse(ticket.expiresAt) > Date.now()) ||
-          (ticket.provider === 'TRTC' && !ticket.privateMapKey) ||
-          (this.providers.rtc.provider === 'TRTC' && ticket.provider !== 'TRTC'))
-      )
-        throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'RTC_CREDENTIALS_INVALID' });
+      if (media) assertLiveTicket(ticket, this.providers.rtc.provider, id);
       await tx.liveAttendance.upsert({
         where: { sessionId_userId: { sessionId: id, userId: p.id } },
         create: {
@@ -525,7 +555,11 @@ export class Live implements OnApplicationBootstrap {
         },
         update: { lastSeenAt: new Date(), leftAt: null },
       });
-      return { ...admission, ...(ticket ?? { provider: 'OFF' as const }) };
+      return {
+        ...admission,
+        ...(ticket ?? { provider: 'OFF' as const }),
+        ...(limits ? { attendanceSeconds: limits.attendanceSeconds } : {}),
+      };
     });
   }
   private async limits(tx: GraphTx, id: string) {
@@ -541,7 +575,7 @@ export class Live implements OnApplicationBootstrap {
     mode: 'heartbeat' | 'check-in' | 'leave',
     input: LiveAttendanceInputDto = {},
   ) {
-    return this.run(p, true, async (tx) => {
+    const record = async (tx: GraphTx) => {
       if (p.typ !== 'user') throw new BizException('FORBIDDEN');
       const r = await this.readable(tx, p, id);
       this.active(r);
@@ -550,6 +584,16 @@ export class Live implements OnApplicationBootstrap {
       });
       if (!old || old.leftAt)
         throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'JOIN_REQUIRED' });
+      if (mode !== 'leave') {
+        if (+old.lastSeenAt < Date.now() - 90000) {
+          await this.reserveSeat(tx, r, old, await this.staff(tx, p, r));
+        } else {
+          await tx.$queryRaw`SELECT id FROM live_sessions WHERE id=${id} FOR SHARE`;
+          this.active(r);
+          if (+old.lastSeenAt < Date.now() - 90000)
+            throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'JOIN_REQUIRED' });
+        }
+      }
       const now = new Date(),
         seconds = old.presentSeconds + liveSeconds(old.lastSeenAt, now);
       const results = old.quizResults as unknown as {
@@ -597,7 +641,10 @@ export class Live implements OnApplicationBootstrap {
         },
       });
       return attendanceView(row, await loadLiveUsers(tx, [row.userId]));
-    });
+    };
+    return mode === 'check-in'
+      ? this.participants.run(() => this.run(p, true, record))
+      : this.participant(p, record);
   }
   async attendanceList(p: Principal, id: string, q: LiveQueryDto) {
     return this.run(p, false, async (tx) => {

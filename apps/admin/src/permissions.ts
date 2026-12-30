@@ -37,7 +37,7 @@ const RESOURCE_NAMES: Record<string, Bilingual> = {
   dashboard: ['工作台', 'Dashboard'],
   editor: ['日常编辑', 'Daily editing'],
   banner: ['轮播图', 'Banners'],
-  partner: ['合作方 Logo', 'Partners'],
+  partner: ['合作方标志', 'Partners'],
   article: ['文章与分类', 'Articles'],
   course: ['在线课程', 'Online courses'],
   catalog: ['展示资料图文', 'Display content'],

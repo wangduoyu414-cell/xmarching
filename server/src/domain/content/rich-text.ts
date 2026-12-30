@@ -24,13 +24,14 @@ function belowBase(value: string, base: string) {
 @Injectable()
 export class RichText {
   constructor(private readonly env: Env) {}
-  clean(html: string) {
+  clean(html: string, textFilter?: (text: string) => string) {
     const vod = this.env.get('VOD_PLAY_DOMAIN');
     let vodHost = '';
     try {
       vodHost = vod ? new URL(vod.includes('://') ? vod : 'https://' + vod).hostname : '';
     } catch {}
     return sanitizeHtml(html, {
+      ...(textFilter ? { textFilter } : {}),
       allowedTags:
         'p br h2 h3 h4 strong em u s blockquote ul ol li a img figure figcaption table thead tbody tr th td hr span iframe'.split(
           ' ',

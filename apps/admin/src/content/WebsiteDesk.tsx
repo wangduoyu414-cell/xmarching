@@ -84,7 +84,7 @@ function ImageReferences({ owner, fileId }: { owner: string; fileId: string }) {
   });
   return (
     <details className="wc-revision" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>{pick(['查看图片引用', 'Image references'])}</summary>
+      <summary className="xm-disclosure">{pick(['查看图片引用', 'Image references'])}</summary>
       <Typography.Text copyable>{fileId}</Typography.Text>
       {refs.isFetching ? (
         <p>{pick(['正在查询…', 'Loading…'])}</p>
@@ -896,7 +896,9 @@ function WebsiteEditor({
       </div>
       {field.live && (dirty || field.draft) && (
         <details className="wc-revision">
-          <summary>{pick(['查看' + fallbackLabel, 'View ' + fallbackLabel])}</summary>
+          <summary className="xm-disclosure">
+            {pick(['查看' + fallbackLabel, 'View ' + fallbackLabel])}
+          </summary>
           <Preview field={field} />
         </details>
       )}
@@ -972,7 +974,7 @@ function WebsiteEditor({
       )}
       {history.data?.map((r) => (
         <details key={r.id} className="wc-revision">
-          <summary>
+          <summary className="xm-disclosure">
             v{r.version} · {new Date(r.publishedAt).toLocaleString()}{' '}
             {r.value.reset ? fallbackLabel : ''}
           </summary>

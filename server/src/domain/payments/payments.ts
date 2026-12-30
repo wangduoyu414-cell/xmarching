@@ -654,14 +654,7 @@ export class Payments implements OnApplicationBootstrap {
                 },
                 p.id,
               );
-            } else if (b.type === 'ORDER')
-              await this.orderTransitions.apply(
-                tx,
-                b.row,
-                { action: 'MARK_PAID', payment },
-                actor,
-                true,
-              );
+            } else if (b.type === 'ORDER') await this.orderTransitions.received(tx, b.row, payment);
             else
               await this.registrationTransitions.apply(
                 tx,
@@ -696,14 +689,7 @@ export class Payments implements OnApplicationBootstrap {
                 input.occurredAt,
               );
             } else if (b.type === 'ORDER')
-              await this.orderTransitions.apply(
-                tx,
-                b.row,
-                { action: 'REFUND', refund: value },
-                actor,
-                true,
-                input.occurredAt,
-              );
+              await this.orderTransitions.refunded(tx, b.row, value, input.occurredAt);
             else
               await this.registrationTransitions.apply(
                 tx,

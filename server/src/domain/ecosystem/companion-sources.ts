@@ -1,3 +1,4 @@
+import { publicCardAuthors } from './knowledge-eligibility';
 import { Injectable } from '@nestjs/common';
 import { requestLocale, resolveText } from '../../common/i18n';
 import { BizException } from '../../common/errors/biz.exception';
@@ -61,37 +62,13 @@ export class CompanionSources {
     };
   }
   async cardSource(tx: GraphTx, r: KnowledgeCard): Promise<AiSource | null> {
-    if (
-      r.status !== 'PUBLISHED' ||
-      !r.expertCheckedBy ||
-      !r.lastCheckedAt ||
-      (r.nextReviewAt && r.nextReviewAt <= new Date()) ||
-      !(await certifiedCommunityUser(tx, r.expertCheckedBy, true))
-    )
-      return null;
-    const ids = r.authorPersonIds as string[],
-      people = await tx.person.findMany({
-        where: {
-          id: { in: ids },
-          status: 'PUBLISHED',
-          visibility: 'PUBLIC',
-          isMinor: false,
-          deletedAt: null,
-          mergedIntoId: null,
-        },
-      });
-    if (!ids.length || people.length !== new Set(ids).size) return null;
-    for (const person of people)
-      if (!(await this.community.access.personPublic(tx, person))) return null;
-    if ((r.sourcePostIds as string[]).length) {
-      if (!(await tx.featureFlag.findUnique({ where: { key: 'community' } }))?.enabled) return null;
-      for (const id of r.sourcePostIds as string[]) {
-        const post = await tx.communityPost.findFirst({
-          where: { AND: [await this.community.postWhere(tx), { id, status: 'PUBLISHED' }] },
-        });
-        if (!post || !(await this.postSource(tx, post))) return null;
-      }
-    }
+    const people = await publicCardAuthors(
+      tx,
+      r,
+      this.community,
+      async (post) => !!(await this.postSource(tx, post)),
+    );
+    if (!people) return null;
     return {
       type: 'CARD',
       id: r.id,
@@ -213,7 +190,18 @@ export class CompanionSources {
   }
   async card(tx: GraphTx, slug: string, lang?: string) {
     const r = await tx.knowledgeCard.findUnique({ where: { slug } });
-    if (!r || !(await this.cardSource(tx, r))) throw new BizException('NOT_FOUND');
+    const view = r && (await this.visibleCard(tx, r, lang));
+    if (!view) throw new BizException('NOT_FOUND');
+    return view;
+  }
+  async visibleCard(tx: GraphTx, r: KnowledgeCard, lang?: string) {
+    const authors = await publicCardAuthors(
+      tx,
+      r,
+      this.community,
+      async (post) => !!(await this.postSource(tx, post)),
+    );
+    if (!authors) return null;
     const locales = await tx.locale.findMany();
     lang = requestLocale(locales, lang);
     const enabled = new Set(
@@ -223,9 +211,7 @@ export class CompanionSources {
         })
       ).map((f) => f.key),
     );
-    const people = enabled.has('graph')
-      ? await tx.person.findMany({ where: { id: { in: r.authorPersonIds as string[] } } })
-      : [];
+    const people = enabled.has('graph') ? authors : [];
     const courses = enabled.has('learning')
       ? await tx.course.findMany({
           where: {

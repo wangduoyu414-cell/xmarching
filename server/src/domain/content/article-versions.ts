@@ -1,3 +1,4 @@
+import { queueArticleChange } from './article-dispatch';
 import { ulid } from 'ulid';
 import { Article, ArticleVersion, Prisma } from '../../generated/prisma/client';
 import { articleDraftFields, readArticleDraft } from './article-draft';
@@ -29,6 +30,7 @@ export async function rememberArticle(
   rows.push(snapshot(saved, action, actor));
   await tx.articleVersion.createMany({ data: rows, skipDuplicates: true });
   await invalidateDecisions(tx, saved);
+  await queueArticleChange(tx, prior, saved);
 }
 
 export function readSnapshot(version: ArticleVersion) {

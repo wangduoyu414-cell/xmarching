@@ -333,7 +333,7 @@ export function DeskPage({ node }: { node: MenuNode }) {
     panel = (
       <Tabs
         items={[
-          { key: 'revenue', label: pick(['营收统计', 'Revenue']), children: <RevenueDesk /> },
+          { key: 'revenue', label: pick(['收支明细', 'Transactions']), children: <RevenueDesk /> },
           {
             key: 'reconciliation',
             label: pick(['支付对账', 'Payment reconciliation']),

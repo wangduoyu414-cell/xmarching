@@ -16,7 +16,7 @@
     "lint": "eslint apps packages && prettier --check apps packages",
     "format": "prettier --write apps packages",
     "check:docs": "node scripts/check-docs.mjs && node scripts/website-copy.mjs && node scripts/generate-admin-permissions.mjs --check",
-    "check:boundaries": "node --test scripts/module-boundaries.test.mjs && node scripts/module-boundaries.mjs",
+    "check:boundaries": "node --test --test-concurrency=1 scripts/module-boundaries.test.mjs scripts/check-compatible-api.test.mjs && node scripts/module-boundaries.mjs",
     "gate": "node scripts/gate.mjs"
   },
   "devDependencies": {

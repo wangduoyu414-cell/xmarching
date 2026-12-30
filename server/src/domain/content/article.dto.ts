@@ -222,7 +222,7 @@ export class ArticleDraftViewDto extends ArticleDraftVersionDto {
   @ApiProperty({ type: ArticleDraftFieldsDto }) fields!: ArticleDraftFieldsDto;
   @ApiProperty({ type: ContentFileRefDto, nullable: true }) cover!: ContentFileRefDto | null;
 }
-export class ArticleQueryDto extends PublicContentQueryDto {
+export class ArticleCategoryQueryDto extends PublicContentQueryDto {
   @ApiPropertyOptional({ enum: CHANNELS }) @IsOptional() @IsIn(CHANNELS) channel?:
     'NEWS' | 'LEARNING';
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) category?: string;
@@ -237,6 +237,12 @@ export class ArticleQueryDto extends PublicContentQueryDto {
   @Min(1900)
   @Max(2200)
   season?: number;
+}
+export class ArticleQueryDto extends ArticleCategoryQueryDto {
+  @ApiPropertyOptional({ enum: ['learn.camps.examples'] })
+  @IsOptional()
+  @IsIn(['learn.camps.examples'])
+  placement?: 'learn.camps.examples';
 }
 export class AdminArticleQueryDto extends PaginationDto {
   @ApiPropertyOptional({ enum: ['REVIEW'], description: 'Pending editorial review' })

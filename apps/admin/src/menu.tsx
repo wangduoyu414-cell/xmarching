@@ -67,12 +67,12 @@ export const MENU: MenuNode[] = [
         children: [
           {
             path: '/display/banners',
-            name: ['首页轮播', 'Home banners'],
+            name: ['焦点轮播', 'Home banners'],
             permission: 'banner:read',
           },
           {
             path: '/display/partners',
-            name: ['合作方 Logo', 'Partners'],
+            name: ['合作方标志', 'Partners'],
             permission: 'partner:read',
           },
           {
@@ -378,7 +378,7 @@ export const MENU: MenuNode[] = [
           },
           {
             path: '/about/stats',
-            name: ['统计数字', 'Stats'],
+            name: ['联盟数字', 'Alliance statistics'],
             permission: 'about:read',
           },
           {

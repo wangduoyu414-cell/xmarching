@@ -154,7 +154,9 @@ export function MeView() {
             })}
         </ul>
       )}
-      <p className="mt-2 text-xs text-faint">点一下切换主身份，首页和底栏随之变化。</p>
+      <p className="mt-2 text-xs text-faint">
+        切换主身份会调整首页和底栏。学习记录和管理权限不变。
+      </p>
       {switchTo.isError && <p className="mt-2 text-sm text-zhu">{errorText(switchTo.error)}</p>}
     </section>
   );
@@ -199,7 +201,7 @@ export function MeView() {
           <CourseProgress items={learning.data.slice(0, 3)} />
           {learning.data.length > 3 && (
             <details className="border-t border-line">
-              <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">
+              <summary className="xm-disclosure cursor-pointer px-4 py-3 text-sm font-semibold text-navy">
                 其他 {learning.data.length - 3} 门课程
               </summary>
               <CourseProgress items={learning.data.slice(3)} />

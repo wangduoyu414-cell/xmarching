@@ -38,9 +38,17 @@ export function GlobalHeader() {
   const siteLocale = useSiteLocale();
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const openAt = useRef<'first' | 'last'>('first');
+  const menuItems = () =>
+    Array.from(
+      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [],
+    );
 
   useEffect(() => {
     if (!menuOpen) return;
+    menuItems()
+      .at(openAt.current === 'first' ? 0 : -1)
+      ?.focus({ preventScroll: true });
     const closeOutside = (event: PointerEvent | FocusEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
     };
@@ -154,8 +162,18 @@ export function GlobalHeader() {
                 aria-expanded={menuOpen}
                 aria-haspopup="menu"
                 aria-controls={menuOpen ? 'learn-user-menu' : undefined}
-                onClick={() => setMenuOpen((v) => !v)}
-                className="flex items-center gap-2 rounded-[3px] py-1 pl-1 pr-2 text-sm text-ink transition-colors hover:bg-surface"
+                aria-label={`账号菜单 · ${me.nickname}`}
+                onClick={() => {
+                  openAt.current = 'first';
+                  setMenuOpen((v) => !v);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+                  event.preventDefault();
+                  openAt.current = event.key === 'ArrowUp' ? 'last' : 'first';
+                  setMenuOpen(true);
+                }}
+                className="flex min-h-11 items-center gap-2 rounded-[3px] py-1 pl-1 pr-2 text-sm text-ink transition-colors hover:bg-surface"
               >
                 <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-navy text-xs font-semibold text-white">
                   {me.avatar ? (
@@ -169,7 +187,7 @@ export function GlobalHeader() {
                 <ChevronDown
                   aria-hidden="true"
                   className={clsx(
-                    'size-3.5 text-muted transition-transform',
+                    'size-3.5 text-muted motion-safe:transition-transform motion-safe:duration-150',
                     menuOpen && 'rotate-180',
                   )}
                 />
@@ -179,14 +197,30 @@ export function GlobalHeader() {
                 <div
                   id="learn-user-menu"
                   role="menu"
-                  className="academy-reveal absolute right-0 top-full mt-2 w-60 rounded-card border border-line border-t-2 border-t-teng bg-white p-1 shadow-lift"
+                  aria-label="账号菜单"
+                  onKeyDown={(event) => {
+                    const items = menuItems();
+                    const index = items.indexOf(document.activeElement as HTMLElement);
+                    const last = items.length - 1;
+                    if (index < 0) return;
+                    const target = {
+                      ArrowDown: index === last ? 0 : index + 1,
+                      ArrowUp: index === 0 ? last : index - 1,
+                      Home: 0,
+                      End: last,
+                    };
+                    if (!Object.hasOwn(target, event.key)) return;
+                    event.preventDefault();
+                    items[target[event.key as keyof typeof target]]?.focus();
+                  }}
+                  className="academy-reveal absolute right-0 top-full mt-2 max-h-[calc(100dvh-5rem)] w-60 overflow-y-auto overscroll-contain rounded-card border border-line border-t-2 border-t-teng bg-white p-1 shadow-lift"
                 >
                   <p className="truncate px-3 py-2 text-xs font-medium text-muted">{me.nickname}</p>
                   <Link
                     role="menuitem"
                     href="/me"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-[3px] px-3 py-2 text-sm text-ink hover:bg-surface"
+                    className="flex min-h-11 items-center gap-2.5 rounded-[3px] px-3 py-2 text-sm text-ink hover:bg-surface"
                   >
                     <User aria-hidden="true" className="size-4 text-muted" />
                     学堂个人中心
@@ -195,16 +229,16 @@ export function GlobalHeader() {
                     role="menuitem"
                     href={siteHref('/me', siteLocale)}
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-[3px] px-3 py-2 text-sm text-ink hover:bg-surface"
+                    className="flex min-h-11 items-center gap-2.5 rounded-[3px] px-3 py-2 text-sm text-ink hover:bg-surface"
                   >
                     <UserRound aria-hidden="true" className="size-4 text-muted" />
-                    官网我的（订单 · 报名）
+                    官网订单与报名
                   </a>
                   <a
                     role="menuitem"
                     href={siteHref('/me/security', siteLocale)}
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 rounded-[3px] px-3 py-2 text-sm text-ink hover:bg-surface"
+                    className="flex min-h-11 items-center gap-2.5 rounded-[3px] px-3 py-2 text-sm text-ink hover:bg-surface"
                   >
                     <ShieldCheck aria-hidden="true" className="size-4 text-muted" />
                     账号与安全
@@ -217,7 +251,7 @@ export function GlobalHeader() {
                       setMenuOpen(false);
                       void logout();
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-[3px] px-3 py-2 text-left text-sm text-zhu-text hover:bg-surface"
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-[3px] px-3 py-2 text-left text-sm text-zhu-text hover:bg-surface"
                   >
                     <LogOut aria-hidden="true" className="size-4" />
                     退出登录

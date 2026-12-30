@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import type { Prisma } from '../src/generated/prisma/client';
 import { INestApplication } from '@nestjs/common';
 import { Response } from 'express';
 import request from 'supertest';
@@ -79,6 +80,9 @@ describe('season checklist registration, assignment, request and reminder', () =
           'ecosystem_matching:read',
           'ecosystem_matching:write',
           'registration:process',
+          'registration:read',
+          'event:read',
+          'event:write',
         ],
         builtIn: false,
       },
@@ -374,9 +378,66 @@ describe('season checklist registration, assignment, request and reminder', () =
       version: a.version,
       dependsOn: [b.itemKey],
     }).expect(422);
+    const retry = 'registrations/' + registration + '/checklist';
+    expect((await http(admin, 'get', retry).expect(200)).body.data.status).toBe('NONE');
+    await http(admin, 'post', retry, {}).expect(422);
+    const policy = 'events/' + event + '/checklist-policy';
+    expect((await http(admin, 'get', policy).expect(200)).body.data).toEqual({
+      enabled: false,
+      version: 0,
+    });
+    const other = ulid(),
+      original = await db.client.registration.findUniqueOrThrow({ where: { id: registration } });
+    const sample = JSON.parse(JSON.stringify(original)) as Prisma.RegistrationUncheckedCreateInput;
+    try {
+      await db.client.registration.create({
+        data: { ...sample, id: other, no: 'E' + run.slice(-12) },
+      });
+      await http(admin, 'post', 'registrations/' + other + '/transition', {
+        action: 'APPROVE',
+      }).expect(200);
+      expect(
+        await db.client.registrationChecklistTask.count({ where: { registrationId: other } }),
+      ).toBe(0);
+      expect(
+        await db.client.seasonChecklist.count({ where: { teamId: team, eventId: event } }),
+      ).toBe(0);
+      await http(admin, 'patch', policy, { enabled: true, version: 0 }).expect(200);
+      await http(admin, 'post', 'registrations/' + other + '/checklist', {}).expect(422);
+    } finally {
+      await db.client.registration.deleteMany({ where: { id: other } });
+    }
+    await http(admin, 'patch', policy, { enabled: false, version: 0 }).expect(409);
+    await db.client.checklistTemplate.update({
+      where: { id: b.id },
+      data: { dependsOn: ['unavailable_' + run] },
+    });
     await http(admin, 'post', 'registrations/' + registration + '/transition', {
       action: 'APPROVE',
     }).expect(200);
+    expect((await http(admin, 'get', retry).expect(200)).body.data).toEqual({
+      status: 'FAILED',
+      retryable: true,
+    });
+    const approved = await db.client.registration.findUniqueOrThrow({
+      where: { id: registration },
+    });
+    expect(approved.approvedAt).not.toBeNull();
+    expect(await db.client.seasonChecklist.count({ where: { teamId: team, eventId: event } })).toBe(
+      0,
+    );
+    await db.client.checklistTemplate.update({
+      where: { id: b.id },
+      data: { dependsOn: [a.itemKey] },
+    });
+    await db.client.featureFlag.update({ where: { key: 'matching' }, data: { enabled: false } });
+    await http(admin, 'post', retry, {}).expect(422);
+    await db.client.featureFlag.update({ where: { key: 'matching' }, data: { enabled: true } });
+    for (let i = 0; i < 2; i++)
+      expect((await http(admin, 'post', retry, {}).expect(200)).body.data.status).toBe('DONE');
+    expect(await db.client.registration.findUniqueOrThrow({ where: { id: registration } })).toEqual(
+      approved,
+    );
     const listed = (await http(teacher, 'get', `teams/${team}/checklists`).expect(200)).body.data
       .items;
     expect(listed).toHaveLength(1);

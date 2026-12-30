@@ -39,6 +39,7 @@ export function presentationSeconds(
   nowMs: number,
   duration = 86400,
 ) {
+  if (!Number.isFinite(position) || !Number.isFinite(duration) || duration <= 0) return 0;
   const delta =
     playing && serverAt !== undefined && Number.isFinite(serverAt)
       ? Math.max(0, nowMs - serverAt) / 1000
@@ -71,6 +72,10 @@ export function presentationOptions(
 export function isPresActive(presentation: PresentationLike | null | undefined): boolean {
   return Boolean(
     presentation &&
+    ['NONE', 'DEMO', 'LESSON', 'TIMELINE'].includes(presentation.kind) &&
+    Number.isFinite(presentation.positionSeconds) &&
+    presentation.positionSeconds >= 0 &&
+    typeof presentation.playing === 'boolean' &&
     (presentation.kind !== 'NONE' || presentation.playing || presentation.positionSeconds > 0),
   );
 }

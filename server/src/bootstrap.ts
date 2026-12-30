@@ -10,6 +10,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { ulid } from 'ulid';
 import * as Sentry from '@sentry/node';
+import { mountNewsAgent } from './api/news-mcp';
 import { AppModule } from './app.module';
 import { Env } from './config/env';
 import { trustedProxies } from './config/proxy';
@@ -99,6 +100,8 @@ export async function createApp() {
   );
   // A custom JSON parser suppresses Nest's default registration. Keep its defaults for every other route.
   app.useBodyParser('json');
+  app.useBodyParser('urlencoded', { extended: false, limit: '8kb' });
+  mountNewsAgent(app);
   app.useGlobalPipes(validationPipe());
   app.useGlobalFilters(new ErrorsFilter());
   app.useGlobalInterceptors(new ResponseInterceptor());

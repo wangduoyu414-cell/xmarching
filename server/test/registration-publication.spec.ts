@@ -1,4 +1,4 @@
-import { RegistrationTransitions } from '../src/domain/registrations/transitions';
+import { ensureRegistrationTeam } from '../src/domain/ecosystem/registration-team';
 import { validateSync } from 'class-validator';
 import {
   MyRegistrationQueryDto,
@@ -133,21 +133,6 @@ test('withdrawal wins over another grant and is scoped to the event', async () =
   expect(resultTeamVisible(null, 'DRAFT')).toBe(false);
 });
 
-function service(db = {}) {
-  return new RegistrationTransitions(
-    ...([
-      db,
-      { changed: jest.fn(), view: jest.fn() },
-      {},
-      {},
-      { write: jest.fn() },
-      { register: jest.fn(), revalidate: jest.fn() },
-      { adoptPublicImage: jest.fn() },
-      {},
-    ] as unknown as ConstructorParameters<typeof RegistrationTransitions>),
-  );
-}
-
 test('approval creates a minimal draft without adopting photo or introduction; existing profiles are untouched', async () => {
   const create = jest.fn(async ({ data }) => data);
   const transaction = {
@@ -165,12 +150,12 @@ test('approval creates a minimal draft without adopting photo or introduction; e
     teamPhotoFileId: 'photo',
     teamIntro: 'Private introduction',
   };
-  const draft = await service()['ensureTeam'](transaction as never, row as never, 'admin');
+  const draft = await ensureRegistrationTeam(transaction as never, row as never, 'admin');
   expect(draft).toMatchObject({ status: 'DRAFT', name: { en: 'New team' } });
   expect(draft.logoFileId).toBeUndefined();
   expect(draft.intro).not.toEqual('Private introduction');
   await expect(
-    service()['ensureTeam'](transaction as never, { ...row, teamId: 'existing' } as never, 'admin'),
+    ensureRegistrationTeam(transaction as never, { ...row, teamId: 'existing' } as never, 'admin'),
   ).resolves.toMatchObject({ status: 'PUBLISHED', logoFileId: 'prior' });
   expect(create).toHaveBeenCalledTimes(1);
 });

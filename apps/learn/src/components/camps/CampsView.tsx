@@ -185,10 +185,19 @@ function CampExamples() {
     queryKey: ['camp-examples'],
     queryFn: ({ signal }) =>
       call(() =>
-        api.GET('/api/v1/articles', {
-          params: { query: { tag: '学习营示例', channel: 'NEWS', pageSize: 3 } },
-          signal,
-        }),
+        api
+          .GET('/api/v1/articles', {
+            params: { query: { placement: 'learn.camps.examples', pageSize: 3 } },
+            signal,
+          })
+          .then((reply) =>
+            reply.response.status === 400
+              ? api.GET('/api/v1/articles', {
+                  params: { query: { tag: '学习营示例', channel: 'NEWS', pageSize: 3 } },
+                  signal,
+                })
+              : reply,
+          ),
       ),
     staleTime: 60000,
     retry: false,

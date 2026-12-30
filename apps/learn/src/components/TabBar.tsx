@@ -149,7 +149,7 @@ export function TabBar() {
                     <span
                       aria-hidden="true"
                       className={clsx(
-                        'absolute inset-x-[24%] top-0 h-[3px] bg-teng transition-transform duration-300 ease-march',
+                        'absolute inset-x-[24%] top-0 h-[3px] bg-teng transition-transform duration-150 ease-out',
                         current ? 'scale-x-100' : 'scale-x-0',
                       )}
                     />
@@ -165,7 +165,9 @@ export function TabBar() {
                         </span>
                       )}
                     </span>
-                    {tab.label}
+                    <span className="max-w-full px-0.5 text-center leading-tight [overflow-wrap:anywhere]">
+                      {tab.label}
+                    </span>
                     {tab.key === 'messages' && unread > 0 && (
                       <span className="sr-only">，{unread} 条未读</span>
                     )}

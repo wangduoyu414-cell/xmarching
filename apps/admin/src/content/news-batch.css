@@ -1,0 +1,105 @@
+.news-recipe,
+.news-diff {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin-top: 14px;
+}
+.news-recipe .ant-form-item {
+  margin-bottom: 0;
+}
+.news-results {
+  max-height: 46vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 16px;
+}
+.news-results :is(article, section) {
+  padding: 14px 4px;
+  border-block-end: 1px solid #d7dfe8;
+  overflow-wrap: anywhere;
+}
+.news-results article {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.news-diff > div {
+  white-space: pre-wrap;
+  padding: 12px;
+  background: #fcf2ec;
+  border-radius: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+.news-diff > div + div {
+  background: #eaf6ee;
+}
+.news-diff b {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+@media (max-width: 560px) {
+  .news-diff {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-height: 780px), (max-width: 560px) {
+  .ant-modal.news-modal {
+    top: 8px;
+    margin-block: 0;
+    padding-bottom: 8px;
+  }
+  .news-modal .ant-modal-content {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 16px);
+    padding: 14px 16px;
+  }
+  .news-modal .ant-modal-body {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-inline: 2px;
+  }
+  .news-modal .news-results {
+    max-height: none;
+    overflow: visible;
+  }
+  .news-modal .ant-modal-title {
+    padding-inline-end: 28px;
+  }
+  .news-modal .ant-modal-footer .ant-space {
+    justify-content: end;
+  }
+}
+.news-grant {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-block: 12px;
+  border-bottom: 1px solid #dce4eb;
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .news-modal :is(.ant-btn, .ant-checkbox-wrapper) {
+    min-height: 44px;
+    height: auto;
+    align-items: center;
+  }
+  .news-modal .ant-modal-footer .ant-btn {
+    padding-inline: 10px;
+  }
+}
+
+.news-diff mark {
+  color: inherit;
+  font-weight: 700;
+  background-color: #ffe0bf;
+}
+.news-diff > div + div mark {
+  background-color: #bcead8;
+}

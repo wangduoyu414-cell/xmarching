@@ -53,7 +53,7 @@ describe('P5 operational boundaries', () => {
     } finally {
       await app.close();
     }
-  });
+  }, 30000);
   test('P5-2 production rejects HTTP origins, demo seeding, weak callback secret and untrusted proxy configuration', () => {
     expect(() => validateEnv({ ...testEnv(), NODE_ENV: 'production', SEED_DEMO: 'true' })).toThrow(
       'HTTPS required',

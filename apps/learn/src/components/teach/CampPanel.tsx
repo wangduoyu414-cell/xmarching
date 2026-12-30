@@ -62,7 +62,7 @@ export function CampPanel({ campId }: { campId: string }) {
             <ErrorState error={roster.error} retry={() => void roster.refetch()} />
           ) : people.length ? (
             <details className="mt-3 border-t border-line" open={people.length <= 8}>
-              <summary className="cursor-pointer pt-3 text-sm font-semibold text-navy">
+              <summary className="xm-disclosure cursor-pointer pt-3 text-sm font-semibold text-navy">
                 营员名单 · {people.length} 人
               </summary>
               <ul className="mt-3 max-h-96 divide-y divide-line overflow-auto">

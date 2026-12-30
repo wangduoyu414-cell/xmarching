@@ -52,6 +52,10 @@
 
 [日常入口](button-map.md#daily)按四组组织，专业工作区保留原路由。角色授权以[服务端权限表](../server/src/domain/auth/permissions.ts)为准。核对资讯频道、协议齐备情况和展示资料允许写入的字段。直接更新与送审发布的边界见[复验步骤](plan.md#p03)。
 
+在手机和电脑搜索「改稿回执」，核对编辑能直达文章，只有阅读权限时不展示改稿快捷结果。「学习营展示位置」和「重新同步」按发布权限单独核验。先保存一篇改稿，再预览同一篇，核对取自当前改稿，返回公开页检查原版本。
+
+用[内容联测](../server/test/content-e2e.spec.ts)复验批量改稿、撤稿、并发和重复请求。对同一版本同时提交两次发布，应有一次成功、一次版本冲突，历史中仅新增一条发布记录。核对旧版完整编辑客户端省略版本时仍能发布，日常发布人员必须核对版本。先用十篇新闻预览，另一窗口更新一篇、撤下一篇，再确认并重复提交。核对八篇改稿、两条异常、正式版和回执。学习营展示位置核对初始、清空、过期、撤回补位和旧页面请求。检查停用素材及过期授权。用[后台接口定义](../apps/admin/src/management/desk-schema.ts)与[字段选择](../apps/admin/src/management/editor-fields.ts)核对展示和课程等表单，检查[必填项保留和额外字段排除](../apps/admin/src/management/editor-fields.test.ts)。
+
 在[官网发布命令](../server/src/domain/site/website.ts)提交前重查[当前语言](../server/src/domain/site/configuration.ts)和[文件授权](../server/src/domain/files/files.ts)。按文件编号查位置引用，历史恢复也要重验。
 
 **验收**　[旧窗口或直调](../server/test/restricted-content-e2e.spec.ts)不能发布已停用语言或失权图片。同图两处只撤一处，另一处、原图、刘新波老师资料与二维码保持原样。按官网十区检查桌面和手机入口。切账号后旧确认不能继续提交，并发修改时保留当前输入。
@@ -81,6 +85,11 @@
 [E07](catalog.md#e07) · [外验 X05](release.md#x05)
 
 ## 集中联调
+
+- 新闻编辑登录后只授权两篇。分别在网站和指定助手预览与保存，换稿、撤权、过期、越界或交叉批次均不得覆盖原稿。撤稿后重试同步只按当前公开状态处理。关闭助手后保留单篇编辑和原回执。
+- 在[新作业](../apps/learn/src/components/teach/HomeworkNew.tsx)回填、撤销再确认。切换任职、停用学校、变更名单和课时时，核对范围与输入保留。对比 1、10、50 个乐团的读取开销。
+- 在[清单联测](../server/test/checklists-e2e.spec.ts)关闭逐场开关，通过一份报名，再开启开关。旧报名不补建。破坏模板依赖后通过新报名，修复模板，核对补办、重复点击和截止日。对照[收退款联测](../server/test/orders-e2e.spec.ts)中的跨期原单、发生日流水和文件单元格。
+- 用上次发布的接口契约执行 `node scripts/check-compatible-api.mjs <旧版提交>`。旧库副本只迁移、核对历史记录、旧程序回读和新程序读写。回退保留新增表，关闭自动清单和助手前先处理未完任务。
 
 按序应用[同日新练习](../server/prisma/migrations/20261229090000_checkin_practice/migration.sql)与[作业目标生效时间](../server/prisma/migrations/20261229093000_homework_evidence/migration.sql)。新增时间列允许为空，旧记录沿用布置或出勤时间。服务端与两端编辑器同步更新[接口契约](../contracts/CHANGELOG.md)。
 

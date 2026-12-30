@@ -10,10 +10,12 @@ import { siteHref } from '@/lib/session';
 export function AppBar({
   title,
   back,
+  beforeBack,
   right,
 }: {
   title?: ReactNode;
   back?: string;
+  beforeBack?: () => Promise<boolean>;
   right?: ReactNode;
 }) {
   const router = useRouter();
@@ -23,7 +25,11 @@ export function AppBar({
         <button
           type="button"
           aria-label="返回"
-          onClick={() => (window.history.length > 1 ? router.back() : router.push(back))}
+          onClick={async () => {
+            if (beforeBack && !(await beforeBack())) return;
+            if (window.history.length > 1) router.back();
+            else router.push(back);
+          }}
           className="group grid size-11 shrink-0 place-items-center rounded-btn text-navy transition-colors hover:bg-navy/5 active:bg-navy/10"
         >
           <ChevronLeft
@@ -37,7 +43,10 @@ export function AppBar({
           className="ml-2 mr-1.5 h-3 w-4 shrink-0 bg-zhu [clip-path:polygon(0_0,100%_0,75%_50%,100%_100%,0_100%)]"
         />
       )}
-      <h1 className="title min-w-0 flex-1 truncate text-[1.0625rem] text-navy-deep lg:text-lg">
+      <h1
+        title={typeof title === 'string' ? title : undefined}
+        className="title line-clamp-2 min-w-0 flex-1 text-base leading-tight text-navy-deep [overflow-wrap:anywhere] lg:truncate lg:text-lg"
+      >
         {title}
       </h1>
       {right}

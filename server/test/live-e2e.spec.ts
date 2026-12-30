@@ -7,6 +7,10 @@ import { ulid } from 'ulid';
 import { createApp, document } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { Sessions } from '../src/domain/auth/sessions';
+import { GraphAccess } from '../src/domain/ecosystem/graph-access';
+import { EcosystemPolicies } from '../src/domain/ecosystem/policies';
+import { CommunityProviders } from '../src/infra/community-providers';
+import { CheckIns } from '../src/domain/courses/checkins';
 import { Live } from '../src/domain/ecosystem/live';
 import { LiveProviders } from '../src/infra/live-provider';
 import { TrtcLive } from '../src/infra/trtc-live';
@@ -289,6 +293,135 @@ describe('live session attendance, moderation and private replay', () => {
         .data.status,
     ).toBe('CANCELLED');
   });
+  describe('classroom admission with live database transactions', () => {
+    async function classroom(provider: 'OFF' | 'TRTC', sdkAppId = '1400000001') {
+      const env = new Env();
+      Object.assign(env.values, {
+        RTC_PROVIDER: provider,
+        TRTC_SDK_APP_ID: sdkAppId,
+        TRTC_USER_SIG_KEY: 'a'.repeat(64),
+      });
+      const live = new Live(
+        app.get(GraphAccess),
+        app.get(EcosystemPolicies),
+        new LiveProviders(env),
+        app.get(CommunityProviders),
+        app.get(Providers),
+        env,
+        app.get(CheckIns),
+        app.get(Jobs),
+        app.get(LiveRecordings),
+      );
+      const id = ulid();
+      await db.client.liveSession.create({
+        data: {
+          id,
+          title: 'Courseware',
+          hostUserId: teacher,
+          assistantIds: [],
+          scopeType: 'PLATFORM',
+          scopeId: 'PLATFORM',
+          status: 'LIVE',
+          startAt: new Date(Date.now() - 60000),
+          endAt: new Date(Date.now() + 3600000),
+          quizzes: [{ id: 'beat', question: '4/4?', options: ['3', '4'], correctIndex: 1 }],
+          presentation: {},
+          createdBy: admin,
+        },
+      });
+      async function principal(userId: string) {
+        const session = await db.client.userSession.findFirstOrThrow({ where: { userId } });
+        return { typ: 'user' as const, id: userId, sessionId: session.id, permissions: [] };
+      }
+      return { live, id, viewer: await principal(member), host: await principal(teacher) };
+    }
+    test.each([
+      ['OFF', undefined],
+      ['OFF', 'COURSEWARE'],
+      ['TRTC', 'COURSEWARE'],
+    ] as const)(
+      '%s classroom with mode %s records attendance without a media ticket',
+      async (provider, mode) => {
+        const { live, id, viewer } = await classroom(provider);
+        expect(await live.join(viewer, id, mode)).toEqual({
+          provider: 'OFF',
+          userId: member,
+          sessionId: id,
+          role: 'VIEWER',
+          attendanceSeconds: 60,
+        });
+        const where = { sessionId_userId: { sessionId: id, userId: member } };
+        const elapsed = async (seconds: number) =>
+          db.client.liveAttendance.update({
+            where,
+            data: { lastSeenAt: new Date(Date.now() - seconds * 1000) },
+          });
+        await expect(live.attendance(viewer, id, 'check-in')).rejects.toMatchObject({
+          details: { reason: 'LIVE_ATTENDANCE_REQUIRED' },
+        });
+        await elapsed(30);
+        expect(
+          (await live.attendance(viewer, id, 'heartbeat')).presentSeconds,
+        ).toBeGreaterThanOrEqual(30);
+        await elapsed(35);
+        expect(
+          await live.attendance(viewer, id, 'check-in', {
+            quizAnswers: [{ id: 'beat', answerIndex: 1 }],
+          }),
+        ).toMatchObject({
+          checkedIn: true,
+          quizResults: [{ id: 'beat', correct: true }],
+        });
+        expect(
+          await db.client.liveAttendance.count({
+            where: { sessionId: id, userId: member, checkedIn: true },
+          }),
+        ).toBe(1);
+      },
+    );
+    test('OFF classroom shares courseware between host and viewer and rejects media before admission', async () => {
+      const { live, id, viewer, host } = await classroom('OFF');
+      await expect(live.join(viewer, id, 'RTC')).rejects.toMatchObject({
+        code: 'UPSTREAM_UNAVAILABLE',
+        details: { reason: 'RTC_OFF' },
+      });
+      expect(await db.client.liveAttendance.count({ where: { sessionId: id } })).toBe(0);
+      expect(await live.join(host, id, 'COURSEWARE')).toEqual({
+        provider: 'OFF',
+        userId: teacher,
+        sessionId: id,
+        role: 'HOST',
+      });
+      await live.join(viewer, id, 'COURSEWARE');
+      const cue = { kind: 'DEMO' as const, positionSeconds: 6, playing: true };
+      await live.presentation(host, id, { ...cue, version: 1 });
+      expect(await live.list(viewer, { page: 1, pageSize: 10 }, id)).toMatchObject({
+        presentation: cue,
+      });
+    });
+    test('incomplete credentials roll back attendance and do not block courseware', async () => {
+      const { live, id, viewer } = await classroom('TRTC', '');
+      await expect(live.join(viewer, id, 'RTC')).rejects.toMatchObject({
+        code: 'UPSTREAM_UNAVAILABLE',
+      });
+      expect(await db.client.liveAttendance.count({ where: { sessionId: id } })).toBe(0);
+      expect(await live.join(viewer, id, 'COURSEWARE')).toMatchObject({ provider: 'OFF' });
+    });
+    test('TRTC joins issue a local signed ticket scoped to the current room', async () => {
+      const { live, id, viewer } = await classroom('TRTC');
+      expect(await live.join(viewer, id, 'RTC')).toMatchObject({
+        provider: 'TRTC',
+        role: 'VIEWER',
+        roomId: id,
+        userId: member,
+        privateMapKey: expect.any(String),
+      });
+      expect(await db.client.liveAttendance.count({ where: { sessionId: id } })).toBe(1);
+    });
+    afterEach(async () => {
+      await db.client.liveSession.deleteMany({ where: { createdBy: admin, title: 'Courseware' } });
+    });
+  });
   test('current audience, server attendance, invitation, review and course replay form one workflow', async () => {
     const created = await http(admin, 'post', 'live-sessions', {
       title: 'Live workflow',
@@ -354,7 +487,13 @@ describe('live session attendance, moderation and private replay', () => {
       .spyOn(app.get(LiveProviders).rtc, 'credentials')
       .mockImplementation(real.credentials.bind(real));
     try {
-      const noMedia = { provider: 'OFF', role: 'VIEWER', userId: member, sessionId: id };
+      const noMedia = {
+        provider: 'OFF',
+        role: 'VIEWER',
+        userId: member,
+        sessionId: id,
+        attendanceSeconds: 60,
+      };
       expect(
         (await http(member, 'post', `live/${id}/join?mode=COURSEWARE`).expect(200)).body.data,
       ).toEqual(noMedia);
@@ -548,7 +687,9 @@ describe('live session attendance, moderation and private replay', () => {
       version: blocked.version,
       status: 'APPROVED',
     }).expect(403);
+    await db.client.liveSession.update({ where: { id }, data: { presentation: {} } });
     const live = (await http(teacher, 'get', `live/${id}`).expect(200)).body.data;
+    expect(live.presentation).toEqual({ kind: 'NONE', positionSeconds: 0, playing: false });
     await http(teacher, 'patch', `live/${id}/presentation`, {
       kind: 'LESSON',
       resourceId: lesson,

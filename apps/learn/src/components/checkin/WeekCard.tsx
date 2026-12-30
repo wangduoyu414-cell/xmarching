@@ -180,7 +180,9 @@ export function WeekCard({
           )}
           {attendance.data.ranking.length > 0 && (
             <details className="mt-3 text-sm">
-              <summary className="cursor-pointer py-2 font-semibold text-navy">本周出勤榜</summary>
+              <summary className="xm-disclosure cursor-pointer py-2 font-semibold text-navy">
+                本周出勤榜
+              </summary>
               <ol className="mt-1 space-y-1">
                 {attendance.data.ranking.slice(0, 10).map((row) => (
                   <li key={row.rank} className="flex items-center gap-3">

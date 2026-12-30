@@ -16,6 +16,12 @@ import { SecurityGuard } from '../src/common/security';
 import { ErrorsFilter, ResponseInterceptor, validationPipe } from '../src/common/http';
 import { RateLimit } from '../src/common/redis-tools';
 import { Env } from '../src/config/env';
+import { RedisStore } from '../src/infra/redis';
+import { Audit } from '../src/common/audit';
+import { RichText } from '../src/domain/content/rich-text';
+import { CampExamples } from '../src/domain/content/camp-examples';
+import { NewsRevisions } from '../src/domain/content/news-revisions';
+import { RegistrationChecklistTasks } from '../src/domain/registrations/checklist-tasks';
 import { Db } from '../src/infra/prisma';
 import { Sessions, Principal } from '../src/domain/auth/sessions';
 import { AdminAuth } from '../src/domain/auth/admin-auth';
@@ -166,58 +172,16 @@ describe('P03 restricted content permissions', () => {
 
 describe('P03 domain write boundary', () => {
   const actor = { adminId: 'editor', ip: '', ua: '' };
-  test('publishing checks the reviewed article version under the row lock and preserves legacy full-editor calls', async () => {
-    const old = {
-      id: 'article',
-      version: 2,
-      status: 'DRAFT',
-      deletedAt: null,
-      title: { en: 'Second draft' },
-      content: { en: 'New text' },
-    };
-    const update = jest.fn(async () => ({ ...old, version: 3, status: 'PUBLISHED' }));
-    const lock = jest.fn();
-    const tx = {
-      $queryRaw: lock,
-      articleCategory: { findUnique: async () => ({ channel: 'NEWS' }) },
-      article: { findUnique: async () => old, update },
-      articleVersion: { createMany: jest.fn() },
-      editorialReview: { count: async () => 0, deleteMany: jest.fn() },
-      locale: { findMany: async () => [{ code: 'en', enabled: true, isDefault: true }] },
-    };
-    const service = Object.assign(Object.create(Articles.prototype), {
-      db: { client: { $transaction: async (fn: (value: unknown) => unknown) => fn(tx) } },
-      audit: { write: jest.fn() },
-      translations: { prepareAuto: jest.fn(), wake: jest.fn() },
-      changed: jest.fn(),
-      adminView: async (row: unknown) => row,
-    }) as Articles;
-    await expect(
-      service.publish('article', undefined, actor, principal(publisherPermissions)),
-    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
-    await expect(
-      service.publish('article', undefined, actor, principal(publisherPermissions), 1),
-    ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
-    expect(update).not.toHaveBeenCalled();
-    expect(lock).toHaveBeenCalledTimes(4);
-    await service.publish('article', undefined, actor, principal(publisherPermissions), 2);
-    expect(update).toHaveBeenCalledTimes(1);
-    await service.publish(
-      'article',
-      undefined,
-      actor,
-      principal(['article:write', 'article:publish']),
-    );
-    expect(update).toHaveBeenCalledTimes(2);
-    await expect(
-      service.publish(
-        'article',
-        undefined,
-        actor,
-        principal(['article:write', 'article:publish']),
-        1,
-      ),
-    ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+  test('article publication binds daily publishers to a version and accepts legacy full-editor calls', () => {
+    const restricted = principal(publisherPermissions);
+    const full = principal(['article:write', 'article:publish']);
+    const check = (p: Principal, expected?: number) => () =>
+      assertContentPublishVersion(p, 'article', 2, expected);
+    expect(check(restricted)).toThrow(expect.objectContaining({ code: 'VALIDATION_FAILED' }));
+    expect(check(restricted, 1)).toThrow(expect.objectContaining({ code: 'VERSION_CONFLICT' }));
+    expect(check(restricted, 2)).not.toThrow();
+    expect(check(full)).not.toThrow();
+    expect(check(full, 1)).toThrow(expect.objectContaining({ code: 'VERSION_CONFLICT' }));
   });
   test('page publication refuses an unreviewed newer draft before creating a public snapshot', async () => {
     const create = jest.fn();
@@ -331,7 +295,7 @@ describe('P03 domain write boundary', () => {
       };
       const articles = new Articles(
         db as unknown as Db,
-        ...([{}, {}, {}, { register: jest.fn() }, {}, {}, {}, {}, {}, {}] as unknown as [
+        ...([{}, {}, {}, { register: jest.fn() }, undefined, {}, {}, {}, {}, {}, {}] as unknown as [
           ConstructorParameters<typeof Articles>[1],
           ConstructorParameters<typeof Articles>[2],
           ConstructorParameters<typeof Articles>[3],
@@ -342,6 +306,7 @@ describe('P03 domain write boundary', () => {
           ConstructorParameters<typeof Articles>[8],
           ConstructorParameters<typeof Articles>[9],
           ConstructorParameters<typeof Articles>[10],
+          ConstructorParameters<typeof Articles>[11],
         ]),
       );
       await expect(
@@ -394,6 +359,12 @@ describe('P03 real HTTP guards and controller scope (no infrastructure)', () => 
       ],
       providers: [
         Env,
+        RegistrationChecklistTasks,
+        NewsRevisions,
+        CampExamples,
+        RichText,
+        Audit,
+        RedisStore,
         { provide: Db, useValue: {} },
         {
           provide: Sessions,

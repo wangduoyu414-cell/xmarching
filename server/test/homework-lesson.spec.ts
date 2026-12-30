@@ -47,6 +47,7 @@ test('only managers can preview options and writes recheck the current segment a
   await expect(homework.lessonOptions(teacher, scope)).rejects.toMatchObject({ code: 'FORBIDDEN' });
   await expect(homework.lessonOptions(teacher, scope)).resolves.toEqual({
     state: 'OK',
+    lessonRevision: expect.stringMatching(/^[a-f0-9]{64}$/),
     segments: [{ id: 'A', counts: 8, bpm: 96 }],
   });
   expect(tx.teamMember.findMany).toHaveBeenCalledWith(

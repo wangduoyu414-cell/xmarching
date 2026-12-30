@@ -1,3 +1,12 @@
+import {
+  releaseLearningSeats,
+  withdrawCloudRecordings,
+  withdrawLiveParticipation,
+  closeAccountHomework,
+} from '../courses/learning-deletion';
+import { closeAccountInquiries } from '../results/inquiry-deletion';
+import { unlinkAccountIdentity } from '../ecosystem/identity-deletion';
+import { retireAccountFiles, purgeRetiredAccountFiles } from '../files/account-files';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { sha256 } from '../../common/crypto';
@@ -9,7 +18,6 @@ import { Providers } from '../../infra/providers';
 import { Jobs } from '../../jobs/jobs';
 import { marketDeletionBlockers, deleteMarketAccount } from '../ecosystem/market-deletion';
 import { deleteCommunityAccount } from '../ecosystem/community-deletion';
-import { pendingObjectKey } from '../files/files';
 import { Notifications } from '../notifications/notifications';
 import { AuthPolicy, Settings } from '../site/settings';
 import { revokeAppleGrant } from './oauth-identity';
@@ -302,83 +310,16 @@ export class AccountDeletion implements OnApplicationBootstrap {
               version: { increment: 1 },
             },
           });
-          const learningSeats = await tx.groupSeat.findMany({
-            where: { userId: user.id },
-            orderBy: { groupId: 'asc' },
-          });
-          for (const seat of learningSeats)
-            await tx.groupActivation.updateMany({
-              where: { id: seat.groupId, usedSeats: { gt: 0 } },
-              data: { usedSeats: { decrement: 1 } },
-            });
-          await tx.groupSeat.deleteMany({ where: { userId: user.id } });
-          await tx.entitlement.updateMany({
-            where: { userId: user.id },
-            data: { status: 'REVOKED' },
-          });
-          await tx.campEnrollment.updateMany({
-            where: { userId: user.id, status: 'ENROLLED' },
-            data: { status: 'CANCELLED', version: { increment: 1 } },
-          });
-          await tx.camp.updateMany({
-            where: { headTeacherId: user.id, status: 'OPEN' },
-            data: { status: 'CLOSED', version: { increment: 1 } },
-          });
-          await tx.homeworkSubmission.updateMany({
-            where: { userId: user.id },
-            data: { retainUntil: new Date(), note: null, feedback: null },
-          });
+          await releaseLearningSeats(tx, user.id);
           await deleteMarketAccount(tx, user.id);
-          const cloudTracks = await tx.cloudBandTrack.findMany({
-            where: { userId: user.id },
-            select: { challengeId: true },
-          });
-          await tx.cloudBandTrack.updateMany({
-            where: { userId: user.id },
-            data: { status: 'WITHDRAWN', note: '', version: { increment: 1 } },
-          });
-          await tx.cloudBandMix.updateMany({
-            where: {
-              OR: [
-                { challengeId: { in: cloudTracks.map((t) => t.challengeId) } },
-                { createdBy: user.id, creatorType: 'user' },
-              ],
-              status: { in: ['QUEUED', 'RUNNING', 'READY'] },
-            },
-            data: { status: 'CANCELLED', errorCode: 'ACCOUNT_DELETED', version: { increment: 1 } },
-          });
+          await withdrawCloudRecordings(tx, user.id);
           await deleteCommunityAccount(tx, user.id);
           await tx.participationCard.deleteMany({ where: { userId: user.id } });
           await tx.alumniPreference.deleteMany({ where: { userId: user.id } });
           await tx.resumePrivacy.deleteMany({ where: { userId: user.id } });
           await tx.resumeCertificate.deleteMany({ where: { userId: user.id } });
           await tx.resumeExport.deleteMany({ where: { userId: user.id } });
-          const inquiries = await tx.resultsInquiry.findMany({
-            where: { submittedBy: user.id },
-            select: { id: true },
-          });
-          await tx.resultsInquiry.updateMany({
-            where: { submittedBy: user.id },
-            data: {
-              item: '已注销用户的问询',
-              question: '内容已随账号注销移除。',
-              evidenceFileIds: [],
-              answer: null,
-              publicSummary: null,
-              publishAnonymized: false,
-              status: 'CLOSED',
-              version: { increment: 1 },
-            },
-          });
-          await tx.opsTask.updateMany({
-            where: {
-              source: 'INQUIRY',
-              refType: 'RESULTS_INQUIRY',
-              refId: { in: inquiries.map((r) => r.id) },
-              status: 'OPEN',
-            },
-            data: { status: 'DONE', closedAt: new Date(), version: { increment: 1 } },
-          });
+          await closeAccountInquiries(tx, user.id);
           const aiSessions = await tx.companionSession.findMany({
             where: { userId: user.id },
             select: { id: true },
@@ -411,38 +352,9 @@ export class AccountDeletion implements OnApplicationBootstrap {
           await tx.commercialDelivery.deleteMany({ where: { userId: user.id } });
           await tx.commercialBrowse.deleteMany({ where: { userId: user.id } });
           await tx.imAccessLog.deleteMany({ where: { userId: user.id } });
-          await tx.liveAttendance.deleteMany({ where: { userId: user.id } });
-          await tx.liveMessage.updateMany({
-            where: { userId: user.id },
-            data: {
-              userId: null,
-              text: '内容已删除',
-              status: 'REJECTED',
-              safety: {},
-              version: { increment: 1 },
-            },
-          });
-          await tx.liveSession.updateMany({
-            where: { hostUserId: user.id, status: { in: ['SCHEDULED', 'LIVE'] } },
-            data: { status: 'CANCELLED', endedAt: new Date(), version: { increment: 1 } },
-          });
-          const assisting = await tx.liveSession.findMany({
-            where: { assistantIds: { array_contains: user.id } },
-            select: { id: true, assistantIds: true },
-          });
-          for (const live of assisting)
-            await tx.liveSession.update({
-              where: { id: live.id },
-              data: {
-                assistantIds: (live.assistantIds as string[]).filter((id) => id !== user.id),
-                version: { increment: 1 },
-              },
-            });
+          await withdrawLiveParticipation(tx, user.id);
           await tx.comment.deleteMany({ where: { authorUserId: user.id } });
-          await tx.homework.updateMany({
-            where: { createdBy: user.id, creatorType: 'user' },
-            data: { status: 'CLOSED', version: { increment: 1 } },
-          });
+          await closeAccountHomework(tx, user.id);
           await tx.assessment.deleteMany({ where: { userId: user.id } });
           await tx.assessmentConsent.deleteMany({ where: { userId: user.id } });
           await tx.checkIn.deleteMany({ where: { userId: user.id } });
@@ -461,44 +373,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
           await tx.leaveRequest.deleteMany({ where: { userId: user.id } });
           await tx.skillProgress.deleteMany({ where: { userId: user.id } });
           await tx.stageUnlock.deleteMany({ where: { userId: user.id } });
-          const people = await tx.person.findMany({
-            where: { userId: user.id },
-            select: { id: true },
-          });
-          await tx.annualReview.deleteMany({
-            where: {
-              OR: [
-                { subjectType: 'USER', subjectId: user.id },
-                { subjectType: 'PERSON', subjectId: { in: people.map((person) => person.id) } },
-              ],
-            },
-          });
-          await tx.person.updateMany({
-            where: { userId: user.id },
-            data: {
-              userId: null,
-              displayName: '已注销用户',
-              names: Prisma.DbNull,
-              bio: Prisma.DbNull,
-              avatarFileId: null,
-              visibility: 'PRIVATE',
-              status: 'HIDDEN',
-              deletedAt: new Date(),
-              version: { increment: 1 },
-            },
-          });
-          await tx.orgMember.updateMany({
-            where: { userId: user.id },
-            data: { status: 'REVOKED', title: null, version: { increment: 1 } },
-          });
-          await tx.seasonChecklistItem.updateMany({
-            where: { assigneeUserId: user.id },
-            data: { assigneeUserId: null, remindedAt: null, version: { increment: 1 } },
-          });
-          await tx.teamMember.updateMany({
-            where: { userId: user.id },
-            data: { userId: null, status: 'LEFT', version: { increment: 1 } },
-          });
+          await unlinkAccountIdentity(tx, user.id);
 
           await tx.membership.updateMany({
             where: { userId: user.id, status: 'PENDING' },
@@ -534,26 +409,7 @@ export class AccountDeletion implements OnApplicationBootstrap {
             where: { id: d.id },
             data: { status: 'COMPLETED', completedAt: new Date(), reason: null },
           });
-          await tx.file.updateMany({
-            where: {
-              ownerType: 'USER',
-              ownerId: user.id,
-              purpose: {
-                in: [
-                  'AVATAR',
-                  'VERIFICATION_EVIDENCE',
-                  'YEARBOOK_COVER',
-                  'ASSESSMENT_AUDIO',
-                  'CLOUD_BAND_MEDIA',
-                  'PRACTICE_VIDEO',
-                  'HOMEWORK_IMAGE',
-                  'HOMEWORK_MEDIA',
-                  'HOMEWORK_FEEDBACK',
-                ],
-              },
-            },
-            data: { status: 'DELETED' },
-          });
+          await retireAccountFiles(tx, user.id);
           return { user, postponed: false, scheduledAt: current.scheduledAt };
         },
         { isolationLevel: 'ReadCommitted', timeout: 20000 },
@@ -566,31 +422,6 @@ export class AccountDeletion implements OnApplicationBootstrap {
         });
     }
     await this.jobs.recoverNotifications();
-    // Deleted private files remain discoverable, so storage outages are retried.
-    const avatars = await this.db.client.file.findMany({
-      where: {
-        purpose: {
-          in: [
-            'AVATAR',
-            'VERIFICATION_EVIDENCE',
-            'YEARBOOK_COVER',
-            'ASSESSMENT_AUDIO',
-            'CLOUD_BAND_MEDIA',
-            'PRACTICE_VIDEO',
-            'HOMEWORK_IMAGE',
-            'HOMEWORK_MEDIA',
-            'HOMEWORK_FEEDBACK',
-          ],
-        },
-        ownerType: 'USER',
-        status: 'DELETED',
-      },
-      take: 100,
-    });
-    for (const f of avatars) {
-      await this.providers.storage.deleteObject(f.bucket, pendingObjectKey(f.objectKey));
-      await this.providers.storage.deleteObject(f.bucket, f.objectKey);
-      await this.db.client.file.deleteMany({ where: { id: f.id, status: 'DELETED' } });
-    }
+    await purgeRetiredAccountFiles(this.db, this.providers);
   }
 }

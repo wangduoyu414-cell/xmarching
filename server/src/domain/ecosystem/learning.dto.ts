@@ -396,6 +396,10 @@ export class HomeworkInputDto {
   @IsOptional()
   @Matches(/^[a-f0-9]{64}$/)
   audienceRevision?: string;
+  @ApiPropertyOptional({ pattern: '^[a-f0-9]{64}$' })
+  @IsOptional()
+  @Matches(/^[a-f0-9]{64}$/)
+  lessonRevision?: string;
   @ApiPropertyOptional({ type: [String], maxItems: 6, uniqueItems: true })
   @IsOptional()
   @IsArray()
@@ -451,7 +455,7 @@ export class HomeworkInputDto {
 }
 
 export class HomeworkPatchDto extends PartialType(
-  OmitType(HomeworkInputDto, ['imageFileIds'] as const),
+  OmitType(HomeworkInputDto, ['imageFileIds', 'lessonRevision'] as const),
 ) {
   @ApiPropertyOptional({ enum: ['OPEN', 'CLOSED'] })
   @IsOptional()

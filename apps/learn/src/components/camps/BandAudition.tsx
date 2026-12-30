@@ -248,7 +248,9 @@ function AlignmentMarkers({
       : null;
   return (
     <details className="mt-3 border-t border-line pt-2">
-      <summary className="cursor-pointer font-semibold">手工核对：整体偏移还是首尾漂移</summary>
+      <summary className="xm-disclosure cursor-pointer font-semibold">
+        手工核对：整体偏移还是首尾漂移
+      </summary>
       <p className="my-2 text-xs text-muted">
         在原分轨播放器里找出两轨首部同一拍、尾部同一拍，填入各自时间（秒）。
         以下只计算人工标记，不分析音频，也不改动建议或手调。

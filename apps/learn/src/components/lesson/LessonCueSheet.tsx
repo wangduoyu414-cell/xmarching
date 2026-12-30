@@ -190,7 +190,7 @@ export function SeatPicker({ seats, seat, onSelect }: SeatProps) {
       </div>
       {seats.length > 6 ? (
         <details>
-          <summary className="min-h-11 cursor-pointer py-3 text-navy">
+          <summary className="xm-disclosure min-h-11 cursor-pointer py-3 text-navy">
             按声部选择 · 共 {seats.length} 席
           </summary>
           <select
@@ -254,7 +254,7 @@ export function LessonCueSheet({
       className="card-flat mx-4 min-w-0 px-4 py-1 text-sm lg:mx-0"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="title min-h-11 cursor-pointer py-3 text-[0.9375rem] text-navy [overflow-wrap:anywhere]">
+      <summary className="xm-disclosure title min-h-11 cursor-pointer py-3 text-[0.9375rem] text-navy [overflow-wrap:anywhere]">
         按课时席位查看走位表 · {seatText(seat)}
       </summary>
       <p className="mb-2 text-sm leading-relaxed text-muted">

@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@xmarching/community-ui/disclosure.css';
 @source '../../../../packages/community-ui/src';
 
 /*
@@ -57,7 +58,8 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-zhu);
+    outline: 2px solid var(--color-navy);
+    box-shadow: 0 0 0 3px white;
     outline-offset: 2px;
   }
 

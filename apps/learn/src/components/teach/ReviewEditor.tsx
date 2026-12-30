@@ -1485,7 +1485,7 @@ function Verdict({
         )}
         {(draft || (returning && reason)) && (
           <details className="mt-3">
-            <summary className="cursor-pointer font-semibold text-navy">
+            <summary className="xm-disclosure cursor-pointer font-semibold text-navy">
               查看本页未提交的草稿
             </summary>
             {draft && (

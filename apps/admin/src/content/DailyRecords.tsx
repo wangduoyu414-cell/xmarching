@@ -1,3 +1,7 @@
+import { ArticleSyncIssues } from './ArticleSyncIssues';
+import { NewsAgent } from './NewsAgent';
+import { CampPlacement } from './CampPlacement';
+import { NewsBatch } from './NewsBatch';
 import { TranslationReadiness } from './TranslationReadiness';
 import { ArticleDraftDialog, ArticleDraftTag } from './ArticleDraftDialog';
 import { EditorVersionNotice } from './EditorVersionNotice';
@@ -16,7 +20,7 @@ import type { TranslationKind } from './translation-readiness';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { Alert, App, Button, Form, Input, Modal, Select, Space, Table } from 'antd';
+import { Alert, App, Button, Checkbox, Form, Input, Modal, Select, Space, Table } from 'antd';
 import { Link } from 'react-router';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
@@ -55,6 +59,7 @@ export function ContentList({ kind, pending = false }: { kind: Kind; pending?: b
   });
   const [selected, select] = useState<Row>();
   const [revisionId, setRevisionId] = useState<string>();
+  const [selection, selectIds] = useState<{ key: string; ids: string[] }>({ key: '', ids: [] });
   const reportStatus = useDialogLeave();
   const route = resources[kind];
   const q = useQuery({
@@ -87,24 +92,51 @@ export function ContentList({ kind, pending = false }: { kind: Kind; pending?: b
         }),
   };
   const canWrite = can(kind + ':content') || can(kind + ':write');
+  const canBatch = !pending && kind === 'article' && canWrite;
+  const selectionKey = JSON.stringify([owner, scope, filters, page]);
+  const selectedIds = selectionKey === selection.key ? selection.ids : [];
+  const activeIds = selectedIds.filter((id) =>
+    q.data?.items.some((row) => row.id === id && row.status === 'PUBLISHED' && !row.deletedAt),
+  );
+  const setIds = (ids: string[]) => selectIds({ key: selectionKey, ids });
   const action = (row: Row, name: 'publish' | 'offline') =>
     modal.confirm({
       title: pick(
         name === 'publish'
           ? ['发布此文章？', 'Publish this article?']
-          : ['撤回此文章？', 'Withdraw this article?'],
+          : row.status === 'SCHEDULED'
+            ? ['取消定时发布？', 'Cancel scheduled publication?']
+            : ['下线这篇文章？', 'Unpublish this article?'],
       ),
-      content:
-        name === 'publish' ? (
-          <TranslationReadiness kind="ARTICLE" record={row} publication />
-        ) : row.hasDraft ? (
-          pick(withdrawalRevisionHint)
-        ) : (
-          pick([
-            '撤回后访客将无法访问此文章。',
-            'Visitors will no longer be able to access this article.',
-          ])
-        ),
+      okText:
+        name === 'publish'
+          ? pick(['确认发布', 'Publish'])
+          : row.status === 'SCHEDULED'
+            ? pick(['取消定时发布', 'Cancel schedule'])
+            : pick(['确认下线', 'Unpublish']),
+      okButtonProps: { danger: name === 'offline' },
+      autoFocusButton: 'cancel',
+      content: (
+        <>
+          <p>
+            <strong>{pickText(row.title as LText, defaultLocale)}</strong>
+          </p>
+          {name === 'publish' ? (
+            <TranslationReadiness kind="ARTICLE" record={row} publication />
+          ) : row.hasDraft ? (
+            pick(withdrawalRevisionHint)
+          ) : (
+            pick([
+              row.status === 'SCHEDULED'
+                ? '文章将不再按原计划发布。'
+                : '下线后，访客将无法访问这篇文章。',
+              row.status === 'SCHEDULED'
+                ? 'The article will not be published as scheduled.'
+                : 'Visitors will no longer be able to access this article.',
+            ])
+          )}
+        </>
+      ),
       width: name === 'publish' ? 760 : undefined,
       onOk: async () => {
         try {
@@ -121,24 +153,21 @@ export function ContentList({ kind, pending = false }: { kind: Kind; pending?: b
     });
   return (
     <>
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message={pick([
+      <p className="record-guidance">
+        {pick([
           kind === 'event'
             ? '未发布赛事可编辑草稿。已发布和归档赛事的改稿保存后自动列入赛事岗的「仅看待审图文」。审核不改变赛程、名额或费用。'
             : kind === 'article'
-              ? '资讯保存为草稿。已发布资讯可另存改稿，发布人员审核后替换上线版本；定时稿仍需先撤回。'
+              ? '已发布文章可勾选改稿。审核发布后才替换线上内容。'
               : '这里只修改图文介绍；保存后已公开的介绍会同步更新。',
           kind === 'event'
             ? 'Edit unpublished drafts directly. Published and archived events require a separate revision and publisher review.'
             : kind === 'article'
-              ? 'Save news drafts here. Published news can have a separate revision reviewed by a publisher. Withdraw scheduled articles before editing.'
+              ? 'Select published articles to revise. Only publication after review changes the live version.'
               : 'Edit descriptions here. Changes to published descriptions appear after saving.',
         ])}
-      />
-      <Space wrap style={{ marginBottom: 16 }}>
+      </p>
+      <div className="record-tools">
         {!pending && kind === 'article' && canWrite && (
           <Button
             type="primary"
@@ -147,7 +176,28 @@ export function ContentList({ kind, pending = false }: { kind: Kind; pending?: b
             {pick(['新建资讯草稿', 'New news draft'])}
           </Button>
         )}
+        {!pending && kind === 'article' && can('article:publish') && (
+          <>
+            <ArticleSyncIssues owner={owner} />
+            <CampPlacement key={owner} report={reportStatus} />
+          </>
+        )}
+        {canBatch && (
+          <NewsAgent
+            key={'agent' + owner}
+            owner={owner}
+            ids={activeIds}
+            titles={activeIds.map(
+              (id) =>
+                pickText(q.data?.items.find((r) => r.id === id)?.title as LText, defaultLocale) ||
+                id,
+            )}
+          />
+        )}
+      </div>
+      <div className="record-search">
         <Input.Search
+          aria-label={pick(['搜索标题或名称', 'Search title or name'])}
           allowClear
           defaultValue={filters.q}
           maxLength={200}
@@ -156,7 +206,7 @@ export function ContentList({ kind, pending = false }: { kind: Kind; pending?: b
         />
         <Select
           allowClear
-          style={{ minWidth: 132 }}
+          aria-label={pick(['筛选状态', 'Filter status'])}
           placeholder={pick(['全部状态', 'All statuses'])}
           value={filters.status}
           onChange={(status) => setFilters({ status })}
@@ -170,14 +220,35 @@ export function ContentList({ kind, pending = false }: { kind: Kind; pending?: b
             )
             .map(([value, label]) => ({ value, label }))}
         />
-      </Space>
+      </div>
+      {canBatch && (
+        <NewsBatch
+          key={selectionKey}
+          titles={Object.fromEntries(
+            (q.data?.items ?? []).map((row) => [
+              String(row.id),
+              pickText(row.title as LText, defaultLocale),
+            ]),
+          )}
+          owner={owner}
+          ids={activeIds}
+          report={reportStatus}
+          clear={() => setIds([])}
+          review={setRevisionId}
+        />
+      )}
       {q.isError && <Alert type="error" message={q.error.message} />}
       <Table<Row>
         className="daily-records"
         ref={returnRef}
         rowKey="id"
         scroll={{ x: 620 }}
-        onRow={(row) => ({ onClickCapture: () => rememberRow(String(row.id)) })}
+        onRow={(row) => ({
+          onClick: (event) => {
+            if (!(event.target instanceof Element && event.target.closest('label')))
+              rememberRow(String(row.id));
+          },
+        })}
         loading={q.isFetching}
         dataSource={q.data?.items}
         pagination={{
@@ -190,13 +261,34 @@ export function ContentList({ kind, pending = false }: { kind: Kind; pending?: b
         columns={[
           {
             title: pick(['标题', 'Title']),
-            render: (_, row) => pickText((row.title ?? row.name) as LText, defaultLocale),
+            render: (_, row) => {
+              const label = pickText((row.title ?? row.name) as LText, defaultLocale),
+                id = String(row.id);
+              if (!canBatch || row.status !== 'PUBLISHED' || row.deletedAt) return label;
+              return (
+                <Checkbox
+                  checked={activeIds.includes(id)}
+                  onChange={(e) =>
+                    setIds(
+                      e.target.checked ? [...activeIds, id] : activeIds.filter((v) => v !== id),
+                    )
+                  }
+                >
+                  {label}
+                </Checkbox>
+              );
+            },
           },
           {
             title: pick(['状态', 'Status']),
             render: (_, row) => (
               <Space wrap>
                 {statuses[String(row.status)] ?? String(row.status)}
+                {kind === 'article' && row.status === 'SCHEDULED' && (
+                  <span className="scheduled-help">
+                    {pick(['取消定时后可编辑', 'Cancel schedule to edit'])}
+                  </span>
+                )}
                 {kind === 'article' && hasArticleRevision(row) && <ArticleDraftTag />}
                 {kind === 'event' && row.hasDraft === true && <EventDraftTag />}
               </Space>
@@ -212,7 +304,9 @@ export function ContentList({ kind, pending = false }: { kind: Kind; pending?: b
                     <Button size="small" onClick={() => setRevisionId(String(row.id))}>
                       {hasArticleRevision(row) && can('article:publish')
                         ? pick(['审核改稿', 'Review revision'])
-                        : pick(['改稿与审核', 'Revise and review'])}
+                        : canWrite
+                          ? pick(['文章改稿', 'Revise article'])
+                          : pick(['查看改稿', 'View revision'])}
                     </Button>
                   )}
                 {kind === 'event' &&
@@ -226,17 +320,14 @@ export function ContentList({ kind, pending = false }: { kind: Kind; pending?: b
                           : pick(['查看改稿', 'View revision'])}
                     </Button>
                   )}
-                {canWrite && (kind !== 'event' || row.status === 'DRAFT') && (
-                  <Button
-                    size="small"
-                    disabled={
-                      kind === 'article' && ['PUBLISHED', 'SCHEDULED'].includes(String(row.status))
-                    }
-                    onClick={() => select(row)}
-                  >
-                    {pick(['编辑图文', 'Edit content'])}
-                  </Button>
-                )}
+                {canWrite &&
+                  (kind !== 'event' || row.status === 'DRAFT') &&
+                  (kind !== 'article' ||
+                    !['PUBLISHED', 'SCHEDULED'].includes(String(row.status))) && (
+                    <Button size="small" onClick={() => select(row)}>
+                      {pick(['编辑图文', 'Edit content'])}
+                    </Button>
+                  )}
                 <Button
                   size="small"
                   onClick={() =>
@@ -272,6 +363,10 @@ export function ContentList({ kind, pending = false }: { kind: Kind; pending?: b
                 {kind === 'article' && can('article:publish') && (
                   <Button
                     size="small"
+                    type={
+                      ['PUBLISHED', 'SCHEDULED'].includes(String(row.status)) ? 'text' : 'default'
+                    }
+                    danger={['PUBLISHED', 'SCHEDULED'].includes(String(row.status))}
                     onClick={() =>
                       action(
                         row,
@@ -283,7 +378,9 @@ export function ContentList({ kind, pending = false }: { kind: Kind; pending?: b
                   >
                     {pick(
                       ['PUBLISHED', 'SCHEDULED'].includes(String(row.status))
-                        ? ['撤回', 'Withdraw']
+                        ? row.status === 'PUBLISHED'
+                          ? ['下线文章', 'Unpublish article']
+                          : ['取消定时发布', 'Cancel schedule']
                         : ['发布', 'Publish'],
                     )}
                   </Button>

@@ -6,6 +6,10 @@ XMarching 把行进艺术赛季、乐团档案和日常训练连在一起。访�
 
 **当前为本地验收版。** [前后台按钮对照](docs/button-map.md) · [现有功能与权限](docs/current.md) · [功能清单](docs/catalog.md) · [本轮实现与复验](docs/tasks.md) · [分批联测](docs/plan.md) · [对外验收](docs/release.md)
 
+**从任务找入口。** 后台手机点「找功能」，电脑按 Ctrl 或 ⌘ 加 K。搜索「改稿回执」「补办清单」或「对账」，按权限进入对应栏目。原栏目和新名称见[按钮对照](docs/button-map.md)。
+
+**新闻与备课。** 在「日常内容编辑 → 文章」预览批量替换、保存改稿并查询回执。指定工作电脑可用 [xmarching-news](.agents/skills/xmarching-news/SKILL.md) 发起授权。网站保留正式发布操作。老师在学堂新作业页整理备课稿、预览、回填及撤销。具体使用见[操作说明](docs/current.md#本机-agent-与工作人员分工)。
+
 **本机批量处理。** 工作人员从运营台把选中的待办写入本机专用文件夹或手动导出，用 [xmarching-inbox](.agents/skills/xmarching-inbox/SKILL.md) 生成勾选建议，回到原页查看自动读取的结果或手动载入，复核后应用。老师和素材人员用 [xmarching-media](.agents/skills/xmarching-media/SKILL.md) 检查并另存适合上传的演出、课件和作业视频。网站保留登录、授权、提交与回执。[隔离演练数据和复验](deploy/beijing-acceptance/README.md#local-scenarios)。
 
 **课件与数据读取。** 教师从[布置作业与点评](docs/current.md)开始，上传前核对名单与素材用途。后台课程工坊按需加载课时视频，学堂在开始练习后连接视频。赛事和资讯列表按页读取封面、类别、价格与报名人数，社区列表按当前访问人的权限汇总回答。装备库按页批量读取图片、模型和公开机构，排行先按全部匹配结果排序。小规格设备可按[服务端说明](server/README.md)限制每个进程的后台任务并发数。

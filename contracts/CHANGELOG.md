@@ -4,9 +4,28 @@
 
 交付方维护接口、类型与测试。后台内容人员可在既有字段和权限内自助编发，新增资源、字段和审批规则由交付方配套实现。
 
+`POST /api/v1/live/{id}/join` 的学员入场结果新增可选字段 `attendanceSeconds`，单位为秒。界面按本场要求和出勤回执中的 `presentSeconds` 显示签到进度。旧服务未返回要求时，客户端仍可提交。服务端在签到时复核当前规则。正常出勤心跳沿用原有接口，断线超过 90 秒后先复核名额。
+
+直播入场、心跳、签到、离场操作在服务繁忙且等待超时或队列达到上限时返回 HTTP 429，错误码 `RATE_LIMITED`，`details.reason` 为 `LIVE_BUSY`，`Retry-After` 为 3 秒。课堂满员仍是 HTTP 409 和 `LIVE_CAPACITY`。相关操作沿用原请求字段和幂等规则。
+
+批量改稿的预览项增加可选字段 `fromDraft`。读取到原文时，`true` 表示以现有改稿为基准，`false` 表示以线上文章为基准。旧端可以忽略此字段。版本号在撤销改稿后也可能保留，不用于推断当前稿件来源。
+
 直播列表和详情在排期结束且从未开播时返回 `MISSED`，按 `status=SCHEDULED` 查询只返回尚未到结束时间的排期。未开播场次仍可由有权限的主讲或后台改期、取消，版本规则保持不变。站点接口的 `publicPageKeys` 仅列出已发布的法律声明、社区公约和治理报告，发布单页会刷新站点缓存。
 
 公开成绩的 `divisions` 只含当前有可见成绩的组别。所有队伍均撤回公开许可时返回空数组，赛季获奖名单同时排除该项赛事。客户端按空数组显示暂无公开成绩。
+
+## 运营协作与展示
+
+- 管理端 `GET articles/sync-issues` 返回最多 30 条暂停的同步记录，`POST articles/{id}/sync-issues/{version}` 补交后返回 204。两项均需文章读取和发布权限。补交不创建新版本。
+- `GET/POST /api/admin/v1/news-agent/grants` 查询本人授权和发放一次性授权码，`POST /api/admin/v1/news-agent/grants/{id}/revoke` 撤销。另有[授权发现、令牌交换和 MCP 协议入口](../server/src/api/news-mcp.ts)，采用独立响应格式。桌面工具 `news_list`、`news_preview`、`news_save`、`news_receipts` 限本次选定文章，复用新闻服务。30 分钟授权绑定登录会话族，预览与回执按授权隔离。
+- 作业课时选项和新建请求增加可选 `lessonRevision`。新客户端提交课程、课时和时间轴对应的版本标识，变更后需重新确认。旧客户端保留原有校验。
+- `GET/PATCH /api/admin/v1/events/{id}/checklist-policy` 分别核对赛事读取和写入权限。初始关闭且版本为 0。`GET/POST /api/admin/v1/registrations/{id}/checklist` 返回状态和能否补办，提交另需报名处理权限。审批事务保留队伍与模板版本，清单单独生成，失败状态为 `FAILED`。
+- `GET /api/admin/v1/stats/revenue/movements` 及其 `/export` 补充发生日视图，沿用原读取和导出权限。`direction` 可取 `PAID` 或 `REFUND`，`currency` 为三位大写原币种。`amount` 与 `amountBase` 为有符号最小单位，分别按 `exponent` 和人民币分换算。时间按北京时间归期。旧报表与下载字段不变。
+- 另应用[助手授权](../server/prisma/migrations/20261230124000_news_grants/migration.sql)、[清单任务](../server/prisma/migrations/20261230124500_registration_checklists/migration.sql)、[逐场设置](../server/prisma/migrations/20261230125000_event_checklist_policy/migration.sql)三项增量迁移。既有账号、角色、订单、报名和内容表均保留。
+
+- `/api/admin/v1/articles/revisions` 下的 `POST preview` 返回批次和差异，`POST {batchId}/save` 仅接收预览内可保存的文章编号，`GET receipts` 按当前经办人查询。单篇改稿路径和正式发布权限保持不变。已落库的回执与改稿同事务提交。
+- `GET /api/v1/articles?placement=learn.camps.examples` 读取学习营示例，兼容原新闻标签、每页三条的学堂请求。后台 `GET/PUT /api/admin/v1/articles/placements/camp-examples` 仅供新闻发布岗，初始版本 0，提交当前版本和有序条目，空数组表示明确隐藏，冲突返回 409。
+- 按顺序应用[回执](../server/prisma/migrations/20261230123000_news_revision_receipts/migration.sql)和[展示与发布](../server/prisma/migrations/20261230123500_content_placements/migration.sql)增量迁移。发布变更随文章事务记录待分发项，由原发布调度补交缓存及搜索更新。回退前检查未分发记录与独立展示位置，旧程序仅认识原标签。
 
 ## 从哪里查起
 

@@ -136,7 +136,7 @@ export function ScheduleReceipts({ event }: { event: Schemas['AdminEventDto'] })
                 ))}
                 {readOnly.length > 0 && (
                   <details>
-                    <summary>
+                    <summary className="xm-disclosure">
                       {pick(['当前无法确认或发送通知', 'Acknowledgements and notices unavailable'])}
                     </summary>
                     {readOnly.map((r) => (
@@ -148,7 +148,7 @@ export function ScheduleReceipts({ event }: { event: Schemas['AdminEventDto'] })
                 )}
                 {acknowledged.length > 0 && (
                   <details>
-                    <summary>
+                    <summary className="xm-disclosure">
                       {pick(['已确认', 'Acknowledged'])} ({acknowledged.length})
                     </summary>
                     {acknowledged.map((r) => (

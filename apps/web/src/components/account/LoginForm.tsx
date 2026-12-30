@@ -201,95 +201,97 @@ export function LoginForm({ from }: { from: string }) {
       <IntakeNotice state={registration} />
       {oauth.block === 'oauth' && <IntakeNotice state={oauth} />}
       {!oauth.block && <OAuthButtons from={from} />}
-      <form onSubmit={onSubmit} noValidate className="space-y-5">
-        {flash && <Alert tone="success">{t(`flash.${flash}`)}</Alert>}
-        <div
-          role="tablist"
-          aria-label={t('loginMethod')}
-          className="grid grid-cols-2 border-b border-line"
-        >
-          {tabs.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={mode === tab.value}
-              onClick={() => switchTo({ mode: tab.value })}
-              className={clsx(
-                '-mb-px min-h-11 border-b-2 pb-2 text-[15px] font-semibold transition-colors',
-                mode === tab.value
-                  ? 'border-accent text-navy'
-                  : 'border-transparent text-muted hover:text-ink',
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-        <Segmented
-          label={t('loginBy')}
-          value={channel}
-          onChange={(value) => switchTo({ channel: value })}
-          options={
-            mode === 'password'
-              ? [
-                  { value: 'EMAIL', label: t('byAccount') },
-                  { value: 'SMS', label: t('byPhone') },
-                ]
-              : [
-                  { value: 'SMS', label: t('byPhone') },
-                  { value: 'EMAIL', label: t('byEmail') },
-                ]
-          }
-        />
-        {channel === 'SMS' ? (
-          <PhoneFields name="phone" label={t('phone')} />
-        ) : mode === 'password' ? (
-          <TextField
-            name="email"
-            type="text"
-            autoComplete="username"
-            label={t('accountLabel')}
-            placeholder={t('accountPlaceholder')}
-          />
-        ) : (
-          <TextField name="email" type="email" autoComplete="email" label={t('email')} />
-        )}
-        {mode === 'code' ? (
-          <CodeField onSend={send} hint={t('codeLoginHint')} />
-        ) : (
-          <PasswordField
-            name="password"
-            label={t('password')}
-            extra={
-              <Link
-                href={'/forgot-password?from=' + encodeURIComponent(from)}
-                className="text-xs text-navy hover:underline"
+      <form method="post" onSubmit={onSubmit} noValidate aria-busy={!form.formState.isReady}>
+        <fieldset disabled={!form.formState.isReady} className="min-w-0 space-y-5">
+          {flash && <Alert tone="success">{t(`flash.${flash}`)}</Alert>}
+          <div
+            role="tablist"
+            aria-label={t('loginMethod')}
+            className="grid grid-cols-2 border-b border-line"
+          >
+            {tabs.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={mode === tab.value}
+                onClick={() => switchTo({ mode: tab.value })}
+                className={clsx(
+                  '-mb-px min-h-11 border-b-2 pb-2 text-[15px] font-semibold transition-colors',
+                  mode === tab.value
+                    ? 'border-accent text-navy'
+                    : 'border-transparent text-muted hover:text-ink',
+                )}
               >
-                {t('forgotPassword')}
-              </Link>
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <Segmented
+            label={t('loginBy')}
+            value={channel}
+            onChange={(value) => switchTo({ channel: value })}
+            options={
+              mode === 'password'
+                ? [
+                    { value: 'EMAIL', label: t('byAccount') },
+                    { value: 'SMS', label: t('byPhone') },
+                  ]
+                : [
+                    { value: 'SMS', label: t('byPhone') },
+                    { value: 'EMAIL', label: t('byEmail') },
+                  ]
             }
           />
-        )}
-        {formError && <Alert tone="error">{formError}</Alert>}
-        <Button
-          type="submit"
-          loading={form.formState.isSubmitting}
-          className="w-full py-3 text-base"
-        >
-          {t('loginSubmit')}
-        </Button>
-        {!registration.block && (
-          <p className="text-center text-sm text-muted">
-            {t('noAccount')}{' '}
-            <Link
-              href={'/register?from=' + encodeURIComponent(from)}
-              className="font-semibold text-navy hover:underline"
-            >
-              {t('goRegister')}
-            </Link>
-          </p>
-        )}
+          {channel === 'SMS' ? (
+            <PhoneFields name="phone" label={t('phone')} />
+          ) : mode === 'password' ? (
+            <TextField
+              name="email"
+              type="text"
+              autoComplete="username"
+              label={t('accountLabel')}
+              placeholder={t('accountPlaceholder')}
+            />
+          ) : (
+            <TextField name="email" type="email" autoComplete="email" label={t('email')} />
+          )}
+          {mode === 'code' ? (
+            <CodeField onSend={send} hint={t('codeLoginHint')} />
+          ) : (
+            <PasswordField
+              name="password"
+              label={t('password')}
+              extra={
+                <Link
+                  href={'/forgot-password?from=' + encodeURIComponent(from)}
+                  className="text-xs text-navy hover:underline"
+                >
+                  {t('forgotPassword')}
+                </Link>
+              }
+            />
+          )}
+          {formError && <Alert tone="error">{formError}</Alert>}
+          <Button
+            type="submit"
+            loading={form.formState.isSubmitting}
+            className="w-full py-3 text-base"
+          >
+            {t('loginSubmit')}
+          </Button>
+          {!registration.block && (
+            <p className="text-center text-sm text-muted">
+              {t('noAccount')}{' '}
+              <Link
+                href={'/register?from=' + encodeURIComponent(from)}
+                className="font-semibold text-navy hover:underline"
+              >
+                {t('goRegister')}
+              </Link>
+            </p>
+          )}
+        </fieldset>
       </form>
     </FormProvider>
   );

@@ -834,7 +834,6 @@ async function main() {
     const personas = [
       ['TEACHER', true, 'VERIFIED'],
       ['STUDENT', false, 'SELF_DECLARED'],
-      ['TEAM_LEADER', false, 'SELF_DECLARED'],
       ['ORG_MEMBER', false, 'SELF_DECLARED'],
       ['ENTHUSIAST', false, 'SELF_DECLARED'],
     ];

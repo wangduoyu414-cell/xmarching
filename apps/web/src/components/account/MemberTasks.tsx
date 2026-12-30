@@ -74,7 +74,7 @@ function TaskRow({
           {itemLink(items[0])}
           {items.length > 1 && (
             <details>
-              <summary className="cursor-pointer py-2 text-sm text-navy">
+              <summary className="xm-disclosure cursor-pointer py-2 text-sm text-navy">
                 {t('tasks.more', { count: items.length - 1 })}
               </summary>
               {items.slice(1).map(itemLink)}

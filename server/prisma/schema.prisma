@@ -1444,6 +1444,7 @@ model EventEditorialDraft {
 }
 
 model Event {
+  checklistPolicy EventChecklistPolicy?
   editorialDraft             EventEditorialDraft?
   resultsPublishedAt         DateTime? @map("results_published_at") @db.DateTime(3)
   judgeNames                 Json? @map("judge_names")
@@ -1549,6 +1550,7 @@ model EventNotice {
 }
 
 model Registration {
+  checklistTask RegistrationChecklistTask?
   publication            Json?
   showId                 String?                    @map("show_id") @db.Char(26)
   sourceCode             String?                    @map("source_code") @db.VarChar(48)
@@ -5183,4 +5185,81 @@ model EditorialReview {
 
   @@id([kind, resourceId, locale])
   @@map("editorial_reviews")
+}
+
+model NewsRevisionReceipt {
+  batchId String @map("batch_id") @db.Char(26)
+  articleId String @map("article_id") @db.Char(26)
+  adminId String @map("admin_id") @db.Char(26)
+  grantId String? @map("grant_id") @db.Char(26)
+  field String @db.VarChar(16)
+  locale String @db.VarChar(16)
+  status String @db.VarChar(48)
+  baseVersion Int @map("base_version")
+  draftVersion Int @map("draft_version")
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@id([batchId, articleId])
+  @@index([adminId, createdAt])
+  @@map("news_revision_receipts")
+}
+
+model ContentPlacement {
+  key String @id @db.VarChar(64)
+  version Int
+  entries Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+  updatedBy String @map("updated_by") @db.Char(26)
+
+  @@map("content_placements")
+}
+
+model ArticleDispatch {
+  articleId String @map("article_id") @db.Char(26)
+  version Int
+  tags Json
+  attempts Int @default(0)
+  availableAt DateTime @map("available_at") @db.DateTime(3)
+
+  @@id([articleId, version])
+  @@index([availableAt])
+  @@map("article_dispatch")
+}
+
+model NewsGrant {
+  id String @id @db.Char(26)
+  adminId String @map("admin_id") @db.Char(26)
+  familyId String @map("family_id") @db.Char(26)
+  clientId String @map("client_id") @db.VarChar(64)
+  articleIds Json @map("article_ids")
+  codeHash String? @unique @map("code_hash") @db.Char(64)
+  verifierChallenge String? @map("verifier_challenge") @db.Char(43)
+  redirectUri String? @map("redirect_uri") @db.VarChar(120)
+  accessHash String? @unique @map("access_hash") @db.Char(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  expiresAt DateTime @map("expires_at") @db.DateTime(3)
+  revokedAt DateTime? @map("revoked_at") @db.DateTime(3)
+  @@index([adminId, expiresAt])
+  @@map("news_grants")
+}
+
+model RegistrationChecklistTask {
+  registrationId String @id @map("registration_id") @db.Char(26)
+  registration Registration @relation(fields:[registrationId],references:[id],onDelete:Cascade)
+  teamId String @map("team_id") @db.Char(26)
+  eventId String @map("event_id") @db.Char(26)
+  templates Json
+  status String @db.VarChar(12)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([status,updatedAt])
+  @@map("registration_checklist_tasks")
+}
+
+model EventChecklistPolicy {
+  eventId String @id @map("event_id") @db.Char(26)
+  event Event @relation(fields:[eventId],references:[id],onDelete:Cascade)
+  enabled Boolean
+  version Int
+  @@map("event_checklist_policies")
 }

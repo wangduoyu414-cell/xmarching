@@ -11,6 +11,10 @@ import {
   Query,
   Req,
 } from '@nestjs/common';
+import {
+  RegistrationChecklistTasks,
+  EventChecklistPolicyDto,
+} from '../../domain/registrations/checklist-tasks';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions, RequireAnyPermissions } from '../../common/security';
 import { ApiDataResponse, ApiEmptyResponse } from '../../common/openapi';
@@ -129,8 +133,25 @@ export class AdminSeasonsController {
 export class AdminEventsController {
   constructor(
     private readonly events: Events,
+    private readonly checklists: RegistrationChecklistTasks,
     private readonly follows: EventFollows,
   ) {}
+  @Get(':id/checklist-policy')
+  @RequirePermissions('event:read')
+  @ApiDataResponse(EventChecklistPolicyDto)
+  checklistPolicy(@Param('id') id: string) {
+    return this.checklists.policy(id);
+  }
+  @Patch(':id/checklist-policy')
+  @RequirePermissions('event:write')
+  @ApiDataResponse(EventChecklistPolicyDto)
+  saveChecklistPolicy(
+    @Param('id') id: string,
+    @Body() input: EventChecklistPolicyDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.checklists.policy(id, input, auditActor(req));
+  }
   @Get()
   @RequirePermissions('event:read')
   @ApiDataResponse(AdminEventDto, { page: true })

@@ -91,7 +91,7 @@
 
 **本轮关联** [T04](tasks.md#t04)
 
-建立日常编写和发布两个账号，分别核实 `DAILY_EDITOR` 和 `DAILY_PUBLISHER`。编写者新建新闻草稿、维护介绍单页及官网图文，发布者核对版本后发布。联系方式等获准设置保存即生效，单验受限字段与回退。主图按实际入口核权，不给日常账号追加全局管理权限。两人交叉改稿，旧窗口必须报冲突。测试受限编辑不能发布、改协议、修改全局图片描述或借图文接口改赛程、名额、收费、库存、上下架和登录规则。核对作品预览、撤回和历史恢复。另用赛事发布岗分别处理已发布和已归档赛事，在旧窗口核对过期预览、退稿冲突，检查改稿应用后赛程及归档状态不变。文章及单页各恢复一份历史稿，先发默认语再发指定译文，核对其他译文、停用语言及原网址不变。裁切连续撤销和重做，试填非法变量核对字段定位。从日常入口进入联盟介绍，保存或取消后回到该介绍摘要。专业列表进入的仍返回列表。
+核验[授权改稿与回执](current.md#本机-agent-与工作人员分工)，单篇编辑、批量改稿与桌面助手使用相同的版本和权限检查。建立日常编写和发布两个账号，分别核实 `DAILY_EDITOR` 和 `DAILY_PUBLISHER`。编写者新建新闻草稿、维护介绍单页及官网图文，发布者核对版本后发布。联系方式等获准设置保存即生效，单验受限字段与回退。主图按实际入口核权，不给日常账号追加全局管理权限。两人交叉改稿，旧窗口必须报冲突。测试受限编辑不能发布、改协议、修改全局图片描述或借图文接口改赛程、名额、收费、库存、上下架和登录规则。核对作品预览、撤回和历史恢复。另用赛事发布岗分别处理已发布和已归档赛事，在旧窗口核对过期预览、退稿冲突，检查改稿应用后赛程及归档状态不变。文章及单页各恢复一份历史稿，先发默认语再发指定译文，核对其他译文、停用语言及原网址不变。裁切连续撤销和重做，试填非法变量核对字段定位。从日常入口进入联盟介绍，保存或取消后回到该介绍摘要。专业列表进入的仍返回列表。
 
 按[四个分组](button-map.md#daily)复验。待办核对资讯、官网、赛事各自状态。按首页十区逐项直达，返回原处。核对 100 条以上分类、定时发布返回、旧确认失效、带改稿撤回与恢复。联系信息并发时保留本地输入，放弃后再读最新版本。编辑未保存、上传中、账号切换时分别验证拦截和缓存隔离。桌面和手机都要能看到关键操作。
 
@@ -159,6 +159,8 @@
 
 ### P08　无收费报名和公开许可
 
+开启自动清单需逐场设置、撮合服务及模板同时满足。无模板、关闭服务或未设置时批准报名不新建清单。故障保留审核结果，按[赛期说明](current.md#registration-checklist)补办。
+
 **范围** [D03](catalog.md#d03) [D01](catalog.md#d01) [D02](catalog.md#d02)　**前置** [P05](#p05)、[P06](#p06)
 
 **本轮关联** [T11](tasks.md#t11) · [T15](tasks.md#t15)
@@ -196,6 +198,8 @@
 <a id="p11"></a>
 
 ### P11　授权学习与任务布置
+
+老师从备课笔记或现成稿预览、回填及撤销。在提交前确认课时版本、练习目标和接收范围。学生个人信息不进入备课稿整理过程。
 
 **范围** [E02](catalog.md#e02) [E04](catalog.md#e04) [E05](catalog.md#e05)　**前置** [P06](#p06)
 
@@ -349,7 +353,7 @@
 
 **范围** [E14](catalog.md#e14) [E15](catalog.md#e15)　**前置** [P11](#p11)
 
-按营期或排课分别选成员与课件，普通营期不依赖课堂。用师生两个账号在 `RTC_PROVIDER=OFF` 下验[课件同步与出勤](../server/test/live.spec.ts)，再验换老师、断线重进、结束和过期。核对历史进度，移出成员不得重新入场。
+按营期或排课分别选成员与课件，普通营期不依赖课堂。用师生两个账号在 `RTC_PROVIDER=OFF` 下验[课件同步与出勤](../server/test/live-e2e.spec.ts)，再验换老师、断线重进、结束和过期。核对历史进度，移出成员不得重新入场。
 
 **验收与退路** 故障回普通课或手工安排。摄像、连麦和回放另按 [S04](#s04) 验收。
 
@@ -397,7 +401,7 @@
 
 **范围** [H10](catalog.md#h10) [H03](catalog.md#h03)　**前置** [P06](#p06)
 
-逐个设置 `ORDER_INTAKE_CLOSED` 中六类业务的代码，验证新单被拒，其他业务可继续。检查旧单支付发起、回调、退费、履约、许可下载和到期回收。用合成账核对申请、实收、退款、权益及按渠道和日期的汇总。
+用同一原单跨月收退，对照北京时间、原币种和人民币净额，核对发生日流水与导出一致。逐个设置 `ORDER_INTAKE_CLOSED` 中六类业务的代码，验证新单被拒，其他业务可继续。检查旧单支付发起、回调、退费、履约、许可下载和到期回收。用合成账核对申请、实收、退款、权益及按渠道和日期的汇总。
 
 **验收与退路** 首笔收费前必须通过。对不上就冻结对应业务新单，保留售后、核账与差异清单。
 
@@ -631,7 +635,7 @@
 
 **验收与退路** 按房间停音视频，退到同步课件，关回放后复查旧地址。真实媒体链路独立验收。
 
-**落点** [LiveMediaPanel](../apps/learn/src/components/live/LiveMediaPanel.tsx)、[会话管理](../apps/learn/src/lib/live-media.ts)、[客户端适配](../apps/learn/src/lib/trtc-media-client.ts)、[live-access](../server/src/domain/ecosystem/live-access.ts)、[live-recordings](../server/src/domain/ecosystem/live-recordings.ts)、[live-rules](../server/src/domain/ecosystem/live-rules.ts)　**回归** [会话生命周期](../apps/learn/src/lib/live-media.test.ts)、[客户端模拟](../apps/learn/src/lib/trtc-media-client.test.ts)、[trtc-live](../server/test/trtc-live.spec.ts)、[live-e2e](../server/test/live-e2e.spec.ts)
+**落点** [LiveMediaPanel](../apps/learn/src/components/live/LiveMediaPanel.tsx)、[会话管理](../apps/learn/src/lib/live-media.ts)、[客户端适配](../apps/learn/src/lib/trtc-media-client.ts)、[live-access](../server/src/domain/ecosystem/live-access.ts)、[live-recordings](../server/src/domain/ecosystem/live-recordings.ts)、[live-rules](../server/src/domain/ecosystem/live-rules.ts)　**回归** [会话生命周期](../apps/learn/src/lib/live-media.test.ts)、[客户端模拟](../apps/learn/src/lib/trtc-media-client.test.ts)、[trtc-live](../server/test/trtc-live.spec.ts)、[入场凭证与排队](../server/test/live.spec.ts)、[live-e2e](../server/test/live-e2e.spec.ts)
 
 <a id="s05"></a>
 

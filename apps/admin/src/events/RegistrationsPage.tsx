@@ -1,13 +1,14 @@
+import './registrations.css';
 import { useListReturn, useReturnRow } from '../useListReturn';
 import { navigationOwner } from '../navigation-memory';
 import { DocumentList } from '../management/DocumentList';
+import { RegistrationChecklist, EventChecklistPolicy } from './RegistrationChecklist';
 import { RegistrationPublication } from './RegistrationPublication';
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   Alert,
   Button,
-  Card,
   Descriptions,
   Drawer,
   Input,
@@ -26,8 +27,9 @@ import { call, client, downloadExport } from '../api';
 import { useAuth } from '../auth';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
-import { formatDateTime } from '../utils';
+import { settlementTime } from '../management/settlement-time';
 import { PaymentRecords } from '../management/PaymentRecords';
+import { ReceiptFields } from './ReceiptFields';
 import { useReceiptReview } from './useReceiptReview';
 import { FormSheet, Money } from '../management/Resources';
 import { payload } from '../management/Fields';
@@ -199,22 +201,29 @@ function RegistrationWorkspace() {
         }
       >
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          <Card title={pick(['报名统计', 'Registration statistics'])} size="small">
-            {stats.isError && <Alert type="error" message={stats.error.message} />}
-            {stats.data && (
-              <>
-                <Space wrap>
-                  <strong>
-                    {pick(['已确认队伍', 'Confirmed teams'])} {stats.data.confirmedTeams}
-                  </strong>
+          {eventId && can('event:read') && <EventChecklistPolicy id={eventId} owner={owner} />}
+          {stats.isError && (
+            <Alert
+              type="error"
+              message={stats.error.message}
+              action={
+                <Button onClick={() => void stats.refetch()}>{pick(['重试', 'Retry'])}</Button>
+              }
+            />
+          )}
+          {stats.data && (
+            <div className="registration-stats">
+              <details>
+                <summary className="xm-disclosure">
+                  <strong>{pick(['报名统计', 'Registration statistics'])}</strong>
                   <span>
-                    {pick(['已确认人数', 'Confirmed members'])} {stats.data.confirmedMembers}
+                    {pick(['已确认', 'Confirmed'])} {stats.data.confirmedTeams}{' '}
+                    {pick(['队', 'teams'])} · {stats.data.confirmedMembers}{' '}
+                    {pick(['人', 'members'])}
                   </span>
-                </Space>
-                <details>
-                  <summary>
-                    {pick(['按状态、组别和地区查看', 'View by status, division and region'])}
-                  </summary>
+                </summary>
+                <div className="registration-breakdown">
+                  <h3>{pick(['按状态', 'By status'])}</h3>
                   <List
                     size="small"
                     dataSource={Object.entries(stats.data.byStatus)}
@@ -224,6 +233,7 @@ function RegistrationWorkspace() {
                       </List.Item>
                     )}
                   />
+                  <h3>{pick(['按组别', 'By division'])}</h3>
                   <List
                     size="small"
                     dataSource={stats.data.byDivision}
@@ -234,6 +244,7 @@ function RegistrationWorkspace() {
                       </List.Item>
                     )}
                   />
+                  <h3>{pick(['按国家或地区', 'By country or region'])}</h3>
                   <List
                     size="small"
                     dataSource={stats.data.byCountry}
@@ -243,11 +254,11 @@ function RegistrationWorkspace() {
                       </List.Item>
                     )}
                   />
-                </details>
-              </>
-            )}
-          </Card>
-          <Space wrap>
+                </div>
+              </details>
+            </div>
+          )}
+          <div className="registration-tools">
             {eventId && (
               <Tag
                 closable
@@ -260,6 +271,7 @@ function RegistrationWorkspace() {
               </Tag>
             )}
             <Input.Search
+              aria-label={pick(['队伍、报名号、领队', 'Team, entry or leader'])}
               defaultValue={q}
               allowClear
               placeholder={pick(['队伍、报名号、领队', 'Team, number or leader'])}
@@ -269,6 +281,7 @@ function RegistrationWorkspace() {
               }}
             />
             <Select
+              aria-label={pick(['报名状态', 'Entry status'])}
               value={status}
               allowClear
               placeholder={pick(['全部状态', 'All statuses'])}
@@ -278,9 +291,10 @@ function RegistrationWorkspace() {
                 setPage(1);
               }}
             />
-          </Space>
+          </div>
           {list.isError && <Alert type="error" message={list.error.message} />}
           <Table<Entry>
+            className="registration-table"
             rowKey="id"
             loading={list.isLoading}
             scroll={{ x: 750 }}
@@ -315,11 +329,20 @@ function RegistrationWorkspace() {
                   </>
                 ),
               },
-              { title: pick(['人数', 'Members']), dataIndex: 'memberCount' },
+              {
+                title: pick(['人数', 'Members']),
+                dataIndex: 'memberCount',
+                render: (n: number) => (
+                  <>
+                    {n}
+                    <span className="registration-unit">{pick([' 人', ' members'])}</span>
+                  </>
+                ),
+              },
               { title: pick(['状态', 'Status']), render: (_, r) => <Tag>{names[r.status]}</Tag> },
               {
-                title: pick(['提交时间', 'Submitted at']),
-                render: (_, r) => formatDateTime(r.submittedAt),
+                title: pick(['提交时间（北京）', 'Submitted (UTC+8)']),
+                render: (_, r) => settlementTime(r.submittedAt) || '—',
               },
             ]}
           />
@@ -328,12 +351,24 @@ function RegistrationWorkspace() {
           rootClassName="event-sheet"
           width="min(660px,100vw)"
           open={!!open}
-          title={d?.teamName ?? title}
+          title={
+            d ? (
+              <span className="registration-heading">
+                {d.teamName}
+                <Tag>{names[d.status]}</Tag>
+              </span>
+            ) : (
+              title
+            )
+          }
           onClose={() => select(null)}
         >
           {detail.isError && <Alert message={detail.error.message} type="error" />}
           {d && (
             <>
+              {['AWAITING_PAYMENT', 'CONFIRMED'].includes(d.status) && d.teamId && (
+                <RegistrationChecklist key={d.id} id={d.id} owner={owner} />
+              )}
               <Descriptions
                 column={1}
                 bordered
@@ -375,6 +410,11 @@ function RegistrationWorkspace() {
                     ) : (
                       '—'
                     ),
+                  ],
+                  [pick(['付款时间（北京）', 'Paid at (UTC+8)']), settlementTime(d.paidAt) || null],
+                  [
+                    pick(['退款时间（北京）', 'Refunded at (UTC+8)']),
+                    settlementTime(d.refundedAt) || null,
                   ],
                   [pick(['节目', 'Program']), d.programTitle],
                   [
@@ -421,17 +461,22 @@ function RegistrationWorkspace() {
                   )}
                 />
               )}
-              <Timeline
-                style={{ marginTop: 24 }}
-                items={d.statusLogs.map((log) => ({
-                  children: (
-                    <>
-                      {names[log.status as Entry['status']] ?? log.status} ·{' '}
-                      {formatDateTime(log.at)} {log.remark}
-                    </>
-                  ),
-                }))}
-              />
+              <details className="registration-history">
+                <summary className="xm-disclosure">
+                  {pick(['报名处理记录', 'Entry history'])} · {d.statusLogs.length}
+                </summary>
+                <Timeline
+                  style={{ marginTop: 18 }}
+                  items={d.statusLogs.map((log) => ({
+                    children: (
+                      <>
+                        {names[log.status as Entry['status']] ?? log.status} ·{' '}
+                        {settlementTime(log.at)} (UTC+8) {log.remark}
+                      </>
+                    ),
+                  }))}
+                />
+              </details>
               {d.status === 'SUBMITTED' && can('registration:process') && (
                 <Space>
                   <Button type="primary" onClick={() => setAction('APPROVE')}>
@@ -448,13 +493,51 @@ function RegistrationWorkspace() {
                   </Button>
                 </Space>
               )}
+              {can('registration:process') && (
+                <Space wrap className="registration-actions">
+                  {d.status === 'AWAITING_PAYMENT' &&
+                    online.isSuccess &&
+                    !online.data?.some((p) => p.blocksOffline) && (
+                      <Button type="primary" onClick={() => setBilling('CONFIRM_PAYMENT')}>
+                        {billingNames.CONFIRM_PAYMENT}
+                      </Button>
+                    )}
+                  {['SUBMITTED', 'AWAITING_PAYMENT'].includes(d.status) && (
+                    <Button danger onClick={() => setBilling('CANCEL')}>
+                      {billingNames.CANCEL}
+                    </Button>
+                  )}
+                  {d.status === 'CONFIRMED' &&
+                    d.paidAmount &&
+                    online.isSuccess &&
+                    !online.data?.some((p) => p.blocksOffline) && (
+                      <Button danger onClick={() => setBilling('REFUND')}>
+                        {billingNames.REFUND}
+                      </Button>
+                    )}
+                  {['CONFIRMED', 'AWAITING_PAYMENT'].includes(d.status) &&
+                    online.data?.some((p) => p.blocksOffline) && (
+                      <Alert
+                        type="info"
+                        showIcon
+                        message={pick([
+                          '已有线上支付记录，请先核对下方支付进度，暂不可登记线下收退。',
+                          'Review the online payment below. Offline entries are currently unavailable.',
+                        ])}
+                      />
+                    )}
+                  {online.isError && <Alert type="error" message={online.error.message} />}
+                </Space>
+              )}
               <PaymentRecords id={d.id} type="registrations" status={d.status} />
               {d.teamId && can('registration:process') && can('result:write') && (
                 <RegistrationPublication key={d.id} entry={d} />
               )}
               {['CONFIRMED', 'AWAITING_PAYMENT'].includes(d.status) && (
-                <section style={{ margin: '24px 0' }}>
-                  <h3>{pick(['赛后资料', 'Post-event documents'])}</h3>
+                <details className="registration-history">
+                  <summary className="xm-disclosure">
+                    {pick(['赛后资料', 'Post-event documents'])}
+                  </summary>
                   <DocumentList
                     route="registrations/{id}/documents"
                     keys={{ id: d.id }}
@@ -471,28 +554,7 @@ function RegistrationWorkspace() {
                       'The team leader is notified and downloads from My registrations (private, 5-minute links).',
                     ]}
                   />
-                </section>
-              )}
-              {can('registration:process') && (
-                <Space wrap>
-                  {d.status === 'AWAITING_PAYMENT' &&
-                    online.isSuccess &&
-                    !online.data?.some((p) => p.blocksOffline) && (
-                      <Button type="primary" onClick={() => setBilling('CONFIRM_PAYMENT')}>
-                        {billingNames.CONFIRM_PAYMENT}
-                      </Button>
-                    )}
-                  {['SUBMITTED', 'AWAITING_PAYMENT'].includes(d.status) && (
-                    <Button onClick={() => setBilling('CANCEL')}>{billingNames.CANCEL}</Button>
-                  )}
-                  {d.status === 'CONFIRMED' &&
-                    d.paidAmount &&
-                    online.isSuccess &&
-                    !online.data?.some((p) => p.blocksOffline) && (
-                      <Button onClick={() => setBilling('REFUND')}>{billingNames.REFUND}</Button>
-                    )}
-                  {online.isError && <Alert type="error" message={online.error.message} />}
-                </Space>
+                </details>
               )}
             </>
           )}
@@ -511,6 +573,11 @@ function RegistrationWorkspace() {
               <FormSheet
                 key={d.id + billing}
                 title={billingNames[billing]}
+                submitLabel={
+                  billing === 'REFUND'
+                    ? pick(['核对退款金额', 'Review refund'])
+                    : billingNames[billing]
+                }
                 schema={schema}
                 hideLanguage
                 labels={{
@@ -527,7 +594,50 @@ function RegistrationWorkspace() {
                     : {}
                 }
                 close={() => setBilling(null)}
-                beforeSubmit={(draft) => reviewReceipt(d, draft)}
+                reviewSummary={
+                  billing === 'CANCEL'
+                    ? undefined
+                    : (draft) => {
+                        const record = draft[field];
+                        if (
+                          !isRow(record) ||
+                          typeof record.amount !== 'number' ||
+                          !Number.isSafeInteger(record.amount)
+                        )
+                          return null;
+                        const currency = refund ? refund.currency : record.currency;
+                        if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency))
+                          return null;
+                        return (
+                          <span role="status">
+                            {refund ? pick(['本次退回', 'Refund']) : pick(['本次实收', 'Received'])}{' '}
+                            ·{' '}
+                            <b>
+                              <Money amount={record.amount} currency={currency} /> {currency}
+                            </b>
+                            {!refund && (
+                              <span className="receipt-time">
+                                {pick(['付款时间（北京）', 'Paid at (UTC+8)'])} ·{' '}
+                                {settlementTime(record.paidAt) || pick(['待填写', 'Not set'])}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      }
+                }
+                renderFields={
+                  billing === 'CANCEL'
+                    ? undefined
+                    : (draft, update) => (
+                        <ReceiptFields
+                          schema={all.properties![field]}
+                          refundCurrency={refund ? refund.currency : undefined}
+                          draft={draft}
+                          update={update}
+                        />
+                      )
+                }
+                beforeSubmit={billing === 'CANCEL' ? undefined : (draft) => reviewReceipt(d, draft)}
                 submit={async (draft) => {
                   const body = payload(schema, draft);
                   const receipt = body[field];
@@ -562,8 +672,8 @@ function RegistrationWorkspace() {
                     }
                     className="registration-billing-note"
                     description={pick([
-                      '按凭证填写实收金额。人民币按分填写，100 元填 10000。仅外币可填折算额。备注仅供内部核对。',
-                      'Enter the amount received in minor units, e.g. 10000 for CNY 100. Only foreign currency receipts use the CNY equivalent. Notes are internal.',
+                      '按凭证填写实收金额。人民币按元填，100 元填 100。切换币种会清空金额。备注仅供内部核对。',
+                      'Match the receipt. For CNY 100, enter 100. Changing currency clears amounts. Notes are internal.',
                     ])}
                   />
                 )}
@@ -578,8 +688,8 @@ function RegistrationWorkspace() {
                     }
                     className="registration-billing-note"
                     description={pick([
-                      `按原币最小单位填写，最多 ${refund.amount}。部分退款也会结束报名并释放名额，之后无法再次退款。备注仅供内部核对。`,
-                      `Enter up to ${refund.amount} minor units in the original currency. Even a partial refund ends the registration and releases the place. A second refund is unavailable. Notes are internal.`,
+                      '按凭证填写退款金额，人民币按元填。部分退款也会结束报名并释放名额，之后无法再次退款。备注仅供内部核对。',
+                      'Match the refund receipt. Even a partial refund ends the registration and releases the place. No further refund can be recorded. Notes are internal.',
                     ])}
                   />
                 )}
@@ -594,7 +704,12 @@ function RegistrationWorkspace() {
               : pick(['驳回这笔报名', 'Reject this entry'])
           }
           confirmLoading={review.isPending}
+          okText={
+            action === 'APPROVE' ? pick(['确认通过', 'Approve']) : pick(['确认驳回', 'Reject'])
+          }
+          cancelText={pick(['返回核对', 'Review details'])}
           okButtonProps={{
+            danger: action === 'REJECT',
             disabled: d?.status !== 'SUBMITTED' || (action === 'REJECT' && !reason.trim()),
           }}
           onOk={() => review.mutate()}
@@ -612,13 +727,21 @@ function RegistrationWorkspace() {
             </p>
           )}
           {action === 'REJECT' && (
-            <Input.TextArea
-              aria-label={pick(['驳回原因', 'Reason for rejection'])}
-              placeholder={pick(['填写给领队的原因', 'Reason for the team leader'])}
-              maxLength={200}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
+            <>
+              <p>
+                {pick([
+                  '请说明需要补正的内容，领队可见。',
+                  'Describe what the team leader needs to correct.',
+                ])}
+              </p>
+              <Input.TextArea
+                aria-label={pick(['驳回原因', 'Reason for rejection'])}
+                placeholder={pick(['填写给领队的原因', 'Reason for the team leader'])}
+                maxLength={200}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </>
           )}
         </Modal>
       </PageContainer>

@@ -332,6 +332,9 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
       if (!env[key]?.trim()) errors.push(`${key}: required for SMTP`);
   }
   validateOpsDigest(env, errors);
+  env.NEWS_AGENT_ENABLED ??= 'false';
+  if (!['true', 'false'].includes(env.NEWS_AGENT_ENABLED))
+    errors.push('NEWS_AGENT_ENABLED must be true or false');
   env.SWAGGER_ENABLED ??= env.NODE_ENV === 'production' ? 'false' : 'true';
   if (env.NODE_ENV === 'production') {
     for (const key of ['APP_BASE_URL', 'WEB_ORIGIN', 'ADMIN_ORIGIN', 'CDN_BASE_URL'])

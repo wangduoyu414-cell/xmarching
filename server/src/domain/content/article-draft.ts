@@ -23,6 +23,7 @@ export function withoutArticleDraft(row: Article) {
   return published;
 }
 export function articleDraftFields(row: Article): ArticleDraftFieldsDto {
+  const seo = row.seo as Partial<ArticleDraftFieldsDto['seo']> | null;
   return {
     title: row.title as LText,
     summary: row.summary as LText,
@@ -30,7 +31,7 @@ export function articleDraftFields(row: Article): ArticleDraftFieldsDto {
     coverFileId: row.coverFileId,
     author: row.author,
     tags: row.tags as string[],
-    seo: row.seo as unknown as ArticleDraftFieldsDto['seo'],
+    seo: { title: seo?.title ?? {}, description: seo?.description ?? {} },
   };
 }
 export async function assertDraftArticle(

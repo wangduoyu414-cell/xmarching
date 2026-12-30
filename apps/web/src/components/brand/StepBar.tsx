@@ -1,43 +1,65 @@
 import { clsx } from 'clsx';
+import { Check } from 'lucide-react';
 
-/**
- * 步骤条：像行进图谱的 SET 1、SET 2……。
- * 已走过的点实心字标蓝，当前点旗红，后面的点空心。
- */
-export function StepBar({ steps, current }: { steps: string[]; current: number }) {
+interface StepBarProps {
+  steps: string[];
+  current: number;
+  onReturn?: (index: number) => void;
+}
+
+export function StepBar({ steps, current, onReturn }: StepBarProps) {
   return (
     <ol className="flex">
-      {steps.map((label, index) => (
-        <li key={label} className="relative min-w-0 flex-1 [overflow-wrap:anywhere]">
-          {index > 0 && (
+      {steps.map((label, index) => {
+        const passed = index < current;
+        const active = index === current;
+        const style = clsx(
+          'relative z-10 flex min-h-11 w-full flex-col items-center gap-1.5 px-0.5 text-center text-xs leading-snug [overflow-wrap:anywhere] sm:text-sm',
+          active ? 'font-bold text-navy' : passed && onReturn ? 'text-navy' : 'text-muted',
+        );
+        const content = (
+          <>
             <span
               aria-hidden="true"
               className={clsx(
-                'absolute right-1/2 top-2.5 h-0.5 w-full',
-                index <= current ? 'bg-navy' : 'bg-line',
+                'grid size-6 shrink-0 place-items-center rounded-full border-2 font-num text-xs font-bold motion-safe:transition-colors',
+                passed && 'border-navy bg-navy text-white',
+                active && 'border-navy bg-brass-light text-navy ring-2 ring-navy ring-offset-2',
+                index > current && 'border-line bg-card',
               )}
-            />
-          )}
-          <span
-            aria-current={index === current ? 'step' : undefined}
-            className={clsx(
-              'relative z-10 flex flex-col items-center gap-1 text-center',
-              index === current ? 'text-ink' : 'text-muted',
+            >
+              {passed ? <Check className="size-4" strokeWidth={3} /> : index + 1}
+            </span>
+            <span>{label}</span>
+          </>
+        );
+        return (
+          <li key={label} className="relative min-w-0 flex-1">
+            {index > 0 && (
+              <span
+                aria-hidden="true"
+                className={clsx(
+                  'absolute right-1/2 top-3 h-0.5 w-full',
+                  index <= current ? 'bg-navy' : 'bg-line',
+                )}
+              />
             )}
-          >
-            <span
-              className={clsx(
-                'size-5 rounded-full border-2 transition-colors',
-                index < current && 'border-navy bg-navy',
-                index === current && 'scale-110 border-accent bg-accent',
-                index > current && 'border-navy bg-card',
-              )}
-            />
-            <span className="font-num text-[11px] tracking-widest">SET {index + 1}</span>
-            <span className="text-xs leading-tight">{label}</span>
-          </span>
-        </li>
-      ))}
+            {passed && onReturn ? (
+              <button
+                type="button"
+                className={clsx(style, 'underline underline-offset-4 hover:text-accent')}
+                onClick={() => onReturn(index)}
+              >
+                {content}
+              </button>
+            ) : (
+              <span aria-current={active ? 'step' : undefined} className={style}>
+                {content}
+              </span>
+            )}
+          </li>
+        );
+      })}
     </ol>
   );
 }

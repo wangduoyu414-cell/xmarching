@@ -198,6 +198,7 @@ import { AdminRegistrationsController } from './api/admin/registrations.controll
 import { Registrations } from './domain/registrations/registrations';
 import { RegistrationQuotes } from './domain/registrations/quotes';
 import { RegistrationDocuments } from './domain/registrations/registration-documents';
+import { RegistrationChecklistTasks } from './domain/registrations/checklist-tasks';
 import { RegistrationTransitions } from './domain/registrations/transitions';
 import { RegistrationReports } from './domain/registrations/reports';
 import { Maintenance } from './jobs/maintenance';
@@ -279,6 +280,10 @@ import { AdminGlossaryController } from './api/admin/glossary.controller';
 import { ContentPresentation } from './domain/content/presentation';
 import { Prices } from './domain/site/prices';
 import { CustomerServices } from './domain/content/customer-services';
+import { CampExamples } from './domain/content/camp-examples';
+import { NewsGrants } from './domain/content/news-grants';
+import { NewsGrantsController } from './api/admin/news-grants.controller';
+import { NewsRevisions } from './domain/content/news-revisions';
 import { Articles } from './domain/content/articles';
 import { ArticleCategories } from './domain/content/categories';
 import { Pages } from './domain/content/pages';
@@ -455,6 +460,7 @@ import { CommunityProviders } from './infra/community-providers';
     AdminTranslationsController,
     AdminGlossaryController,
     AdminArticlesController,
+    NewsGrantsController,
     AdminArticleCategoriesController,
     AdminPagesController,
     ContentController,
@@ -636,6 +642,9 @@ import { CommunityProviders } from './infra/community-providers';
     Prices,
     CustomerServices,
     Articles,
+    NewsRevisions,
+    NewsGrants,
+    CampExamples,
     ArticleCategories,
     Pages,
     Previews,
@@ -672,6 +681,7 @@ import { CommunityProviders } from './infra/community-providers';
     Registrations,
     RegistrationQuotes,
     RegistrationTransitions,
+    RegistrationChecklistTasks,
     RegistrationDocuments,
     RegistrationReports,
     OfflinePayments,

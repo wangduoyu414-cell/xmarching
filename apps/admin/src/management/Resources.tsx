@@ -1,3 +1,5 @@
+import { settlementTime } from './settlement-time';
+import { editorSchema } from './editor-fields';
 import { FilterOutlined, SearchOutlined } from '@ant-design/icons';
 import { useResourceLabels, columnRole, UserIdentity } from './resource-overview';
 import { useSearchReady } from './option-search';
@@ -54,6 +56,7 @@ export interface Action {
   route: string;
   method: Method;
   permission: string;
+  danger?: boolean;
   allowed?: (row: Row) => boolean;
   prepare?: (row: Row) => Row;
   fields?: string[];
@@ -132,6 +135,10 @@ export function detailValue(v: unknown, locale: 'zh-CN' | 'en', key = ''): React
       </a>
     );
   if (typeof v === 'number' && key.endsWith('Base')) return <Money amount={v} />;
+  if (typeof v === 'string' && (key === 'paidAt' || key === 'refundedAt')) {
+    const time = settlementTime(v);
+    if (time) return time + ' (UTC+8)';
+  }
   return display(v, locale);
 }
 export function describe(data: Row, locale: 'zh-CN' | 'en', labels?: Record<string, Bilingual>) {
@@ -170,6 +177,11 @@ export function FormSheet({
   keepResult = false,
   latest,
   beforeSubmit,
+  submitLabel,
+  cancelLabel,
+  danger,
+  reviewSummary,
+  renderFields,
   hideLanguage,
   initialLanguage = 'zh-CN',
   onEditState,
@@ -186,6 +198,11 @@ export function FormSheet({
   keepResult?: boolean;
   latest?: () => Promise<Row>;
   beforeSubmit?: (draft: Row) => Promise<boolean>;
+  submitLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
+  reviewSummary?: (draft: Row) => ReactNode;
+  renderFields?: (draft: Row, update: (draft: Row) => void) => ReactNode;
   hideLanguage?: boolean;
   initialLanguage?: string;
   onEditState?: (state: 'dirty' | 'busy' | 'idle') => void;
@@ -202,6 +219,7 @@ export function FormSheet({
   );
   const [draft, setDraft] = useState(initial),
     [language, setLanguage] = useState(initialLanguage),
+    [checking, setChecking] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [result, setResult] = useState<unknown>();
@@ -233,7 +251,11 @@ export function FormSheet({
     setBusy(true);
     setError('');
     try {
-      if (beforeSubmit && !(await beforeSubmit(draft))) return;
+      if (beforeSubmit) {
+        setChecking(true);
+        if (!(await beforeSubmit(draft))) return;
+        setChecking(false);
+      }
       const res = await submit(draft, baseline);
       message.success(pick(['操作成功', 'Action completed']));
       if (keepResult && res != null) setResult(res);
@@ -247,6 +269,7 @@ export function FormSheet({
           setError((err as Error).message);
         }
     } finally {
+      setChecking(false);
       setBusy(false);
     }
   }
@@ -258,16 +281,25 @@ export function FormSheet({
       title={title}
       onClose={cancel}
       footer={
-        <Space>
-          <Button onClick={cancel} disabled={busy || !!uploads}>
-            {pick(['关闭', 'Close'])}
-          </Button>
-          {result === undefined && (
-            <Button type="primary" loading={busy} disabled={!!uploads || !!conflict} onClick={save}>
-              {pick(['确认', 'Confirm'])}
+        <div className={reviewSummary ? 'form-action-review' : undefined}>
+          {reviewSummary?.(draft)}
+          <Space>
+            <Button onClick={cancel} disabled={busy || !!uploads}>
+              {cancelLabel ?? pick(['关闭', 'Close'])}
             </Button>
-          )}
-        </Space>
+            {result === undefined && (
+              <Button
+                type="primary"
+                danger={danger}
+                loading={busy && !checking}
+                disabled={checking || !!uploads || !!conflict}
+                onClick={save}
+              >
+                {submitLabel ?? pick(['确认', 'Confirm'])}
+              </Button>
+            )}
+          </Space>
+        </div>
       }
     >
       {error && <Alert type="error" showIcon message={error} />}
@@ -311,37 +343,39 @@ export function FormSheet({
                 language={String(draft.locale ?? language)}
               />
             )}
-            {fields.length > 0 && (
-              <>
-                {!hideLanguage && (
-                  <LanguageSelect
-                    value={language}
-                    onChange={setLanguage}
-                    disabled={resource === 'banners' && !!uploads}
-                  />
+            {renderFields
+              ? renderFields(draft, setDraft)
+              : fields.length > 0 && (
+                  <>
+                    {!hideLanguage && (
+                      <LanguageSelect
+                        value={language}
+                        onChange={setLanguage}
+                        disabled={resource === 'banners' && !!uploads}
+                      />
+                    )}
+                    <RecordFields
+                      schema={schema}
+                      resource={resource}
+                      baseline={baseline}
+                      uploading={!!uploads || busy}
+                      labels={labels}
+                      value={draft}
+                      onChange={(next, field) =>
+                        setDraft((current) => {
+                          const updated = { ...current, [field]: next[field] };
+                          if (field === 'targetType' && current.targetType !== next.targetType)
+                            delete updated.targetId;
+                          if (field === 'ownerType' && current.ownerType !== next.ownerType)
+                            delete updated.ownerId;
+                          return updated;
+                        })
+                      }
+                      language={language}
+                      omit={omit}
+                    />
+                  </>
                 )}
-                <RecordFields
-                  schema={schema}
-                  resource={resource}
-                  baseline={baseline}
-                  uploading={!!uploads || busy}
-                  labels={labels}
-                  value={draft}
-                  onChange={(next, field) =>
-                    setDraft((current) => {
-                      const updated = { ...current, [field]: next[field] };
-                      if (field === 'targetType' && current.targetType !== next.targetType)
-                        delete updated.targetId;
-                      if (field === 'ownerType' && current.ownerType !== next.ownerType)
-                        delete updated.ownerId;
-                      return updated;
-                    })
-                  }
-                  language={language}
-                  omit={omit}
-                />
-              </>
-            )}
             {fields.length === 0 && !children && (
               <p>{pick(['确认执行此操作？', 'Perform this action?'])}</p>
             )}
@@ -373,18 +407,29 @@ export function Filters({
           const schema = spec[k],
             name = k === 'to' ? pick(['结束日期', 'End date']) : label(k, locale);
           const change = (v: Params[string]) => onChange({ ...values, [k]: v });
-          if (schema.enum)
-            return (
+          if (schema.enum) {
+            const control = (
               <Select
                 key={k}
                 aria-label={name}
                 placeholder={name}
-                value={values[k] || undefined}
-                allowClear
+                value={
+                  values[k] || (path === 'stats/revenue' && k === 'groupBy' ? 'day' : undefined)
+                }
+                allowClear={path !== 'stats/revenue' || k !== 'groupBy'}
                 options={schema.enum.map((e) => ({ label: label(String(e), locale), value: e }))}
                 onChange={change}
               />
             );
+            return path === 'stats/revenue' ? (
+              <label key={k}>
+                {name}
+                {control}
+              </label>
+            ) : (
+              control
+            );
+          }
           if (schema.type === 'boolean' && k === 'deleted')
             return (
               <Checkbox
@@ -640,6 +685,7 @@ function ResourceWorkspace({
   const editing = sheet?.type === 'edit' || sheet?.type === 'create',
     method = sheet?.type === 'create' ? 'post' : 'patch',
     editPath = sheet?.type === 'create' ? list : (detail ?? list);
+  const editSchema = editing ? editorSchema(resource.list, fieldsFor(editPath, method)) : {};
   const action = sheet?.type === 'action' ? sheet.action : undefined;
   function rowActions(row: Row) {
     const acts = [...(resource.actions ?? [])];
@@ -658,7 +704,7 @@ function ResourceWorkspace({
         permission: resource.write!,
       });
     return (
-      <Space wrap className="desk-row-actions" size={[8, 2]}>
+      <Space wrap className="desk-row-actions" size={[8, 8]}>
         {!row.deletedAt && rowAction?.(row)}
         <Button type="link" size="small" onClick={() => editOrView(row, 'detail')}>
           {pick(['详情', 'Details'])}
@@ -680,7 +726,7 @@ function ResourceWorkspace({
               key={a.route + pick(a.title)}
               size="small"
               type="link"
-              danger={a.method === 'delete'}
+              danger={a.danger || a.method === 'delete'}
               onClick={() =>
                 setSheet({ type: 'action', row, action: a, requestId: crypto.randomUUID() })
               }
@@ -884,14 +930,14 @@ function ResourceWorkspace({
           )}
           labels={resource.labels}
           resource={resource.list}
-          schema={fieldsFor(editPath, method)}
+          schema={editSchema}
           omit={resource.omitEdit?.(active)}
-          initial={{ ...initialData(fieldsFor(editPath, method), active), version: active.version }}
+          initial={{ ...initialData(editSchema, active), version: active.version }}
           latest={
             sheet.type === 'edit' && detail && supports(detail, 'get')
               ? async () => {
                   const row = await request<Row>('get', detail, { keys: keyOf(active) });
-                  return { ...initialData(fieldsFor(editPath, method), row), version: row.version };
+                  return { ...initialData(editSchema, row), version: row.version };
                 }
               : undefined
           }
@@ -900,11 +946,7 @@ function ResourceWorkspace({
             await request(method, editPath, {
               idempotencyKey: resource.idempotent ? sheet.requestId : undefined,
               keys: keyOf(active),
-              body: payload(
-                fieldsFor(editPath, method),
-                v,
-                sheet.type === 'edit' ? baseline : undefined,
-              ),
+              body: payload(editSchema, v, sheet.type === 'edit' ? baseline : undefined),
             });
             await reload();
           }}
@@ -926,14 +968,41 @@ function ResourceWorkspace({
               }
             : all;
           const preset = action.prepare?.(active) ?? {};
+          const cancelling = list === 'orders' && preset.action === 'CANCEL';
           return (
             <FormSheet
               title={pick(action.title)}
+              danger={action.danger || action.method === 'delete'}
+              hideLanguage={list === 'orders'}
+              labels={
+                cancelling
+                  ? {
+                      reason: [
+                        '取消原因（必填，2 至 200 字）',
+                        'Reason (required, 2–200 characters)',
+                      ],
+                    }
+                  : undefined
+              }
+              cancelLabel={cancelling ? pick(['保留订单', 'Keep order']) : undefined}
+              submitLabel={cancelling ? pick(['确认取消订单', 'Confirm cancellation']) : undefined}
               schema={schema}
               initial={{ ...initialData(schema), ...preset }}
               close={() => setSheet(null)}
               keepResult={action.result}
               submit={async (v) => {
+                if (cancelling) {
+                  const reason = typeof v.reason === 'string' ? v.reason.trim() : '';
+                  const length = Array.from(reason).length;
+                  if (length < 2 || length > 200)
+                    throw new Error(
+                      pick([
+                        '请填写 2 至 200 字的取消原因。',
+                        'Enter a reason with 2–200 characters.',
+                      ]),
+                    );
+                  v = { ...v, reason };
+                }
                 const result = await request(action.method, action.route, {
                   keys: { ...keyOf(active), ...action.keys?.(active) },
                   body: all.properties ? { ...payload(schema, v), ...preset } : undefined,
@@ -952,7 +1021,11 @@ function ResourceWorkspace({
               }}
             >
               <p>
-                {list === 'users' ? (
+                {cancelling ? (
+                  <strong>
+                    {pick(['订单号', 'Order'])} · {String(active.orderNo)}
+                  </strong>
+                ) : list === 'users' ? (
                   <UserIdentity row={active} confirm />
                 ) : (
                   display(
@@ -967,6 +1040,20 @@ function ResourceWorkspace({
                   )
                 )}
               </p>
+              {cancelling && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message={pick([
+                    active.paidAt || active.paidAmount || active.paidAmountBase
+                      ? '有收款记录，请保留订单并核对。取消后订单将关闭，已锁定的库存会释放。'
+                      : '站内尚未确认收款。请先核对收款流水和银行到账记录。取消后订单将关闭，已锁定的库存会释放。',
+                    active.paidAt || active.paidAmount || active.paidAmountBase
+                      ? 'Payment recorded. Keep the order and review it. Cancellation closes the order and releases reserved stock.'
+                      : 'Payment not confirmed here. Check payment and bank records first. Cancellation closes the order and releases reserved stock.',
+                  ])}
+                />
+              )}
               {action.route === 'enrollments/{id}/refund' && (
                 <Alert
                   type="warning"

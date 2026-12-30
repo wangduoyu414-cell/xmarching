@@ -6,7 +6,7 @@ import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { Loader2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { Link, usePathname } from '@/i18n/navigation';
@@ -300,6 +300,27 @@ function WizardForm({
       (error.code === 'NETWORK_ERROR' || error.status >= 500),
   });
 
+  const { isDirty, isSubmitting } = form.formState;
+  const stepLocked = checkingStep || uploading || photoUploading || isSubmitting;
+  const pending =
+    !result &&
+    (isDirty ||
+      uploading ||
+      photoUploading ||
+      uploads.blocked ||
+      teamPhoto?.id !== entry?.teamPhoto?.id ||
+      files.length !== (entry?.attachments.length ?? 0) ||
+      files.some((file, index) => file.id !== entry?.attachments[index]?.id));
+  useEffect(() => {
+    if (!pending) return;
+    const warn = (ev: BeforeUnloadEvent) => {
+      ev.preventDefault();
+      ev.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [pending]);
+
   if (result)
     return (
       <div className="card px-6 py-12">
@@ -422,7 +443,12 @@ function WizardForm({
       queryClient.setQueryData(['registration', saved.no, me.id, locale], saved);
       void queryClient.invalidateQueries({ queryKey: ['my-registrations'] });
       setResult(saved);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({
+        top: 0,
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'instant'
+          : 'smooth',
+      });
     } catch (error) {
       if (profile.request(error, () => void onSubmit())) return;
       setFormError(errorText(error));
@@ -446,12 +472,19 @@ function WizardForm({
         onSubmit={(ev) => {
           ev.preventDefault();
           if (step < 3) return void next();
-          if (canSubmit && !form.formState.isSubmitting) void onSubmit(ev);
+          if (canSubmit && !isSubmitting) void onSubmit(ev);
         }}
         noValidate
         className="scroll-mt-24 space-y-8 [overflow-wrap:anywhere]"
       >
-        <StepBar steps={[t('step1'), t('step2'), t('step3'), t('step4')]} current={step} />
+        <div className="space-y-3">
+          <StepBar
+            steps={[t('step1'), t('step2'), t('step3'), t('step4')]}
+            current={step}
+            onReturn={stepLocked ? undefined : go}
+          />
+          {pending && <p className="text-center text-sm text-muted">{t('unsent')}</p>}
+        </div>
 
         {step === 0 && (
           <fieldset className="min-w-0 space-y-6 card p-4 sm:p-6">
@@ -717,11 +750,7 @@ function WizardForm({
 
         <div className="flex flex-wrap justify-between gap-3">
           {step > 0 ? (
-            <Button
-              variant="outline"
-              disabled={checkingStep || uploading || photoUploading || form.formState.isSubmitting}
-              onClick={() => go(step - 1)}
-            >
+            <Button variant="outline" disabled={stepLocked} onClick={() => go(step - 1)}>
               {t('back')}
             </Button>
           ) : (
@@ -736,12 +765,7 @@ function WizardForm({
               {t('next')}
             </Button>
           ) : (
-            <Button
-              type="submit"
-              variant="accent"
-              loading={form.formState.isSubmitting}
-              disabled={!canSubmit}
-            >
+            <Button type="submit" variant="accent" loading={isSubmitting} disabled={!canSubmit}>
               {!entry
                 ? t('submit')
                 : entry.status === 'REJECTED'

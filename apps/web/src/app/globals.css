@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@xmarching/community-ui/disclosure.css';
 @source '../../../../packages/community-ui/src';
 
 /*

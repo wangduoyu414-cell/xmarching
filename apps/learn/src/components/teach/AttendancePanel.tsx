@@ -63,7 +63,7 @@ export function AttendancePanel({ teamId }: { teamId: string }) {
               className="mt-3 border-t border-line"
               open={attendance.data.members.length <= 8}
             >
-              <summary className="cursor-pointer pt-3 text-sm font-semibold text-navy">
+              <summary className="xm-disclosure cursor-pointer pt-3 text-sm font-semibold text-navy">
                 出勤明细 · {attendance.data.members.length} 人
               </summary>
               <div className="max-h-96 overflow-auto">

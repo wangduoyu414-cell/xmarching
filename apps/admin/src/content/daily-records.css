@@ -71,3 +71,105 @@
     border-radius: 5px;
   }
 }
+
+.record-guidance,
+.scheduled-help {
+  color: var(--sheet-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0 0 12px;
+}
+.record-tools,
+.record-search,
+.news-selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.record-tools:empty {
+  display: none;
+}
+.record-search {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(120px, 160px);
+}
+.record-search > * {
+  min-width: 0;
+}
+.news-selection {
+  position: sticky;
+  top: 64px;
+  background: var(--daily-soft);
+  z-index: 3;
+  border-radius: 6px;
+  border-inline-start: 3px solid var(--sheet-brass);
+  padding: 8px 12px;
+}
+.news-picked {
+  min-width: 0;
+  margin-inline-end: auto;
+}
+.news-picked[open] {
+  flex: 1 0 100%;
+}
+.news-picked ol {
+  max-height: min(12rem, 28dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline-start: 24px;
+  margin-block: 0 6px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.news-picked li + li {
+  margin-block-start: 4px;
+}
+.news-selection span[role='status'] {
+  font-weight: 600;
+  color: var(--daily-ink);
+}
+.daily-workspace .news-history {
+  padding-inline: 0;
+  min-height: 44px;
+  margin-block: -6px 4px;
+}
+.daily-records .ant-table-row:has(.ant-checkbox-checked) > td {
+  background-color: #f0f5fa;
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .daily-workspace
+    :is(.record-tools, .news-selection, .record-search)
+    :is(.ant-btn, .ant-select-selector, .ant-input-affix-wrapper),
+  .daily-workspace .daily-records label.ant-checkbox-wrapper {
+    min-height: 44px;
+    height: auto;
+    align-items: center;
+  }
+  .daily-workspace .record-search .ant-select {
+    height: 44px;
+  }
+  .record-search {
+    grid-template-columns: minmax(0, 1fr) minmax(96px, 36%);
+  }
+  .record-tools .ant-btn,
+  .news-selection .ant-btn {
+    padding-inline: 10px;
+  }
+  .news-selection {
+    top: 58px;
+    padding: 5px 8px;
+    gap: 4px;
+  }
+}
+@media (max-width: 365px) {
+  .record-search {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-height: 475px) {
+  .news-selection {
+    position: static;
+  }
+}

@@ -233,6 +233,14 @@ export class LiveJoinQueryDto {
 }
 
 export class LiveJoinDto {
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: 86400,
+    description:
+      'Learner attendance requirement at admission in seconds. Check-in uses the current policy.',
+  })
+  attendanceSeconds?: number;
   @ApiProperty({ type: 'string', maxLength: 64 })
   sessionId!: string;
   @ApiProperty({ enum: ['OFF', 'MOCK', 'TRTC'] })

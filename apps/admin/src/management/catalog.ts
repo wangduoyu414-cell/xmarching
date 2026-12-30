@@ -60,6 +60,7 @@ function orderAction(action: string, title: Bilingual, states: string[], fields:
   return {
     title,
     route: 'orders/{id}/transition',
+    danger: action === 'CANCEL',
     method: 'post',
     permission: 'order:process',
     idempotent: true,

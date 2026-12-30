@@ -210,13 +210,13 @@ export function RegistrationDetailView({ no }: { no: string }) {
           )}
           {data.status === 'REFUNDED' && (
             <div className="space-y-2">
+              <p className="font-semibold text-navy">{t('refundClosed')}</p>
               {data.paidAmount && <p>{t('paid', { amount: money(data.paidAmount) })}</p>}
               <p className="font-semibold">
                 {data.refundAmount
                   ? t('refundedNote', { amount: money(data.refundAmount) })
                   : t('status.REFUNDED')}
               </p>
-              <p className="text-muted">{t('refundClosed')}</p>
             </div>
           )}
         </div>

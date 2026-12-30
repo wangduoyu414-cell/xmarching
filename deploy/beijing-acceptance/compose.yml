@@ -11,6 +11,7 @@ x-api: &api
   environment:
     ACCEPTANCE_SITE: "true"
     JOB_CONCURRENCY: "1"
+    NEWS_AGENT_ENABLED: "${NEWS_AGENT_ENABLED:-true}"
 services:
   mysql:
     <<: *runtime

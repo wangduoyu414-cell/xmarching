@@ -17,6 +17,7 @@ import {
 } from '../../domain/content/customer-services.dto';
 import {
   ArticleQueryDto,
+  ArticleCategoryQueryDto,
   ArticleCardDto,
   ArticleDetailDto,
   CategoryRefDto,
@@ -45,7 +46,7 @@ export class ContentController {
   ) {}
   @Get('article-categories')
   @ApiDataResponse(CategoryRefDto, { array: true })
-  async categoriesList(@Query() q: ArticleQueryDto, @Req() req: HttpRequest) {
+  async categoriesList(@Query() q: ArticleCategoryQueryDto, @Req() req: HttpRequest) {
     return this.categories.publicList(q.channel, await this.settings.language(req));
   }
   @Get('articles')

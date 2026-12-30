@@ -42,6 +42,7 @@ export function usePersonas(me: Me | null) {
   return useQuery({
     queryKey: ['personas', me?.id],
     queryFn: () => call(() => api.GET('/api/v1/me/personas')),
+    select: (rows) => rows.filter((row) => Object.hasOwn(PERSONA_LABEL, row.persona)),
     enabled: Boolean(me),
   });
 }

@@ -23,6 +23,10 @@ import { HttpRequest } from '../../common/http';
 import { SiteQuery } from '../public/site.controller';
 import { Settings } from '../../domain/site/settings';
 import { Registrations } from '../../domain/registrations/registrations';
+import {
+  RegistrationChecklistDto,
+  RegistrationChecklistTasks,
+} from '../../domain/registrations/checklist-tasks';
 import { RegistrationTransitions } from '../../domain/registrations/transitions';
 import { RegistrationReports } from '../../domain/registrations/reports';
 import { RegistrationDocuments } from '../../domain/registrations/registration-documents';
@@ -48,11 +52,25 @@ export class AdminRegistrationsController {
   constructor(
     private readonly registrations: Registrations,
     private readonly transitions: RegistrationTransitions,
+    private readonly checklists: RegistrationChecklistTasks,
     private readonly reports: RegistrationReports,
     private readonly settings: Settings,
     private readonly audit: Audit,
     private readonly documents: RegistrationDocuments,
   ) {}
+  @Get(':id/checklist')
+  @RequirePermissions('registration:read')
+  @ApiDataResponse(RegistrationChecklistDto)
+  checklist(@Param('id') id: string) {
+    return this.checklists.state(id);
+  }
+  @Post(':id/checklist')
+  @HttpCode(200)
+  @RequirePermissions('registration:read', 'registration:process')
+  @ApiDataResponse(RegistrationChecklistDto)
+  repairChecklist(@Param('id') id: string, @Req() req: HttpRequest) {
+    return this.checklists.repair(id, auditActor(req));
+  }
   @Get(':id/documents')
   @RequirePermissions('registration:read')
   @ApiDataResponse(RegistrationDocumentViewDto, { array: true })

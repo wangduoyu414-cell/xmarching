@@ -2,6 +2,7 @@ import { SearchOutlined, CheckOutlined } from '@ant-design/icons';
 import { Input, Modal, type InputRef } from 'antd';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import type { Workspace } from './navigation';
 import { workspaceMatches } from './search';
@@ -22,7 +23,8 @@ export function WorkspaceSearch({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [index, select] = useState(0);
-  const results = workspaceMatches(groups, query);
+  const { can } = useAuth();
+  const results = workspaceMatches(groups, query, can);
   const selected = Math.max(0, Math.min(index, results.length - 1));
   const title = pick(['查找功能', 'Find a page']);
   const show = () => {
@@ -77,15 +79,13 @@ export function WorkspaceSearch({
         onClick={show}
       >
         <SearchOutlined />
+        <span>{compact ? pick(['找功能', 'Find']) : title}</span>
         {!compact && (
-          <>
-            <span>{title}</span>
-            <kbd>
-              {typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-                ? '⌘ K'
-                : 'Ctrl K'}
-            </kbd>
-          </>
+          <kbd>
+            {typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+              ? '⌘ K'
+              : 'Ctrl K'}
+          </kbd>
         )}
       </button>
       <Modal
@@ -146,7 +146,10 @@ export function WorkspaceSearch({
               <strong>
                 {pick(r.name)}
                 {active === r.path && (
-                  <CheckOutlined aria-label={pick(['当前页面', 'Current page'])} />
+                  <span className="admin-found-here">
+                    <CheckOutlined aria-hidden />
+                    {pick(['当前页', 'Current page'])}
+                  </span>
                 )}
               </strong>
               {pick(r.section) !== pick(r.name) && <small>{pick(r.section)}</small>}

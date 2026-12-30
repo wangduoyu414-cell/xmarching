@@ -72,6 +72,9 @@ describe('isPresActive', () => {
   });
   it('没有 presentation 或“关闭课件”（NONE、0 秒、未播放）：不显示舞台', () => {
     expect(isPresActive(null)).toBe(false);
+    expect(isPresActive({} as ReturnType<typeof pres>)).toBe(false);
+    expect(isPresActive(pres('DEMO', Number.NaN))).toBe(false);
+    expect(presentationSeconds(Number.NaN, false, 1000, 1125, 5)).toBe(0);
     expect(isPresActive(undefined)).toBe(false);
     expect(isPresActive(pres('NONE', 0, false))).toBe(false);
   });

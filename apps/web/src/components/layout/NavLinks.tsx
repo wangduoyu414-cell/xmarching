@@ -37,7 +37,7 @@ export function NavLinks({ items, label }: { items: NavItem[]; label: string }) 
                 'absolute bottom-0.5 left-1/2 -ml-[9px] h-[9px] w-[18px] origin-left bg-accent [clip-path:polygon(0_0,100%_50%,0_100%)] transition-opacity',
                 active
                   ? 'opacity-100'
-                  : 'opacity-0 group-hover:animate-[pennant-wave_0.9s_ease-in-out_infinite] group-hover:opacity-50',
+                  : 'opacity-0 motion-safe:group-hover:animate-[pennant-wave_0.45s_ease-in-out_1] group-hover:opacity-50 group-focus-visible:opacity-50',
               )}
             />
           );

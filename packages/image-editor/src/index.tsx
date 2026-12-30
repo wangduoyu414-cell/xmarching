@@ -11,7 +11,12 @@ import './editor.css';
 
 export { isImageFile } from './bitmap';
 export { cropCopy } from './messages';
-export type CropOptions = { ratio?: Ratio; avatar?: boolean; qr?: boolean };
+export type CropOptions = {
+  ratio?: Ratio;
+  avatar?: boolean;
+  qr?: boolean;
+  labels?: { title: string; original: string; apply: string };
+};
 type Result = { kind: 'original' } | { kind: 'crop'; file: File } | null;
 type Request = { key: number; source: ImageSource; options: CropOptions };
 type Theme = 'admin' | 'web';
@@ -189,7 +194,7 @@ function CropDialog({
     >
       <header className="xm-crop__head">
         <div>
-          <h2 id={title}>{copy.title}</h2>
+          <h2 id={title}>{options.labels?.title ?? copy.title}</h2>
           <p id={hint}>{copy.move}</p>
         </div>
         <button
@@ -332,7 +337,7 @@ function CropDialog({
           disabled={(!bitmap && source instanceof File) || busy}
           onClick={() => finish({ kind: 'original' })}
         >
-          {copy.original}
+          {options.labels?.original ?? copy.original}
         </button>
         <button
           type="button"
@@ -340,7 +345,7 @@ function CropDialog({
           disabled={!bitmap || !area || busy}
           onClick={() => void apply()}
         >
-          {copy.apply}
+          {options.labels?.apply ?? copy.apply}
         </button>
       </footer>
     </dialog>

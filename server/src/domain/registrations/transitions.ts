@@ -1,4 +1,4 @@
-import { generateChecklist } from '../ecosystem/checklists';
+import { RegistrationChecklistTasks } from './checklist-tasks';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { Db } from '../../infra/prisma';
 import { Prisma, Registration } from '../../generated/prisma/client';
@@ -15,7 +15,7 @@ import { Registrations, RegistrationConfig } from './registrations';
 import { hasPublicationDecision } from './publication';
 import { Files } from '../files/files';
 import { TranslationStore } from '../content/translation-store';
-import { ulid } from 'ulid';
+import { ensureRegistrationTeam } from '../ecosystem/registration-team';
 import {
   RegistrationAdminPatchDto,
   RegistrationQuoteDto,
@@ -32,6 +32,7 @@ type Actor = {
 export class RegistrationTransitions implements OnApplicationBootstrap {
   constructor(
     private readonly db: Db,
+    private readonly checklists: RegistrationChecklistTasks,
     private readonly registrations: Registrations,
     private readonly settings: Settings,
     private readonly payments: OfflinePayments,
@@ -41,31 +42,6 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
     private readonly changes: TranslationStore,
   ) {
     jobs.register('registration.paymentTimeout', () => this.paymentTimeout());
-  }
-  /** Approval links a private, minimal archive; publication and team roles need separate decisions. */
-  private async ensureTeam(tx: Prisma.TransactionClient, row: Registration, adminId: string) {
-    if (row.teamId) {
-      const existing = await tx.team.findFirst({ where: { id: row.teamId, deletedAt: null } });
-      if (!existing) throw new BizException('NOT_FOUND');
-      return existing;
-    }
-    const locale = (await tx.locale.findFirstOrThrow({ where: { isDefault: true } })).code;
-    const text = (value: string) => ({ [locale]: value, [row.locale]: value });
-    return tx.team.create({
-      data: {
-        id: ulid(),
-        slug: 'team-' + ulid().toLowerCase(),
-        name: text(row.teamName),
-        country: row.country,
-        city: text(row.city),
-        type: 'OTHER',
-        intro: Prisma.DbNull,
-        socials: [],
-        status: 'DRAFT',
-        createdBy: adminId,
-        updatedBy: adminId,
-      },
-    });
   }
   async onApplicationBootstrap() {
     if (process.env.OPENAPI_EXPORT !== 'true')
@@ -176,9 +152,8 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
         throw new BizException('INVALID_STATE_TRANSITION');
     }
     if (input.action === 'APPROVE' && actor.type === 'ADMIN' && actor.id) {
-      const team = await this.ensureTeam(tx, row, actor.id);
-      if ((await tx.featureFlag.findUnique({ where: { key: 'matching' } }))?.enabled)
-        await generateChecklist(tx, team.id, row.targetId);
+      const team = await ensureRegistrationTeam(tx, row, actor.id);
+      await this.checklists.enqueue(tx, row.id, team.id, row.targetId);
       data = {
         ...data,
         teamId: team.id,
@@ -220,6 +195,7 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
       async (tx) => this.apply(tx, await this.locked(tx, id, actor), input, actor),
       { isolationLevel: 'ReadCommitted', timeout: 30000, maxWait: 10000 },
     );
+    if (input.action === 'APPROVE' && saved.teamId) await this.checklists.dispatch(saved.id);
     await this.registrations.changed(saved.targetId);
     if (input.action === 'APPROVE' && saved.teamId) {
       const team = await this.db.client.team.findUnique({ where: { id: saved.teamId } });
@@ -376,5 +352,6 @@ export class RegistrationTransitions implements OnApplicationBootstrap {
       );
       if (saved) await this.registrations.changed(saved.targetId);
     }
+    await this.checklists.recover();
   }
 }

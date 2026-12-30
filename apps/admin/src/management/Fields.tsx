@@ -1,3 +1,4 @@
+import { receiptInstant, settlementTime } from './settlement-time';
 import { AssetPreview } from './AssetPreview';
 import { navigationOwner } from '../navigation-memory';
 import { optionKey, useSearchReady } from './option-search';
@@ -1099,6 +1100,15 @@ export function Field({
         onChange={onChange}
       />
     );
+  else if (f.format === 'date-time' && name === 'paidAt')
+    control = (
+      <Input
+        id={id}
+        type="datetime-local"
+        value={settlementTime(text).replace(' ', 'T')}
+        onChange={(e) => onChange(receiptInstant(e.target.value))}
+      />
+    );
   else if (f.format === 'date-time') {
     const date = text ? new Date(text) : null,
       formatted =
@@ -1261,7 +1271,9 @@ export function Field({
     );
   return (
     <Form.Item
-      label={l}
+      label={
+        name === 'paidAt' && f.format === 'date-time' ? l + pick(['（北京时间）', ' (UTC+8)']) : l
+      }
       htmlFor={id}
       required={required}
       extra={

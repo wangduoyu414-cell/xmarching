@@ -358,6 +358,20 @@ async function archiveAndRegistration({ page, visit, check }) {
   await form.getByRole('alert').first().waitFor({ state: 'hidden' });
   await next.click();
   await check(form.getByText('上传队伍照片'));
+  const team = form.locator('input[name="teamName"]');
+  await team.fill('铜管队本机演练');
+  await check(form.getByText('修改尚未提交，离开此页可能丢失。'));
+  await check(form.locator('[aria-current=step]').getByText('队伍与领队'));
+  await page.setViewportSize({ width: 844, height: 390 });
+  const completed = form.getByRole('button', { name: '组别与人数', exact: true });
+  await check(completed);
+  await completed.press('Enter');
+  await check(count);
+  assert.equal(await count.inputValue(), '18');
+  assert.ok(await form.getByRole('radio').first().isChecked());
+  await next.click();
+  await check(team);
+  assert.equal(await team.inputValue(), '铜管队本机演练');
 }
 
 async function teaching({ page, visit, check }, signIn = false) {

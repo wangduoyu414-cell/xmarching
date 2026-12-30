@@ -86,6 +86,9 @@ bash deploy/restore-mysql-isolated.sh "$ENV_FILE" "$COMPOSE_FILE" "$ARCHIVE" "$R
 
 ## 日常巡检
 
+- 新闻助手默认停用。启用时按后台同源转发 `/.well-known/oauth-authorization-server`、`/.well-known/oauth-protected-resource/api/admin/v1/news-agent/mcp` 和后台 API。配置 `ADMIN_ORIGIN` 与 HTTPS 后台一致。设 `NEWS_AGENT_ENABLED=false` 并重建 API 可关闭接入。关闭前核对未完成授权，重新开放前撤销存量或等待原 30 分钟有效期结束。
+- 核对 `article_dispatch` 按 `available_at` 排序的积压，`attempts >= 5` 时由发布岗进入日常内容编辑重新同步。入队后检查网页刷新与检索状态。核对 `registration_checklist_tasks` 中的 `PENDING` 和 `FAILED`，处理模板和原报名后从详情补办。回退旧版应用时暂停相关审批写入，旧程序不识别逐场清单选择和新展示配置。保留新增表、原媒体和历史版本。
+
 | 项目 | 操作 |
 |---|---|
 | 健康和容量 | 监测 API、页面、队列积压、持续失败、证书到期、磁盘与备份年龄。用 `production_stack logs --tail 100 server` 在受限终端定位请求编号，分享前脱敏。证书续期后先执行网关检查再重载 |

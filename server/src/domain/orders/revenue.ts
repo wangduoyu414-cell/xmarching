@@ -8,7 +8,7 @@ import { exportTime, workbook } from '../../common/exports';
 import { pageResult } from '../../common/pagination';
 import { businessRange } from '../../common/date-range';
 import { OrderContactDto } from './order.dto';
-import { RevenueItemDto, RevenueQueryDto } from './revenue.dto';
+import { MovementQueryDto, MovementDto, RevenueItemDto, RevenueQueryDto } from './revenue.dto';
 @Injectable()
 export class Revenue {
   constructor(private readonly db: Db) {}
@@ -35,12 +35,25 @@ export class Revenue {
     if (range.lte) parts.push(Prisma.sql`${col} <= ${range.lte}`);
     return Prisma.join(parts, ' AND ');
   }
-  async totals(q: RevenueQueryDto) {
-    const queries = this.tables(q).flatMap((t) => [
-      Prisma.sql`SELECT paid_at AS movement_at, paid_currency AS currency, paid_amount_base AS paidBase, 0 AS refundBase, paid_amount AS paid, 0 AS refund, 1 AS paidCount FROM ${Prisma.raw(t.table)} WHERE ${t.status} AND ${this.range(q, 'paid_at')}`,
-      Prisma.sql`SELECT refunded_at AS movement_at, paid_currency AS currency, 0 AS paidBase, refund_amount_base AS refundBase, 0 AS paid, refund_amount AS refund, 0 AS paidCount FROM ${Prisma.raw(t.table)} WHERE ${t.status} AND paid_at IS NOT NULL AND ${this.range(q, 'refunded_at')}`,
-    ]);
-    const rows = await this.db.client.$queryRaw<
+  private movements(q: MovementQueryDto) {
+    const queries = this.tables(q).flatMap((t) => {
+      const col = t.source === 'ORDER' ? Prisma.sql`order_no` : Prisma.sql`no`;
+      const currency = q.currency ? Prisma.sql`AND paid_currency=${q.currency}` : Prisma.empty;
+      const rows: Prisma.Sql[] = [];
+      if (q.direction !== 'REFUND')
+        rows.push(
+          Prisma.sql`SELECT ${t.source} AS source,${col} AS refNo, paid_at AS movement_at, paid_currency AS currency, paid_amount_base AS paidBase, 0 AS refundBase, paid_amount AS paid, 0 AS refund, 1 AS paidCount FROM ${Prisma.raw(t.table)} WHERE ${t.status} AND ${this.range(q, 'paid_at')} ${currency}`,
+        );
+      if (q.direction !== 'PAID')
+        rows.push(
+          Prisma.sql`SELECT ${t.source} AS source,${col} AS refNo, refunded_at AS movement_at, paid_currency AS currency, 0 AS paidBase, refund_amount_base AS refundBase, 0 AS paid, refund_amount AS refund, 0 AS paidCount FROM ${Prisma.raw(t.table)} WHERE ${t.status} AND paid_at IS NOT NULL AND ${this.range(q, 'refunded_at')} ${currency}`,
+        );
+      return rows;
+    });
+    return Prisma.join(queries, ' UNION ALL ');
+  }
+  async totals(q: MovementQueryDto, tx: Prisma.TransactionClient = this.db.client) {
+    const rows = await tx.$queryRaw<
       {
         date: string;
         currency: string;
@@ -51,7 +64,7 @@ export class Revenue {
         paidCount: unknown;
       }[]
     >(
-      Prisma.sql`SELECT DATE_FORMAT(DATE_ADD(movement_at,INTERVAL 8 HOUR),${q.groupBy === 'month' ? '%Y-%m' : '%Y-%m-%d'}) AS date, currency, SUM(paidBase) AS paidBase,SUM(refundBase) AS refundBase,SUM(paid) AS paid,SUM(refund) AS refund,SUM(paidCount) AS paidCount FROM (${Prisma.join(queries, ' UNION ALL ')}) movements GROUP BY date,currency ORDER BY date,currency`,
+      Prisma.sql`SELECT DATE_FORMAT(DATE_ADD(movement_at,INTERVAL 8 HOUR),${q.groupBy === 'month' ? '%Y-%m' : '%Y-%m-%d'}) AS date, currency, SUM(paidBase) AS paidBase,SUM(refundBase) AS refundBase,SUM(paid) AS paid,SUM(refund) AS refund,SUM(paidCount) AS paidCount FROM (${this.movements(q)}) movements GROUP BY date,currency ORDER BY date,currency`,
     );
     const days = new Map<
         string,
@@ -161,6 +174,75 @@ export class Revenue {
         status: r.status,
       };
     }) as RevenueItemDto[];
+  }
+  private async movementRows(
+    tx: Prisma.TransactionClient,
+    q: MovementQueryDto,
+    take: number,
+    offset: number,
+  ) {
+    const rows = await tx.$queryRaw<MovementDto[]>(
+      Prisma.sql`SELECT refNo,source,movement_at AS movementAt,IF(paidCount=1,'PAID','REFUND') AS direction,currency,CAST(paid AS SIGNED)-CAST(refund AS SIGNED) AS amount,CAST(paidBase AS SIGNED)-CAST(refundBase AS SIGNED) AS amountBase FROM (${this.movements(q)}) m ORDER BY movement_at DESC,source,refNo,paidCount DESC LIMIT ${take} OFFSET ${offset}`,
+    );
+    const currencies = await tx.currency.findMany({ select: { code: true, exponent: true } });
+    return rows.map((r) => ({
+      ...r,
+      amount: Number(r.amount),
+      amountBase: Number(r.amountBase),
+      exponent: currencies.find((c) => c.code === r.currency)?.exponent ?? 2,
+    }));
+  }
+  async movementView(q: MovementQueryDto) {
+    return this.db.client.$transaction(
+      async (tx) => {
+        const sums = await this.totals(q, tx);
+        const [count] = await tx.$queryRaw<{ total: bigint }[]>(
+          Prisma.sql`SELECT COUNT(*) AS total FROM (${this.movements(q)}) m`,
+        );
+        const rows = await this.movementRows(tx, q, q.pageSize, (q.page - 1) * q.pageSize);
+        return { ...sums, items: pageResult(rows, Number(count.total), q) };
+      },
+      { isolationLevel: 'RepeatableRead' },
+    );
+  }
+  async movementExport(q: MovementQueryDto) {
+    const rows = await this.movementRows(this.db.client, q, 50001, 0);
+    if (rows.length > 50000) throw new BizException('EXPORT_TOO_LARGE');
+    const headers =
+      q.lang === 'en'
+        ? [
+            'Source',
+            'Reference',
+            'Time (UTC+8)',
+            'Direction',
+            'Currency',
+            'Signed amount',
+            'Signed CNY',
+          ]
+        : [
+            '来源',
+            '单号',
+            '发生时间（北京时间）',
+            '方向',
+            '币种',
+            '原币金额（含正负）',
+            '折合人民币（含正负）',
+          ];
+    return {
+      count: rows.length,
+      buffer: await workbook(
+        headers,
+        rows.map((r) => [
+          r.source,
+          r.refNo,
+          exportTime(r.movementAt),
+          r.direction,
+          r.currency,
+          r.amount / 10 ** r.exponent,
+          r.amountBase / 100,
+        ]),
+      ),
+    };
   }
   async view(q: RevenueQueryDto, lang: string) {
     const [totals, items] = await Promise.all([

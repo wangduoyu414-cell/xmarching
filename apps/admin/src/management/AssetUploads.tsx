@@ -242,11 +242,20 @@ export function AssetUploads() {
   const visible = entries.slice((shownPage - 1) * pageSize, shownPage * pageSize);
   const accept = purpose === 'DOCUMENT' ? '.pdf' : imageAccept(purpose);
   useResourceActivity(busy || editing ? 'busy' : pending ? 'dirty' : 'idle');
-  const edit = async (entry: AssetEntry) => {
+  const edit = async (entry: AssetEntry, uploadImmediately: boolean) => {
     if (locked.current || editing || 'savedId' in entry.file) return;
     setEditing(true);
     try {
-      const changed = await crop.editFile(entry.file, { qr: purpose === 'QR_CODE' });
+      const changed = await crop.editFile(entry.file, {
+        qr: purpose === 'QR_CODE',
+        labels: uploadImmediately
+          ? {
+              title: pick(['上传公开图片', 'Upload public image']),
+              original: pick(['上传原图', 'Upload original']),
+              apply: pick(['裁剪并上传', 'Crop & upload']),
+            }
+          : undefined,
+      });
       if (changed && live.current) return assetEntry(entry.key, changed, purpose);
     } finally {
       if (live.current) setEditing(false);
@@ -256,7 +265,7 @@ export function AssetUploads() {
     if (!files.length || busy || editing) return;
     const additions = files.map((file) => assetEntry(++nextKey.current, file, purpose));
     if (!pending && additions.length === 1 && additions[0].phase === 'ready') {
-      const entry = purpose === 'DOCUMENT' ? additions[0] : await edit(additions[0]);
+      const entry = purpose === 'DOCUMENT' ? additions[0] : await edit(additions[0], true);
       if (!entry || !live.current) return;
       setEntries([entry]);
       await upload([entry], false);
@@ -423,7 +432,7 @@ export function AssetUploads() {
                         <Button
                           type="link"
                           onClick={() =>
-                            void edit(entry).then((next) => {
+                            void edit(entry, false).then((next) => {
                               if (next) update(next.key, next);
                             })
                           }

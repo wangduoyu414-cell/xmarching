@@ -59,6 +59,7 @@ export class HomeworkSegmentDto {
 
 const LESSON_STATES = ['OK', 'UNAVAILABLE', 'LOCKED', 'EMPTY_SCOPE', 'SCOPE_LOCKED'] as const;
 export class HomeworkLessonOptionsDto {
+  @ApiPropertyOptional() lessonRevision?: string;
   @ApiProperty({ enum: [...LESSON_STATES] }) state!: (typeof LESSON_STATES)[number];
   @ApiProperty({ type: [HomeworkSegmentDto] }) segments!: HomeworkSegmentDto[];
 }

@@ -235,7 +235,7 @@ function WorkspacePanel({ id }: { id: string }) {
       </div>
       {canImport && (
         <details className="result-guide">
-          <summary>
+          <summary className="xm-disclosure">
             {pick([
               'Excel 填写说明 · 最多 5,000 行，5 MB',
               'Excel instructions · up to 5,000 rows, 5 MB',

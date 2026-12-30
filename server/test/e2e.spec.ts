@@ -318,12 +318,27 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
         'shop',
         'legal',
         'auth',
+        'publicPageKeys',
         'registrationConsents',
         'membershipConsents',
         'guardianConsent',
         'wechatShare',
       ].sort(),
     );
+    const pages = await db.client.page.findMany({
+      select: { key: true, currentVersion: true, publishedAt: true },
+    });
+    const publicKeys = pages
+      .filter((page) =>
+        ['LEGAL_NOTICE', 'COMMUNITY_RULES', 'COMMUNITY_GOVERNANCE'].includes(page.key),
+      )
+      .filter(
+        ({ currentVersion, publishedAt }) =>
+          currentVersion > 0 && publishedAt && publishedAt.getTime() <= Date.now(),
+      )
+      .map(({ key }) => key)
+      .sort();
+    expect(en.body.data.publicPageKeys).toEqual(publicKeys);
     expect(en.body.data.name).toContain('International');
     expect(en.body.data.currencies.find((c: { code: string }) => c.code === 'CNY').name).toBe(
       'Chinese Yuan',
@@ -335,6 +350,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     expect(en.body.data.guardianConsent.key).toBe('GUARDIAN_NOTICE');
     expect(en.body.data.auth).not.toHaveProperty('deletionCoolingOffDays');
     const zh = await api.get('/api/v1/site?lang=zh-CN').expect(200);
+    expect(zh.body.data.publicPageKeys).toEqual(publicKeys);
     expect(zh.body.data.name).toContain('国际');
     expect(zh.body.data.currencies.find((c: { code: string }) => c.code === 'CNY').name).toBe(
       '人民币',

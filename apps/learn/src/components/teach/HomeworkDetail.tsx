@@ -274,7 +274,9 @@ export function HomeworkDetail({
             {h.missingStudents && h.missingStudents.length > 0 && (
               <Section title={'未交 · ' + h.missingStudents.length}>
                 <details className="card-flat px-4 py-3 text-sm">
-                  <summary className="cursor-pointer font-semibold text-navy">查看当前名单</summary>
+                  <summary className="xm-disclosure cursor-pointer font-semibold text-navy">
+                    查看未交学员名单
+                  </summary>
                   <ul className="mt-3 flex flex-wrap gap-2">
                     {h.missingStudents.map((s) => (
                       <li key={s.userId} className="tag">

@@ -7,6 +7,7 @@ import { ulid } from 'ulid';
 import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { Sessions } from '../src/domain/auth/sessions';
+import { LiveParticipants } from '../src/domain/ecosystem/live-participants';
 
 // HTTP/API load only: RTC media remains MOCK. Each address represents a distinct viewer.
 describe('event peak API load', () => {
@@ -97,6 +98,39 @@ describe('event peak API load', () => {
       await app?.close();
     }
   });
+  test('expired and excess work never reaches the database, and failed work releases the next slot', async () => {
+    const participants = new LiveParticipants(1, 1, 100);
+    const read = () => db.client.liveSession.count({ where: { id: sessionId } });
+    const before = await read();
+    const reads: string[] = [];
+    const record = async (label: string) => {
+      reads.push(label);
+      return read();
+    };
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const first = participants.run(() => blocked);
+    const busy = { status: 429, details: { reason: 'LIVE_BUSY' }, retryAfter: 3 };
+    try {
+      const expired = participants.run(() => record('expired'));
+      await expect(participants.run(() => record('excess'))).rejects.toMatchObject(busy);
+      await expect(expired).rejects.toMatchObject(busy);
+    } finally {
+      release();
+    }
+    await first;
+    await expect(participants.run(() => record('retry'))).resolves.toBe(before);
+    const failures = new LiveParticipants(1, 1, 5000);
+    const failed = failures.run(() =>
+      db.client.liveSession.findUniqueOrThrow({ where: { id: ulid() } }),
+    );
+    const next = failures.run(() => record('next'));
+    await expect(failed).rejects.toMatchObject({ code: 'P2025' });
+    await expect(next).resolves.toBe(before);
+    expect(reads).toEqual(['retry', 'next']);
+  });
   test('200 viewers join and heartbeat, and 200 public home requests complete', async () => {
     for (const phase of ['join', 'heartbeat', 'home']) {
       const results = await Promise.all(
@@ -140,4 +174,62 @@ describe('event peak API load', () => {
     }
     expect(await db.client.liveAttendance.count({ where: { sessionId } })).toBe(200);
   }, 120000);
+  test('only one viewer can take the last seat and a delayed heartbeat cannot reclaim it', async () => {
+    const id = ulid();
+    const row = await db.client.liveSession.findUniqueOrThrow({ where: { id: sessionId } });
+    const requestSeat = (index: number, action: 'join' | 'heartbeat' | 'leave') =>
+      request(app.getHttpServer())
+        .post(`/api/v1/live/${id}/${action}`)
+        .set('X-Forwarded-For', '198.18.1.' + (index + 1))
+        .set({
+          Origin: 'http://localhost:3001',
+          'X-Requested-With': 'xmarching-web',
+          'User-Agent': ua,
+          'Idempotency-Key': randomUUID(),
+        })
+        .set('Cookie', cookies[index])
+        .send({});
+    await db.client.liveSession.create({
+      data: { ...row, id, assistantIds: [], quizzes: [], presentation: {} },
+    });
+    try {
+      await db.client.policySetting.create({
+        data: {
+          id: ulid(),
+          key: 'live.limits',
+          scopeType: 'LIVE',
+          scopeId: id,
+          updatedBy: ids[200],
+          value: {
+            kind: 'OBJECT',
+            fields: [
+              { key: 'capacity', value: '1' },
+              { key: 'attendanceSeconds', value: '60' },
+            ],
+          },
+        },
+      });
+      const results = await Promise.all([requestSeat(0, 'join'), requestSeat(1, 'join')]);
+      expect(results.map((row) => row.status).sort()).toEqual([200, 409]);
+      const winner = results.findIndex((r) => r.status === 200);
+      const second = 1 - winner;
+      await requestSeat(winner, 'join').expect(200);
+      await db.client.liveAttendance.update({
+        where: { sessionId_userId: { sessionId: id, userId: ids[winner] } },
+        data: { lastSeenAt: new Date(Date.now() - 120000) },
+      });
+      await requestSeat(second, 'join').expect(200);
+      await requestSeat(winner, 'heartbeat').expect(409);
+      await requestSeat(second, 'leave').expect(200);
+      await requestSeat(winner, 'heartbeat').expect(200);
+      const record = await db.client.liveAttendance.findFirstOrThrow({
+        where: { sessionId: id, leftAt: null },
+      });
+      expect(record.userId).toBe(ids[winner]);
+      expect(record.presentSeconds).toBe(0);
+    } finally {
+      await db.client.policySetting.deleteMany({ where: { scopeType: 'LIVE', scopeId: id } });
+      await db.client.liveSession.deleteMany({ where: { id } });
+    }
+  }, 60000);
 });

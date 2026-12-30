@@ -12,17 +12,31 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   Put,
   Query,
   Req,
 } from '@nestjs/common';
+import { ArticleSyncDto } from '../../domain/content/article-dispatch';
 import { ApiTags } from '@nestjs/swagger';
 import { AdminAudience, RequirePermissions, RequireAnyPermissions } from '../../common/security';
 import { ApiDataResponse, ApiEmptyResponse } from '../../common/openapi';
 import { auditActor, TransactionalAudit } from '../../common/audit';
 import { HttpRequest } from '../../common/http';
+import {
+  CampExamples,
+  ExamplesViewDto,
+  ExamplesInputDto,
+} from '../../domain/content/camp-examples';
+import { NewsRevisions, webEditor } from '../../domain/content/news-revisions';
+import {
+  NewsPreviewDto,
+  NewsSelectionDto,
+  NewsPreviewResultDto,
+  NewsReceiptDto,
+} from '../../domain/content/news-revisions.dto';
 import { Articles } from '../../domain/content/articles';
 import { ArticleCategories } from '../../domain/content/categories';
 import { ContentSortDto } from '../../domain/content/shared.dto';
@@ -46,7 +60,67 @@ import {
 @TransactionalAudit()
 @Controller('api/admin/v1/articles')
 export class AdminArticlesController {
-  constructor(private readonly articles: Articles) {}
+  constructor(
+    private readonly articles: Articles,
+    private readonly revisions: NewsRevisions,
+    private readonly examples: CampExamples,
+  ) {}
+  @Get('sync-issues')
+  @RequirePermissions('article:read', 'article:publish')
+  @ApiDataResponse(ArticleSyncDto, { array: true })
+  syncIssues() {
+    return this.articles.syncIssues();
+  }
+  @Post(':id/sync-issues/:version')
+  @HttpCode(204)
+  @RequirePermissions('article:read', 'article:publish')
+  @ApiEmptyResponse()
+  syncRetry(
+    @Param('id') id: string,
+    @Param('version', ParseIntPipe) version: number,
+    @Req() req: HttpRequest,
+  ) {
+    return this.articles.syncRetry(id, version, auditActor(req));
+  }
+  @Get('placements/camp-examples')
+  @RequirePermissions('article:read', 'article:publish')
+  @ApiDataResponse(ExamplesViewDto)
+  getExamples() {
+    return this.examples.view();
+  }
+  @Put('placements/camp-examples')
+  @RequirePermissions('article:read', 'article:publish')
+  @ApiDataResponse(ExamplesViewDto)
+  setExamples(@Body() input: ExamplesInputDto, @Req() req: HttpRequest) {
+    return this.examples.update(input, auditActor(req));
+  }
+  @Post('revisions/preview')
+  @HttpCode(200)
+  @RequirePermissions('article:read')
+  @RequireAnyPermissions('article:content', 'article:write')
+  @ApiDataResponse(NewsPreviewResultDto)
+  previewRevisions(@Body() input: NewsPreviewDto, @Req() req: HttpRequest) {
+    return this.revisions.preview(input, webEditor(req.principal!));
+  }
+  @Post('revisions/:batchId/save')
+  @HttpCode(200)
+  @RequirePermissions('article:read')
+  @RequireAnyPermissions('article:content', 'article:write')
+  @ApiDataResponse(NewsReceiptDto, { array: true })
+  saveRevisions(
+    @Param('batchId') batchId: string,
+    @Body() input: NewsSelectionDto,
+    @Req() req: HttpRequest,
+  ) {
+    return this.revisions.save(batchId, input.ids, webEditor(req.principal!), auditActor(req));
+  }
+  @Get('revisions/receipts')
+  @RequirePermissions('article:read')
+  @RequireAnyPermissions('article:content', 'article:write')
+  @ApiDataResponse(NewsReceiptDto, { array: true })
+  revisionReceipts(@Req() req: HttpRequest) {
+    return this.revisions.receipts(webEditor(req.principal!));
+  }
   @Get()
   @RequirePermissions('article:read')
   @ApiDataResponse(AdminArticleDto, { page: true })

@@ -587,6 +587,60 @@ describe('P2 orders, inventory and revenue', () => {
       netBase: -300,
     });
     expect(refund.items.total).toBe(0);
+    const path = '/api/admin/v1/stats/revenue/movements';
+    const events = (
+      await api
+        .get(path + '?source=ORDER&from=2026-01-03&to=2026-01-03')
+        .set('Cookie', admin)
+        .expect(200)
+    ).body.data;
+    expect(events.summary).toEqual(refund.summary);
+    expect(events.items.total).toBe(1);
+    expect(events.items.items[0]).toMatchObject({
+      direction: 'REFUND',
+      amountBase: -300,
+      refNo: income.items.items[0].refNo,
+    });
+    expect(events.items.items[0].buyerName).toBeUndefined();
+    await db.client.order.update({
+      where: { id: o.id },
+      data: { refundedAt: new Date('2026-01-31T16:00:00Z') },
+    });
+    const query = {
+      source: 'ORDER',
+      from: '2026-02-01',
+      to: '2026-02-28',
+      direction: 'REFUND',
+      currency: 'CNY',
+    };
+    const cross = (await api.get(path).query(query).set('Cookie', admin).expect(200)).body.data;
+    expect(cross.summary.netBase).toBe(-300);
+    expect(cross.items.items.map((item: { amountBase: number }) => item.amountBase)).toEqual([
+      -300,
+    ]);
+    const bookResponse = await api
+      .get(path + '/export')
+      .query(query)
+      .set('Cookie', admin)
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c) => chunks.push(Buffer.from(c)));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      })
+      .expect(200);
+    const movementBook = new Workbook();
+    await movementBook.xlsx.load(bookResponse.body);
+    const sheet = movementBook.worksheets[0];
+    expect(sheet.rowCount).toBe(2);
+    expect(sheet.getCell('B2').value).toBe(o.orderNo);
+    expect(sheet.getCell('D2').value).toBe('REFUND');
+    expect(sheet.getCell('G2').value).toBe(cross.summary.netBase / 100);
+    expect(bookResponse.headers['content-type']).toContain('spreadsheetml');
+    await db.client.order.update({
+      where: { id: o.id },
+      data: { refundedAt: new Date('2026-01-03T00:00:00Z') },
+    });
     const month = (
       await api
         .get('/api/admin/v1/stats/revenue?source=ORDER&from=2026-01-01&to=2026-01-31&groupBy=month')

@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@xmarching/api-types';
 import { clsx } from 'clsx';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useConfirm } from '@xmarching/community-ui';
 import { submissionLifetime } from '@/lib/submission-attempt';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
@@ -42,6 +43,7 @@ import {
   beijingInputAfter,
   beijingInputToIso,
 } from '@/lib/teach';
+import { LessonPreparation } from './LessonPreparation';
 import { TeachingChoices } from './TeachingChoices';
 
 type Kind = 'VIDEO' | 'AUDIO' | 'CHECKIN';
@@ -102,6 +104,7 @@ function HomeworkForm({
   const router = useRouter();
   const queryClient = useQueryClient();
   const request = useRef<{ signature: string; key: string } | null>(null);
+  const [edited, setEdited] = useState(false);
   const [reconfirm, setReconfirm] = useState(false);
   const [lifetime] = useState(submissionLifetime);
   useEffect(() => {
@@ -120,9 +123,11 @@ function HomeworkForm({
   const [specify, setSpecify] = useState(Boolean(preset?.set));
   const needsTarget = specify && kind !== 'CHECKIN';
   const [courseSlug, setCourseSlug] = useState(preset?.course ?? '');
+  const [reviewLesson, requireLessonReview] = useState(false);
   const [lessonId, setLessonId] = useState(preset?.lesson ?? '');
   const selectLesson = (value: string) => {
     setLessonId(value);
+    requireLessonReview(false);
     setTargetFields(emptyTarget);
     setSpecify(false);
   };
@@ -214,7 +219,8 @@ function HomeworkForm({
       ),
     enabled: rosterReady && Boolean(lesson && lesson.ready && lesson.accessAllowed),
     refetchOnMount: 'always',
-    refetchOnWindowFocus: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   const usable =
     lesson &&
@@ -292,7 +298,7 @@ function HomeworkForm({
         instructions: instructions.trim(),
         ...(target ? { practiceTarget: target } : {}),
         dueAt: beijingInputToIso(due),
-        ...(lessonId ? { lessonId } : {}),
+        ...(lessonId ? { lessonId, lessonRevision: options.data?.lessonRevision } : {}),
       };
       const signature = JSON.stringify(body);
       if (request.current?.signature !== signature)
@@ -320,6 +326,11 @@ function HomeworkForm({
         if (!(error instanceof AudienceChanged)) void audienceQuery.refetch();
         if (scope.type === 'TEAM') void members.refetch();
       }
+      if (reason === 'LESSON_CHANGED') {
+        requireLessonReview(true);
+        void course.refetch();
+        void options.refetch();
+      }
       if (error instanceof ApiError && error.code === 'FILE_NOT_READY')
         uploaded.current = new WeakMap();
       if (error instanceof ApiError && [400, 403, 404].includes(error.status) && lessonId) {
@@ -341,6 +352,7 @@ function HomeworkForm({
     (!courseSlug || (usable && !options.isFetching)) &&
     audienceReady(effective) &&
     !reconfirm &&
+    !reviewLesson &&
     (!needsTarget || Boolean(target));
   const errorInfo =
     create.error instanceof ApiError
@@ -352,22 +364,103 @@ function HomeworkForm({
       : undefined;
   }
   const assignmentError =
-    errorInfo?.reason === 'AUDIENCE_CHANGED' || create.error instanceof AudienceChanged
-      ? '接收名单发生变化，作业尚未布置。请核对人数并重新确认。'
-      : errorInfo?.field === 'practiceTarget'
-        ? '课时段落或拍号已变更，请重新选择练习段落。'
-        : blockReason(errorInfo?.reason);
+    errorInfo?.reason === 'LESSON_CHANGED'
+      ? '课时已更新，作业尚未布置。请核对最新课件、练习位置与已填要求。'
+      : errorInfo?.reason === 'AUDIENCE_CHANGED' || create.error instanceof AudienceChanged
+        ? '接收名单发生变化，作业尚未布置。请核对人数并重新确认。'
+        : errorInfo?.field === 'practiceTarget'
+          ? '课时段落或拍号已变更，请重新选择练习段落。'
+          : blockReason(errorInfo?.reason);
   const audienceError =
     audienceQuery.error instanceof ApiError
       ? blockReason((audienceQuery.error.details as { reason?: string } | undefined)?.reason)
       : undefined;
 
+  const unsent = edited && !create.isSuccess;
+  const ask = useConfirm();
+  const leaving = useRef(false);
+  const confirmLeave = useCallback(async () => {
+    if (create.isPending) return false;
+    if (!unsent) return true;
+    const discard = await ask({
+      title: '放弃未布置的作业？',
+      body: '作业尚未布置。离开后，本页的备课笔记、配图和修改都不会保留。',
+      confirmText: '放弃并离开',
+      cancelText: '继续编辑',
+      tone: 'danger',
+    });
+    leaving.current = discard && lifetime.active();
+    return leaving.current;
+  }, [ask, create.isPending, lifetime, unsent]);
+  useEffect(() => {
+    if (!unsent) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (leaving.current) {
+        leaving.current = false;
+        return;
+      }
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    let approved: HTMLAnchorElement | null = null;
+    const follow = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return;
+      const link =
+        event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (!link || link === approved || link.target || link.hasAttribute('download')) return;
+      const next = new URL(link.href);
+      if (
+        next.origin !== location.origin ||
+        !/^\/learn(?:\/|$)/.test(next.pathname) ||
+        (next.pathname === location.pathname && next.search === location.search)
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      void confirmLeave().then((discard) => {
+        if (!discard || !link.isConnected || link.href !== next.href) return;
+        approved = link;
+        link.click();
+        approved = null;
+      });
+    };
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('click', follow, true);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('click', follow, true);
+    };
+  }, [confirmLeave, unsent]);
   return (
     <main className="pb-10">
-      <AppBar title="布置作业" back={'/teach' + teachQuery(scope, 'daily')} />
+      <AppBar
+        title="布置作业"
+        back={'/teach' + teachQuery(scope, 'daily')}
+        beforeBack={confirmLeave}
+        right={
+          <a
+            href="#assignment-review"
+            className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-navy"
+          >
+            核对作业
+          </a>
+        }
+      />
 
       <form
         className="mx-4 mt-4 max-w-3xl space-y-5"
+        onChangeCapture={() => {
+          leaving.current = false;
+          setEdited(true);
+        }}
         aria-busy={create.isPending}
         inert={create.isPending}
         onSubmit={(event) => {
@@ -550,12 +643,26 @@ function HomeworkForm({
           )}
         </fieldset>
 
+        <LessonPreparation
+          subject={lesson ? lesson.title : ''}
+          target={target ? targetText(target) : ''}
+          kind={kind}
+          current={{ title, instructions }}
+          apply={(nextTitle, nextInstructions) => {
+            setEdited(true);
+            setTitle(nextTitle);
+            setInstructions(nextInstructions);
+          }}
+        />
         <label className="block text-sm font-semibold">
           标题
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             maxLength={200}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+            }}
             placeholder="例如：第三套基本功，手臂与队列"
             className="mt-1 block h-11 w-full rounded-[3px] bg-surface px-3 text-base font-normal"
           />
@@ -693,14 +800,49 @@ function HomeworkForm({
             改用打卡作业
           </button>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <div
+          id="assignment-review"
+          tabIndex={-1}
+          className="scroll-mt-32 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4"
+        >
           <div className="min-w-0 text-sm">
             <p className="font-semibold text-navy">{scope.name}</p>
             <p className="mt-1 text-muted">
               {HOMEWORK_KIND[kind]} · {recipients || '请先核对接收范围'}
               {images.length ? ' · 配图 ' + images.length + ' 张' : ''}
             </p>
+            {due && <p className="mt-1 text-muted">北京时间 {due.replace('T', ' ')} 截止</p>}
+            {!valid && !create.isPending && (
+              <p role="status" className="mt-2 text-navy">
+                {!recipients
+                  ? '请先核对接收范围。'
+                  : !title.trim()
+                    ? '请填写标题。'
+                    : !instructions.trim()
+                      ? '请填写练习要求。'
+                      : due <= beijingNowInput()
+                        ? '请检查截止时间。'
+                        : needsTarget && !target
+                          ? '请补齐练习位置和拍号。'
+                          : reconfirm
+                            ? '请确认新名单。'
+                            : '请检查已选课程与课时。'}
+              </p>
+            )}
           </div>
+          {reviewLesson && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={!usable || options.isFetching || course.isFetching}
+              onClick={() => {
+                requireLessonReview(false);
+                create.reset();
+              }}
+            >
+              已核对新版课时
+            </button>
+          )}
           {reconfirm && audienceReady(effective) ? (
             <button
               type="button"

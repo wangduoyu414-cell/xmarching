@@ -41,7 +41,9 @@ export function JinbaoFees({ event }: { event: EventDetail }) {
       </ul>
       <WithExchangeRates>
         <details className="mt-3 text-sm">
-          <summary className="cursor-pointer text-brass-dark">{t('compareCurrency')}</summary>
+          <summary className="xm-disclosure cursor-pointer text-brass-dark">
+            {t('compareCurrency')}
+          </summary>
           <p className="my-2 text-muted">{t('fxNote')}</p>
           <ul>
             {event.divisions
@@ -154,7 +156,7 @@ export function JinbaoRules({ editionLocale }: { editionLocale: string }) {
         ].map(({ label, items, Icon }) => {
           return (
             <details key={label} className="mt-3 card">
-              <summary className="cursor-pointer p-3 text-navy">
+              <summary className="xm-disclosure cursor-pointer p-3 text-navy">
                 <Icon className="mr-2 inline size-4" aria-hidden="true" />
                 {label}
               </summary>
@@ -199,7 +201,7 @@ export function JinbaoRules({ editionLocale }: { editionLocale: string }) {
           )}
         </p>
         <details className="mt-3 card p-3">
-          <summary className="cursor-pointer font-semibold">
+          <summary className="xm-disclosure cursor-pointer font-semibold">
             {choose('金奖第一名实物奖品价值', 'Value of prizes for first-place gold winners')}
           </summary>
           <ul className="mt-3 divide-y divide-line">

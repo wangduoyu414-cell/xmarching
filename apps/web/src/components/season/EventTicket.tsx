@@ -129,7 +129,7 @@ export function EventTicket({
           </p>
         )}
         <details className="ticket-fold group mt-4 border-t border-dashed border-line text-sm">
-          <summary className="min-h-11 cursor-pointer py-3 font-semibold text-navy">
+          <summary className="xm-disclosure min-h-11 cursor-pointer py-3 font-semibold text-navy">
             <span className="group-open:hidden">{t('event.ticketDetails')}</span>
             <span className="hidden group-open:inline">{t('event.ticketCollapse')}</span>
           </summary>

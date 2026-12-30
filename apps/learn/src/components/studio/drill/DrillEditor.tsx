@@ -856,7 +856,9 @@ function EditorInner({ userId }: { userId: string }) {
           </span>
         </div>
         <p className="mt-1.5 text-xs text-muted" role="status">
-          {draftError ? '本机自动保存失败，请先导出 JSON 备份。' : '当前稿在本机自动保存。'}
+          {draftError
+            ? '本机自动保存失败，请先导出 JSON 备份。'
+            : '当前稿只保存在本机。换设备前请导出 JSON 备份。'}
           {savedAt ? ` 上次保存 ${savedAt.toLocaleTimeString('zh-CN')}` : ''}
           {notice ? ` ${notice}` : ''}
         </p>

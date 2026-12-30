@@ -1,4 +1,5 @@
 import {
+  DownOutlined,
   GlobalOutlined,
   LogoutOutlined,
   ReadOutlined,
@@ -30,7 +31,7 @@ export function AdminLayout() {
   const { modal, message } = App.useApp();
   const location = useLocation();
   const navigate = useNavigate();
-  const compact = !Grid.useBreakpoint().md;
+  const compact = !Grid.useBreakpoint().lg;
   const accountLabel = pick(['账号菜单', 'Account menu']);
   const site = useQuery(siteQuery);
   const exchangeRates = site.data?.features.exchangeRates === true;
@@ -76,25 +77,37 @@ export function AdminLayout() {
       }}
       headerContentRender={() => (
         <div className="admin-header-tools">
-          <WorkspaceSearch groups={groups} active={active?.path} compact={compact} />
-          <a
-            href={`${WEB_ORIGIN}/zh-cn`}
-            className="admin-header-link"
-            aria-label={t('common.viewSite')}
-            title={t('common.viewSite')}
-          >
-            <GlobalOutlined />
-            {!compact && <span>{t('common.viewSite')}</span>}
-          </a>
-          <a
-            href={`${WEB_ORIGIN}/learn`}
-            className="admin-header-link"
-            aria-label={t('common.viewAcademy')}
-            title={t('common.viewAcademy')}
-          >
-            <ReadOutlined />
-            {!compact && <span>{t('common.viewAcademy')}</span>}
-          </a>
+          <WorkspaceSearch
+            groups={groups}
+            active={
+              active?.path === '/content/daily' && new URLSearchParams(location.search).has('tab')
+                ? active.path + '?tab=' + new URLSearchParams(location.search).get('tab')
+                : active?.path
+            }
+            compact={compact}
+          />
+          {!compact && (
+            <>
+              <a
+                href={`${WEB_ORIGIN}/zh-cn`}
+                className="admin-header-link"
+                aria-label={t('common.viewSite')}
+                title={t('common.viewSite')}
+              >
+                <GlobalOutlined />
+                <span>{t('common.viewSite')}</span>
+              </a>
+              <a
+                href={`${WEB_ORIGIN}/learn`}
+                className="admin-header-link"
+                aria-label={t('common.viewAcademy')}
+                title={t('common.viewAcademy')}
+              >
+                <ReadOutlined />
+                <span>{t('common.viewAcademy')}</span>
+              </a>
+            </>
+          )}
           {ADMIN_EN_ENABLED && (
             <button
               type="button"
@@ -109,6 +122,7 @@ export function AdminLayout() {
           <Dropdown
             trigger={compact ? ['click'] : ['hover', 'click']}
             menu={{
+              className: 'admin-account-menu',
               items: [
                 ...(compact && me
                   ? [{ key: 'identity', label: me.displayName, disabled: true }]
@@ -130,7 +144,12 @@ export function AdminLayout() {
                   label: t('common.accountSecurity'),
                 },
                 { type: 'divider' },
-                { key: 'logout', icon: <LogoutOutlined />, label: t('common.logout') },
+                {
+                  key: 'logout',
+                  danger: true,
+                  icon: <LogoutOutlined />,
+                  label: t('common.logout'),
+                },
               ],
               onClick: async ({ key }) => {
                 if (key === 'site') window.location.href = `${WEB_ORIGIN}/zh-cn`;
@@ -171,7 +190,10 @@ export function AdminLayout() {
               aria-label={me ? `${accountLabel} · ${me.displayName}` : accountLabel}
             >
               <Avatar size={28} icon={<UserOutlined />} />
-              {!compact && <span className="admin-header-name">{me?.displayName}</span>}
+              <span className="admin-header-name">
+                {compact ? pick(['账号', 'Account']) : me?.displayName}
+              </span>
+              <DownOutlined aria-hidden className="admin-chevron" />
             </button>
           </Dropdown>
         </div>

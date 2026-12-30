@@ -692,7 +692,7 @@ function Recheck({
           )}
           {draft && changed && (
             <details className="mt-3 text-sm text-muted">
-              <summary className="cursor-pointer font-semibold text-navy">
+              <summary className="xm-disclosure cursor-pointer font-semibold text-navy">
                 已完成复核，查看本页未交草稿
               </summary>
               <p className="mt-2 whitespace-pre-wrap">

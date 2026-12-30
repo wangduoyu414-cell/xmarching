@@ -43,6 +43,10 @@ pnpm --dir server dev
 
 ## 代码与数据
 
+- 新闻正文、批量改稿与助手统一调用[改稿服务](src/domain/content/news-revisions.ts)。服务端 `NEWS_AGENT_ENABLED` 默认 `false`。获准站点开启后只接受预登记的 `xmarching-news-desktop` 公开客户端。网站登录用于本人确认，桌面端通过回环地址、一次性授权码与 PKCE S256 换取限时访问。客户端标识用于限制协议和回调范围，识别码须由本人核对。操作流程和命令见[新闻助手](../.agents/skills/xmarching-news/SKILL.md)。授权码 90 秒有效，授权与预览各 30 分钟，无刷新令牌。标准协议入口独立于网站 OpenAPI，参考[实现](src/api/news-mcp.ts)。
+- [文章同步](src/domain/content/article-dispatch.ts)按文章和版本登记，领取保留两分钟，每分钟最多补交 12 条。连续五次未入队进入运营待办。按原版本补交时从数据库重查可见状态，已入队的工作按现有队列策略重试。[赛期清单](src/domain/registrations/checklist-tasks.ts)与审批分开提交，既有超时任务每十分钟检查最多十条中断记录。失败或版本变化由原报名详情确认补办。
+- 账号注销由原事务依次调用教学、成绩问询、身份、文件模块。保留原先清理范围和存储失败重试。教师列表批量读取任职团队、学校和学习营，单条读写仍复核当时的资格。知识卡和引用入口复用[公开条件](src/domain/ecosystem/knowledge-eligibility.ts)。
+
 | 入口 | 维护范围 |
 |---|---|
 | [API](src/api) 与 [公共处理](src/common) | 路由、鉴权、上传下载、校验、错误与响应格式 |
@@ -57,7 +61,11 @@ pnpm --dir server dev
 
 **后台任务资源。** `JOB_CONCURRENCY` 控制每个 API 进程同时执行的队列任务数，默认 2，允许 1 至 4。在共用设备或小规格演示环境中可设为 1。多个 API 实例共享队列，总并发上限为各实例配置之和。调整时同时看接口响应、队列最老等待时长和通知延迟。任务锁有效期为 120 秒，每 30 秒尝试续期。工作进程停止后，锁失效再由队列检查和恢复，日志中的 `Job stalled` 可用于定位。
 
+**直播并发。** [入场和出勤](src/domain/ecosystem/live.ts)在每个 API 进程内共用[先到先处理的队列](src/domain/ecosystem/live-participants.ts)。同时最多执行 6 项，另外最多等待 250 项，等待上限 25 秒。等待期间不占用事务连接。队列满或等待超时按 `RATE_LIMITED` 响应，客户端可稍后重试。队列只控制单进程数据库负载，不能用于统计或预留课堂名额。入场后端仍按当前账号、权限、课堂状态和数据库记录处理。生产容量需按实例数、连接池、入场峰值、签到频率和音视频供应商限制单独验证。
+
 ## 修改后的验证
+
+在仓库根目录对上次实际发布的提交执行 `node scripts/check-compatible-api.mjs <提交或标签>`，检查已有路径、字段、必填项、参数、状态码、枚举、可空性和契约中声明的安全要求。角色授权与业务语义另用真实入口复验。`pnpm check:boundaries` 检查试点文件对受控模型的直接写入，手工复核原生 SQL、嵌套写和间接调用。
 
 ```sh
 pnpm --dir server lint

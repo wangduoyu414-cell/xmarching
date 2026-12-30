@@ -44,6 +44,34 @@ export class OrderTransitions implements OnApplicationBootstrap {
       });
     }
   }
+  async received(
+    tx: Prisma.TransactionClient,
+    row: Order,
+    payment: NonNullable<OrderTransitionDto['payment']>,
+  ) {
+    return this.apply(
+      tx,
+      row,
+      { action: 'MARK_PAID', payment },
+      { type: 'SYSTEM', id: null },
+      true,
+    );
+  }
+  async refunded(
+    tx: Prisma.TransactionClient,
+    row: Order,
+    refund: NonNullable<OrderTransitionDto['refund']>,
+    occurredAt?: Date,
+  ) {
+    return this.apply(
+      tx,
+      row,
+      { action: 'REFUND', refund },
+      { type: 'SYSTEM', id: null },
+      true,
+      occurredAt,
+    );
+  }
   async apply(
     tx: Prisma.TransactionClient,
     row: Order,

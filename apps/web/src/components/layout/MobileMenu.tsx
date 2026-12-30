@@ -1,10 +1,10 @@
 'use client';
 
 import { clsx } from 'clsx';
-import { ChevronDown, Menu, X } from 'lucide-react';
+import { Check, ChevronDown, Globe2, Menu, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Dialog } from 'radix-ui';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Link, usePathname, useRouter } from '@/i18n/navigation';
 import { useMe, useSession } from '@/lib/session';
 import type { SiteLocale } from '@/lib/types';
@@ -14,9 +14,11 @@ import { useCurrency } from '../CurrencyProvider';
 import { isActive, type NavItem } from './NavLinks';
 import { useChangeLocale, useSwitchableLocales } from './PreferenceMenus';
 
+const subscribe = () => () => {};
+
 const chip = (active: boolean) =>
   clsx(
-    'min-h-11 rounded border px-3 py-1.5 text-sm',
+    'inline-flex min-h-11 items-center gap-1.5 rounded border px-3 py-1.5 text-sm',
     active ? 'border-navy bg-navy text-white' : 'border-line text-ink hover:border-navy',
   );
 
@@ -29,6 +31,11 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
   const { change } = useChangeLocale();
   const { enabled, currency, currencies, setCurrency } = useCurrency();
   const [open, setOpen] = useState(false);
+  const ready = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
   const ta = useTranslations('account');
   const { me } = useMe();
   const { logout } = useSession();
@@ -37,14 +44,16 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger
-        className="header-menu min-h-11 min-w-11 rounded p-2 text-ink hover:text-navy"
+        disabled={!ready}
+        aria-busy={!ready}
+        className="header-menu min-h-11 min-w-11 rounded p-2 text-ink hover:text-navy disabled:cursor-wait disabled:opacity-50"
         aria-label={t('menu')}
       >
         <Menu className="size-6" aria-hidden="true" />
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(22rem,90vw)] flex-col overflow-y-auto overscroll-contain bg-paper px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl landscape:sm:w-[min(34rem,85vw)]">
+        <Dialog.Content className="fixed inset-y-0 right-0 z-50 flex w-[min(22rem,90vw)] flex-col overflow-y-auto overscroll-contain bg-paper scroll-pt-16 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl landscape:sm:w-[min(34rem,85vw)]">
           <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between bg-paper py-2">
             <Dialog.Title className="flex items-center gap-3 font-serif text-lg font-bold text-navy">
               <DrillX animated className="size-8" />
@@ -65,7 +74,7 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
                 const Open = item.href === '/learn' ? 'a' : Link;
                 const linkClass = clsx(
                   'flex min-h-11 items-center border-b border-line py-2.5 text-base [overflow-wrap:anywhere]',
-                  active ? 'font-bold text-accent' : 'font-medium text-ink hover:text-navy',
+                  active ? 'bg-navy/5 font-bold text-navy' : 'font-medium text-ink hover:text-navy',
                 );
                 return (
                   <li key={item.href}>
@@ -75,6 +84,9 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
                       aria-current={active ? 'page' : undefined}
                       className={linkClass}
                     >
+                      {active && (
+                        <span aria-hidden className="me-2 h-5 w-1 shrink-0 rounded-r-sm bg-brass" />
+                      )}
                       {item.label}
                     </Open>
                   </li>
@@ -115,11 +127,15 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
           )}
           <details className="group mt-4 border-y border-line open:pb-3">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-muted [&::-webkit-details-marker]:hidden">
+              <Globe2 className="size-4 shrink-0" aria-hidden="true" />
               {t('language')}
               <span className="ml-auto font-medium text-navy">
                 {options.find((item) => item.code === locale)?.nativeName ?? locale}
               </span>
-              <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+              <ChevronDown
+                className="size-4 group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-150"
+                aria-hidden="true"
+              />
             </summary>
             <div className="flex flex-wrap gap-2">
               {options.map((item) => (
@@ -134,6 +150,7 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
                     change(item.code);
                   }}
                 >
+                  {item.code === locale && <Check className="size-4" aria-hidden />}
                   {item.nativeName}
                 </button>
               ))}
@@ -144,7 +161,10 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
               <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm text-muted [&::-webkit-details-marker]:hidden">
                 {t('currency')}
                 <span className="ml-auto font-medium text-navy">{currency}</span>
-                <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+                <ChevronDown
+                  className="size-4 group-open:rotate-180 motion-safe:transition-transform motion-safe:duration-150"
+                  aria-hidden="true"
+                />
               </summary>
               <div className="flex flex-wrap gap-2">
                 {currencies.map((item) => (
@@ -155,6 +175,7 @@ export function MobileMenu({ items, locales }: { items: NavItem[]; locales: Site
                     aria-pressed={item.code === currency}
                     onClick={() => setCurrency(item.code)}
                   >
+                    {item.code === currency && <Check className="size-4" aria-hidden />}
                     {item.code}
                   </button>
                 ))}

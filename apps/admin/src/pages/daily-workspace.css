@@ -181,3 +181,51 @@
     padding: 10px;
   }
 }
+
+.daily-switch {
+  margin-bottom: 12px;
+  background: #fff;
+  border: 1px solid var(--daily-rule);
+  border-radius: 6px;
+}
+.daily-switch > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.daily-switch > summary::-webkit-details-marker {
+  display: none;
+}
+.daily-switch > summary > span:last-child {
+  flex: none;
+  color: var(--sheet-muted);
+}
+.daily-switch > summary > span:last-child::after {
+  content: '';
+  display: inline-block;
+  vertical-align: 3px;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  margin-left: 10px;
+  transform: rotate(45deg);
+}
+.daily-switch[open] > summary > span:last-child::after {
+  vertical-align: -1px;
+  transform: rotate(225deg);
+}
+.daily-switch .daily-hint,
+.daily-switch .daily-options {
+  padding-inline: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .daily-switch > summary > span:last-child::after {
+    transition: transform 160ms ease-out;
+  }
+}

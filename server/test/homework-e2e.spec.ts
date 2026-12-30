@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
 import { ulid } from 'ulid';
 import { createApp, document } from '../src/bootstrap';
+import { GraphAccess } from '../src/domain/ecosystem/graph-access';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
 import { PLAY_KEY } from '../src/domain/courses/playback-state';
@@ -328,6 +329,75 @@ describe('homework, private recordings and anchored reviews', () => {
     await http(users[2], 'patch', 'homework/' + homework, { version: 9, title: 'stale' }).expect(
       409,
     );
+  });
+  test('teacher team scope reads in bounded batches at 1, 10 and 50 appointments', async () => {
+    const access = app.get(GraphAccess),
+      teacher = users[2];
+    const extra = Array.from({ length: 49 }, () => ulid());
+    try {
+      let operations = 0;
+      const counter = db.client.$extends({
+        query: {
+          $allModels: {
+            $allOperations({ args, query }) {
+              operations++;
+              return query(args);
+            },
+          },
+        },
+      });
+      const times = [];
+      let start = 0;
+      for (const size of [1, 10, 50]) {
+        const ids = extra.slice(start, size - 1);
+        if (ids.length) {
+          await db.client.team.createMany({
+            data: ids.map((id) => ({
+              id,
+              slug: 'scope-' + id.toLowerCase(),
+              name: { 'zh-CN': '批量任职' },
+              country: 'CN',
+              city: {},
+              type: 'COMMUNITY' as const,
+              socials: [],
+              status: 'PUBLISHED' as const,
+            })),
+          });
+          await db.client.scopeRole.createMany({
+            data: ids.map((scopeId) => ({
+              id: ulid(),
+              userId: teacher,
+              scopeId,
+              scopeType: 'TEAM',
+              role: 'TEAM_COACH',
+              assignedBy: admin,
+              status: 'ACTIVE',
+            })),
+          });
+        }
+        start = size - 1;
+        operations = 0;
+        const scope = await counter.$transaction((tx) =>
+          access.teachingScope(tx as unknown as Prisma.TransactionClient, teacher),
+        );
+        expect(new Set(scope.teams)).toEqual(new Set([team, ...extra.slice(0, start)]));
+        expect(operations).toBe(2);
+        const response = await http(teacher, 'get', 'manage/homework').expect(200);
+        expect(response.body.data.total).toBe(2);
+        times.push({ size, operations });
+      }
+      expect(times.map((t) => t.operations)).toEqual([2, 2, 2]);
+      await db.client.scopeRole.updateMany({
+        where: { userId: teacher, scopeId: extra[0] },
+        data: { endsAt: new Date(0) },
+      });
+      const revised = await db.client.$transaction((tx) => access.teachingScope(tx, teacher));
+      expect(revised.teams).toHaveLength(49);
+      expect(revised.teams).not.toContain(extra[0]);
+    } finally {
+      await db.client.scopeRole.deleteMany({ where: { userId: teacher, scopeId: { in: extra } } });
+      await db.client.team.deleteMany({ where: { id: { in: extra } } });
+    }
   });
   test('accepts owned private media once, transcodes with MOCK and denies peer/cross-team reads', async () => {
     const fileId = await recording(users[0], homework);
@@ -1596,10 +1666,32 @@ describe('homework, private recordings and anchored reviews', () => {
         '&lessonId=' +
         b +
         '&kind=CHECKIN';
-      expect((await http(teacher, 'get', options).expect(200)).body.data).toMatchObject({
+      const source = (await http(teacher, 'get', options).expect(200)).body.data;
+      expect(source).toMatchObject({
         state: 'OK',
         segments: [],
+        lessonRevision: expect.stringMatching(/^[0-9a-f]{64}$/),
       });
+      const pending = {
+        scopeType: 'TEAM',
+        scopeId: team,
+        lessonId: b,
+        kind: 'CHECKIN',
+        title: '待核对的课时',
+        instructions: '复习后打卡',
+        dueAt: new Date(Date.now() + 86400000).toISOString(),
+      };
+      await db.client.lesson.update({ where: { id: b }, data: { version: { increment: 1 } } });
+      const stale = await http(teacher, 'post', 'homework', {
+        ...pending,
+        lessonRevision: source.lessonRevision,
+      }).expect(409);
+      expect(stale.body.error.details).toMatchObject({ reason: 'LESSON_CHANGED' });
+      expect(
+        await db.client.homework.count({ where: { scopeId: team, title: pending.title } }),
+      ).toBe(0);
+      const refreshed = (await http(teacher, 'get', options).expect(200)).body.data;
+      expect(refreshed.lessonRevision).not.toBe(source.lessonRevision);
       const sectionOptions = (code: string) =>
         options.replace('scopeType=TEAM', 'scopeType=SECTION&sectionCode=' + code);
       await http(users[3], 'get', sectionOptions(section)).expect(403);

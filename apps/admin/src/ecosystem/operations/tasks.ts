@@ -39,6 +39,8 @@ function isManual(task: TaskKind) {
 }
 
 export function taskOrigin(task: Task) {
+  if (task.source === 'SYSTEM' && task.refType === 'ARTICLE_SYNC')
+    return { label: '文章同步', path: '/content/daily?tab=article', permission: 'article:publish' };
   const type = isManual(task)
     ? task.refId.startsWith('event:')
       ? 'EVENT'

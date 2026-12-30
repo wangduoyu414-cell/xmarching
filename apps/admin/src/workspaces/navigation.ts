@@ -34,8 +34,13 @@ const combined: { domain: string; name: Bilingual; paths: string[] }[] = [
   },
   {
     domain: '/domain/commerce',
-    name: ['商品与订单', 'Products and orders'],
+    name: ['商品、订单与营收', 'Products, orders and revenue'],
     paths: ['/shop/products', '/shop/categories', '/orders', '/revenue'],
+  },
+  {
+    domain: '/domain/commerce',
+    name: ['币种与汇率', 'Currencies & rates'],
+    paths: ['/settings/currencies'],
   },
   {
     domain: '/domain/system',

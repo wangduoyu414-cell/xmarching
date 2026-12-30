@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsISO8601, IsOptional } from 'class-validator';
+import { Matches, IsIn, IsISO8601, IsOptional } from 'class-validator';
 import { MoneyDto, PublicContentQueryDto } from '../content/shared.dto';
 export class RevenueQueryDto extends PublicContentQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsISO8601({ strict: true }) from?: string;
@@ -51,4 +51,33 @@ export class RevenueStatsDto {
   @ApiProperty({ type: RevenueSummaryDto }) summary!: RevenueSummaryDto;
   @ApiProperty({ type: [RevenueSeriesDto] }) series!: RevenueSeriesDto[];
   @ApiProperty({ type: RevenuePageDto }) items!: RevenuePageDto;
+}
+
+export class MovementQueryDto extends RevenueQueryDto {
+  @ApiPropertyOptional({ enum: ['PAID', 'REFUND'] })
+  @IsOptional()
+  @IsIn(['PAID', 'REFUND'])
+  direction?: 'PAID' | 'REFUND';
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
+}
+export class MovementDto {
+  @ApiProperty() refNo!: string;
+  @ApiProperty() source!: string;
+  @ApiProperty() movementAt!: Date;
+  @ApiProperty() direction!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty() amount!: number;
+  @ApiProperty() exponent!: number;
+  @ApiProperty() amountBase!: number;
+}
+export class MovementPageDto {
+  @ApiProperty({ type: [MovementDto] }) items!: MovementDto[];
+  @ApiProperty() total!: number;
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+}
+export class MovementViewDto {
+  @ApiProperty({ type: RevenueSummaryDto }) summary!: RevenueSummaryDto;
+  @ApiProperty({ type: [RevenueSeriesDto] }) series!: RevenueSeriesDto[];
+  @ApiProperty({ type: MovementPageDto }) items!: MovementPageDto;
 }

@@ -57,6 +57,11 @@ export class GraphAccess {
     if (!(await tx.featureFlag.findUnique({ where: { key } }))?.enabled)
       throw new BizException('FEATURE_DISABLED', 403, { feature: key });
   }
+  async authorizeUser(tx: GraphTx, p: Principal, feature: string) {
+    if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+    await lockAccount(tx, p.id, { active: true, sessionId: p.sessionId });
+    await this.feature(tx, feature);
+  }
   async run<T>(
     p: Principal,
     fn: (tx: GraphTx) => Promise<T>,
@@ -81,8 +86,7 @@ export class GraphAccess {
           )
             throw new BizException('FORBIDDEN');
         } else {
-          await lockAccount(tx, p.id, { active: true, sessionId: p.sessionId });
-          await this.feature(tx, feature);
+          await this.authorizeUser(tx, p, feature);
         }
         return fn(tx);
       },
@@ -94,6 +98,49 @@ export class GraphAccess {
     const row = await tx.team.findFirst({ where: { id, deletedAt: null } });
     if (!row) throw new BizException('NOT_FOUND');
     return row;
+  }
+  async activeTeamIds(tx: GraphTx, where: Prisma.TeamWhereInput) {
+    const teams = await tx.team.findMany({
+      where: { AND: [where, { deletedAt: null }] },
+      select: { id: true, schoolId: true },
+    });
+    const schools = Array.from(new Set(teams.flatMap((t) => (t.schoolId ? [t.schoolId] : []))));
+    const active = new Set(
+      schools.length
+        ? (
+            await tx.school.findMany({
+              where: { id: { in: schools }, status: 'ACTIVE' },
+              select: { id: true },
+            })
+          ).map((s) => s.id)
+        : [],
+    );
+    return teams.filter((t) => !t.schoolId || active.has(t.schoolId)).map((t) => t.id);
+  }
+  async teachingScope(tx: GraphTx, userId: string) {
+    const roles = await tx.scopeRole.findMany({
+      where: {
+        userId,
+        ...activeRoles(),
+        OR: [
+          { scopeType: 'TEAM', role: { in: ['TEAM_ADMIN', 'TEAM_COACH'] } },
+          { scopeType: 'SCHOOL', role: 'SCHOOL_ADMIN' },
+          { scopeType: 'CAMP', role: 'CAMP_HEAD' },
+        ],
+      },
+      select: { scopeType: true, scopeId: true },
+    });
+    const ids = (type: string) => roles.filter((r) => r.scopeType === type).map((r) => r.scopeId);
+    const teams = await this.activeTeamIds(tx, {
+      OR: [{ id: { in: ids('TEAM') } }, { schoolId: { in: ids('SCHOOL') } }],
+    });
+    const heads = ids('CAMP');
+    const user = heads.length ? await tx.user.findUnique({ where: { id: userId } }) : null;
+    const camps =
+      user && user.status === 'ACTIVE' && !policyMinor(user)
+        ? await tx.camp.findMany({ where: { id: { in: heads } }, select: { id: true } })
+        : [];
+    return { teams, camps: camps.map((c) => c.id) };
   }
   async teamAllowed(tx: GraphTx, p: Principal, id: string) {
     const team = await this.team(tx, id);

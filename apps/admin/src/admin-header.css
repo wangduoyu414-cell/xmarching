@@ -64,24 +64,21 @@
   text-overflow: ellipsis;
 }
 
-@media (max-width: 767px) {
+@media (max-width: 991px) {
   .admin-header-tools {
-    gap: 2px;
+    gap: 8px;
   }
-  .admin-header-link,
   .admin-header-language,
   .admin-header-account {
     min-width: 44px;
     min-height: 44px;
     padding: 0;
-    font-size: 18px;
-  }
-  .admin-header-language {
+    gap: 4px;
     font-size: 14px;
   }
 }
 @media (max-width: 345px) {
-  .admin-header-tools .admin-header-link {
+  .admin-header-account .ant-avatar {
     display: none;
   }
 }
@@ -149,22 +146,58 @@
     display: none;
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 991px) {
   .admin-find {
     justify-content: center;
-    width: 44px;
+    min-width: 44px;
     height: 44px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    font-size: 18px;
+    padding: 0 8px;
+    font-size: 14px;
   }
 }
-@media (max-width: 767px), (max-height: 620px) {
+@media (max-width: 991px), (max-height: 620px) {
   .admin-find-dialog {
     top: 12px;
   }
   .admin-find-dialog .admin-find-list {
     max-height: calc(100dvh - 184px);
+  }
+}
+
+.admin-found-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 0.4em;
+  color: var(--sheet-muted);
+  font-size: 0.85em;
+  font-weight: 500;
+}
+.admin-chevron {
+  font-size: 11px;
+}
+.admin-header-account.ant-dropdown-open .admin-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .admin-chevron {
+    transition: transform 150ms ease-out;
+  }
+  .admin-header-tools > :is(a, button) {
+    transition: background-color 150ms ease-out;
+  }
+}
+@media (max-width: 991px) {
+  .admin-header-name {
+    max-width: none;
+  }
+  .admin-find .anticon {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .ant-dropdown .admin-account-menu.ant-dropdown-menu .ant-dropdown-menu-item {
+    min-height: 44px;
   }
 }

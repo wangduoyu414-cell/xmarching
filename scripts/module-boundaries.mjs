@@ -97,9 +97,81 @@ function typeOnlyImports(file, text) {
   return positions;
 }
 
+const ownedWrites = new Map([
+  [
+    'server/src/domain/registrations/transitions.ts',
+    new Set(['team', 'seasonChecklist', 'seasonChecklistItem']),
+  ],
+  [
+    'server/src/domain/payments/payments.ts',
+    new Set(['order', 'orderItem', 'product', 'registration']),
+  ],
+  [
+    'server/src/domain/content/news-grants.ts',
+    new Set(['article', 'articleVersion', 'file', 'admin', 'adminSession']),
+  ],
+  ['server/src/domain/content/news-revisions.ts', new Set(['article', 'articleVersion', 'file'])],
+  [
+    'server/src/domain/auth/account-deletion.ts',
+    new Set([
+      'groupSeat',
+      'groupActivation',
+      'entitlement',
+      'camp',
+      'campEnrollment',
+      'homework',
+      'homeworkSubmission',
+      'liveSession',
+      'liveAttendance',
+      'liveMessage',
+      'cloudBandMix',
+      'cloudBandTrack',
+      'orgMember',
+      'teamMember',
+      'person',
+      'resultsInquiry',
+      'file',
+    ]),
+  ],
+]);
+const mutations = new Set([
+  'create',
+  'createMany',
+  'createManyAndReturn',
+  'update',
+  'updateMany',
+  'updateManyAndReturn',
+  'delete',
+  'deleteMany',
+  'upsert',
+]);
+function inspectWrites(file, text, problems) {
+  const models = ownedWrites.get(file);
+  if (!models) return;
+  const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+  function visit(node) {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const { name, expression } = node.expression;
+      if (
+        mutations.has(name.text) &&
+        ts.isPropertyAccessExpression(expression) &&
+        models.has(expression.name.text)
+      ) {
+        const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1;
+        problems.push(
+          `${file}:${line} → ${expression.name.text}.${name.text} 请通过所属模块的事务入口写入`,
+        );
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(tree);
+}
+
 export function inspect(file, text) {
   const typeOnly = rules.has(file) ? typeOnlyImports(file, text) : null;
   const problems = [];
+  inspectWrites(file, text, problems);
   for (const ref of ts.preProcessFile(text, true, true).importedFiles) {
     const reason = violation(file, ref.fileName, typeOnly?.has(ref.pos));
     if (reason) {
@@ -116,7 +188,7 @@ function check() {
     'server',
     ...Array.from(packages.values(), (p) => p.location),
   ].map((dir) => dir + '/src');
-  const missing = new Set(rules);
+  const missing = new Set([...rules, ...ownedWrites.keys()]);
   const failures = [];
   let count = 0;
   for (const dir of pending) {

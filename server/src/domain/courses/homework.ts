@@ -13,7 +13,7 @@ import { Jobs } from '../../jobs/jobs';
 import { Principal } from '../auth/sessions';
 import { analyticsEnabled, currentMemberWhere, recordActivity } from '../ecosystem/activity-facts';
 import { GraphAccess, GraphTx } from '../ecosystem/graph-access';
-import { activeRoles, EcosystemIdentity } from '../ecosystem/identity';
+import { EcosystemIdentity } from '../ecosystem/identity';
 import { policyMinor } from '../ecosystem/policies';
 import {
   HomeworkGradeInputDto,
@@ -392,29 +392,7 @@ export class HomeworkService implements OnApplicationBootstrap {
   ): Promise<Prisma.HomeworkWhereInput> {
     if (p.typ === 'admin') return {};
     if (managed) {
-      const roles = await tx.scopeRole.findMany({
-        where: {
-          userId: p.id,
-          ...activeRoles(),
-          role: { in: ['TEAM_ADMIN', 'TEAM_COACH', 'SCHOOL_ADMIN', 'CAMP_HEAD'] },
-        },
-      });
-      const teams = await tx.team.findMany({
-        where: {
-          deletedAt: null,
-          OR: [
-            { id: { in: roles.filter((r) => r.scopeType === 'TEAM').map((r) => r.scopeId) } },
-            {
-              schoolId: { in: roles.filter((r) => r.scopeType === 'SCHOOL').map((r) => r.scopeId) },
-            },
-          ],
-        },
-      });
-      const ids: string[] = [];
-      for (const t of teams) if (await this.access.teamAllowed(tx, p, t.id)) ids.push(t.id);
-      const camps: string[] = [];
-      for (const r of roles.filter((r) => r.scopeType === 'CAMP'))
-        if (await this.access.campAllowed(tx, p, r.scopeId)) camps.push(r.scopeId);
+      const { teams: ids, camps } = await this.access.teachingScope(tx, p.id);
       return {
         OR: [
           { scopeType: { in: ['TEAM', 'SECTION'] }, scopeId: { in: ids } },
@@ -426,14 +404,11 @@ export class HomeworkService implements OnApplicationBootstrap {
       where: { ...currentMemberWhere(p.id), role: { in: homeworkLearners } },
     });
     const scopes: Prisma.HomeworkWhereInput[] = [];
+    const activeTeams = new Set(
+      await this.access.activeTeamIds(tx, { id: { in: members.map((m) => m.teamId) } }),
+    );
     for (const m of members) {
-      const h = { scopeType: 'TEAM', scopeId: m.teamId } as Homework;
-      try {
-        if (!(await this.recording.member(tx, p.id, h))) continue;
-      } catch (e) {
-        if (e instanceof BizException && e.code === 'NOT_FOUND') continue;
-        throw e;
-      }
+      if (!activeTeams.has(m.teamId)) continue;
       scopes.push({ scopeType: 'TEAM', scopeId: m.teamId });
       if (m.sectionCode)
         scopes.push({ scopeType: 'SECTION', scopeId: m.teamId, sectionCode: m.sectionCode });
@@ -441,9 +416,11 @@ export class HomeworkService implements OnApplicationBootstrap {
     const enrollments = await tx.campEnrollment.findMany({
       where: { userId: p.id, status: { in: ['ENROLLED', 'COMPLETED'] } },
     });
-    for (const e of enrollments)
-      if (await this.access.campMember(tx, p.id, e.campId))
-        scopes.push({ scopeType: 'CAMP', scopeId: e.campId });
+    const camps = await tx.camp.findMany({
+      where: { id: { in: enrollments.map((e) => e.campId) }, status: { not: 'DRAFT' } },
+      select: { id: true },
+    });
+    if (camps.length) scopes.push({ scopeType: 'CAMP', scopeId: { in: camps.map((c) => c.id) } });
     return { OR: scopes };
   }
   async list(p: Principal, q: HomeworkQueryDto, managed = false, lang = 'zh-CN') {
@@ -532,7 +509,18 @@ export class HomeworkService implements OnApplicationBootstrap {
       ))
     )
       return { state: 'SCOPE_LOCKED', segments: [] };
-    return { state: 'OK', ...(await lessonSegments(tx, lesson)) };
+    const timing = await lessonSegments(tx, lesson);
+    const lessonRevision = sha256(
+      JSON.stringify([
+        course.id,
+        course.version,
+        lesson.id,
+        lesson.version,
+        lesson.timelineId,
+        timing.snapshot?.timelineChecksum,
+      ]),
+    );
+    return { state: 'OK', lessonRevision, ...timing };
   }
 
   private async audienceSnapshot(tx: GraphTx, query: HomeworkAudienceQueryDto) {
@@ -565,8 +553,8 @@ export class HomeworkService implements OnApplicationBootstrap {
     return this.run(p, false, async (tx) => {
       await this.requireTeacher(tx, p, query);
       this.validateSection(query);
-      const { state, segments } = await this.options(tx, p, query);
-      return { state, segments };
+      const { state, segments, lessonRevision } = await this.options(tx, p, query);
+      return { state, segments, lessonRevision };
     });
   }
 
@@ -628,7 +616,12 @@ export class HomeworkService implements OnApplicationBootstrap {
     return snapshot;
   }
   private async validateTarget(tx: GraphTx, p: Principal, input: HomeworkInputDto) {
-    if (input.lessonId == null) return;
+    if (input.lessonId == null) {
+      if (input.lessonRevision) throw new BizException('VALIDATION_FAILED');
+      return;
+    }
+    if (input.lessonRevision)
+      await tx.$queryRaw`SELECT id FROM lessons WHERE id=${input.lessonId} FOR SHARE`;
     const options = await this.options(tx, p, { ...input, lessonId: input.lessonId });
     if (options.state === 'UNAVAILABLE') throw new BizException('NOT_FOUND');
     if (options.state !== 'OK')
@@ -639,6 +632,8 @@ export class HomeworkService implements OnApplicationBootstrap {
             : 'lessonId',
         reason: options.state,
       });
+    if (input.lessonRevision && input.lessonRevision !== options.lessonRevision)
+      throw new BizException('VERSION_CONFLICT', 409, { reason: 'LESSON_CHANGED' });
     const target = homeworkTarget(input.practiceTarget);
     if (target && !matchesSegment(options.segments, target))
       throw new BizException('VALIDATION_FAILED', 400, { field: 'practiceTarget' });
@@ -647,7 +642,12 @@ export class HomeworkService implements OnApplicationBootstrap {
   async create(p: Principal, input: HomeworkInputDto, actor: AuditActor) {
     return this.run(p, true, async (tx) => {
       await this.requireTeacher(tx, p, input);
-      const { imageFileIds, audienceRevision, ...assignment } = input;
+      const {
+        imageFileIds,
+        audienceRevision,
+        lessonRevision: _lessonRevision,
+        ...assignment
+      } = input;
       const images = imageFileIds?.length
         ? ({
             id: { in: imageFileIds },

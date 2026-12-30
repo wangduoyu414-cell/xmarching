@@ -119,8 +119,8 @@ export class Knowledge implements OnApplicationBootstrap {
       });
       const cards = [];
       for (const row of rows) {
-        if (await this.sources.cardSource(tx, row))
-          cards.push(await this.sources.card(tx, row.slug, lang));
+        const view = await this.sources.visibleCard(tx, row, lang);
+        if (view) cards.push(view);
         if (cards.length === 6) break;
       }
       return cards;

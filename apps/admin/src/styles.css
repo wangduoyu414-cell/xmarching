@@ -1,3 +1,5 @@
+@import '@xmarching/community-ui/disclosure.css';
+
 :root {
   --admin-font:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC',
@@ -407,11 +409,14 @@ body {
     align-items: center;
     justify-content: center;
     padding-inline: 12px;
-    min-height: 38px;
+    min-height: 44px;
     background: #f0f4f8;
     color: var(--sheet-navy);
     border-radius: 5px;
     font-weight: 500;
+  }
+  .resource-table .desk-row-actions > .ant-space-item:has(.ant-btn-dangerous) {
+    flex-basis: 100%;
   }
   .resource-table .desk-row-actions .ant-btn-dangerous {
     color: #a72820;
@@ -462,7 +467,9 @@ body {
   .event-sheet .ant-drawer-footer {
     padding-block-end: max(10px, env(safe-area-inset-bottom));
   }
+}
+@media (max-width: 1023px), (pointer: coarse) {
   .event-sheet .ant-drawer-footer .ant-btn {
-    min-height: 40px;
+    min-height: 44px;
   }
 }

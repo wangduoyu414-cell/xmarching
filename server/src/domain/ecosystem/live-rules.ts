@@ -1,3 +1,4 @@
+import type { LiveProvider } from '../../infra/live-provider';
 import { BizException } from '../../common/errors/biz.exception';
 export function liveWindow(start: Date, end: Date) {
   if (
@@ -12,4 +13,21 @@ export function liveWindow(start: Date, end: Date) {
 export function liveSeconds(lastSeenAt: Date, now: Date) {
   const gap = Math.floor((+now - +lastSeenAt) / 1000);
   return gap >= 0 && gap <= 90 ? gap : 0;
+}
+
+export function assertLiveTicket(
+  ticket: Awaited<ReturnType<LiveProvider['credentials']>> | null,
+  provider: LiveProvider['provider'],
+  sessionId: string,
+) {
+  if (
+    !ticket ||
+    !ticket.sdkAppId ||
+    !ticket.userSig ||
+    ticket.roomId !== sessionId ||
+    !(Date.parse(ticket.expiresAt) > Date.now()) ||
+    (ticket.provider === 'TRTC' && !ticket.privateMapKey) ||
+    (provider === 'TRTC' && ticket.provider !== 'TRTC')
+  )
+    throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'RTC_CREDENTIALS_INVALID' });
 }

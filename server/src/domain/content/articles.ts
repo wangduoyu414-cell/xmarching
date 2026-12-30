@@ -1,3 +1,6 @@
+import { EcosystemOperations } from '../ecosystem/operations';
+import { dispatchArticle, retryArticles, syncIssues } from './article-dispatch';
+import { exampleRows, campSlot } from './camp-examples';
 import { rememberArticle, readSnapshot } from './article-versions';
 import {
   articleLocation,
@@ -21,6 +24,7 @@ import { Translations } from './translations';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { businessRange } from '../../common/date-range';
 import { ulid } from 'ulid';
+import { logger } from '../../common/logging';
 import { Db } from '../../infra/prisma';
 import { RedisStore } from '../../infra/redis';
 import { Article, ArticleCategory, Prisma } from '../../generated/prisma/client';
@@ -57,11 +61,12 @@ import {
   ArticleDraftSaveDto,
   ArticleDraftVersionDto,
 } from './article.dto';
-const visible = (): Prisma.ArticleWhereInput => ({
-  status: 'PUBLISHED',
-  deletedAt: null,
-  publishedAt: { lte: new Date() },
-});
+const visible = () =>
+  ({
+    status: 'PUBLISHED',
+    deletedAt: null,
+    publishedAt: { lte: new Date() },
+  }) satisfies Prisma.ArticleWhereInput;
 function texts(row: {
   title: unknown;
   summary: unknown;
@@ -88,6 +93,7 @@ export class Articles implements OnApplicationBootstrap {
     private readonly cache: TaggedCache,
     private readonly audit: Audit,
     private readonly jobs: Jobs,
+    private readonly ops: EcosystemOperations,
     private readonly files: Files,
     private readonly rich: RichText,
     private readonly presentation: ContentPresentation,
@@ -134,6 +140,61 @@ export class Articles implements OnApplicationBootstrap {
     );
     return this.draftView(row);
   }
+  async prepareDraft(
+    tx: Prisma.TransactionClient,
+    old: Article,
+    input: ArticleDraftSaveDto,
+    p: Principal,
+  ) {
+    const prior = assertDraftVersions(old, input);
+    const fields = normalizeDraftFields(input.fields, await tx.locale.findMany(), this.rich);
+    await validateDraftFiles(
+      tx,
+      p,
+      fields,
+      [articleDraftFields(old), ...(prior.fields ? [prior.fields] : [])],
+      this.files,
+      this.rich,
+    );
+    return { prior, fields };
+  }
+  async persistDraft(
+    tx: Prisma.TransactionClient,
+    old: Article,
+    { prior, fields }: Awaited<ReturnType<Articles['prepareDraft']>>,
+    actor: AuditActor,
+    receipt?: { batchId: string; grantId?: string },
+  ) {
+    const editorialDraft = {
+      baseVersion: old.version,
+      draftVersion: prior.draftVersion + 1,
+      ...(prior.location ? { location: prior.location } : {}),
+      fields,
+    };
+    const saved = await tx.article.update({
+      where: { id: old.id },
+      data: {
+        editorialDraft: editorialDraft as unknown as Prisma.InputJsonValue,
+        updatedAt: old.updatedAt,
+      },
+    });
+    await rememberArticle(tx, old, saved, 'draft.save', actor.adminId);
+    await this.audit.write(
+      {
+        ...actor,
+        action: 'article.draft.save',
+        resourceType: 'articles',
+        resourceId: old.id,
+        after: {
+          ...receipt,
+          baseVersion: editorialDraft.baseVersion,
+          draftVersion: editorialDraft.draftVersion,
+        },
+      },
+      tx,
+    );
+    return saved;
+  }
   async saveDraft(id: string, input: ArticleDraftSaveDto, p: Principal, actor: AuditActor) {
     if (!p.permissions.some((grant) => ['article:content', 'article:write'].includes(grant)))
       throw new BizException('FORBIDDEN');
@@ -145,43 +206,8 @@ export class Articles implements OnApplicationBootstrap {
           await tx.article.findUnique({ where: { id } }),
           p.permissions.includes('article:write'),
         );
-        const prior = assertDraftVersions(old, input);
-        const fields = normalizeDraftFields(input.fields, await tx.locale.findMany(), this.rich);
-        await validateDraftFiles(
-          tx,
-          p,
-          fields,
-          [articleDraftFields(old), ...(prior.fields ? [prior.fields] : [])],
-          this.files,
-          this.rich,
-        );
-        const editorialDraft = {
-          baseVersion: old.version,
-          draftVersion: prior.draftVersion + 1,
-          ...(prior.location ? { location: prior.location } : {}),
-          fields,
-        };
-        const saved = await tx.article.update({
-          where: { id },
-          data: {
-            editorialDraft: editorialDraft as unknown as Prisma.InputJsonValue,
-            updatedAt: old.updatedAt,
-          },
-        });
-        await rememberArticle(tx, old, saved, 'draft.save', actor.adminId);
-        await this.audit.write(
-          {
-            ...actor,
-            action: 'article.draft.save',
-            resourceType: 'articles',
-            resourceId: id,
-            after: {
-              baseVersion: editorialDraft.baseVersion,
-              draftVersion: editorialDraft.draftVersion,
-            },
-          },
-          tx,
-        );
+        const prepared = await this.prepareDraft(tx, old, input, p);
+        const saved = await this.persistDraft(tx, old, prepared, actor);
         return saved;
       },
       { isolationLevel: 'ReadCommitted' },
@@ -594,8 +620,7 @@ export class Articles implements OnApplicationBootstrap {
       )
         invalidField('activity.endAt', 'End time must follow start time');
     }
-    let row: Article,
-      oldRow: Article | null = null;
+    let row: Article;
     try {
       row = await this.db.client.$transaction(
         async (tx) => {
@@ -620,7 +645,6 @@ export class Articles implements OnApplicationBootstrap {
             if (old.version !== (input as ArticlePatchDto).version)
               throw new BizException('VERSION_CONFLICT', 409, { version: old.version });
           }
-          oldRow = old;
           const categoryCode = input.categoryCode ?? old!.categoryCode;
           await tx.$queryRaw`SELECT code FROM article_categories WHERE code=${categoryCode} FOR UPDATE`;
           const category = await tx.articleCategory.findUnique({ where: { code: categoryCode } });
@@ -746,7 +770,7 @@ export class Articles implements OnApplicationBootstrap {
       if ((e as { code?: string }).code === 'P2002') throw new BizException('SLUG_TAKEN');
       throw e;
     }
-    await this.changed(row, oldRow);
+    await this.changed(row);
     return this.adminView(row);
   }
   async publish(
@@ -995,6 +1019,14 @@ export class Articles implements OnApplicationBootstrap {
     };
   }
   async list(q: ArticleQueryDto, lang: string, authenticated = false) {
+    if (campSlot(q)) {
+      const rows = await exampleRows(this.db.client, lang);
+      return pageResult(
+        await this.cards(rows.slice((q.page - 1) * q.pageSize, q.page * q.pageSize), lang),
+        rows.length,
+        q,
+      );
+    }
     const load = async () => {
       const categories = await this.db.client.articleCategory.findMany({
         where: {
@@ -1029,23 +1061,25 @@ export class Articles implements OnApplicationBootstrap {
       : this.cache.remember('articles', q, lang, ['articles'], 60, load);
   }
   async recordView(slug: string, viewer: string) {
+    const published = visible();
     const row = await this.db.client.article.findFirst({
-      where: { slug, ...visible() },
+      where: { slug, ...published },
       select: { id: true },
     });
     if (!row) throw new BizException('NOT_FOUND');
-    if (
-      await this.redis.client.set(
-        'article-view:' + row.id + ':' + sha256(viewer),
-        '1',
-        'EX',
-        1800,
-        'NX',
-      )
-    ) {
+    const key = 'article-view:' + row.id + ':' + sha256(viewer);
+    const visit = ulid();
+    if (await this.redis.client.set(key, visit, 'EX', 1800, 'NX')) {
       // Keep content version/timestamps unchanged; reading must not invalidate page caches.
-      await this.db.client.$executeRaw`UPDATE articles SET view_count=view_count+1
-        WHERE id=${row.id} AND status='PUBLISHED' AND deleted_at IS NULL AND published_at<=NOW(3)`;
+      const changed = await this.db.client.$executeRaw`UPDATE articles SET view_count=view_count+1
+        WHERE id=${row.id} AND slug=${slug} AND status='PUBLISHED' AND deleted_at IS NULL AND published_at<=${published.publishedAt.lte}`;
+      if (!changed)
+        await this.redis.client.eval(
+          "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) end return 0",
+          1,
+          key,
+          visit,
+        );
     }
   }
   async detail(key: string, lang: string, authenticated = false, preview = false) {
@@ -1124,19 +1158,33 @@ export class Articles implements OnApplicationBootstrap {
           );
     return { ...data, viewCount: row.viewCount };
   }
-  async changed(row: Article, old?: Article | null) {
-    await this.jobs.revalidate([
-      ...new Set([
-        'articles',
-        'articles:' + row.categoryCode,
-        'article:' + row.slug,
-        'home',
-        ...(old ? ['articles:' + old.categoryCode, 'article:' + old.slug] : []),
-      ]),
-    ]);
-    await this.jobs.kick('search.sync', { type: 'ARTICLE', id: row.id });
+  syncIssues() {
+    return syncIssues(this.db);
+  }
+  async syncRetry(articleId: string, version: number, actor: AuditActor) {
+    await dispatchArticle(
+      this.db,
+      this.jobs,
+      this.ops,
+      { articleId, version },
+      { actor, audit: this.audit },
+    );
+  }
+  async changed(row: Article) {
+    try {
+      await dispatchArticle(this.db, this.jobs, this.ops, {
+        articleId: row.id,
+        version: row.version,
+      });
+    } catch {
+      logger.warn(
+        { articleId: row.id, version: row.version },
+        'Pending publication will be retried',
+      );
+    }
   }
   async publishScheduled() {
+    await retryArticles(this.db, this.jobs, this.ops);
     const rows = await this.db.client.article.findMany({
       where: { status: 'SCHEDULED', deletedAt: null, scheduledAt: { lte: new Date() } },
       take: 100,

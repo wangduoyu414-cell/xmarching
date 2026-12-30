@@ -75,7 +75,7 @@ const LiveMediaPanel = dynamic(() => import('./LiveMediaPanel').then((m) => m.Li
  * 完整互动直播间（WP2.9 / FR-56）：
  * - 课件模式只登记出勤。音视频启用后，获邀接受连麦时重调 join 更新角色票据。
  * - 每 30 秒 heartbeat 上报跟练进度与随堂测作答，服务端累计在线时长
- * - 在线满 60 秒后可一键 check-in 签到（服务端校验时长与首次作答评分）
+ * - 在线达到本场要求后可签到（服务端校验时长与首次作答评分）
  * - 弹幕先审后发（学生发弹幕 → 老师审核通过/拒绝 → 仅展示 APPROVED 弹幕）
  * - 连麦控制（学生 REQUEST/ACCEPT/STOP；老师 INVITE/STOP）：学堂还没有音视频能力，LIVE_AV_ENABLED 为 false 时
  *   整块不显示，直播间按“同步课堂（无音视频）”说明；老师移出/允许重进（REMOVE/RESTORE）照常
@@ -86,6 +86,13 @@ export function LiveRoomView({ id }: { id: string }) {
   const { me, loading } = useMe();
   return (
     <LiveRoomWorkspace key={`${id}:${me?.id ?? 'anonymous'}`} id={id} me={me} loading={loading} />
+  );
+}
+
+function hasLiveReason(error: unknown, reason: string) {
+  return (
+    error instanceof ApiError &&
+    (error.details as { reason?: string } | undefined)?.reason === reason
   );
 }
 
@@ -110,6 +117,7 @@ function LiveRoomWorkspace({
   const session = useLiveSession(id, me, true);
   const [ticket, setTicket] = useState<LiveJoin | null>(null);
   const mediaEnabled = LIVE_AV_ENABLED && !!ticket && ticket.provider !== 'OFF';
+  const [attendanceNotice, setAttendanceNotice] = useState('');
   const [mediaTicketVersion, setMediaTicketVersion] = useState(0);
   const [myAttendance, setMyAttendance] = useState<LiveAttendance | null>(null);
   const [bulletText, setBulletText] = useState('');
@@ -203,6 +211,7 @@ function LiveRoomWorkspace({
       ),
     onSuccess: (data) => {
       if (!activeActor.current || data.userId !== me?.id || data.sessionId !== id) return;
+      setAttendanceNotice('');
       setTicket(data);
       setMediaTicketVersion((version) => version + 1);
       refresh();
@@ -212,7 +221,11 @@ function LiveRoomWorkspace({
   // 入场后每 30 秒自动发送心跳，累积服务端在线时长
   useEffect(() => {
     if (!ticket || !isLive || ticket.userId !== me?.id) return;
+    let active = true;
+    let sending = false;
     const sendBeat = () => {
+      if (sending) return;
+      sending = true;
       void call(() =>
         api.POST('/api/v1/live/{id}/heartbeat', {
           params: { path: { id }, header: { 'Idempotency-Key': idempotencyKey() } },
@@ -220,14 +233,36 @@ function LiveRoomWorkspace({
         }),
       )
         .then((att) => {
-          if (activeActor.current) setMyAttendance(att);
+          if (!active) return;
+          setMyAttendance(att);
+          setAttendanceNotice('');
         })
-        .catch(() => {});
+        .catch((error: unknown) => {
+          if (!active) return;
+          if (error instanceof ApiError && [401, 403, 404, 409].includes(error.status)) {
+            setTicket(null);
+            if (!hasLiveReason(error, 'LIVE_CAPACITY')) setMyAttendance(null);
+            setAttendanceNotice(
+              hasLiveReason(error, 'LIVE_CAPACITY')
+                ? '课堂人数已满，本次未恢复出勤。请等其他学员离开后重新进入。'
+                : '入场状态已失效，请核对场次和登录状态后重新进入。',
+            );
+            void queryClient.invalidateQueries({ queryKey: ['live-session', id] });
+            return;
+          }
+          setAttendanceNotice('出勤暂未同步，系统将在下次连接时重试。');
+        })
+        .finally(() => {
+          sending = false;
+        });
     };
     sendBeat();
     const timer = window.setInterval(sendBeat, 30_000);
-    return () => window.clearInterval(timer);
-  }, [ticket, isLive, id, me?.id]);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [ticket, isLive, id, me?.id, queryClient]);
 
   const checkIn = useMutation({
     mutationFn: () =>
@@ -433,7 +468,11 @@ function LiveRoomWorkspace({
   const allMessages = messages.data?.items ?? [];
   const approvedMessages = allMessages.filter((m) => m.status === 'APPROVED');
   const pendingMessages = allMessages.filter((m) => m.status === 'PENDING_REVIEW');
-  const pres = s.presentation;
+  const pres = s.presentation ?? { kind: 'NONE', playing: false, positionSeconds: 0 };
+  const requiredSeconds = ticket?.attendanceSeconds;
+  const recordedSeconds = myAttendance?.presentSeconds ?? 0;
+  const awaitingTime = requiredSeconds !== undefined && recordedSeconds < requiredSeconds;
+  const admissionIssue = isLive && !ticket && Boolean(attendanceNotice || join.isError);
   const presActive = isPresActive(pres);
   const demoPresentation = pres.kind === 'DEMO' || pres.kind === 'NONE';
   const duration = liveTimeline ? (60 * liveTimeline.totalBeats) / liveTimeline.bpm : 86400;
@@ -484,7 +523,7 @@ function LiveRoomWorkspace({
               </p>
             )}
             {(!LIVE_AV_ENABLED || ticket?.provider === 'OFF') && (
-              <div className="mt-3 flex items-start gap-2 rounded-[3px] bg-teng-soft px-3 py-2.5 text-teng-deep">
+              <div className="mt-3 flex items-start gap-2 rounded-[3px] bg-teng-soft px-3 py-2.5 text-navy">
                 <VolumeX aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 <p className="text-sm">
                   <span className="font-semibold">同步课堂（无音视频）</span>
@@ -509,89 +548,101 @@ function LiveRoomWorkspace({
                         ]
                           .filter(Boolean)
                           .join(' · ')
-                      : isLive
-                        ? '尚未入场，点击下方按钮加入课堂'
-                        : st.label}
+                      : admissionIssue
+                        ? '等待重新入场'
+                        : isLive
+                          ? '尚未入场，点击下方按钮加入课堂'
+                          : st.label}
                   </span>
-                  {myAttendance && (
+                  {myAttendance && (!admissionIssue || myAttendance.presentSeconds > 0) && (
                     <span className="font-num">
                       已记在线 {onlineText(myAttendance.presentSeconds)}
-                      {micStatusText(myAttendance.micStatus, mediaEnabled) &&
+                      {ticket &&
+                        micStatusText(myAttendance.micStatus, mediaEnabled) &&
                         ` · ${micStatusText(myAttendance.micStatus, mediaEnabled)}`}
                     </span>
                   )}
                 </div>
 
-                <div className="my-4">
-                  {presActive ? (
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] bg-white/10 px-4 py-2.5 text-sm">
-                        <p className="flex items-center gap-1.5 text-xs font-semibold text-teng">
-                          <Presentation aria-hidden="true" className="size-4" />
-                          同步跟练课件（
-                          {demoPresentation
-                            ? '演示队形'
-                            : pres.kind === 'TIMELINE'
-                              ? '3D 队形时间轴'
-                              : '同步课时'}
-                          ）
-                        </p>
-                        <p className="font-num text-xs font-semibold text-white">
-                          当前进度 {Math.floor(syncedSeconds)} 秒 ·{' '}
-                          {syncedSeconds >= duration
-                            ? '已播放完'
-                            : pres.playing
-                              ? '同步播放中'
-                              : '已暂停'}
-                        </p>
-                      </div>
-                      {liveTimeline ? (
-                        <div className="text-ink">
-                          <Timeline3DPlayer
-                            key={pres.resourceId ?? 'demo'}
-                            timeline={liveTimeline}
-                            mode={liveTimeline.performers.length > 1 ? 'DRILL_3D' : 'AVATAR_3D'}
-                            externalSec={pres.positionSeconds}
-                            externalAt={anchor}
-                            externalPlaying={Boolean(pres.playing)}
-                            onProgress={() => {}}
-                          />
-                        </div>
-                      ) : fetchLessonId && syncedLessonTimeline.isPending ? (
-                        <p role="status">正在读取课件…</p>
-                      ) : (
-                        <p role="alert">
-                          {LIVE_TIMELINE_UNAVAILABLE}
-                          {fetchLessonId && (
-                            <button
-                              type="button"
-                              className="ml-2 underline"
-                              onClick={() => void syncedLessonTimeline.refetch()}
-                            >
-                              重试
-                            </button>
-                          )}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-center text-sm text-white/75">
-                      {s.status === 'CANCELLED'
-                        ? '本场排期已取消。'
-                        : s.status === 'ENDED'
-                          ? '本场已结束，暂无可用回放。'
-                          : s.status === 'REPLAY_READY'
-                            ? '直播已结束并生成受权限保护的回放课时。'
-                            : ticket && !mediaEnabled
-                              ? '已进入同步课堂：可以签到、发弹幕、做随堂测；老师开始同步后，这里显示 3D 队形。'
-                              : ticket?.provider === 'MOCK'
-                                ? '已进入演练互动课堂，支持在线签到、弹幕互动、连麦与 3D 队形同步跟练。'
-                                : isLive
-                                  ? '点击“进入课堂”后开始记录在线时长。'
-                                  : '等待主讲老师开播。'}
+                {admissionIssue ? (
+                  <div className="my-4 text-center">
+                    <p className="font-semibold text-white">当前未入场，在线计时已暂停</p>
+                    <p className="mt-2 text-sm text-white/85">
+                      已记录的时长会保留。重新进入后继续计时，离线期间不计入出勤。
                     </p>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  <div className="my-4">
+                    {presActive ? (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[3px] bg-white/10 px-4 py-2.5 text-sm">
+                          <p className="flex items-center gap-1.5 text-xs font-semibold text-teng">
+                            <Presentation aria-hidden="true" className="size-4" />
+                            同步跟练课件（
+                            {demoPresentation
+                              ? '演示队形'
+                              : pres.kind === 'TIMELINE'
+                                ? '3D 队形时间轴'
+                                : '同步课时'}
+                            ）
+                          </p>
+                          <p className="font-num text-xs font-semibold text-white">
+                            当前进度 {Math.floor(syncedSeconds)} 秒 ·{' '}
+                            {syncedSeconds >= duration
+                              ? '已播放完'
+                              : pres.playing
+                                ? '同步播放中'
+                                : '已暂停'}
+                          </p>
+                        </div>
+                        {liveTimeline ? (
+                          <div className="text-ink">
+                            <Timeline3DPlayer
+                              key={pres.resourceId ?? 'demo'}
+                              timeline={liveTimeline}
+                              mode={liveTimeline.performers.length > 1 ? 'DRILL_3D' : 'AVATAR_3D'}
+                              externalSec={pres.positionSeconds}
+                              externalAt={anchor}
+                              externalPlaying={Boolean(pres.playing)}
+                              onProgress={() => {}}
+                            />
+                          </div>
+                        ) : fetchLessonId && syncedLessonTimeline.isPending ? (
+                          <p role="status">正在读取课件…</p>
+                        ) : (
+                          <p role="alert">
+                            {LIVE_TIMELINE_UNAVAILABLE}
+                            {fetchLessonId && (
+                              <button
+                                type="button"
+                                className="ml-2 underline"
+                                onClick={() => void syncedLessonTimeline.refetch()}
+                              >
+                                重试
+                              </button>
+                            )}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-center text-sm text-white/75">
+                        {s.status === 'CANCELLED'
+                          ? '本场排期已取消。'
+                          : s.status === 'ENDED'
+                            ? '本场已结束，暂无可用回放。'
+                            : s.status === 'REPLAY_READY'
+                              ? '直播已结束并生成受权限保护的回放课时。'
+                              : ticket && !mediaEnabled
+                                ? '已进入同步课堂。老师开始同步后，这里会显示 3D 队形。'
+                                : ticket?.provider === 'MOCK'
+                                  ? '已进入演练互动课堂。'
+                                  : isLive
+                                    ? '点击“进入课堂”后开始记录在线时长。'
+                                    : '等待主讲老师开播。'}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {/* 仅展示已审核通过的弹幕条 */}
                 {approvedMessages.length > 0 && (
@@ -622,7 +673,16 @@ function LiveRoomWorkspace({
               )}
             {/* 核心控制按钮行 */}
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              {isLive && (
+              {isLive && ticket && !mediaEnabled && !attendanceNotice && (
+                <span
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy"
+                  role="status"
+                >
+                  <Radio aria-hidden="true" className="size-4" />
+                  {myAttendance ? '已入场，在线计时中' : '已入场，正在同步出勤'}
+                </span>
+              )}
+              {isLive && (!ticket || mediaEnabled || attendanceNotice) && (
                 <button
                   type="button"
                   disabled={join.isPending}
@@ -633,10 +693,12 @@ function LiveRoomWorkspace({
                   {join.isPending
                     ? '正在进入…'
                     : !ticket
-                      ? '进入课堂'
+                      ? admissionIssue
+                        ? '重新进入课堂'
+                        : '进入课堂'
                       : mediaEnabled
                         ? '刷新入场票据'
-                        : '重新进入课堂'}
+                        : '重新同步出勤'}
                 </button>
               )}
               {s.status === 'REPLAY_READY' && s.replayLessonId && (
@@ -719,17 +781,21 @@ function LiveRoomWorkspace({
 
                   <button
                     type="button"
-                    disabled={checkIn.isPending || Boolean(myAttendance?.checkedIn)}
+                    disabled={checkIn.isPending || Boolean(myAttendance?.checkedIn) || awaitingTime}
                     onClick={() => checkIn.mutate()}
                     className={clsx(
-                      'btn btn-sm disabled:opacity-50',
-                      myAttendance?.checkedIn ? 'btn-ghost' : 'btn-navy',
+                      'btn btn-sm',
+                      myAttendance?.checkedIn || awaitingTime ? 'btn-ghost' : 'btn-navy',
                     )}
                   >
                     <CheckCircle2 aria-hidden="true" className="size-4" />
                     {myAttendance?.checkedIn
                       ? '已签到打卡'
-                      : `签到（需在线 ≥60s，当前 ${myAttendance?.presentSeconds ?? 0}s）`}
+                      : checkIn.isPending
+                        ? '正在签到…'
+                        : awaitingTime
+                          ? `签到需在线 ${requiredSeconds} 秒，已记 ${recordedSeconds} 秒`
+                          : '签到'}
                   </button>
                 </>
               )}
@@ -745,10 +811,19 @@ function LiveRoomWorkspace({
               </p>
             )}
 
+            {attendanceNotice && isLive && !join.isError && (
+              <p role="status" className="mt-3 text-sm text-zhu">
+                {attendanceNotice}
+              </p>
+            )}
             {(join.isError || transition.isError || checkIn.isError || micAction.isError) && (
               <p role="alert" className="mt-3 text-sm text-zhu">
                 {(() => {
                   const err = join.error ?? transition.error ?? checkIn.error ?? micAction.error;
+                  if (hasLiveReason(err, 'LIVE_CAPACITY')) return '课堂人数已满，请稍后重新进入。';
+                  if (hasLiveReason(err, 'LIVE_BUSY')) return '课堂请求较多，请稍后重试。';
+                  if (hasLiveReason(err, 'LIVE_ATTENDANCE_REQUIRED'))
+                    return '在线时长尚未达到本场要求，请继续听课，稍后再签到。';
                   if (err instanceof ApiError && err.status === 403) {
                     return (
                       err.message || '你当前没有这场直播的入场权限（可能被移出或不在观看范围内）。'
@@ -810,10 +885,27 @@ function LiveRoomWorkspace({
             <section className="card space-y-3 p-4 text-sm">
               <h3 className="title flex items-center gap-1.5 text-base text-navy">
                 <Presentation aria-hidden="true" className="size-4" />
-                同步课件控制（全员自动对齐）
+                全班课件同步
               </h3>
+              <p className="break-words text-sm text-muted" role="status">
+                {presActive ? (pres.playing ? '全班正在同步播放' : '全班已暂停') : '尚未同步'}
+                {presActive && (
+                  <strong>
+                    {' '}
+                    ·{' '}
+                    {presOptions.find(
+                      (o) =>
+                        o.value ===
+                        (pres.kind === 'LESSON' ? pres.resourceId : DEMO_PRESENTATION_VALUE),
+                    )?.label ?? '当前课件'}
+                  </strong>
+                )}
+              </p>
+              <p className="text-xs text-muted">
+                切换选项只改变本机选择。点「同步播放」后，全班将跟随所选课件。
+              </p>
               <div className="flex flex-wrap items-end gap-2">
-                <label className="min-w-[14rem] flex-1 text-xs font-semibold">
+                <label className="min-w-[min(14rem,100%)] flex-1 text-xs font-semibold">
                   选择同步 3D 队形课件
                   <select
                     value={presOption.value}
@@ -849,7 +941,7 @@ function LiveRoomWorkspace({
                 </button>
                 <button
                   type="button"
-                  disabled={updatePresentation.isPending || !presActive}
+                  disabled={updatePresentation.isPending || !presActive || !pres.playing}
                   onClick={() =>
                     updatePresentation.mutate({
                       kind: demoPresentation ? 'DEMO' : pres.kind,
@@ -866,7 +958,7 @@ function LiveRoomWorkspace({
                 </button>
                 <button
                   type="button"
-                  disabled={updatePresentation.isPending}
+                  disabled={updatePresentation.isPending || !presActive}
                   onClick={() =>
                     updatePresentation.mutate({
                       kind: 'NONE',
@@ -1016,11 +1108,18 @@ function LiveRoomWorkspace({
               )}
             </ul>
 
-            {s.allowBulletComments && isLive && (
+            {s.allowBulletComments && isLive && !ticket && (
+              <p role="status" className="text-sm text-muted">
+                {bulletText.trim()
+                  ? '问题仍保留在本页，重新进入课堂后可以继续编辑和发送。'
+                  : '进入课堂后可以发送弹幕。'}
+              </p>
+            )}
+            {s.allowBulletComments && isLive && ticket && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (bulletText.trim()) sendMessage.mutate();
+                  if (bulletText.trim() && !sendMessage.isPending) sendMessage.mutate();
                 }}
                 className="flex gap-1.5"
               >
@@ -1028,23 +1127,25 @@ function LiveRoomWorkspace({
                   value={bulletText}
                   onChange={(e) => setBulletText(e.target.value)}
                   maxLength={120}
-                  placeholder="发一条提问弹幕（老师审核后显示）"
-                  className="h-9 min-w-0 flex-1 rounded-[3px] border border-line bg-surface px-2.5 text-xs"
+                  aria-label="提问弹幕"
+                  disabled={sendMessage.isPending}
+                  placeholder="输入问题，老师审核后显示"
+                  className="h-11 min-w-0 flex-1 rounded-[3px] border border-line bg-white px-2.5 text-sm text-navy focus:border-navy"
                 />
                 <button
                   type="submit"
                   disabled={!bulletText.trim() || sendMessage.isPending}
                   aria-label="发送弹幕"
-                  className="grid size-9 shrink-0 place-items-center rounded-[3px] bg-navy text-white disabled:opacity-40"
+                  className="grid size-11 shrink-0 place-items-center rounded-[3px] bg-navy text-white disabled:opacity-40"
                 >
                   <Send aria-hidden="true" className="size-4" />
                 </button>
               </form>
             )}
-            {sendMessage.isSuccess && (
+            {ticket && sendMessage.isSuccess && (
               <p className="text-[11px] text-lv-deep">已提交，老师审核通过后公开显示。</p>
             )}
-            {sendMessage.isError && (
+            {ticket && sendMessage.isError && (
               <p className="text-[11px] text-zhu">{errorText(sendMessage.error)}</p>
             )}
           </section>

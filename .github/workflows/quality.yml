@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -42,6 +43,9 @@ jobs:
         run: |
           pnpm check:docs
           pnpm check:boundaries
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            node scripts/check-compatible-api.mjs "$(git rev-parse HEAD^1)"
+          fi
           node scripts/gate.mjs --contract
           git diff --exit-code -- contracts packages/api-types
           sudo apt-get update -qq
@@ -52,4 +56,4 @@ jobs:
           docker compose --env-file server/.env -f deploy/docker-compose.yml up -d --wait --wait-timeout 150 mysql redis meilisearch minio mailpit
           cd server
           node --env-file=.env scripts/storage-init.cjs
-          node scripts/e2e.cjs --runTestsByPath test/{registrations,payments,orders,results,homework,live,camps,content,search-graph}-e2e.spec.ts
+          node scripts/e2e.cjs --runTestsByPath test/{registrations,checklists,payments,orders,results,homework,live,camps,content,knowledge,search-graph}-e2e.spec.ts

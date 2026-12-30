@@ -54,3 +54,27 @@ test('规则可以共享类型，但不能加载同一入口的请求实现', ()
   ])
     assert.equal(inspect(file, code).length, 1);
 });
+
+test('试点跨模块写入需要所属模块的事务入口，保留事实查询', () => {
+  const source = 'server/src/domain/registrations/transitions.ts';
+  assert.equal(
+    inspect(source, 'await tx.team.findFirst({});await ensureRegistrationTeam(tx,row,id)').length,
+    0,
+  );
+  assert.equal(
+    inspect(source, 'tx.team.create({});db.client.seasonChecklistItem.createMany({})').length,
+    2,
+  );
+  assert.equal(
+    inspect('server/src/domain/content/news-revisions.ts', 'tx.article.update({})').length,
+    1,
+  );
+  assert.equal(
+    inspect('server/src/domain/auth/account-deletion.ts', 'tx.file.updateMany({})').length,
+    1,
+  );
+  assert.equal(
+    inspect('server/src/domain/payments/payments.ts', 'client.order.update({})').length,
+    1,
+  );
+});

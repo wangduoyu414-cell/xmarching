@@ -1,20 +1,11 @@
-import contract from 'virtual:desk-contract';
 import { call } from '../api';
 import { getLocale, type AdminLocale } from '../i18n';
-import type { FieldSchema } from './contract';
+import { supports, type Method } from './desk-schema';
+export { fieldSpec, fieldsFor, queryFor, supports, type Method } from './desk-schema';
 
 export type Row = Record<string, unknown>;
-export type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 export type Params = Record<string, string | number | boolean | undefined>;
 export const isRow = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v);
-export const fieldSpec = (schema: FieldSchema): FieldSchema => {
-  const ref = schema.$ref ?? schema.allOf?.[0]?.$ref;
-  return ref ? { ...contract.schemas[ref.split('/').pop()!], ...schema } : schema;
-};
-export const fieldsFor = (path: string, method: Method) =>
-  fieldSpec(contract.operations[path]?.[method]?.body ?? {});
-export const queryFor = (path: string) => contract.operations[path]?.get?.query ?? {};
-export const supports = (path: string, method: Method) => !!contract.operations[path]?.[method];
 export function urlFor(route: string, keys: Params = {}) {
   return route.replace(/\{(\w+)\}/g, (_, key: string) => {
     if (keys[key] == null) throw new Error('Missing record reference: ' + key);
@@ -695,7 +686,9 @@ const words: Record<string, string> = {
   overwrite: '覆盖已有机器译文',
   reviewed: '已校对',
   date: '日期',
-  groupBy: '分组',
+  groupBy: '汇总周期',
+  day: '按日',
+  month: '按月',
   emailMasked: '脱敏邮箱',
   phoneMasked: '脱敏电话',
   statusLogs: '状态记录',

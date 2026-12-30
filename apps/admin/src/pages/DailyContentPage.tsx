@@ -1,7 +1,7 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Card, Empty, Space } from 'antd';
+import { Alert, Button, Card, Empty, Grid, Space } from 'antd';
 import { useAuth } from '../auth';
 import { useI18n } from '../i18n';
 import { call, client } from '../api';
@@ -166,6 +166,7 @@ export function DailyContentPage() {
     { can } = useAuth(),
     [params] = useSearchParams();
   const { defaultLocale } = useContentLocales();
+  const compact = !Grid.useBreakpoint().lg;
   const groups = dailyGroups(can),
     entries = groups.flatMap((g) => g.items);
   const { group, item } = selectDaily(groups, params.get('tab'));
@@ -212,11 +213,8 @@ export function DailyContentPage() {
   const links = (related[item.key] ?? [])
     .map((k) => entries.find((x) => x.key === k))
     .filter((x): x is DeskItem => !!x);
-  return (
-    <PageContainer
-      title={pick(['日常内容编辑', 'Daily content editing'])}
-      className="daily-workspace"
-    >
+  const navigation = (
+    <>
       <nav className="daily-nav" aria-label={pick(['日常工作', 'Daily workspace'])}>
         {groups.map((g) => (
           <Link
@@ -244,6 +242,26 @@ export function DailyContentPage() {
           </Link>
         ))}
       </nav>
+    </>
+  );
+  return (
+    <PageContainer
+      title={pick(['日常内容编辑', 'Daily content editing'])}
+      className="daily-workspace"
+    >
+      {compact ? (
+        <details className="daily-switch" key={item.key}>
+          <summary>
+            <span>
+              {pick(group.label)} <span aria-hidden="true">/</span> <b>{pick(item.label)}</b>
+            </span>
+            <span>{pick(['切换', 'Switch'])}</span>
+          </summary>
+          {navigation}
+        </details>
+      ) : (
+        navigation
+      )}
       <section className="daily-body">
         <div className="daily-tools">
           <h2>{index ? pick(['首页 · 从上到下', 'Homepage sections']) : pick(item.label)}</h2>
