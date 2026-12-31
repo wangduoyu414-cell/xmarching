@@ -54,7 +54,10 @@ export function activityContext(value: ActivityContext = {}): Prisma.InputJsonOb
 }
 
 /** Capture membership as of the business event, without attributing it to later/future membership. */
-export function currentMemberWhere(userId: string, at = new Date()): Prisma.TeamMemberWhereInput {
+export function currentMemberWhere(
+  userId: string | { in: string[] },
+  at = new Date(),
+): Prisma.TeamMemberWhereInput {
   const year = new Date(+at + 8 * 3600000).getUTCFullYear();
   return {
     userId,

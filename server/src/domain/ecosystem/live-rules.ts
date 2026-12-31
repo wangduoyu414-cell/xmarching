@@ -11,8 +11,8 @@ export function liveWindow(start: Date, end: Date) {
 }
 /** Count only short, server-timed intervals. A reconnect cannot claim the disconnected gap. */
 export function liveSeconds(lastSeenAt: Date, now: Date) {
-  const gap = Math.floor((+now - +lastSeenAt) / 1000);
-  return gap >= 0 && gap <= 90 ? gap : 0;
+  const elapsed = +now - +lastSeenAt;
+  return elapsed >= 0 && elapsed <= 90000 ? Math.floor(elapsed / 1000) : 0;
 }
 
 export function assertLiveTicket(

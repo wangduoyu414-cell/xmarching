@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { GlobalHeader } from '@/components/GlobalHeader';
-import { Shell } from '@/components/Shell';
+import { AcademyNavigation, Shell } from '@/components/Shell';
 import { TabBar } from '@/components/TabBar';
 import { Providers } from './providers';
 // 自托管思源黑体正文与题名，按 unicode-range 分片。拍数、时间等读数用 Barlow。
@@ -28,9 +28,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="zh-CN">
       <body className="min-h-dvh bg-paper font-sans text-ink">
         <Providers>
-          <GlobalHeader />
+          <AcademyNavigation>
+            <GlobalHeader />
+          </AcademyNavigation>
           <div className="lg:pt-16">
-            <TabBar />
+            <AcademyNavigation>
+              <TabBar />
+            </AcademyNavigation>
             <Shell>{children}</Shell>
           </div>
         </Providers>

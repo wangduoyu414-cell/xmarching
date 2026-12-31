@@ -273010,6 +273010,10 @@
             "maxLength": 200,
             "format": "date-time"
           },
+          "canManage": {
+            "type": "boolean",
+            "description": "Current viewer has staff access to this classroom."
+          },
           "recording": {
             "description": "Staff only; provider IDs and source URLs are never exposed.",
             "allOf": [
@@ -273349,7 +273353,8 @@
             "type": "number"
           },
           "incorrectRate": {
-            "type": "number"
+            "type": "number",
+            "description": "Percentage from 0 to 100, rounded to two decimal places."
           }
         },
         "required": [
@@ -273374,13 +273379,15 @@
             "type": "number"
           },
           "attendanceRate": {
-            "type": "number"
+            "type": "number",
+            "description": "Percentage from 0 to 100, rounded to two decimal places."
           },
           "completed": {
             "type": "number"
           },
           "completionRate": {
-            "type": "number"
+            "type": "number",
+            "description": "Percentage from 0 to 100, rounded to two decimal places."
           },
           "weakSkills": {
             "type": "array",
@@ -273441,6 +273448,10 @@
       "LiveAttendanceDto": {
         "type": "object",
         "properties": {
+          "isPresent": {
+            "type": "boolean",
+            "description": "Attendance roster only. True for a current seat in an active class."
+          },
           "presentSeconds": {
             "type": "number"
           },
@@ -273742,9 +273753,39 @@
           "data"
         ]
       },
+      "LiveAdmissionAttendanceDto": {
+        "type": "object",
+        "properties": {
+          "presentSeconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checkedIn": {
+            "type": "boolean"
+          },
+          "micStatus": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "REQUESTED",
+              "INVITED",
+              "ON",
+              "REMOVED"
+            ]
+          }
+        },
+        "required": [
+          "presentSeconds",
+          "checkedIn",
+          "micStatus"
+        ]
+      },
       "LiveJoinDto": {
         "type": "object",
         "properties": {
+          "attendance": {
+            "$ref": "#/components/schemas/LiveAdmissionAttendanceDto"
+          },
           "attendanceSeconds": {
             "type": "integer",
             "minimum": 1,
@@ -298598,6 +298639,14 @@
       "EventChecklistPolicyDto": {
         "type": "object",
         "properties": {
+          "templatesReady": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "serviceEnabled": {
+            "type": "boolean",
+            "readOnly": true
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -314629,6 +314678,9 @@
             ]
           },
           "retryable": {
+            "type": "boolean"
+          },
+          "missingTemplates": {
             "type": "boolean"
           }
         },

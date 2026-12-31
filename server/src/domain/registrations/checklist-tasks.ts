@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { IsBoolean, IsInt, Min } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsBoolean, IsEmpty, IsInt, Min } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Db } from '../../infra/prisma';
 import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
@@ -13,6 +13,7 @@ const states = ['PENDING', 'DONE', 'FAILED', 'SKIPPED', 'NONE'] as const;
 export class RegistrationChecklistDto {
   @ApiProperty({ enum: [...states] }) status!: string;
   @ApiProperty() retryable!: boolean;
+  @ApiPropertyOptional() missingTemplates?: boolean;
 }
 async function versions(tx: Tx) {
   const templates = await tx.checklistTemplate.findMany({
@@ -23,6 +24,8 @@ async function versions(tx: Tx) {
   return templates.map((t) => t.id + ':' + t.version);
 }
 export class EventChecklistPolicyDto {
+  @ApiPropertyOptional({ readOnly: true }) @IsEmpty() templatesReady?: boolean;
+  @ApiPropertyOptional({ readOnly: true }) @IsEmpty() serviceEnabled?: boolean;
   @ApiProperty() @IsBoolean() enabled!: boolean;
   @ApiProperty({ type: 'integer' }) @IsInt() @Min(0) version!: number;
 }
@@ -52,13 +55,15 @@ export class RegistrationChecklistTasks {
         });
         if (!event) throw new BizException('NOT_FOUND');
         const current = event.checklistPolicy ?? { version: 0, enabled: false };
-        if (!input || !actor) return current;
+        const serviceEnabled = !!(await tx.featureFlag.findUnique({ where: { key: 'matching' } }))
+          ?.enabled;
+        const templatesReady = !!(await tx.checklistTemplate.findFirst({
+          where: { enabled: true },
+          select: { id: true },
+        }));
+        if (!input || !actor) return { ...current, serviceEnabled, templatesReady };
         if (input.version !== current.version) throw new BizException('VERSION_CONFLICT');
-        if (
-          input.enabled &&
-          !(await tx.featureFlag.findUnique({ where: { key: 'matching' } }))?.enabled
-        )
-          throw new BizException('FEATURE_DISABLED');
+        if (input.enabled && !serviceEnabled) throw new BizException('FEATURE_DISABLED');
         const next = { version: current.version + 1, enabled: input.enabled };
         await tx.eventChecklistPolicy.upsert({
           where: { eventId },
@@ -76,7 +81,7 @@ export class RegistrationChecklistTasks {
           },
           tx,
         );
-        return next;
+        return { ...next, serviceEnabled, templatesReady };
       },
       { isolationLevel: 'ReadCommitted' },
     );
@@ -84,9 +89,14 @@ export class RegistrationChecklistTasks {
   async enqueue(tx: Tx, registrationId: string, teamId: string, eventId: string) {
     if (!(await enabled(tx, eventId))) return;
     const templates = await versions(tx);
-    if (!templates.length) return;
     await tx.registrationChecklistTask.create({
-      data: { registrationId, teamId, eventId, templates, status: 'PENDING' },
+      data: {
+        registrationId,
+        teamId,
+        eventId,
+        templates,
+        status: templates.length ? 'PENDING' : 'FAILED',
+      },
     });
   }
   async state(registrationId: string) {
@@ -103,6 +113,15 @@ export class RegistrationChecklistTasks {
       task?.eventId === row.targetId &&
       ['AWAITING_PAYMENT', 'CONFIRMED'].includes(row.status) &&
       (await enabled(this.db.client, row.targetId));
+    if (
+      retryable &&
+      !(await this.db.client.checklistTemplate.findFirst({
+        where: { enabled: true },
+        select: { id: true },
+      }))
+    ) {
+      return { status, retryable: false, missingTemplates: true };
+    }
     return { status, retryable };
   }
   private async run(registrationId: string, actor?: AuditActor) {

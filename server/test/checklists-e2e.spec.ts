@@ -385,7 +385,12 @@ describe('season checklist registration, assignment, request and reminder', () =
     expect((await http(admin, 'get', policy).expect(200)).body.data).toEqual({
       enabled: false,
       version: 0,
+      templatesReady: true,
+      serviceEnabled: true,
     });
+    await http(admin, 'patch', policy, { enabled: true, version: 0, templatesReady: true }).expect(
+      400,
+    );
     const other = ulid(),
       original = await db.client.registration.findUniqueOrThrow({ where: { id: registration } });
     const sample = JSON.parse(JSON.stringify(original)) as Prisma.RegistrationUncheckedCreateInput;
@@ -408,6 +413,51 @@ describe('season checklist registration, assignment, request and reminder', () =
       await db.client.registration.deleteMany({ where: { id: other } });
     }
     await http(admin, 'patch', policy, { enabled: false, version: 0 }).expect(409);
+    const activeTemplates = await db.client.checklistTemplate.findMany({
+      where: { enabled: true },
+      select: { id: true },
+    });
+    const activeIds = activeTemplates.map((t) => t.id);
+    try {
+      await db.client.checklistTemplate.updateMany({
+        where: { id: { in: activeIds } },
+        data: { enabled: false },
+      });
+      expect((await http(admin, 'get', policy).expect(200)).body.data).toMatchObject({
+        enabled: true,
+        templatesReady: false,
+      });
+      await db.client.registration.create({
+        data: { ...sample, id: other, no: 'H' + run.slice(-12) },
+      });
+      await http(admin, 'post', 'registrations/' + other + '/transition', {
+        action: 'APPROVE',
+      }).expect(200);
+      const missing = 'registrations/' + other + '/checklist';
+      expect((await http(admin, 'get', missing).expect(200)).body.data).toMatchObject({
+        status: 'FAILED',
+        retryable: false,
+        missingTemplates: true,
+      });
+      const saved = await db.client.registration.findUniqueOrThrow({ where: { id: other } });
+      expect(saved.approvedAt).not.toBeNull();
+      await db.client.checklistTemplate.updateMany({
+        where: { id: { in: activeIds } },
+        data: { enabled: true },
+      });
+      expect((await http(admin, 'get', missing).expect(200)).body.data.retryable).toBe(true);
+      expect((await http(admin, 'post', missing, {}).expect(200)).body.data.status).toBe('DONE');
+      expect(await db.client.registration.findUniqueOrThrow({ where: { id: other } })).toEqual(
+        saved,
+      );
+    } finally {
+      await db.client.checklistTemplate.updateMany({
+        where: { id: { in: activeIds } },
+        data: { enabled: true },
+      });
+      await db.client.seasonChecklist.deleteMany({ where: { teamId: team, eventId: event } });
+      await db.client.registration.deleteMany({ where: { id: other } });
+    }
     await db.client.checklistTemplate.update({
       where: { id: b.id },
       data: { dependsOn: ['unavailable_' + run] },

@@ -41,6 +41,20 @@ export function Public(): ClassDecorator & MethodDecorator {
 // Signature verification is mandatory in each explicitly decorated provider endpoint.
 export const ProviderCallback = () =>
   applyDecorators(SetMetadata('providerCallback', true), ApiExtension('x-provider-callback', true));
+const navigationReads = new Set([
+  '/api/v1/me',
+  '/api/v1/me/notifications/unread-count',
+  '/api/v1/me/personas',
+  '/api/v1/me/scopes',
+  '/api/v1/me/org-memberships',
+  '/api/v1/im/unread-count',
+  '/api/v1/studio/creators',
+  '/api/v1/features',
+  '/api/v1/tab-config',
+]);
+type ClassroomAction = 'class' | 'message';
+export const ClassroomTraffic = (action: ClassroomAction = 'class') =>
+  SetMetadata('classroomTraffic', action);
 export const RequireConsents = () => SetMetadata('consents', true);
 export const RequirePermissions = (...permissions: string[]) =>
   SetMetadata('permissions', permissions);
@@ -155,7 +169,10 @@ export class SecurityGuard implements CanActivate {
       }
     }
     if (p?.typ === 'user') {
-      const user = await this.db.client.user.findUnique({ where: { id: p.id } });
+      const user = await this.db.client.user.findUnique({
+        where: { id: p.id },
+        select: { status: true },
+      });
       const allowed = [
         'GET /api/v1/me',
         'GET /api/v1/me/deletion',
@@ -182,8 +199,19 @@ export class SecurityGuard implements CanActivate {
       throw new BizException('VALIDATION_FAILED', 400, [
         { field: 'Idempotency-Key', message: 'UUID v4 required' },
       ]);
-    if (!admin && req.path !== '/api/v1/health')
-      await this.rate.check(`public:${req.ip}`, 300, 60000);
+    if (!admin && req.path !== '/api/v1/health') {
+      const action = this.reflector.get<ClassroomAction>('classroomTraffic', context.getHandler());
+      if (p?.typ === 'user' && action === 'message') {
+        await this.rate.check(`live-message:user:${p.id}`, 12, 60000);
+        await this.rate.check(`live-message:network:${req.ip}`, 1200, 60000);
+      } else if (p?.typ === 'user' && action === 'class') {
+        await this.rate.check(`live:user:${p.id}`, 120, 60000);
+        await this.rate.check(`live:network:${req.ip}`, 12000, 60000);
+      } else if (p?.typ === 'user' && req.method === 'GET' && navigationReads.has(req.path)) {
+        await this.rate.check(`navigation:user:${p.id}`, 60, 60000);
+        await this.rate.check(`navigation:network:${req.ip}`, 6000, 60000);
+      } else await this.rate.check(`public:${req.ip}`, 300, 60000);
+    }
     res.setHeader(
       'Cache-Control',
       p || admin || req.method !== 'GET' ? 'private, no-store' : 'public, max-age=30',

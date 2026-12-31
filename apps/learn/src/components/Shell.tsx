@@ -2,8 +2,30 @@
 
 import { clsx } from 'clsx';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { type ReactNode, useSyncExternalStore } from 'react';
 import { useMe } from '@/lib/session';
+
+const desktop = '(min-width: 64rem)';
+function subscribeDesktop(change: () => void) {
+  const media = window.matchMedia(desktop);
+  media.addEventListener('change', change);
+  return () => media.removeEventListener('change', change);
+}
+
+function ClassroomDesktop({ children }: { children: ReactNode }) {
+  const wide = useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(desktop).matches,
+    () => false,
+  );
+  const { loading } = useMe();
+  return wide && !loading ? children : null;
+}
+
+export function AcademyNavigation({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  return pathname.startsWith('/live/') ? <ClassroomDesktop>{children}</ClassroomDesktop> : children;
+}
 
 /** 工作台（09 §2.1：电脑优先，手机也能处理） */
 export const WORKBENCH = ['/teach', '/manage', '/org', '/studio'];

@@ -7,15 +7,18 @@ export class LiveWeakSkillDto {
   @ApiProperty() title!: string;
   @ApiProperty() answered!: number;
   @ApiProperty() incorrect!: number;
-  @ApiProperty() incorrectRate!: number;
+  @ApiProperty({ description: 'Percentage from 0 to 100, rounded to two decimal places.' })
+  incorrectRate!: number;
 }
 export class LiveSummaryDto {
   @ApiProperty() sessionId!: string;
   @ApiProperty() participants!: number;
   @ApiProperty() checkedIn!: number;
-  @ApiProperty() attendanceRate!: number;
+  @ApiProperty({ description: 'Percentage from 0 to 100, rounded to two decimal places.' })
+  attendanceRate!: number;
   @ApiProperty() completed!: number;
-  @ApiProperty() completionRate!: number;
+  @ApiProperty({ description: 'Percentage from 0 to 100, rounded to two decimal places.' })
+  completionRate!: number;
   @ApiProperty({ type: [LiveWeakSkillDto] }) weakSkills!: LiveWeakSkillDto[];
   @ApiProperty() methodology!: string;
 }

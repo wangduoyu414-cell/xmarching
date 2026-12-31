@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { LiveQueryDto } from '../src/domain/ecosystem/live.dto';
 import { INestApplication } from '@nestjs/common';
 import type { Response as ExpressResponse } from 'express';
 import request from 'supertest';
@@ -243,6 +244,104 @@ describe('live session attendance, moderation and private replay', () => {
       await app?.close();
     }
   });
+  describe('live audience scope filters (FR-62)', () => {
+    const camp = ulid();
+    const title = 'audience-' + run;
+    const rooms = [
+      { id: ulid(), scopeType: 'PLATFORM', scopeId: 'PLATFORM' },
+      { id: ulid(), scopeType: 'TEAM', scopeId: team },
+      { id: ulid(), scopeType: 'CAMP', scopeId: camp },
+    ];
+    const list = (who: string, query = '') => http(who, 'get', 'live?q=' + title + query);
+    beforeAll(async () => {
+      const now = Date.now();
+      await db.client.camp.create({
+        data: {
+          id: camp,
+          title,
+          sectionCode: run,
+          level: 'L1',
+          term: run,
+          headTeacherId: teacher,
+          capacity: 10,
+          startAt: new Date(now),
+          endAt: new Date(now + 86400000),
+          status: 'OPEN',
+        },
+      });
+      await db.client.campEnrollment.create({
+        data: { id: ulid(), campId: camp, userId: member },
+      });
+      await db.client.liveSession.createMany({
+        data: rooms.map((room, i) => ({
+          ...room,
+          title: title + '-' + room.scopeType,
+          hostUserId: teacher,
+          assistantIds: [],
+          quizzes: [],
+          presentation: {},
+          startAt: new Date(now + (3 - i) * 60000),
+          endAt: new Date(now + 3600000),
+          createdBy: admin,
+        })),
+      });
+    });
+    afterAll(async () => {
+      await db.client.liveSession.deleteMany({ where: { id: { in: rooms.map((r) => r.id) } } });
+      await db.client.campEnrollment.deleteMany({ where: { campId: camp } });
+      await db.client.camp.deleteMany({ where: { id: camp } });
+    });
+
+    test.each(rooms)('filters the visible $scopeType list and total together', async (room) => {
+      const page = await list(
+        member,
+        '&scopeType=' + room.scopeType + '&scopeId=' + room.scopeId,
+      ).expect(200);
+      expect(page.body.data).toMatchObject({ total: 1, items: [{ id: room.id }] });
+    });
+
+    test('an existing team and camp stay outside the audience of a stranger', async () => {
+      for (const room of rooms.slice(1)) {
+        const page = await list(
+          stranger,
+          '&scopeType=' + room.scopeType + '&scopeId=' + room.scopeId,
+        ).expect(200);
+        expect(page.body.data).toMatchObject({ total: 0, items: [] });
+        await http(stranger, 'get', 'live/' + room.id).expect(403);
+      }
+    });
+
+    test('no scope preserves visible order and total across pages', async () => {
+      const first = await list(member, '&pageSize=2').expect(200);
+      const second = await list(member, '&pageSize=2&page=2').expect(200);
+      const ids = rooms.map(({ id }) => ({ id }));
+      expect(first.body.data).toMatchObject({ total: 3, items: ids.slice(0, 2) });
+      expect(second.body.data).toMatchObject({ total: 3, items: ids.slice(2) });
+      const outside = await list(stranger).expect(200);
+      expect(outside.body.data).toMatchObject({ total: 1, items: ids.slice(0, 1) });
+    });
+
+    test.each(['&scopeType=TEAM', '&scopeId=' + team])(
+      'rejects incomplete filters %s',
+      async (query) => {
+        const res = await list(member, query).expect(400);
+        expect(res.body.error.code).toBe('VALIDATION_FAILED');
+      },
+    );
+
+    test('revoking camp enrollment removes both list and detail access immediately', async () => {
+      const path = 'live/' + rooms[2].id;
+      await http(member, 'get', path).expect(200);
+      await db.client.campEnrollment.update({
+        where: { campId_userId: { campId: camp, userId: member } },
+        data: { status: 'CANCELLED' },
+      });
+      const page = await list(member, '&scopeType=CAMP&scopeId=' + camp).expect(200);
+      expect(page.body.data).toMatchObject({ total: 0, items: [] });
+      await http(member, 'get', path).expect(403);
+    });
+  });
+
   test('expired schedules stay editable, leave upcoming results and cannot start', async () => {
     const times = () => ({
       startAt: new Date(Date.now() - 60000).toISOString(),
@@ -344,6 +443,7 @@ describe('live session attendance, moderation and private replay', () => {
       async (provider, mode) => {
         const { live, id, viewer } = await classroom(provider);
         expect(await live.join(viewer, id, mode)).toEqual({
+          attendance: { presentSeconds: 0, checkedIn: false, micStatus: 'OFF' },
           provider: 'OFF',
           userId: member,
           sessionId: id,
@@ -387,6 +487,7 @@ describe('live session attendance, moderation and private replay', () => {
       });
       expect(await db.client.liveAttendance.count({ where: { sessionId: id } })).toBe(0);
       expect(await live.join(host, id, 'COURSEWARE')).toEqual({
+        attendance: { presentSeconds: 0, checkedIn: false, micStatus: 'OFF' },
         provider: 'OFF',
         userId: teacher,
         sessionId: id,
@@ -406,6 +507,120 @@ describe('live session attendance, moderation and private replay', () => {
       });
       expect(await db.client.liveAttendance.count({ where: { sessionId: id } })).toBe(0);
       expect(await live.join(viewer, id, 'COURSEWARE')).toMatchObject({ provider: 'OFF' });
+    });
+    test.each(['join', 'check-in'] as const)(
+      'ending the class blocks concurrent %s without new attendance',
+      async (action) => {
+        const { live, id, viewer } = await classroom('OFF');
+        if (action === 'check-in') {
+          await live.join(viewer, id, 'COURSEWARE');
+          await db.client.liveAttendance.update({
+            where: { sessionId_userId: { sessionId: id, userId: member } },
+            data: { presentSeconds: 65 },
+          });
+        }
+        type HttpResult = Awaited<ReturnType<typeof http>>;
+        let close!: Promise<HttpResult>,
+          join!: Promise<HttpResult>,
+          finished = false,
+          entered = false;
+        const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+        await db.client.$transaction(
+          async (tx) => {
+            await tx.$queryRaw`SELECT id FROM live_sessions WHERE id=${id} FOR UPDATE`;
+            close = http(teacher, 'post', 'live/' + id + '/end', { version: 1 }).then((r) => {
+              finished = true;
+              return r;
+            });
+            let held = false;
+            for (let n = 0; n < 80 && !held; n++) {
+              await wait(65);
+              try {
+                await db.client
+                  .$queryRaw`SELECT name FROM sequences WHERE name='site-configuration' FOR SHARE NOWAIT`;
+              } catch (error) {
+                if (!/NOWAIT|3572/i.test(String(error) + ' ' + JSON.stringify(error))) throw error;
+                held = true;
+              }
+            }
+            expect(held).toBe(true);
+            expect(finished).toBe(false);
+            join = http(
+              member,
+              'post',
+              'live/' + id + (action === 'join' ? '/join?mode=COURSEWARE' : '/check-in'),
+              {},
+            ).then((r) => {
+              entered = true;
+              return r;
+            });
+            await wait(200);
+            expect(finished).toBe(false);
+            expect(entered).toBe(false);
+          },
+          { timeout: 13000, isolationLevel: 'ReadCommitted' },
+        );
+        const [a, b] = await Promise.all([close, join]);
+        const active = await db.client.liveAttendance.count({ where: { sessionId: id } });
+        expect(a.status).toBe(200);
+        expect(b.status).toBe(409);
+        expect(b.body.error.code).toBe('INVALID_STATE_TRANSITION');
+        expect(active).toBe(action === 'join' ? 0 : 1);
+        expect(
+          await db.client.liveAttendance.count({ where: { sessionId: id, checkedIn: true } }),
+        ).toBe(0);
+        expect((await db.client.liveSession.findUniqueOrThrow({ where: { id } })).status).toBe(
+          'ENDED',
+        );
+      },
+    );
+
+    test('one room keeps teacher answers and private messages separate across concurrent reads', async () => {
+      const { id, viewer, host, live } = await classroom('OFF');
+      const who = await db.client.userSession.findFirstOrThrow({ where: { userId: assistant } });
+      const other = { ...viewer, id: assistant, sessionId: who.id };
+      await db.client.liveMessage.createMany({
+        data: [
+          {
+            id: ulid(),
+            sessionId: id,
+            userId: member,
+            text: 'Question',
+            status: 'PENDING_REVIEW',
+            safety: {},
+          },
+          {
+            id: ulid(),
+            sessionId: id,
+            userId: teacher,
+            text: 'Shared',
+            status: 'APPROVED',
+            safety: {},
+          },
+        ],
+      });
+      const q = new LiveQueryDto();
+      const result = await Promise.all(
+        [viewer, host, other].map(async (p) => ({
+          details: await live.list(p, q, id),
+          messages: await live.messages(p, id, q),
+        })),
+      );
+      expect(result[1].details).toMatchObject({ canManage: true, quizzes: [{ correctIndex: 1 }] });
+      for (const i of [0, 2]) {
+        expect(result[i].details).toMatchObject({ canManage: false, quizzes: [{ id: 'beat' }] });
+        expect(JSON.stringify(result[i].details)).not.toContain('correctIndex');
+      }
+      expect(result[0].messages.total).toBe(2);
+      expect(result[1].messages.items.map((m) => m.userId).sort()).toEqual(
+        [member, teacher].sort(),
+      );
+      expect(result[2].messages).toMatchObject({ total: 1, items: [{ text: 'Shared' }] });
+      expect(result[2].messages.items[0]).not.toHaveProperty('userId');
+      const invalid = { ...viewer, sessionId: ulid() };
+      await expect(live.messages(invalid, id, q)).rejects.toMatchObject({
+        code: 'UNAUTHENTICATED',
+      });
     });
     test('TRTC joins issue a local signed ticket scoped to the current room', async () => {
       const { live, id, viewer } = await classroom('TRTC');
@@ -488,6 +703,7 @@ describe('live session attendance, moderation and private replay', () => {
       .mockImplementation(real.credentials.bind(real));
     try {
       const noMedia = {
+        attendance: { presentSeconds: 0, checkedIn: false, micStatus: 'OFF' },
         provider: 'OFF',
         role: 'VIEWER',
         userId: member,
@@ -628,12 +844,18 @@ describe('live session attendance, moderation and private replay', () => {
       where: { sessionId_userId: { sessionId: id, userId: member } },
       data: { lastSeenAt: new Date(Date.now() - 65000) },
     });
-    const checked = (
-      await http(member, 'post', `live/${id}/check-in`, {
+    const submitCheckIn = () =>
+      http(member, 'post', `live/${id}/check-in`, {
         followAlongCompletion: 80,
         quizAnswers: [{ id: 'beat', answerIndex: 1 }],
-      }).expect(200)
-    ).body.data;
+      }).expect(200);
+    const [first, retry] = await Promise.all([submitCheckIn(), submitCheckIn()]);
+    const checked = first.body.data;
+    expect(retry.body.data).toMatchObject({
+      id: checked.id,
+      checkedIn: true,
+      quizResults: checked.quizResults,
+    });
     expect(checked).toMatchObject({
       checkedIn: true,
       userName: 'L**',

@@ -1,7 +1,7 @@
 import { Prisma } from '../../generated/prisma/client';
 import { currentMemberWhere } from './activity-facts';
 import { activeRoles } from './identity';
-import { clinicLiveAudience, clinicLiveExclusions } from './clinic-live';
+import { clinicLiveAudienceMembers, clinicLiveExclusions } from './clinic-live';
 export type LiveScope = { scopeType: string; scopeId: string; id?: string };
 /** Resolve current membership on every access; attendance never grants lasting access. */
 export async function liveScopes(tx: Prisma.TransactionClient, userId: string) {
@@ -98,17 +98,79 @@ export async function liveAudienceWhere(
     ],
   };
 }
+export async function liveAudienceMembers(
+  tx: Prisma.TransactionClient,
+  scope: LiveScope,
+  ids: string[],
+) {
+  const allowed = new Set<string>();
+  if (!ids.length) return allowed;
+  const userId = { in: ids };
+  const now = new Date();
+  const add = (rows: { userId: string | null }[]) => {
+    for (const row of rows) if (row.userId) allowed.add(row.userId);
+  };
+  const schoolAdmin = (id: string): Prisma.ScopeRoleWhereInput => ({
+    scopeType: 'SCHOOL',
+    scopeId: id,
+    role: 'SCHOOL_ADMIN',
+  });
+  const roles: Prisma.ScopeRoleWhereInput[] = [];
+  const id = scope.scopeId;
+  if (scope.scopeType === 'PLATFORM' && id === 'PLATFORM') {
+    for (const key of ids) allowed.add(key);
+  } else if (scope.scopeType === 'TEAM') {
+    const team = await tx.team.findFirst({
+      where: { id, deletedAt: null, mergedIntoId: null },
+      select: { schoolId: true },
+    });
+    if (!team) return allowed;
+    if (team.schoolId) {
+      if (
+        !(await tx.school.count({
+          where: { id: team.schoolId, status: 'ACTIVE', mergedIntoId: null },
+        }))
+      )
+        return allowed;
+      roles.push(schoolAdmin(team.schoolId));
+    }
+    roles.push({ scopeType: 'TEAM', scopeId: id, role: { in: ['TEAM_ADMIN', 'TEAM_COACH'] } });
+    add(
+      await tx.teamMember.findMany({
+        where: { ...currentMemberWhere(userId, now), teamId: id },
+        select: { userId: true },
+      }),
+    );
+  } else if (scope.scopeType === 'SCHOOL') {
+    if (!(await tx.school.count({ where: { id, status: 'ACTIVE', mergedIntoId: null } })))
+      return allowed;
+    roles.push(schoolAdmin(id));
+    add(
+      await tx.schoolAffiliation.findMany({
+        where: { schoolId: id, userId, status: 'APPROVED' },
+        select: { userId: true },
+      }),
+    );
+  } else if (scope.scopeType === 'CAMP') {
+    if (!(await tx.camp.count({ where: { id, status: { in: ['OPEN', 'COMPLETED'] } } })))
+      return allowed;
+    roles.push({ scopeType: 'CAMP', scopeId: id, role: 'CAMP_HEAD' });
+    add(
+      await tx.campEnrollment.findMany({
+        where: { campId: id, userId, status: { in: ['ENROLLED', 'COMPLETED'] } },
+        select: { userId: true },
+      }),
+    );
+  }
+  if (roles.length)
+    add(
+      await tx.scopeRole.findMany({
+        where: { ...activeRoles(now), userId, OR: roles },
+        select: { userId: true },
+      }),
+    );
+  return scope.id ? clinicLiveAudienceMembers(tx, scope.id, allowed) : allowed;
+}
 export async function liveAudience(tx: Prisma.TransactionClient, scope: LiveScope, userId: string) {
-  if (scope.id && !(await clinicLiveAudience(tx, scope.id, userId))) return false;
-  if (scope.scopeType === 'PLATFORM') return scope.scopeId === 'PLATFORM';
-  const s = await liveScopes(tx, userId);
-  return (
-    scope.scopeType === 'TEAM'
-      ? s.teams
-      : scope.scopeType === 'SCHOOL'
-        ? s.schools
-        : scope.scopeType === 'CAMP'
-          ? s.camps
-          : []
-  ).includes(scope.scopeId);
+  return (await liveAudienceMembers(tx, scope, [userId])).has(userId);
 }

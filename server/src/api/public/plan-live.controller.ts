@@ -25,6 +25,7 @@ import {
   ApiExtraModels,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { ClassroomTraffic } from '../../common/security';
 import { PlanMutation, planWrite } from '../../common/plan-mutation';
 import { ApiDataResponse } from '../../common/openapi';
 
@@ -67,6 +68,7 @@ export class PlanLivePublicController {
     private readonly idem: Idempotency,
   ) {}
   @Get('live')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ operationId: 'PlanLivePublicController_getLive', summary: 'GET /live' })
   @ApiExtension('x-implementation', 'implemented')
@@ -86,6 +88,7 @@ export class PlanLivePublicController {
     return planWrite(this.idem, req, () => this.live.save(req.principal!, input, auditActor(req)));
   }
   @Get('live/:id')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ operationId: 'PlanLivePublicController_getLiveId', summary: 'GET /live/:id' })
   @ApiExtension('x-implementation', 'implemented')
@@ -111,6 +114,7 @@ export class PlanLivePublicController {
     );
   }
   @Post('live/:id/start')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @PlanMutation()
   @HttpCode(200)
@@ -127,6 +131,7 @@ export class PlanLivePublicController {
     );
   }
   @Post('live/:id/end')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @PlanMutation()
   @HttpCode(200)
@@ -140,6 +145,7 @@ export class PlanLivePublicController {
     );
   }
   @Post('live/:id/cancel')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @PlanMutation()
   @HttpCode(200)
@@ -156,6 +162,7 @@ export class PlanLivePublicController {
     );
   }
   @Get('live/:id/summary')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @ApiOperation({ operationId: 'PlanLivePublicController_summary' })
   @ApiExtension('x-implementation', 'implemented')
@@ -164,6 +171,7 @@ export class PlanLivePublicController {
     return this.live.summary(req.principal!, id);
   }
   @Get('live/:id/attendance')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanLivePublicController_attendance',
@@ -175,6 +183,7 @@ export class PlanLivePublicController {
     return this.live.attendanceList(req.principal!, id, query);
   }
   @Post('live/:id/mic')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @PlanMutation()
   @HttpCode(200)
@@ -188,6 +197,7 @@ export class PlanLivePublicController {
     );
   }
   @Patch('live/:id/presentation')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @PlanMutation()
   @HttpCode(200)
@@ -205,6 +215,7 @@ export class PlanLivePublicController {
     return planWrite(this.idem, req, () => this.live.presentation(req.principal!, id, input));
   }
   @Get('live/:id/messages')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
     operationId: 'PlanLivePublicController_messages',
@@ -216,6 +227,7 @@ export class PlanLivePublicController {
     return this.live.messages(req.principal!, id, query);
   }
   @Patch('live/:id/messages/:messageId')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @PlanMutation()
   @HttpCode(200)
@@ -237,6 +249,7 @@ export class PlanLivePublicController {
     );
   }
   @Post('live/:id/join')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @PlanMutation()
   @HttpCode(200)
@@ -254,6 +267,7 @@ export class PlanLivePublicController {
     return planWrite(this.idem, req, () => this.live.join(req.principal!, id, query.mode));
   }
   @Post('live/:id/check-in')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @PlanMutation()
   @HttpCode(200)
@@ -273,6 +287,7 @@ export class PlanLivePublicController {
     );
   }
   @Post('live/:id/heartbeat')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @PlanMutation()
   @HttpCode(200)
@@ -292,6 +307,7 @@ export class PlanLivePublicController {
     );
   }
   @Post('live/:id/leave')
+  @ClassroomTraffic()
   @Header('Cache-Control', 'no-store')
   @PlanMutation()
   @HttpCode(200)
@@ -304,6 +320,7 @@ export class PlanLivePublicController {
     );
   }
   @Post('live/:id/messages')
+  @ClassroomTraffic('message')
   @Header('Cache-Control', 'no-store')
   @PlanMutation()
   @HttpCode(200)

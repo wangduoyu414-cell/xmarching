@@ -61,7 +61,7 @@ import { PlanOkDto } from '../../domain/ecosystem/shared.dto';
 import { PlanMutation } from '../../common/plan-mutation';
 import { Controller, Body, Query, Get, Post, HttpCode, Param, Req, Header } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiExtension, ApiParam } from '@nestjs/swagger';
-import { Public } from '../../common/security';
+import { Public, ClassroomTraffic } from '../../common/security';
 import { ApiDataResponse } from '../../common/openapi';
 import { BizException } from '../../common/errors/biz.exception';
 import {
@@ -470,6 +470,7 @@ export class PlanLearningPublicController {
   }
 
   @Get('lessons/:id/timeline')
+  @ClassroomTraffic()
   @ApiOperation({
     operationId: 'PlanLearningPublicController_getLessonsIdTimeline',
     summary: 'GET /api/v1/lessons/{id}/timeline',

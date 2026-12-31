@@ -183,6 +183,8 @@ export class LivePersonDto {
   name!: string;
 }
 export class LiveSessionDto extends PlanRecordDto {
+  @ApiPropertyOptional({ description: 'Current viewer has staff access to this classroom.' })
+  canManage?: boolean;
   @ApiPropertyOptional({
     type: () => LiveRecordingStatusDto,
     description: 'Staff only; provider IDs and source URLs are never exposed.',
@@ -232,7 +234,15 @@ export class LiveJoinQueryDto {
   mode?: 'COURSEWARE' | 'RTC';
 }
 
+export class LiveAdmissionAttendanceDto {
+  @ApiProperty({ type: 'integer', minimum: 0 }) presentSeconds!: number;
+  @ApiProperty() checkedIn!: boolean;
+  @ApiProperty({ enum: ['OFF', 'REQUESTED', 'INVITED', 'ON', 'REMOVED'] }) micStatus!: string;
+}
+
 export class LiveJoinDto {
+  @ApiPropertyOptional({ type: () => LiveAdmissionAttendanceDto })
+  attendance?: LiveAdmissionAttendanceDto;
   @ApiPropertyOptional({
     type: 'integer',
     minimum: 1,
@@ -284,6 +294,10 @@ export class LiveAttendanceInputDto {
 }
 
 export class LiveAttendanceDto {
+  @ApiPropertyOptional({
+    description: 'Attendance roster only. True for a current seat in an active class.',
+  })
+  isPresent?: boolean;
   @ApiProperty() presentSeconds!: number;
   @ApiProperty() lastSeenAt!: string;
   @ApiProperty({ enum: ['OFF', 'REQUESTED', 'INVITED', 'ON', 'REMOVED'] }) micStatus!: string;

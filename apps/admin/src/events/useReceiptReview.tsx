@@ -49,6 +49,8 @@ export function useReceiptReview() {
     const exact = amount === reference.amount && currency === reference.currency && amount > 0;
     if (!refund && exact && !early) return true;
     const partial = refund && amount < reference.amount;
+    const zero =
+      !refund && currency === reference.currency && amount === 0 && reference.amount === 0;
     const discrepancy = !refund && !exact;
     return new Promise<boolean>((resolve) => {
       let verified = !discrepancy;
@@ -60,9 +62,11 @@ export function useReceiptReview() {
           ? pick(['部分退款并结束报名？', 'Partial refund and close entry?'])
           : refund
             ? pick(['全额退款并结束报名？', 'Full refund and close entry?'])
-            : exact
-              ? pick(['付款早于报名，请核对日期', 'Payment predates the entry'])
-              : pick(['实收与报价不同，请核对凭证', 'The receipt differs from the quote']),
+            : zero
+              ? pick(['零金额收款，请核对凭证', 'Verify the zero-amount receipt'])
+              : exact
+                ? pick(['付款早于报名，请核对日期', 'Payment predates the entry'])
+                : pick(['实收与报价不同，请核对凭证', 'The receipt differs from the quote']),
         content: (
           <div className="receipt-details">
             <p>
@@ -106,7 +110,8 @@ export function useReceiptReview() {
             )}
             {!refund && typeof record.paidAt === 'string' && (
               <p>
-                {pick(['付款时间（北京）', 'Paid at (UTC+8)'])} · {settlementTime(record.paidAt)}
+                {pick(['付款时间（北京时间）', 'Paid at (UTC+8)'])} ·{' '}
+                {settlementTime(record.paidAt)}
               </p>
             )}
             {early && (
@@ -150,9 +155,11 @@ export function useReceiptReview() {
         cancelText: pick(['返回核对', 'Review details']),
         okText: refund
           ? pick(['登记并释放名额', 'Record and release'])
-          : discrepancy
-            ? pick(['按实收登记', 'Record receipt'])
-            : pick(['日期无误，登记收款', 'Record payment']),
+          : zero
+            ? pick(['确认零金额登记', 'Record zero amount'])
+            : discrepancy
+              ? pick(['按实收登记', 'Record receipt'])
+              : pick(['日期无误，登记收款', 'Record payment']),
         okButtonProps: { danger: refund || discrepancy, disabled: !verified },
         autoFocusButton: 'cancel',
         onOk: () => resolve(verified),

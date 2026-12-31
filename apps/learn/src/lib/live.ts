@@ -14,6 +14,16 @@ export type LiveAttendance = ResponseData<'/api/v1/live/{id}/attendance', 'get'>
 export type LiveMessage = ResponseData<'/api/v1/live/{id}/messages', 'get'>['items'][number];
 export type LiveSummary = ResponseData<'/api/v1/live/{id}/summary', 'get'>;
 
+export function nextHeartbeatDelay(
+  attendance: LiveJoin['attendance'],
+  required: number | undefined,
+  intervalSeconds: number,
+) {
+  const left =
+    required && attendance && !attendance.checkedIn ? required - attendance.presentSeconds : 0;
+  return 1000 * (left > 0 ? Math.min(intervalSeconds, left) : intervalSeconds);
+}
+
 export const LIVE_STATUS: Record<LiveSession['status'], { label: string; tone: string }> = {
   LIVE: { label: '正在直播', tone: 'var(--color-zhu)' },
   SCHEDULED: { label: '即将开始', tone: 'var(--color-teng-text)' },
@@ -139,7 +149,9 @@ export function liveWindow(startAt: string, endAt: string): string {
 
 export function isLiveStaff(session: LiveSession, me: Me | null | undefined): boolean {
   if (!me) return false;
-  return session.hostUserId === me.id || session.assistantIds.includes(me.id);
+  return (
+    session.canManage ?? (session.hostUserId === me.id || session.assistantIds.includes(me.id))
+  );
 }
 
 export function nextLiveRefresh(items: Pick<LiveSession, 'status' | 'endAt'>[], now: number) {

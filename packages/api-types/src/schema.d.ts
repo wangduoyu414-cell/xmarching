@@ -25531,6 +25531,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Current viewer has staff access to this classroom. */
+            canManage?: boolean;
             /** @description Staff only; provider IDs and source URLs are never exposed. */
             recording?: components["schemas"]["LiveRecordingStatusDto"];
             courseId?: string;
@@ -25610,14 +25612,17 @@ export interface components {
             title: string;
             answered: number;
             incorrect: number;
+            /** @description Percentage from 0 to 100, rounded to two decimal places. */
             incorrectRate: number;
         };
         LiveSummaryDto: {
             sessionId: string;
             participants: number;
             checkedIn: number;
+            /** @description Percentage from 0 to 100, rounded to two decimal places. */
             attendanceRate: number;
             completed: number;
+            /** @description Percentage from 0 to 100, rounded to two decimal places. */
             completionRate: number;
             weakSkills: components["schemas"]["LiveWeakSkillDto"][];
             methodology: string;
@@ -25631,6 +25636,8 @@ export interface components {
             correct: boolean;
         };
         LiveAttendanceDto: {
+            /** @description Attendance roster only. True for a current seat in an active class. */
+            isPresent?: boolean;
             presentSeconds: number;
             lastSeenAt: string;
             /** @enum {string} */
@@ -25697,7 +25704,14 @@ export interface components {
         LiveMessageDtoResponse: {
             data: components["schemas"]["LiveMessageDto"];
         };
+        LiveAdmissionAttendanceDto: {
+            presentSeconds: number;
+            checkedIn: boolean;
+            /** @enum {string} */
+            micStatus: "OFF" | "REQUESTED" | "INVITED" | "ON" | "REMOVED";
+        };
         LiveJoinDto: {
+            attendance?: components["schemas"]["LiveAdmissionAttendanceDto"];
             /** @description Learner attendance requirement at admission in seconds. Check-in uses the current policy. */
             attendanceSeconds?: number;
             sessionId: string;
@@ -31604,6 +31618,8 @@ export interface components {
             version: number;
         };
         EventChecklistPolicyDto: {
+            readonly templatesReady?: boolean;
+            readonly serviceEnabled?: boolean;
             enabled: boolean;
             version: number;
         };
@@ -35749,6 +35765,7 @@ export interface components {
             /** @enum {string} */
             status: "PENDING" | "DONE" | "FAILED" | "SKIPPED" | "NONE";
             retryable: boolean;
+            missingTemplates?: boolean;
         };
         RegistrationChecklistDtoResponse: {
             data: components["schemas"]["RegistrationChecklistDto"];

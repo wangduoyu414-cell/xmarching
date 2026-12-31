@@ -205,7 +205,10 @@ export class Sessions {
     const session =
       typ === 'admin'
         ? await this.db.client.adminSession.findUnique({ where: { id: claims.sid } })
-        : await this.db.client.userSession.findUnique({ where: { id: claims.sid } });
+        : await this.db.client.userSession.findUnique({
+            where: { id: claims.sid },
+            select: { id: true, userId: true, expiresAt: true, revokedAt: true },
+          });
     if (
       !session ||
       session.revokedAt ||
@@ -213,11 +216,21 @@ export class Sessions {
       ('adminId' in session ? session.adminId : session.userId) !== claims.sub
     )
       throw new BizException('UNAUTHENTICATED');
+    const admin =
+      typ === 'admin'
+        ? await this.db.client.admin.findUnique({
+            where: { id: claims.sub },
+            select: { id: true, status: true, deletedAt: true, mustChangePassword: true },
+          })
+        : null;
     const account =
       typ === 'admin'
-        ? await this.db.client.admin.findUnique({ where: { id: claims.sub } })
-        : await this.db.client.user.findUnique({ where: { id: claims.sub } });
-    if (!account || account.status === 'DELETED' || ('deletedAt' in account && account.deletedAt))
+        ? admin
+        : await this.db.client.user.findUnique({
+            where: { id: claims.sub },
+            select: { id: true, status: true },
+          });
+    if (!account || account.status === 'DELETED' || admin?.deletedAt)
       throw new BizException('UNAUTHENTICATED');
     if (account.status === 'DISABLED') throw new BizException('ACCOUNT_DISABLED');
     return {
@@ -225,9 +238,7 @@ export class Sessions {
       sessionId: session.id,
       typ,
       permissions: [],
-      ...('mustChangePassword' in account
-        ? { mustChangePassword: account.mustChangePassword }
-        : {}),
+      ...(admin ? { mustChangePassword: admin.mustChangePassword } : {}),
     };
   }
   async logout(p: Principal, res: Response) {

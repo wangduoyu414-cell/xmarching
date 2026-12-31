@@ -68,7 +68,7 @@
 
 [新作业](../apps/learn/src/components/teach/HomeworkNew.tsx)和[新排课](../apps/learn/src/components/teach/LiveScheduleForm.tsx)复用[工作台目标解析](../apps/learn/src/lib/teach.ts)。明确目标无效或冲突时先重选。[课程工坊](../server/src/domain/courses/curriculum.ts)分开保存时间轴草稿和学员可见版本。[同步课堂](../server/src/domain/ecosystem/live.ts)分别判断课件与音视频入场条件。
 
-**验收**　团营同传、重复参数、撤权和切账号均不能读错名单或提交到其他团。合法链接在三个入口指向同一范围。已发布课件改稿期间保持旧版可读，审核后切换。音视频关闭时可按授权进入课件课堂，明确申请音视频须提示不可用。
+**验收**　团营同传、重复参数、撤权和切账号均不能读错名单或提交到其他团。合法链接在三个入口指向同一范围。已发布课件改稿期间保持旧版可读，审核后切换。音视频关闭时可按授权进入课件课堂，明确申请音视频须提示不可用。用[同校集中入场测试](../server/test/peak-load-e2e.spec.ts)核对共用出口的身份读取、课件入场、弹幕读取、双场次和考勤。用两个账号核对教师结束课堂与学员同时入场或签到。按[课堂发布检查](release.md)另测同校 200 人答题、集中签到和重复提交。老师翻页核对 200 条入场记录、处理第 101 条待审弹幕，确认签到、跟练与错答率的分母和百分数。
 
 [C06](catalog.md#c06) · [外验 X05](release.md#x05)
 
@@ -88,7 +88,7 @@
 
 - 新闻编辑登录后只授权两篇。分别在网站和指定助手预览与保存，换稿、撤权、过期、越界或交叉批次均不得覆盖原稿。撤稿后重试同步只按当前公开状态处理。关闭助手后保留单篇编辑和原回执。
 - 在[新作业](../apps/learn/src/components/teach/HomeworkNew.tsx)回填、撤销再确认。切换任职、停用学校、变更名单和课时时，核对范围与输入保留。对比 1、10、50 个乐团的读取开销。
-- 在[清单联测](../server/test/checklists-e2e.spec.ts)关闭逐场开关，通过一份报名，再开启开关。旧报名不补建。破坏模板依赖后通过新报名，修复模板，核对补办、重复点击和截止日。对照[收退款联测](../server/test/orders-e2e.spec.ts)中的跨期原单、发生日流水和文件单元格。
+- 在[清单联测](../server/test/checklists-e2e.spec.ts)关闭逐场开关，通过一份报名，再开启开关。旧报名不补建。启用自动清单但无可用模板时，核对审核结果、待补办状态和启用模板后的刷新。破坏模板依赖后通过新报名，修复模板，核对补办、重复点击和截止日。对照[收退款联测](../server/test/orders-e2e.spec.ts)中的跨期原单、发生日流水和文件单元格。
 - 用上次发布的接口契约执行 `node scripts/check-compatible-api.mjs <旧版提交>`。旧库副本只迁移、核对历史记录、旧程序回读和新程序读写。回退保留新增表，关闭自动清单和助手前先处理未完任务。
 
 按序应用[同日新练习](../server/prisma/migrations/20261229090000_checkin_practice/migration.sql)与[作业目标生效时间](../server/prisma/migrations/20261229093000_homework_evidence/migration.sql)。新增时间列允许为空，旧记录沿用布置或出勤时间。服务端与两端编辑器同步更新[接口契约](../contracts/CHANGELOG.md)。

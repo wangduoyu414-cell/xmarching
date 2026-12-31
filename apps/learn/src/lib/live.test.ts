@@ -14,6 +14,7 @@ import {
   liveHostName,
   scopeLiveSessions,
   nextLiveRefresh,
+  nextHeartbeatDelay,
   liveModeLabel,
   liveReviewers,
   liveRoleLabel,
@@ -313,4 +314,13 @@ describe('B17：助教候选', () => {
     ]);
     expect(list.map((c) => `${c.name}·${c.note}`)).toEqual(['李老师·老师', '赵老师·现任助教']);
   });
+});
+
+it('spreads the first heartbeat and reaches a short check-in threshold without an extra interval', () => {
+  const entered = { presentSeconds: 0, checkedIn: false, micStatus: 'OFF' as const };
+  expect(nextHeartbeatDelay(entered, 60, 23)).toBe(23000);
+  expect(nextHeartbeatDelay({ ...entered, presentSeconds: 57 }, 60, 30)).toBe(3000);
+  expect(nextHeartbeatDelay({ ...entered, checkedIn: true }, 10, 30)).toBe(30000);
+  expect(nextHeartbeatDelay(entered, undefined, 30)).toBe(30000);
+  expect(nextHeartbeatDelay(undefined, 60, 30)).toBe(30000);
 });

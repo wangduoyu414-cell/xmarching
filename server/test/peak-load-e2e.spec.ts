@@ -7,9 +7,13 @@ import { ulid } from 'ulid';
 import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { Sessions } from '../src/domain/auth/sessions';
+import { Admission, LiveBatches } from '../src/domain/ecosystem/live-admissions';
+import { LiveJoinDto } from '../src/domain/ecosystem/live.dto';
+import { Live } from '../src/domain/ecosystem/live';
+import { RateLimit } from '../src/common/redis-tools';
 import { LiveParticipants } from '../src/domain/ecosystem/live-participants';
 
-// HTTP/API load only: RTC media remains MOCK. Each address represents a distinct viewer.
+// Exercise HTTP admission and attendance without sending commercial media.
 describe('event peak API load', () => {
   let app: INestApplication, db: Db, enabled: boolean;
   const ids = Array.from({ length: 201 }, () => ulid()),
@@ -68,7 +72,7 @@ describe('event peak API load', () => {
         createdBy: ids[200],
       },
     });
-    await app.init();
+    await app.listen(0, '127.0.0.1');
     for (const id of ids.slice(0, 200)) {
       const values: string[] = [];
       await app.get(Sessions).issue(
@@ -89,6 +93,7 @@ describe('event peak API load', () => {
   afterAll(async () => {
     try {
       await db.client.liveSession.deleteMany({ where: { id: sessionId } });
+      await db.client.userSession.deleteMany({ where: { userId: { in: ids } } });
       await db.client.user.deleteMany({ where: { id: { in: ids } } });
       if (enabled !== undefined)
         await db.client.featureFlag.update({ where: { key: 'live' }, data: { enabled } });
@@ -131,6 +136,164 @@ describe('event peak API load', () => {
     await expect(next).resolves.toBe(before);
     expect(reads).toEqual(['retry', 'next']);
   });
+  test('expired admission batches never enter a transaction, even after a capacity slot opens', async () => {
+    const turns = new LiveParticipants(1, 4, 5000);
+    let release!: () => void;
+    const holding = turns.run(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    let transactions = 0;
+    const admissions = new LiveBatches<Admission, LiveJoinDto>(
+      turns,
+      async (room, group) => {
+        transactions++;
+        const live = app.get(Live);
+        return Promise.all(group.map((x) => live.join(x.principal, room, x.mode)));
+      },
+      2,
+      1,
+      100,
+    );
+    const session = await db.client.userSession.findFirstOrThrow({ where: { userId: ids[4] } });
+    const entry = {
+      principal: { id: ids[4], sessionId: session.id, typ: 'user' as const, permissions: [] },
+      mode: 'COURSEWARE' as const,
+    };
+    const busy = { status: 429, details: { reason: 'LIVE_BUSY' } };
+    try {
+      const expired = admissions.submit(sessionId, entry);
+      await expect(admissions.submit(sessionId, entry)).rejects.toMatchObject(busy);
+      await expect(expired).rejects.toMatchObject(busy);
+    } finally {
+      release();
+    }
+    await holding;
+    await new Promise<void>((r) => setImmediate(r));
+    expect(transactions).toBe(0);
+    expect(await db.client.liveAttendance.count({ where: { sessionId, userId: ids[4] } })).toBe(0);
+  });
+
+  test('a full processing slot times out only the waiting group, not newer classroom requests', async () => {
+    const turns = new LiveParticipants(1, 4, 250);
+    let release!: () => void;
+    const held = turns.run(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const batches = new LiveBatches<string, number>(
+      turns,
+      async (room, group) =>
+        Promise.all(
+          group.map((userId) =>
+            db.client.liveAttendance.count({ where: { sessionId: room, userId } }),
+          ),
+        ),
+      24,
+      8,
+      5000,
+    );
+    const expired = batches.submit(sessionId, ids[0]);
+    const first = expect(expired).rejects.toMatchObject({
+      status: 429,
+      details: { reason: 'LIVE_BUSY' },
+    });
+    await new Promise<void>((next) => setImmediate(next));
+    const second = batches.submit(sessionId, ids[1]);
+    try {
+      await first;
+    } finally {
+      release();
+      await held;
+    }
+    await expect(second).resolves.toBe(0);
+  });
+
+  test('a missing classroom preserves per-session authentication failures', async () => {
+    const room = ulid();
+    const live = app.get(Live);
+    const session = await db.client.userSession.findFirstOrThrow({ where: { userId: ids[5] } });
+    const p = { id: ids[5], typ: 'user' as const, permissions: [], sessionId: session.id };
+    const results = await Promise.allSettled([
+      live.join({ ...p, sessionId: ulid() }, room, 'COURSEWARE'),
+      live.join(p, room, 'COURSEWARE'),
+    ]);
+    expect(results).toMatchObject([
+      { status: 'rejected', reason: { code: 'UNAUTHENTICATED' } },
+      { status: 'rejected', reason: { code: 'NOT_FOUND' } },
+    ]);
+  });
+
+  test('one rejected session does not consume a seat or cancel another account in its batch', async () => {
+    const room = ulid();
+    const fixture = await db.client.liveSession.findUniqueOrThrow({ where: { id: sessionId } });
+    await db.client.liveSession.create({
+      data: { ...fixture, id: room, assistantIds: [], quizzes: [], presentation: {} },
+    });
+    try {
+      const live = app.get(Live);
+      const session = await db.client.userSession.findFirstOrThrow({ where: { userId: ids[7] } });
+      const principal = {
+        typ: 'user' as const,
+        sessionId: session.id,
+        id: ids[7],
+        permissions: [],
+      };
+      const results = await Promise.allSettled([
+        live.join({ ...principal, id: ids[8], sessionId: ulid() }, room, 'COURSEWARE'),
+        live.join(principal, room, 'COURSEWARE'),
+        live.join(principal, room, 'COURSEWARE'),
+      ]);
+      expect(results).toMatchObject([
+        { status: 'rejected', reason: { code: 'UNAUTHENTICATED' } },
+        { status: 'fulfilled', value: { userId: ids[7], provider: 'OFF' } },
+        { status: 'fulfilled', value: { userId: ids[7], provider: 'OFF' } },
+      ]);
+      const seen = new Date(Date.now() - 35000);
+      await db.client.liveAttendance.updateMany({
+        where: { sessionId: room },
+        data: {
+          lastSeenAt: seen,
+          quizResults: [{ id: 'beat', answerIndex: 1, correct: true }],
+          followAlongCompletion: 80,
+        },
+      });
+      const pulse = await Promise.allSettled([
+        live.attendance({ ...principal, sessionId: ulid() }, room, 'heartbeat'),
+        live.attendance(principal, room, 'heartbeat'),
+        live.attendance(principal, room, 'heartbeat'),
+      ]);
+      expect(pulse[0]).toMatchObject({ status: 'rejected', reason: { code: 'UNAUTHENTICATED' } });
+      const stored = await db.client.liveAttendance.findFirstOrThrow({
+        where: { sessionId: room },
+      });
+      expect(stored.presentSeconds).toBe(Math.floor((+stored.lastSeenAt - +seen) / 1000));
+      expect(stored.presentSeconds).toBeGreaterThanOrEqual(35);
+      for (const result of pulse.slice(1))
+        expect(result).toMatchObject({
+          status: 'fulfilled',
+          value: {
+            userId: ids[7],
+            presentSeconds: stored.presentSeconds,
+            quizResults: [{ id: 'beat', correct: true }],
+            followAlongCompletion: 80,
+          },
+        });
+      expect(
+        await db.client.liveAttendance.findMany({
+          where: { sessionId: room },
+          select: { userId: true },
+        }),
+      ).toEqual([{ userId: ids[7] }]);
+    } finally {
+      await db.client.liveSession.delete({ where: { id: room } });
+    }
+  });
+
   test('200 viewers join and heartbeat, and 200 public home requests complete', async () => {
     for (const phase of ['join', 'heartbeat', 'home']) {
       const results = await Promise.all(
@@ -174,6 +337,310 @@ describe('event peak API load', () => {
     }
     expect(await db.client.liveAttendance.count({ where: { sessionId } })).toBe(200);
   }, 120000);
+  test('one school network can join a team class, maintain attendance and switch rooms without crossing users', async () => {
+    const team = ulid(),
+      school = ulid(),
+      region = ulid(),
+      course = ulid(),
+      level = ulid(),
+      room = ulid(),
+      other = ulid();
+    const fixture = await db.client.liveSession.findUniqueOrThrow({ where: { id: sessionId } });
+    const campus = (i: number, id: string, phase: string) => {
+      const nav = phase === 'me' || phase === 'me/notifications/unread-count';
+      const posting = phase === 'question' || phase === 'follow-up';
+      const read = nav || phase === 'detail' || phase === 'messages';
+      const url = nav
+        ? '/api/v1/' + phase
+        : '/api/v1/live/' +
+          id +
+          (phase === 'detail' ? '' : '/' + (posting ? 'messages' : phase)) +
+          (phase === 'join' ? '?mode=COURSEWARE' : '');
+      const r = request(app.getHttpServer())
+        [read ? 'get' : 'post'](url)
+        .set('X-Forwarded-For', '198.18.20.1')
+        .set('Cookie', cookies[i])
+        .set({
+          Origin: 'http://localhost:3001',
+          'X-Requested-With': 'xmarching-web',
+          'User-Agent': ua,
+          'Idempotency-Key': randomUUID(),
+        });
+      return read ? r : r.send(posting ? { text: phase + ' ' + i } : {});
+    };
+    try {
+      await db.client.region.create({ data: { code: region, name: 'Peak region', enabled: true } });
+      await db.client.school.create({
+        data: {
+          id: school,
+          name: 'Peak school',
+          type: 'HIGH_SCHOOL',
+          aliases: [],
+          source: 'ADMIN',
+          regionCode: region,
+          status: 'ACTIVE',
+        },
+      });
+      await db.client.course.create({
+        data: {
+          id: course,
+          slug: 'peak-' + course.toLowerCase(),
+          track: 'test',
+          title: { 'zh-CN': 'Peak course' },
+          level: 'BEGINNER',
+          access: 'MEMBER',
+          status: 'PUBLISHED',
+          publishedAt: new Date(),
+        },
+      });
+      await db.client.membershipLevel.create({
+        data: {
+          id: level,
+          code: level,
+          name: { 'zh-CN': 'Peak member' },
+          description: {},
+          requiresReview: true,
+          enabled: true,
+        },
+      });
+      const now = new Date();
+      await db.client.membership.createMany({
+        data: ids.slice(0, 200).map((userId) => ({
+          id: ulid(),
+          userId,
+          levelId: level,
+          type: 'INDIVIDUAL' as const,
+          role: 'ENTHUSIAST' as const,
+          idType: 'OTHER' as const,
+          idNumberKeyVersion: 1,
+          country: 'CN',
+          region: '北京',
+          occupation: 'Student',
+          consentVersions: {},
+          status: 'APPROVED' as const,
+          validFrom: now,
+          submittedAt: now,
+        })),
+      });
+      await db.client.team.create({
+        data: {
+          id: team,
+          schoolId: school,
+          slug: 'peak-' + team.toLowerCase(),
+          name: { 'zh-CN': 'Peak team' },
+          country: 'CN',
+          city: { 'zh-CN': '北京' },
+          type: 'SCHOOL',
+          socials: [],
+          status: 'PUBLISHED',
+        },
+      });
+      await db.client.teamMember.createMany({
+        data: ids.slice(0, 200).map((userId) => ({
+          id: ulid(),
+          teamId: team,
+          userId,
+          role: 'MEMBER',
+          status: 'CONFIRMED',
+          joinMethod: 'INVITE',
+        })),
+      });
+      for (const id of [room, other]) {
+        await db.client.liveSession.create({
+          data: {
+            ...fixture,
+            id,
+            scopeType: 'TEAM',
+            scopeId: team,
+            courseId: course,
+            assistantIds: [],
+            quizzes: [],
+            presentation: {},
+          },
+        });
+      }
+      for (const phase of [
+        'me',
+        'me/notifications/unread-count',
+        'detail',
+        'join',
+        'heartbeat',
+        'messages',
+        'two-rooms',
+        'question',
+        'follow-up',
+      ]) {
+        const results = await Promise.all(
+          cookies.map(async (_, i) => {
+            const id = phase === 'two-rooms' && i % 2 === 1 ? other : room;
+            const started = performance.now();
+            const res = await campus(i, id, phase === 'two-rooms' ? 'join' : phase);
+            const ms = Math.round(performance.now() - started);
+            if (res.status === 200 && phase === 'me') expect(res.body.data.id).toBe(ids[i]);
+            if (res.status === 200 && (phase === 'question' || phase === 'follow-up'))
+              expect(res.body.data).toMatchObject({
+                userId: ids[i],
+                sessionId: room,
+                status: 'PENDING_REVIEW',
+                text: phase + ' ' + i,
+              });
+            if (res.status === 200 && ['join', 'two-rooms', 'heartbeat'].includes(phase)) {
+              expect(res.body.data.userId).toBe(ids[i]);
+              expect(res.body.data.sessionId).toBe(id);
+              if (phase !== 'heartbeat')
+                expect(res.body.data).toMatchObject({
+                  provider: 'OFF',
+                  role: 'VIEWER',
+                  attendance: { checkedIn: false, micStatus: 'OFF' },
+                });
+            }
+            return { ms, status: res.status };
+          }),
+        );
+        const times = results.map((x) => x.ms).sort((a, b) => a - b);
+        console.info(
+          JSON.stringify({
+            phase: 'school-' + phase,
+            requests: results.length,
+            p50Ms: times[99],
+            p95Ms: times[189],
+            maxMs: times[199],
+            ok: results.filter((x) => x.status === 200).length,
+          }),
+        );
+        expect(results.filter((x) => x.status !== 200)).toEqual([]);
+      }
+      expect(await db.client.liveAttendance.count({ where: { sessionId: room } })).toBe(200);
+      expect(await db.client.liveAttendance.count({ where: { sessionId: other } })).toBe(100);
+      expect(await db.client.liveMessage.count({ where: { sessionId: room } })).toBe(400);
+      const personal = (await campus(4, room, 'messages').expect(200)).body.data;
+      expect(personal.total).toBe(2);
+      expect(personal.items).toMatchObject([{ userId: ids[4] }, { userId: ids[4] }]);
+      await request(app.getHttpServer())
+        .get('/api/v1/home')
+        .set('X-Forwarded-For', '198.18.20.1')
+        .expect(200);
+      const rate = app.get(RateLimit);
+      for (let n = 2; n < 12; n++) await rate.check('live-message:user:' + ids[6], 12, 60000);
+      await campus(6, room, 'question').expect(429);
+      await campus(6, room, 'heartbeat').expect(200);
+      await campus(6, room, 'messages').expect(200);
+      await db.client.membership.updateMany({
+        where: { levelId: level, userId: ids[4] },
+        data: { validTo: new Date(Date.now() - 1000) },
+      });
+      const retried = await Promise.all([4, 5].map((i) => campus(i, room, 'join')));
+      expect(retried.map((r) => r.status)).toEqual([403, 200]);
+      await campus(4, room, 'question').expect(403);
+      expect(await db.client.liveMessage.count({ where: { sessionId: room } })).toBe(400);
+      await db.client.teamMember.updateMany({
+        where: { teamId: team, userId: ids[0] },
+        data: { graduatedAt: new Date() },
+      });
+      await db.client.liveAttendance.updateMany({
+        where: { sessionId: room, userId: ids[1] },
+        data: { micStatus: 'REMOVED', leftAt: new Date() },
+      });
+      const retry = await Promise.all([0, 1, 2, 2, 3].map((i) => campus(i, room, 'join')));
+      expect(retry.map((x) => x.status)).toEqual([403, 403, 200, 200, 200]);
+      expect(
+        await db.client.liveAttendance.count({ where: { sessionId: room, userId: ids[2] } }),
+      ).toBe(1);
+      await campus(0, room, 'heartbeat').expect(403);
+      await campus(0, room, 'messages').expect(403);
+      await db.client.liveSession.update({ where: { id: other }, data: { status: 'ENDED' } });
+      for (const action of ['join', 'heartbeat']) {
+        const ended = await Promise.all([0, 2, 4].map((i) => campus(i, other, action)));
+        expect(ended.map((r) => r.status)).toEqual([403, 409, 403]);
+      }
+      expect(await db.client.liveAttendance.count({ where: { sessionId: other } })).toBe(100);
+      await db.client.school.update({ where: { id: school }, data: { status: 'DISABLED' } });
+      await campus(5, room, 'join').expect(403);
+      await campus(5, room, 'messages').expect(403);
+    } finally {
+      await db.client.liveSession.deleteMany({ where: { id: { in: [room, other] } } });
+      await db.client.teamMember.deleteMany({ where: { teamId: team } });
+      await db.client.team.deleteMany({ where: { id: team } });
+      await db.client.school.deleteMany({ where: { id: school } });
+      await db.client.region.deleteMany({ where: { code: region } });
+      await db.client.course.deleteMany({ where: { id: course } });
+      await db.client.membership.deleteMany({ where: { levelId: level } });
+      await db.client.membershipLevel.deleteMany({ where: { id: level } });
+    }
+  }, 120000);
+
+  test('personal classroom rate limits do not deny another signed-in viewer at the same address', async () => {
+    const index = 200;
+    const values: string[] = [];
+    await app.get(Sessions).issue(
+      'user',
+      ids[index],
+      {
+        cookie(name: string, value: string) {
+          values.push(name + '=' + value);
+          return this;
+        },
+      } as Response,
+      '127.0.0.1',
+      ua,
+    );
+    const rate = app.get(RateLimit);
+    const key = 'live:user:' + ids[index];
+    const probe = (i: number) =>
+      request(app.getHttpServer())
+        .get('/api/v1/live/' + sessionId)
+        .set('X-Forwarded-For', '198.18.20.2')
+        .set('Cookie', i === index ? values : cookies[i])
+        .set('User-Agent', ua);
+    const detail = await probe(index).expect(200);
+    expect(detail.body.data.canManage).toBe(true);
+    const members: string[] = [];
+    for (let page = 1; page <= 8; page++) {
+      const roster = await request(app.getHttpServer())
+        .get('/api/v1/live/' + sessionId + '/attendance?pageSize=25&page=' + page)
+        .set('X-Forwarded-For', '198.18.20.3')
+        .set('Cookie', values)
+        .set('User-Agent', ua)
+        .expect(200);
+      const { items, total } = roster.body.data;
+      expect(total).toBe(200);
+      expect(items).toHaveLength(25);
+      for (const row of items) {
+        expect(row.isPresent).toBe(true);
+        members.push(row.userId);
+      }
+    }
+    expect(members.sort()).toEqual(ids.slice(0, 200).sort());
+    const own = await request(app.getHttpServer())
+      .get('/api/v1/live/' + sessionId + '/attendance')
+      .set('X-Forwarded-For', '198.18.20.3')
+      .set('Cookie', cookies[2])
+      .set('User-Agent', ua)
+      .expect(200);
+    expect(own.body.data).toMatchObject({ total: 1, items: [{ userId: ids[2] }] });
+    const school = '198.18.20.4';
+    for (let i = 0; i < 300; i++) await rate.check('public:' + school, 300, 60000);
+    await request(app.getHttpServer())
+      .get('/api/v1/home')
+      .set('X-Forwarded-For', school)
+      .expect(429);
+    await request(app.getHttpServer())
+      .post('/api/v1/live/' + sessionId + '/end')
+      .set('X-Forwarded-For', school)
+      .set('Cookie', values)
+      .set({
+        Origin: 'http://localhost:3001',
+        'X-Requested-With': 'xmarching-web',
+        'User-Agent': ua,
+        'Idempotency-Key': randomUUID(),
+      })
+      .send({ version: detail.body.data.version + 1 })
+      .expect(409);
+    for (let i = 10; i < 120; i++) await rate.check(key, 120, 60000);
+    await probe(index).expect(429);
+    expect((await probe(index - 1).expect(200)).body.data.canManage).toBe(false);
+  });
+
   test('only one viewer can take the last seat and a delayed heartbeat cannot reclaim it', async () => {
     const id = ulid();
     const row = await db.client.liveSession.findUniqueOrThrow({ where: { id: sessionId } });

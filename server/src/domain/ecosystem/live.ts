@@ -1,4 +1,12 @@
 import { summarizeLive } from './live-summary';
+import { Admission, AdmissionResult, LiveBatches } from './live-admissions';
+import {
+  lockAdmissionAccounts,
+  lockLiveRoom,
+  occupiesSeat,
+  recordAdmissions,
+  recordHeartbeats,
+} from './live-admission-records';
 import { LiveParticipants } from './live-participants';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { ulid } from 'ulid';
@@ -21,7 +29,7 @@ import { activeRoles, parseInstant } from './identity';
 import { EcosystemPolicies, policyMinor } from './policies';
 import { liveDisplayName, schoolName, schoolRecord } from './school-access';
 import { analyticsEnabled, recordActivity } from './activity-facts';
-import { liveAudience, liveAudienceWhere, LiveScope } from './live-access';
+import { liveAudience, liveAudienceMembers, liveAudienceWhere, LiveScope } from './live-access';
 import { assertLiveTicket, liveSeconds, liveWindow } from './live-rules';
 import {
   LiveSessionInputDto,
@@ -31,6 +39,7 @@ import {
   LiveListQueryDto,
   LiveAttendanceInputDto,
   LiveJoinQueryDto,
+  LiveJoinDto,
   LiveMicInputDto,
   LivePresentationInputDto,
   LiveModerationDto,
@@ -82,6 +91,41 @@ export async function loadLiveUsers(
   });
   return new Map(rows.map((u) => [u.id, u]));
 }
+async function messagePage(
+  tx: GraphTx,
+  id: string,
+  q: LiveQueryDto,
+  viewer: { id: string; staff: boolean } | null,
+) {
+  const where: Prisma.LiveMessageWhereInput = {
+    sessionId: id,
+    ...(!viewer
+      ? { status: 'APPROVED' }
+      : viewer.staff
+        ? q.status
+          ? { status: q.status }
+          : {}
+        : { OR: [{ status: 'APPROVED' }, { userId: viewer.id }] }),
+  };
+  const [rows, total] = await Promise.all([
+    tx.liveMessage.findMany({
+      where,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: (q.page - 1) * q.pageSize,
+      take: q.pageSize,
+    }),
+    tx.liveMessage.count({ where }),
+  ]);
+  return pageResult(
+    rows.map(({ safety: _safety, reviewedBy: _by, userId, ...m }) => ({
+      ...m,
+      ...(viewer && (viewer.staff || userId === viewer.id) ? { userId } : {}),
+      createdAt: m.createdAt.toISOString(),
+    })),
+    total,
+    q,
+  );
+}
 const attendanceView = (r: LiveAttendance, users: ReadonlyMap<string, LiveNameUser>) => ({
   id: r.id,
   sessionId: r.sessionId,
@@ -99,6 +143,31 @@ const attendanceView = (r: LiveAttendance, users: ReadonlyMap<string, LiveNameUs
 export class Live implements OnApplicationBootstrap {
   // Keep admission bursts outside the ten-connection pool until a transaction can start.
   private readonly participants = new LiveParticipants(6, 250, 25_000);
+  private readonly inspections = new LiveParticipants(6, 250, 25_000);
+  private readonly admissions = new LiveBatches<Admission, LiveJoinDto>(
+    this.participants,
+    (id, batch) => this.admit(id, batch),
+    24,
+    250,
+    25_000,
+  );
+
+  private readonly heartbeats = new LiveBatches<
+    Principal,
+    ReturnType<typeof attendanceView> | null
+  >(this.participants, (id, group) => this.syncHeartbeats(id, group), 24, 250, 25000);
+
+  private readonly details = new LiveBatches<Principal, Awaited<ReturnType<Live['roomView']>>>(
+    this.participants,
+    (id, group) => this.readDetails(id, group),
+    24,
+    250,
+    25000,
+  );
+  private readonly feeds = new LiveBatches<
+    { principal: Principal; query: LiveQueryDto },
+    Awaited<ReturnType<typeof messagePage>>
+  >(this.participants, (id, requests) => this.readFeeds(id, requests), 24, 250, 25000);
 
   summary(p: Principal, id: string) {
     return this.run(p, false, async (tx) => {
@@ -108,6 +177,7 @@ export class Live implements OnApplicationBootstrap {
           sessionId: id,
           userId: { notIn: [live.hostUserId, ...(live.assistantIds as string[])] },
         },
+        select: { checkedIn: true, followAlongCompletion: true, quizResults: true },
       });
       return summarizeLive(id, rows, live.quizzes as unknown as LiveQuizInputDto[]);
     });
@@ -135,6 +205,7 @@ export class Live implements OnApplicationBootstrap {
     if (process.env.OPENAPI_EXPORT !== 'true') await this.jobs.schedule('live.reconcile', 60000);
   }
   private run<T>(p: Principal, write: boolean, fn: (tx: GraphTx) => Promise<T>) {
+    if (!write && p.typ === 'user') return this.participant(p, fn);
     return this.access.run(p, fn, 'ecosystem_live', write, 'live');
   }
   private async manager(tx: GraphTx, userId: string, scope: LiveScope) {
@@ -204,8 +275,6 @@ export class Live implements OnApplicationBootstrap {
     users?: ReadonlyMap<string, LiveNameUser>,
     now = new Date(),
   ) {
-    const names =
-      users ?? (await loadLiveUsers(tx, [r.hostUserId, ...(r.assistantIds as string[])]));
     const staff = await this.staff(tx, p, r);
     const course = r.courseId
       ? await tx.course.findFirst({
@@ -219,13 +288,32 @@ export class Live implements OnApplicationBootstrap {
       : null;
     const contentAllowed =
       !r.courseId || staff || (!!course && (await curriculumAccess(tx, course, p.id)) === 'OK');
-    const interaction = await this.policies.forScope(tx, 'live.interaction', {
+    return this.roomView(tx, r, staff, contentAllowed, users, now);
+  }
+  private async interaction(tx: GraphTx, room: LiveSession) {
+    const policy = await this.policies.forScope(tx, 'live.interaction', {
       scopeType: 'LIVE',
-      scopeId: r.id,
+      scopeId: room.id,
     });
-    const values = Object.fromEntries(
-      (interaction.value.fields ?? []).map((f) => [f.key, f.value === 'true']),
-    );
+    const fields = policy.value.fields ?? [];
+    const values = Object.fromEntries(fields.map((f) => [f.key, f.value === 'true']));
+    return {
+      allowBulletComments: room.allowBulletComments && values.bulletComments !== false,
+      inviteOnlyMic: room.inviteOnlyMic || values.micInviteOnly !== false,
+      preReview: fields.find((f) => f.key === 'preReview')?.value !== 'false',
+    };
+  }
+  private async roomView(
+    tx: GraphTx,
+    r: LiveSession,
+    staff: boolean,
+    contentAllowed: boolean,
+    users: ReadonlyMap<string, LiveNameUser> | undefined,
+    now: Date,
+  ) {
+    const names =
+      users ?? (await loadLiveUsers(tx, [r.hostUserId, ...(r.assistantIds as string[])]));
+    const { allowBulletComments, inviteOnlyMic } = await this.interaction(tx, r);
     const recording = staff
       ? await tx.liveRecording.findUnique({
           where: { sessionId: r.id },
@@ -234,6 +322,7 @@ export class Live implements OnApplicationBootstrap {
       : null;
     return {
       ...schoolRecord(r),
+      canManage: staff,
       title: r.title,
       hostUserId: r.hostUserId,
       host: livePerson(r.hostUserId, names),
@@ -242,8 +331,8 @@ export class Live implements OnApplicationBootstrap {
       audienceScope: { scopeType: r.scopeType, scopeId: r.scopeId },
       startAt: r.startAt.toISOString(),
       endAt: r.endAt.toISOString(),
-      allowBulletComments: r.allowBulletComments && values.bulletComments !== false,
-      inviteOnlyMic: r.inviteOnlyMic || values.micInviteOnly !== false,
+      allowBulletComments,
+      inviteOnlyMic,
       replayDownload:
         r.replayDownload &&
         (
@@ -272,8 +361,37 @@ export class Live implements OnApplicationBootstrap {
       ),
     };
   }
+  private readDetails(id: string, group: Principal[]) {
+    return this.runBatch(
+      id,
+      group.map((principal) => ({ principal })),
+      async (tx, { accounts, room, staff, allowed }) => {
+        const now = new Date();
+        const names = allowed.size
+          ? await loadLiveUsers(tx, [room.hostUserId, ...(room.assistantIds as string[])])
+          : undefined;
+        const views = new Map<boolean, ReturnType<Live['roomView']>>();
+        const results = await Promise.all(
+          group.map(async (p, i) => {
+            const valid = accounts[i];
+            if (valid instanceof BizException) return valid;
+            const teacher = staff.has(p.id);
+            let view = views.get(teacher);
+            if (!view) {
+              view = this.roomView(tx, room, teacher, true, names, now);
+              views.set(teacher, view);
+            }
+            const result = await view;
+            return valid <= new Date() ? new BizException('UNAUTHENTICATED') : result;
+          }),
+        );
+        return results;
+      },
+    );
+  }
   async list(p: Principal, q: LiveQueryDto | LiveListQueryDto, id?: string) {
     if (!!q.scopeType !== !!q.scopeId) throw new BizException('VALIDATION_FAILED');
+    if (id && p.typ === 'user' && p.sessionId) return this.details.submit(id, p);
     return this.run(p, false, async (tx) => {
       if (id) return this.view(tx, p, await this.readable(tx, p, id));
       const now = new Date();
@@ -503,11 +621,9 @@ export class Live implements OnApplicationBootstrap {
     staff: boolean,
   ) {
     const limits = staff ? undefined : await this.limits(tx, r.id);
-    // Serialize the final seat decision per room, after audience and account checks.
-    await tx.$queryRaw`SELECT id FROM live_sessions WHERE id=${r.id} FOR UPDATE`;
-    this.active(r);
+    await lockLiveRoom(tx, r.id, true);
     const cutoff = new Date(Date.now() - 90000);
-    if (!limits || (old && !old.leftAt && old.lastSeenAt >= cutoff)) return limits;
+    if (!limits || occupiesSeat(old, cutoff)) return limits;
     const occupied = await tx.liveAttendance.count({
       where: { sessionId: r.id, leftAt: null, lastSeenAt: { gte: cutoff } },
     });
@@ -515,53 +631,191 @@ export class Live implements OnApplicationBootstrap {
       throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'LIVE_CAPACITY' });
     return limits;
   }
-  async join(p: Principal, id: string, mode?: LiveJoinQueryDto['mode']) {
-    return this.participant(p, async (tx) => {
-      const r = await this.readable(tx, p, id);
-      this.active(r);
-      const old = await tx.liveAttendance.findUnique({
-        where: { sessionId_userId: { sessionId: id, userId: p.id } },
-      });
-      if (old?.micStatus === 'REMOVED') throw new BizException('FORBIDDEN');
-      if (mode === 'RTC' && this.providers.rtc.provider === 'OFF')
-        throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'RTC_OFF' });
-      const staff = await this.staff(tx, p, r);
-      const limits = await this.reserveSeat(tx, r, old, staff);
-      const media = mode !== 'COURSEWARE' && this.providers.rtc.provider !== 'OFF';
-      const role: LiveRole = staff
-        ? r.hostUserId === p.id
-          ? 'HOST'
-          : 'ASSISTANT'
-        : media && old?.micStatus === 'ON'
-          ? 'GUEST'
-          : 'VIEWER';
-      const admission = { sessionId: id, userId: p.id, role };
-      const ticket = media
-        ? await this.providers.rtc.credentials({
-            ...admission,
-            ttlSeconds: Math.max(1, Math.min(300, Math.floor((+r.endAt - Date.now()) / 1000))),
-          })
-        : null;
-      if (media) assertLiveTicket(ticket, this.providers.rtc.provider, id);
-      await tx.liveAttendance.upsert({
-        where: { sessionId_userId: { sessionId: id, userId: p.id } },
-        create: {
-          id: ulid(),
-          sessionId: id,
-          userId: p.id,
-          joinedAt: new Date(),
-          lastSeenAt: new Date(),
-          quizResults: [],
+  join(p: Principal, id: string, mode?: LiveJoinQueryDto['mode']) {
+    if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+    if (!p.id || !p.sessionId) throw new BizException('UNAUTHENTICATED');
+    return this.admissions.submit(id, { principal: p, mode });
+  }
+  private async runBatch<Value>(
+    id: string,
+    requests: { principal: Principal }[],
+    handle: (
+      tx: GraphTx,
+      context: Awaited<ReturnType<Live['batchContext']>>,
+    ) => Promise<Array<Value | BizException>>,
+  ) {
+    let checked: (Date | BizException)[] = [];
+    try {
+      return await this.access.db.client.$transaction(
+        async (tx) => {
+          await lockConfigurationForRead(tx);
+          checked = await lockAdmissionAccounts(tx, requests);
+          const context = await this.batchContext(tx, id, requests, checked);
+          checked = context.accounts;
+          if (!context.allowed.size)
+            return checked.map((x) =>
+              x instanceof BizException ? x : new BizException('FORBIDDEN'),
+            );
+          return handle(tx, context);
         },
-        update: { lastSeenAt: new Date(), leftAt: null },
+        { isolationLevel: 'ReadCommitted', timeout: 30000, maxWait: 10000 },
+      );
+    } catch (error) {
+      // Roll back the whole transaction before reporting each participant's prior rejection.
+      if (!(error instanceof BizException) || checked.length !== requests.length) throw error;
+      return checked.map((entry) => {
+        if (entry instanceof BizException) return entry;
+        return entry <= new Date() ? new BizException('UNAUTHENTICATED') : error;
       });
-      return {
-        ...admission,
-        ...(ticket ?? { provider: 'OFF' as const }),
-        ...(limits ? { attendanceSeconds: limits.attendanceSeconds } : {}),
-      };
+    }
+  }
+  private async batchContext(
+    tx: GraphTx,
+    id: string,
+    requests: { principal: Principal }[],
+    accounts: (Date | BizException)[],
+  ) {
+    await this.access.feature(tx, 'live');
+    const room = await tx.liveSession.findUnique({ where: { id } });
+    if (!room) throw new BizException('NOT_FOUND');
+    const ids = [
+      ...new Set(
+        requests.flatMap(({ principal }, i) =>
+          accounts[i] instanceof BizException ? [] : [principal.id],
+        ),
+      ),
+    ];
+    const allowed = await liveAudienceMembers(tx, room, ids);
+    const staff = new Set<string>();
+    const denied = new Map<string, BizException>();
+    const course = room.courseId
+      ? await tx.course.findFirst({
+          where: {
+            id: room.courseId,
+            deletedAt: null,
+            status: 'PUBLISHED',
+            publishedAt: { lte: new Date() },
+          },
+        })
+      : null;
+    for (const userId of allowed) {
+      try {
+        if (room.hostUserId === userId || (room.assistantIds as string[]).includes(userId)) {
+          const request = requests.find((x) => x.principal.id === userId)!;
+          if (await this.staff(tx, request.principal, room)) {
+            staff.add(userId);
+            continue;
+          }
+        }
+        if (room.courseId && (!course || (await curriculumAccess(tx, course, userId)) !== 'OK'))
+          allowed.delete(userId);
+      } catch (error) {
+        if (!(error instanceof BizException)) throw error;
+        denied.set(userId, error);
+        allowed.delete(userId);
+      }
+    }
+    const eligibility = accounts.map((account, i) => {
+      const userId = requests[i].principal.id;
+      if (account instanceof BizException || allowed.has(userId)) return account;
+      return denied.get(userId) ?? new BizException('FORBIDDEN');
+    });
+    return { accounts: eligibility, room, allowed, staff };
+  }
+  private async attendanceMap(tx: GraphTx, room: LiveSession, allowed: Set<string>) {
+    this.active(room);
+    const rows = await tx.liveAttendance.findMany({
+      where: { sessionId: room.id, userId: { in: [...allowed] } },
+    });
+    return new Map(rows.map((row) => [row.userId, row]));
+  }
+  private async syncHeartbeats(id: string, group: Principal[]) {
+    return this.runBatch(
+      id,
+      group.map((principal) => ({ principal })),
+      async (tx, { accounts, room, allowed }) => {
+        const previous = await this.attendanceMap(tx, room, allowed);
+        const users = await loadLiveUsers(tx, [...allowed]);
+        const results = await recordHeartbeats(tx, id, group, accounts, previous);
+        return results.map((row) =>
+          !row || row instanceof BizException ? row : attendanceView(row, users),
+        );
+      },
+    );
+  }
+  private async admit(id: string, requests: Admission[]) {
+    return this.runBatch(id, requests, async (tx, { accounts, room, allowed, staff }) => {
+      const previous = await this.attendanceMap(tx, room, allowed);
+      const limits = allowed.size > staff.size ? await this.limits(tx, id) : undefined;
+      const prepared: AdmissionResult[] = [];
+      for (const [i, request] of requests.entries()) {
+        const userId = request.principal.id;
+        const eligibility = accounts[i];
+        if (eligibility instanceof BizException) {
+          prepared.push(eligibility);
+          continue;
+        }
+        try {
+          prepared.push(
+            await this.prepareAdmission(
+              room,
+              request,
+              previous.get(userId),
+              staff.has(userId),
+              limits?.attendanceSeconds,
+            ),
+          );
+        } catch (error) {
+          if (!(error instanceof BizException)) throw error;
+          prepared.push(error);
+        }
+      }
+      if (prepared.every((row) => row instanceof BizException)) return prepared;
+      return recordAdmissions(tx, id, prepared, accounts, previous, limits?.capacity ?? 0);
     });
   }
+  private async prepareAdmission(
+    room: LiveSession,
+    request: Admission,
+    old: LiveAttendance | undefined,
+    staff: boolean,
+    attendanceSeconds: number | undefined,
+  ) {
+    const {
+      principal: { id: userId },
+      mode,
+    } = request;
+    if (old?.micStatus === 'REMOVED') throw new BizException('FORBIDDEN');
+    if (mode === 'RTC' && this.providers.rtc.provider === 'OFF')
+      throw new BizException('UPSTREAM_UNAVAILABLE', 503, { reason: 'RTC_OFF' });
+    const media = mode !== 'COURSEWARE' && this.providers.rtc.provider !== 'OFF';
+    const role: LiveRole = staff
+      ? room.hostUserId === userId
+        ? 'HOST'
+        : 'ASSISTANT'
+      : media && old?.micStatus === 'ON'
+        ? 'GUEST'
+        : 'VIEWER';
+    const admission = { sessionId: room.id, userId, role };
+    const ticket = media
+      ? await this.providers.rtc.credentials({
+          ...admission,
+          ttlSeconds: Math.max(1, Math.min(300, Math.floor((+room.endAt - Date.now()) / 1000))),
+        })
+      : null;
+    if (media) assertLiveTicket(ticket, this.providers.rtc.provider, room.id);
+    return {
+      ...admission,
+      ...(ticket ?? { provider: 'OFF' as const }),
+      ...(!staff ? { attendanceSeconds } : {}),
+      attendance: {
+        presentSeconds: old?.presentSeconds ?? 0,
+        checkedIn: old?.checkedIn ?? false,
+        micStatus: old?.micStatus ?? 'OFF',
+      },
+    };
+  }
+
   private async limits(tx: GraphTx, id: string) {
     const r = await this.policies.forScope(tx, 'live.limits', { scopeType: 'LIVE', scopeId: id });
     return Object.fromEntries((r.value.fields ?? []).map((f) => [f.key, Number(f.value)])) as {
@@ -575,6 +829,16 @@ export class Live implements OnApplicationBootstrap {
     mode: 'heartbeat' | 'check-in' | 'leave',
     input: LiveAttendanceInputDto = {},
   ) {
+    if (
+      mode === 'heartbeat' &&
+      p.typ === 'user' &&
+      p.sessionId &&
+      input.followAlongCompletion === undefined &&
+      !input.quizAnswers?.length
+    ) {
+      const synced = await this.heartbeats.submit(id, p);
+      if (synced) return synced;
+    }
     const record = async (tx: GraphTx) => {
       if (p.typ !== 'user') throw new BizException('FORBIDDEN');
       const r = await this.readable(tx, p, id);
@@ -588,8 +852,7 @@ export class Live implements OnApplicationBootstrap {
         if (+old.lastSeenAt < Date.now() - 90000) {
           await this.reserveSeat(tx, r, old, await this.staff(tx, p, r));
         } else {
-          await tx.$queryRaw`SELECT id FROM live_sessions WHERE id=${id} FOR SHARE`;
-          this.active(r);
+          await lockLiveRoom(tx, id, false);
           if (+old.lastSeenAt < Date.now() - 90000)
             throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'JOIN_REQUIRED' });
         }
@@ -642,9 +905,7 @@ export class Live implements OnApplicationBootstrap {
       });
       return attendanceView(row, await loadLiveUsers(tx, [row.userId]));
     };
-    return mode === 'check-in'
-      ? this.participants.run(() => this.run(p, true, record))
-      : this.participant(p, record);
+    return this.participant(p, record);
   }
   async attendanceList(p: Principal, id: string, q: LiveQueryDto) {
     return this.run(p, false, async (tx) => {
@@ -654,7 +915,7 @@ export class Live implements OnApplicationBootstrap {
       const [rows, total] = await Promise.all([
         tx.liveAttendance.findMany({
           where,
-          orderBy: { joinedAt: 'asc' },
+          orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
           skip: (q.page - 1) * q.pageSize,
           take: q.pageSize,
         }),
@@ -664,8 +925,14 @@ export class Live implements OnApplicationBootstrap {
         tx,
         rows.map((r) => r.userId),
       );
+      const now = new Date();
+      const cutoff = new Date(+now - 90000);
+      const active = r.status === 'LIVE' && r.endAt > now;
       return pageResult(
-        rows.map((r) => attendanceView(r, users)),
+        rows.map((row) => ({
+          ...attendanceView(row, users),
+          isPresent: active && row.micStatus !== 'REMOVED' && occupiesSeat(row, cutoff),
+        })),
         total,
         q,
       );
@@ -781,56 +1048,79 @@ export class Live implements OnApplicationBootstrap {
       );
     });
   }
-  async messages(p: Principal, id: string, q: LiveQueryDto) {
-    return this.run(p, false, async (tx) => {
-      const r = await this.readable(tx, p, id),
-        staff = await this.staff(tx, p, r);
-      const where: Prisma.LiveMessageWhereInput = {
-        sessionId: id,
-        ...(staff
-          ? q.status
-            ? { status: q.status }
-            : {}
-          : { OR: [{ status: 'APPROVED' }, { userId: p.id }] }),
-      };
-      const [rows, total] = await Promise.all([
-        tx.liveMessage.findMany({
-          where,
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          skip: (q.page - 1) * q.pageSize,
-          take: q.pageSize,
+  private readFeeds(id: string, requests: { principal: Principal; query: LiveQueryDto }[]) {
+    return this.runBatch(id, requests, async (tx, { accounts, allowed, staff }) => {
+      const viewers = [...allowed].filter((key) => !staff.has(key));
+      const authors = new Set(
+        viewers.length < 2
+          ? viewers
+          : (
+              await tx.liveMessage.groupBy({
+                by: ['userId'],
+                where: { sessionId: id, userId: { in: viewers } },
+              })
+            ).map((row) => row.userId),
+      );
+      const shared = new Map<string, ReturnType<typeof messagePage>>();
+      return Promise.all(
+        requests.map(async ({ principal: p, query }, i) => {
+          const valid = accounts[i];
+          if (valid instanceof BizException) return valid;
+          // Only a projection without author IDs or non-public messages can be shared.
+          const personal = staff.has(p.id) || authors.has(p.id);
+          const key = query.page + ':' + query.pageSize;
+          let page = personal ? undefined : shared.get(key);
+          if (!page) {
+            page = messagePage(
+              tx,
+              id,
+              query,
+              personal ? { id: p.id, staff: staff.has(p.id) } : null,
+            );
+            if (!personal) shared.set(key, page);
+          }
+          const result = await page;
+          return valid <= new Date() ? new BizException('UNAUTHENTICATED') : result;
         }),
-        tx.liveMessage.count({ where }),
-      ]);
-      return pageResult(
-        rows.map(({ safety: _safety, reviewedBy: _by, userId, ...m }) => ({
-          ...m,
-          ...(staff || userId === p.id ? { userId } : {}),
-          createdAt: m.createdAt.toISOString(),
-        })),
-        total,
-        q,
       );
     });
   }
-  async postMessage(p: Principal, id: string, text: string) {
-    return this.run(p, true, async (tx) => {
-      if (p.typ !== 'user') throw new BizException('FORBIDDEN');
+  async messages(p: Principal, id: string, q: LiveQueryDto) {
+    if (p.typ === 'user' && p.sessionId) return this.feeds.submit(id, { principal: p, query: q });
+    return this.run(p, false, async (tx) => {
       const r = await this.readable(tx, p, id);
+      return messagePage(tx, id, q, { id: p.id, staff: await this.staff(tx, p, r) });
+    });
+  }
+  private async messagePolicy(tx: GraphTx, p: Principal, id: string) {
+    const r = await this.readable(tx, p, id);
+    this.active(r);
+    if (!r.allowBulletComments) throw new BizException('FORBIDDEN');
+    const a = await tx.liveAttendance.findUnique({
+      where: { sessionId_userId: { sessionId: id, userId: p.id } },
+    });
+    if (!a || a.leftAt || +a.lastSeenAt < Date.now() - 90000) throw new BizException('FORBIDDEN');
+    const policy = await this.interaction(tx, r);
+    if (!policy.allowBulletComments) throw new BizException('FORBIDDEN');
+    return { r, a, preReview: policy.preReview };
+  }
+  async postMessage(p: Principal, id: string, text: string) {
+    if (!text.trim()) throw new BizException('FORBIDDEN');
+    const messageId = ulid();
+    const inspect = () => this.safety.safety.inspect({ requestId: messageId, text, imageIds: [] });
+    // External inspection must not retain a DB connection or outlive the author's permission.
+    const external =
+      this.env.get('CONTENT_SAFETY_MODE') === 'ALIYUN'
+        ? await this.inspections.run(async () => {
+            await this.participant(p, (tx) => this.messagePolicy(tx, p, id));
+            return inspect();
+          })
+        : undefined;
+    return this.participant(p, async (tx) => {
+      const { r, a, preReview } = await this.messagePolicy(tx, p, id);
+      const safety = external ?? (await inspect());
       this.active(r);
-      const v = await this.view(tx, p, r);
-      if (!v.allowBulletComments || !text.trim()) throw new BizException('FORBIDDEN');
-      const a = await tx.liveAttendance.findUnique({
-        where: { sessionId_userId: { sessionId: id, userId: p.id } },
-      });
-      if (!a || a.leftAt || +a.lastSeenAt < Date.now() - 90000) throw new BizException('FORBIDDEN');
-      const messageId = ulid(),
-        safety = await this.safety.safety.inspect({ requestId: messageId, text, imageIds: [] });
-      const policy = await this.policies.forScope(tx, 'live.interaction', {
-        scopeType: 'LIVE',
-        scopeId: id,
-      });
-      const preReview = policy.value.fields?.find((f) => f.key === 'preReview')?.value !== 'false';
+      if (+a.lastSeenAt < Date.now() - 90000) throw new BizException('FORBIDDEN');
       const rMessage = await tx.liveMessage.create({
         data: {
           id: messageId,
