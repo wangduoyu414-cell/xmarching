@@ -17,6 +17,7 @@ import {
   PlayCircle,
   Presentation,
   Radio,
+  RefreshCw,
   Send,
   ShieldAlert,
   Square,
@@ -29,7 +30,8 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { type CSSProperties, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { api, call, errorText, idempotencyKey } from '@/lib/client';
@@ -40,6 +42,10 @@ import {
   LIVE_STATUS,
   nextHeartbeatDelay,
   type LiveJoin,
+  type LiveMessage,
+  type LiveAttendance,
+  liveFilter,
+  liveFilterQuery,
   liveModeLabel,
   liveReviewers,
   liveRoleLabel,
@@ -136,7 +142,9 @@ function ClassPages({
 export function LiveRoomView({ id }: { id: string }) {
   const { me, loading } = useMe();
   return (
-    <LiveRoomWorkspace key={`${id}:${me?.id ?? 'anonymous'}`} id={id} me={me} loading={loading} />
+    <Suspense fallback={<Skeleton rows={4} />}>
+      <LiveRoomWorkspace key={`${id}:${me?.id ?? 'anonymous'}`} id={id} me={me} loading={loading} />
+    </Suspense>
   );
 }
 
@@ -157,6 +165,9 @@ function LiveRoomWorkspace({
   loading: boolean;
 }) {
   const confirm = useConfirm();
+  const listUrl = '/live' + liveFilterQuery(liveFilter(useSearchParams().get('filter')));
+  const [checkingRemoval, setCheckingRemoval] = useState(false);
+  const [rosterNotice, setRosterNotice] = useState('');
   const activeActor = useRef(true);
   useEffect(() => {
     activeActor.current = true;
@@ -446,6 +457,8 @@ function LiveRoomWorkspace({
       ),
     onSuccess: (att, vars) => {
       if (!vars.userId) setMyAttendance(att);
+      if (vars.action === 'REMOVE') setRosterNotice(`已移出 ${att.userName}，可在名单中允许重进。`);
+      if (vars.action === 'RESTORE') setRosterNotice(`已允许 ${att.userName} 重新入场。`);
       // 获邀接受上麦后立即重新 join 获取新 TRTC 角色票据
       if (vars.action === 'ACCEPT' || (vars.action === 'STOP' && !vars.userId)) join.mutate();
       refresh();
@@ -481,6 +494,39 @@ function LiveRoomWorkspace({
     retry: false,
   });
 
+  const removeMember = async (member: LiveAttendance) => {
+    if (checkingRemoval || micAction.isPending) return;
+    setCheckingRemoval(true);
+    setRosterNotice('');
+    try {
+      const confirmed = await confirm({
+        title: '移出这名学员？',
+        body: `学员：${member.userName}（记录尾号 ${member.id.slice(-6)}）\n移出后停止本场计时，已记录的出勤保留。选择「允许重进」后，学员才能再次入场。`,
+        confirmText: '确认移出',
+        cancelText: '取消',
+        tone: 'danger',
+      });
+      if (!confirmed || !activeActor.current) return;
+      const latest = await attendance.refetch();
+      if (!activeActor.current) return;
+      const row = latest.data?.items.find((item) => item.id === member.id);
+      if (
+        latest.isError ||
+        !row ||
+        row.userId !== member.userId ||
+        row.userName !== member.userName ||
+        row.micStatus === 'REMOVED' ||
+        queryClient.getQueryData<typeof s>(['live-session', id])?.status !== 'LIVE'
+      ) {
+        setRosterNotice('名单或课堂状态已变化，请重新核对后操作。');
+        return;
+      }
+      micAction.mutate({ action: 'REMOVE', userId: member.userId });
+    } finally {
+      if (activeActor.current) setCheckingRemoval(false);
+    }
+  };
+
   const summary = useQuery({
     queryKey: ['live-summary', id, me?.id, s?.status],
     refetchInterval: isLive ? 15000 : false,
@@ -493,7 +539,7 @@ function LiveRoomWorkspace({
   if (!me) {
     return (
       <main>
-        <AppBar title="直播间" back="/live" />
+        <AppBar title="直播间" back={listUrl} />
         <LoginCard body="登录后进入直播间、参与互动或观看回放。" />
       </main>
     );
@@ -501,7 +547,7 @@ function LiveRoomWorkspace({
   if (session.isPending) {
     return (
       <main>
-        <AppBar title="直播间" back="/live" />
+        <AppBar title="直播间" back={listUrl} />
         <Skeleton rows={4} />
       </main>
     );
@@ -509,7 +555,7 @@ function LiveRoomWorkspace({
   if (session.isError || !s) {
     return (
       <main>
-        <AppBar title="直播间" back="/live" />
+        <AppBar title="直播间" back={listUrl} />
         <ErrorState error={session.error} retry={() => void session.refetch()} />
       </main>
     );
@@ -521,7 +567,7 @@ function LiveRoomWorkspace({
   if (s.status === 'MISSED') {
     return (
       <main className="pb-12">
-        <AppBar title="直播场次" back="/live" />
+        <AppBar title="直播场次" back={listUrl} />
         <section className="card mx-4 mt-4 max-w-2xl p-5 md:mx-auto">
           <div className="flex flex-wrap items-center gap-2">
             <span className="tag" style={{ '--tag': st.tone } as CSSProperties}>
@@ -546,7 +592,7 @@ function LiveRoomWorkspace({
                   重新排期
                 </Link>
               )}
-            <Link href="/live" className="btn btn-ghost btn-sm">
+            <Link href={listUrl} className="btn btn-ghost btn-sm">
               返回直播课表
             </Link>
           </div>
@@ -586,7 +632,7 @@ function LiveRoomWorkspace({
 
   return (
     <main className="pb-12">
-      <AppBar title={s.title} back="/live" />
+      <AppBar title={s.title} back={listUrl} />
 
       <div className="px-4 pt-4 lg:grid lg:grid-cols-[minmax(0,1.45fr)_22rem] lg:items-start lg:gap-6">
         {/* 主画面与互动主栏 */}
@@ -1163,7 +1209,15 @@ function LiveRoomWorkspace({
               pending.data &&
               (pendingMessages.length > 0 || reviewPage > 1) && (
                 <div className="space-y-2 rounded-[3px] border border-teng/50 bg-teng-soft/40 p-2.5 text-xs">
-                  <p className="font-semibold text-teng-text">待审核弹幕（{pending.data.total}）</p>
+                  <ReviewQueue
+                    key={reviewPage + ':' + s.status}
+                    rows={pendingMessages}
+                    total={pending.data.total}
+                    busy={moderateMsg.isPending}
+                    decide={(m, status) =>
+                      moderateMsg.mutate({ messageId: m.id, version: m.version, status })
+                    }
+                  />
                   <ClassPages
                     label="待审核弹幕"
                     current={reviewPage}
@@ -1172,48 +1226,6 @@ function LiveRoomWorkspace({
                     select={setReviewPage}
                     busy={moderateMsg.isPending}
                   />
-                  <div key={reviewPage} className="max-h-72 space-y-2 overflow-y-auto">
-                    {pendingMessages.map((m) => (
-                      <div
-                        key={m.id}
-                        className="flex items-center justify-between gap-2 rounded-[3px] bg-white px-2.5 py-1.5"
-                      >
-                        <span className="min-w-0 flex-1 break-words text-ink">{m.text}</span>
-                        <span className="flex shrink-0 gap-1">
-                          <button
-                            type="button"
-                            disabled={moderateMsg.isPending}
-                            onClick={() =>
-                              moderateMsg.mutate({
-                                messageId: m.id,
-                                version: m.version,
-                                status: 'APPROVED',
-                              })
-                            }
-                            aria-label="通过弹幕"
-                            className="grid size-11 place-items-center rounded-[3px] bg-lv text-white"
-                          >
-                            <Check aria-hidden="true" className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={moderateMsg.isPending}
-                            onClick={() =>
-                              moderateMsg.mutate({
-                                messageId: m.id,
-                                version: m.version,
-                                status: 'REJECTED',
-                              })
-                            }
-                            aria-label="拒绝弹幕"
-                            className="grid size-11 place-items-center rounded-[3px] bg-surface text-zhu"
-                          >
-                            <X aria-hidden="true" className="size-3.5" />
-                          </button>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
                 </div>
               )}
 
@@ -1291,8 +1303,13 @@ function LiveRoomWorkspace({
                 failed={attendance.isError}
                 result={attendance.isError ? undefined : attendance.data}
                 select={setRosterPage}
-                busy={micAction.isPending}
+                busy={micAction.isPending || checkingRemoval}
               />
+              {rosterNotice && (
+                <p role="status" className="text-xs text-navy">
+                  {rosterNotice}
+                </p>
+              )}
               {attendance.isError ? (
                 <ErrorState error={attendance.error} retry={() => void attendance.refetch()} />
               ) : attendance.isPending ? (
@@ -1305,7 +1322,16 @@ function LiveRoomWorkspace({
                   {attendance.data.items.map((a) => (
                     <li key={a.id} className="space-y-1.5 py-2.5 first:pt-0">
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="break-all font-semibold text-ink">{a.userName}</span>
+                        <span className="min-w-0 break-all font-semibold text-ink">
+                          <span>{a.userName}</span>
+                          {isLive &&
+                            a.userId !== s.hostUserId &&
+                            !s.assistantIds.includes(a.userId) && (
+                              <span className="ml-1.5 font-num font-normal text-faint">
+                                #{a.id.slice(-6)}
+                              </span>
+                            )}
+                        </span>
                         <span className="text-muted">
                           {onlineText(a.presentSeconds)} ·{' '}
                           {a.userId === s.hostUserId
@@ -1334,7 +1360,7 @@ function LiveRoomWorkspace({
                               a.micStatus !== 'ON' && (
                                 <button
                                   type="button"
-                                  disabled={micAction.isPending}
+                                  disabled={micAction.isPending || checkingRemoval}
                                   onClick={() =>
                                     micAction.mutate({ action: 'INVITE', userId: a.userId })
                                   }
@@ -1348,7 +1374,7 @@ function LiveRoomWorkspace({
                               (a.micStatus === 'ON' || a.micStatus === 'INVITED') && (
                                 <button
                                   type="button"
-                                  disabled={micAction.isPending}
+                                  disabled={micAction.isPending || checkingRemoval}
                                   onClick={() =>
                                     micAction.mutate({ action: 'STOP', userId: a.userId })
                                   }
@@ -1360,26 +1386,24 @@ function LiveRoomWorkspace({
                             {a.micStatus === 'REMOVED' ? (
                               <button
                                 type="button"
-                                disabled={micAction.isPending}
+                                disabled={micAction.isPending || checkingRemoval}
                                 onClick={() =>
                                   micAction.mutate({ action: 'RESTORE', userId: a.userId })
                                 }
-                                className="inline-flex items-center gap-1 rounded-[3px] border border-line bg-white px-2 py-1 text-lv-deep"
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-[3px] border border-line bg-white px-3 py-1 text-lv-deep"
                               >
-                                <UserCheck aria-hidden="true" className="size-3" />
+                                <UserCheck aria-hidden="true" className="size-4" />
                                 允许重进
                               </button>
                             ) : (
                               <button
                                 type="button"
-                                disabled={micAction.isPending}
-                                onClick={() =>
-                                  micAction.mutate({ action: 'REMOVE', userId: a.userId })
-                                }
-                                className="inline-flex items-center gap-1 rounded-[3px] border border-line bg-white px-2 py-1 text-zhu"
+                                disabled={micAction.isPending || checkingRemoval}
+                                onClick={() => void removeMember(a)}
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-[3px] border border-line bg-white px-3 py-1 text-zhu"
                               >
-                                <UserX aria-hidden="true" className="size-3" />
-                                移出
+                                <UserX aria-hidden="true" className="size-4" />
+                                移出课堂
                               </button>
                             )}
                           </div>
@@ -1395,5 +1419,92 @@ function LiveRoomWorkspace({
         </aside>
       </div>
     </main>
+  );
+}
+
+function ReviewQueue({
+  rows,
+  total,
+  busy,
+  decide,
+}: {
+  rows: LiveMessage[];
+  total: number;
+  busy: boolean;
+  decide: (row: LiveMessage, status: 'APPROVED' | 'REJECTED') => void;
+}) {
+  const [visible, setVisible] = useState(rows);
+  const [revision, setRevision] = useState(0);
+  const changed =
+    visible.length !== rows.length ||
+    visible.some((m, i) => m.id !== rows[i]?.id || m.version !== rows[i]?.version);
+  const canUpdate = changed && rows.length > 0;
+  return (
+    <>
+      <div className="flex min-h-11 items-center justify-between gap-1">
+        <p className="font-semibold text-teng-text">待审核弹幕（{total}）</p>
+        <button
+          type="button"
+          disabled={busy || !canUpdate}
+          onClick={() => {
+            setVisible(rows);
+            setRevision((n) => n + 1);
+          }}
+          className={clsx(
+            'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-btn px-2 font-semibold',
+            canUpdate ? 'bg-navy text-white' : 'text-muted',
+          )}
+        >
+          <RefreshCw aria-hidden="true" className="size-3.5" />
+          <span aria-live="polite">
+            {canUpdate ? '有变化，更新本页' : rows.length ? '已是最新' : '本页已清空'}
+          </span>
+        </button>
+      </div>
+      <div key={revision} className="max-h-72 space-y-2 overflow-y-auto">
+        {visible.map((m) => {
+          const current = rows.some((row) => row.id === m.id && row.version === m.version);
+          return (
+            <div
+              key={m.id}
+              className="flex min-h-14 items-center justify-between gap-2 rounded-[3px] bg-white px-2.5 py-1.5"
+            >
+              <span
+                className={clsx(
+                  'min-w-0 flex-1 wrap-anywhere',
+                  current ? 'text-ink' : 'text-muted',
+                )}
+              >
+                {m.text}
+              </span>
+              {!current ? (
+                <span className="w-[92px] shrink-0 text-center text-muted">已不在本页</span>
+              ) : (
+                <span className="flex shrink-0 gap-1">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => decide(m, 'APPROVED')}
+                    aria-label="通过弹幕"
+                    className="grid size-11 place-items-center rounded-[3px] bg-lv text-white"
+                  >
+                    <Check aria-hidden="true" className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => decide(m, 'REJECTED')}
+                    aria-label="拒绝弹幕"
+                    className="grid size-11 place-items-center rounded-[3px] bg-surface text-zhu"
+                  >
+                    <X aria-hidden="true" className="size-4" />
+                  </button>
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </>
   );
 }

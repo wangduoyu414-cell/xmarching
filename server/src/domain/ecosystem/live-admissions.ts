@@ -33,13 +33,23 @@ export class LiveBatches<Input, Value> {
   }
 
   submit(room: string, input: Input): Promise<Value> {
+    return this.enqueue(room, room, input);
+  }
+
+  submitProgress(room: string, userId: string, input: Input): Promise<Value> {
+    // Keep each learner in order while leaving half of the shared slots for other operations.
+    const lane = userId.charCodeAt(userId.length - 1) % 3;
+    return this.enqueue(room, room + ':' + lane, input);
+  }
+
+  private enqueue(room: string, key: string, input: Input): Promise<Value> {
     if (this.pending >= this.maxPending) return Promise.reject(this.busy());
-    let queue = this.rooms.get(room);
+    let queue = this.rooms.get(key);
     if (!queue) {
       queue = new Set();
-      this.rooms.set(room, queue);
+      this.rooms.set(key, queue);
       const fresh = queue;
-      setImmediate(() => void this.drain(room, fresh));
+      setImmediate(() => void this.drain(room, key, fresh));
     }
     this.pending++;
     return new Promise((resolve, reject) => {
@@ -54,7 +64,7 @@ export class LiveBatches<Input, Value> {
     });
   }
 
-  private async drain(room: string, queue: Set<Waiting<Input, Value>>) {
+  private async drain(room: string, key: string, queue: Set<Waiting<Input, Value>>) {
     while (queue.size) {
       const batch: Waiting<Input, Value>[] = [];
       const waiting = Array.from(queue).slice(0, this.groupSize);
@@ -91,6 +101,6 @@ export class LiveBatches<Input, Value> {
         }
       }
     }
-    this.rooms.delete(room);
+    this.rooms.delete(key);
   }
 }

@@ -3,13 +3,18 @@
 import { clsx } from 'clsx';
 import { CalendarClock, ChevronRight, PlayCircle, Radio, UserRound } from 'lucide-react';
 import Link from 'next/link';
-import { type CSSProperties, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { type CSSProperties, Suspense } from 'react';
 import { AppBar } from '@/components/AppBar';
 import { Empty, ErrorState, LoginCard, Skeleton } from '@/components/States';
 import { ClassNoticeButton } from '@/components/teach/ClassNoticeSheet';
 import type { Me } from '@/lib/client';
 import {
   isLiveStaff,
+  liveFilter,
+  liveFilters,
+  liveFilterQuery,
+  type LiveFilter,
   LIVE_STATUS,
   type LiveSession,
   liveHostName,
@@ -18,16 +23,6 @@ import {
   useLiveList,
 } from '@/lib/live';
 import { useMe } from '@/lib/session';
-
-type Filter = 'ALL' | 'LIVE' | 'SCHEDULED' | 'REPLAY_READY' | 'MISSED';
-
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'ALL', label: '全部' },
-  { key: 'LIVE', label: '正在直播' },
-  { key: 'SCHEDULED', label: '即将开始' },
-  { key: 'REPLAY_READY', label: '可看回放' },
-  { key: 'MISSED', label: '过期未开播' },
-];
 
 const STATUS_ORDER: Record<LiveSession['status'], number> = {
   LIVE: 0,
@@ -40,8 +35,22 @@ const STATUS_ORDER: Record<LiveSession['status'], number> = {
 
 /** 直播课表（`/learn/live`）：正在直播置顶，其次待开始与可回放场次 */
 export function LiveListView() {
+  return (
+    <Suspense fallback={<Skeleton rows={3} />}>
+      <LiveSchedule />
+    </Suspense>
+  );
+}
+
+function LiveSchedule() {
   const { me, loading } = useMe();
-  const [filter, setFilter] = useState<Filter>('ALL');
+  const filter = liveFilter(useSearchParams().get('filter'));
+  const setFilter = (value: LiveFilter) => {
+    const url = new URL(window.location.href);
+    if (value === 'ALL') url.searchParams.delete('filter');
+    else url.searchParams.set('filter', value);
+    window.history.replaceState(null, '', url);
+  };
   const list = useLiveList(me);
 
   const items = [...(list.data?.items ?? [])]
@@ -65,7 +74,7 @@ export function LiveListView() {
       ) : (
         <>
           <div className="flex flex-wrap gap-2 px-4 pt-3">
-            {FILTERS.map((f) => (
+            {liveFilters.map((f) => (
               <button
                 key={f.key}
                 type="button"
@@ -87,7 +96,7 @@ export function LiveListView() {
             <ul className="mt-3 space-y-3 px-4">
               {items.map((session) => (
                 <li key={session.id}>
-                  <LiveCard session={session} me={me} />
+                  <LiveCard session={session} me={me} filter={filter} />
                 </li>
               ))}
             </ul>
@@ -122,7 +131,16 @@ export function LiveListView() {
   );
 }
 
-function LiveCard({ session, me }: { session: LiveSession; me: Me | null | undefined }) {
+function LiveCard({
+  session,
+  me,
+  filter,
+}: {
+  session: LiveSession;
+  me: Me | null | undefined;
+  filter: LiveFilter;
+}) {
+  const room = '/live/' + session.id + liveFilterQuery(filter);
   const st = LIVE_STATUS[session.status];
   const scope = SCOPE_LABEL[session.audienceScope.scopeType] ?? session.audienceScope.scopeType;
   const isLive = session.status === 'LIVE';
@@ -144,7 +162,7 @@ function LiveCard({ session, me }: { session: LiveSession; me: Me | null | undef
         </span>
       </div>
       <h2 className="title mt-2 text-base leading-snug text-ink">
-        <Link href={`/live/${session.id}`} className="hover:text-navy">
+        <Link href={room} className="hover:text-navy">
           {session.title}
         </Link>
       </h2>
@@ -159,10 +177,7 @@ function LiveCard({ session, me }: { session: LiveSession; me: Me | null | undef
         </p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Link
-          href={`/live/${session.id}`}
-          className={clsx('btn btn-sm', isLive ? 'btn-flag' : 'btn-ghost')}
-        >
+        <Link href={room} className={clsx('btn btn-sm', isLive ? 'btn-flag' : 'btn-ghost')}>
           {isLive ? '进入直播间' : session.status === 'SCHEDULED' ? '查看排期' : '查看场次'}
           <ChevronRight aria-hidden="true" className="size-4" />
         </Link>

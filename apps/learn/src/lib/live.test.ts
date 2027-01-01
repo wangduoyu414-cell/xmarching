@@ -7,6 +7,9 @@ import {
   inputMinutes,
   isoToBeijingInput,
   LIVE_AV_ENABLED,
+  liveFilter,
+  liveFilterQuery,
+  liveFilters,
   liveCreateBody,
   liveFormDefaults,
   liveFormErrors,
@@ -22,6 +25,21 @@ import {
   micStatusText,
   onlineText,
 } from './live';
+
+describe('直播课表的筛选与返回路径', () => {
+  it('五种状态能从详情地址还原，全部不附加筛选参数', () => {
+    for (const { key } of liveFilters) {
+      const query = liveFilterQuery(key);
+      expect(liveFilter(new URLSearchParams(query).get('filter'))).toBe(key);
+    }
+    expect(liveFilterQuery('ALL')).toBe('');
+  });
+  it('旧地址及未支持的状态都显示全部', () => {
+    for (const value of [null, '', 'ENDED', '/teach', 'MISSED&x=1']) {
+      expect(liveFilter(value)).toBe('ALL');
+    }
+  });
+});
 
 describe('B11：学堂没有音视频能力时，直播间如实说明', () => {
   it('当前没有接入音视频 SDK，开关是关的', () => {

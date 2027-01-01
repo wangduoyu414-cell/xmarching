@@ -129,7 +129,7 @@ export async function recordHeartbeats(
     const old = previous.get(p.id);
     if (!old || old.leftAt || old.micStatus === 'REMOVED')
       return new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'JOIN_REQUIRED' });
-    // Expired seats must use the exclusive capacity check in the single-record transaction.
+    // Expired seats require a fresh transaction with an exclusive capacity check.
     if (!occupiesSeat(old, cutoff)) return null;
     const seconds = liveSeconds(old.lastSeenAt, now);
     const rows = updates.get(seconds) ?? new Set<string>();

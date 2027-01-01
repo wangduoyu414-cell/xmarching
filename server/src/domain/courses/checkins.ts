@@ -39,6 +39,7 @@ import {
   dayString,
 } from './checkin-rules';
 import { curriculumAccess, lessonReady } from './curriculum-access';
+import { liveDays, writeLiveDays } from './live-checkins';
 import { Env } from '../../config/env';
 const serverDuration = (lesson: Lesson | null) => {
   const value = lesson ? lessonSeconds(lesson) : null;
@@ -365,6 +366,22 @@ export class CheckIns implements OnModuleInit {
       ids.push(check.id);
     }
     return ids;
+  }
+  async onLiveGroup(tx: GraphTx, userIds: string[], teamId: string | undefined, at: Date) {
+    if (!(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled)
+      return { individual: new Set<string>(), created: [] };
+    const { days, individual } = await liveDays(tx, userIds, teamId, at);
+    const date = beijingDay(at);
+    for (const team of new Set(days.map((d) => d.teamId))) {
+      const rules = await this.rules(tx, team);
+      checkInDate(date, rules.makeupDays, date);
+      if (rules.completionPercent > 100)
+        throw new BizException('INVALID_STATE_TRANSITION', 422, {
+          reason: 'CHECKIN_THRESHOLD_NOT_MET',
+          required: rules.completionPercent,
+        });
+    }
+    return { individual, created: await writeLiveDays(tx, days, date) };
   }
   async onLiveAttendance(tx: GraphTx, userId: string, scope: { teamId?: string; campId?: string }) {
     if (!(await tx.featureFlag.findUnique({ where: { key: 'learning' } }))?.enabled) return;

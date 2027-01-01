@@ -14,6 +14,23 @@ export type LiveAttendance = ResponseData<'/api/v1/live/{id}/attendance', 'get'>
 export type LiveMessage = ResponseData<'/api/v1/live/{id}/messages', 'get'>['items'][number];
 export type LiveSummary = ResponseData<'/api/v1/live/{id}/summary', 'get'>;
 
+export const liveFilters = [
+  { key: 'ALL', label: '全部' },
+  { key: 'LIVE', label: '正在直播' },
+  { key: 'SCHEDULED', label: '即将开始' },
+  { key: 'REPLAY_READY', label: '可看回放' },
+  { key: 'MISSED', label: '过期未开播' },
+] as const;
+
+export type LiveFilter = (typeof liveFilters)[number]['key'];
+export function liveFilter(value: string | null): LiveFilter {
+  return liveFilters.find((f) => f.key === value)?.key ?? 'ALL';
+}
+
+export function liveFilterQuery(filter: LiveFilter) {
+  return filter === 'ALL' ? '' : '?filter=' + filter;
+}
+
 export function nextHeartbeatDelay(
   attendance: LiveJoin['attendance'],
   required: number | undefined,

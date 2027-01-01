@@ -28,7 +28,8 @@ import { GraphAccess, GraphTx } from './graph-access';
 import { activeRoles, parseInstant } from './identity';
 import { EcosystemPolicies, policyMinor } from './policies';
 import { liveDisplayName, schoolName, schoolRecord } from './school-access';
-import { analyticsEnabled, recordActivity } from './activity-facts';
+import { liveAnswers, planProgress, saveProgress, type ProgressRequest } from './live-progress';
+import { analyticsEnabled, recordActivity, recordAttendanceEvents } from './activity-facts';
 import { liveAudience, liveAudienceMembers, liveAudienceWhere, LiveScope } from './live-access';
 import { assertLiveTicket, liveSeconds, liveWindow } from './live-rules';
 import {
@@ -156,6 +157,11 @@ export class Live implements OnApplicationBootstrap {
     Principal,
     ReturnType<typeof attendanceView> | null
   >(this.participants, (id, group) => this.syncHeartbeats(id, group), 24, 250, 25000);
+
+  private readonly progress = new LiveBatches<
+    ProgressRequest,
+    ReturnType<typeof attendanceView> | null
+  >(this.participants, (id, group) => this.syncProgress(id, group), 24, 250, 25000);
 
   private readonly details = new LiveBatches<Principal, Awaited<ReturnType<Live['roomView']>>>(
     this.participants,
@@ -743,6 +749,65 @@ export class Live implements OnApplicationBootstrap {
       },
     );
   }
+  private async syncProgress(id: string, group: ProgressRequest[]) {
+    return this.runBatch<ReturnType<typeof attendanceView> | null>(
+      id,
+      group,
+      async (tx, { accounts, room, allowed, staff }) => {
+        const previous = await this.attendanceMap(tx, room, allowed);
+        const users = await loadLiveUsers(tx, [...allowed]);
+        const { first, results, now, endAt } = await planProgress(
+          tx,
+          room,
+          group,
+          accounts,
+          previous,
+          staff,
+          () => this.limits(tx, id),
+        );
+        if (first.length) {
+          const teamId = room.scopeType === 'TEAM' ? room.scopeId : undefined;
+          const { individual, created } = await this.checkins.onLiveGroup(tx, first, teamId, now);
+          for (const [i, row] of results.entries()) {
+            if (row && !(row instanceof BizException) && individual.has(row.userId))
+              results[i] = null;
+          }
+          if (await analyticsEnabled(tx))
+            await recordAttendanceEvents(tx, now, [
+              ...created.map((c) => ({
+                type: 'checkin' as const,
+                userId: c.userId,
+                teamId: c.teamId,
+                targetType: 'CHECK_IN',
+                targetId: c.id,
+                dedupeKey: c.id,
+                context: { surface: 'LEARN' as const },
+              })),
+              ...first
+                .filter((userId) => !individual.has(userId))
+                .map((userId) => ({
+                  type: 'live_attended' as const,
+                  userId,
+                  teamId,
+                  targetType: 'LIVE',
+                  targetId: id,
+                  dedupeKey: id + ':' + userId,
+                  context: { surface: 'LEARN' as const },
+                })),
+            ]);
+        }
+        const updates = results.filter(
+          (row): row is LiveAttendance => !!row && !(row instanceof BizException),
+        );
+        await saveProgress(tx, id, updates, now);
+        if (endAt <= new Date())
+          throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'LIVE_NOT_ACTIVE' });
+        return results.map((row) =>
+          !row || row instanceof BizException ? row : attendanceView(row, users),
+        );
+      },
+    );
+  }
   private async admit(id: string, requests: Admission[]) {
     return this.runBatch(id, requests, async (tx, { accounts, room, allowed, staff }) => {
       const previous = await this.attendanceMap(tx, room, allowed);
@@ -829,14 +894,20 @@ export class Live implements OnApplicationBootstrap {
     mode: 'heartbeat' | 'check-in' | 'leave',
     input: LiveAttendanceInputDto = {},
   ) {
-    if (
-      mode === 'heartbeat' &&
-      p.typ === 'user' &&
-      p.sessionId &&
-      input.followAlongCompletion === undefined &&
-      !input.quizAnswers?.length
-    ) {
-      const synced = await this.heartbeats.submit(id, p);
+    if (p.typ === 'user' && p.sessionId && mode !== 'leave') {
+      const plain =
+        mode === 'heartbeat' &&
+        input.followAlongCompletion === undefined &&
+        !input.quizAnswers?.length;
+      if (plain) {
+        const beat = await this.heartbeats.submit(id, p);
+        if (beat) return beat;
+      }
+      const synced = await this.progress.submitProgress(id, p.id, {
+        principal: p,
+        input,
+        checkIn: mode === 'check-in',
+      });
       if (synced) return synced;
     }
     const record = async (tx: GraphTx) => {
@@ -846,7 +917,7 @@ export class Live implements OnApplicationBootstrap {
       const old = await tx.liveAttendance.findUnique({
         where: { sessionId_userId: { sessionId: id, userId: p.id } },
       });
-      if (!old || old.leftAt)
+      if (!old || old.leftAt || old.micStatus === 'REMOVED')
         throw new BizException('INVALID_STATE_TRANSITION', 409, { reason: 'JOIN_REQUIRED' });
       if (mode !== 'leave') {
         if (+old.lastSeenAt < Date.now() - 90000) {
@@ -859,18 +930,7 @@ export class Live implements OnApplicationBootstrap {
       }
       const now = new Date(),
         seconds = old.presentSeconds + liveSeconds(old.lastSeenAt, now);
-      const results = old.quizResults as unknown as {
-        id: string;
-        answerIndex: number;
-        correct: boolean;
-      }[];
-      for (const answer of input.quizAnswers ?? []) {
-        const quiz = (r.quizzes as unknown as LiveQuizInputDto[]).find((q) => q.id === answer.id);
-        if (!quiz || answer.answerIndex >= quiz.options.length)
-          throw new BizException('VALIDATION_FAILED');
-        if (!results.some((a) => a.id === answer.id))
-          results.push({ ...answer, correct: answer.answerIndex === quiz.correctIndex });
-      }
+      const results = liveAnswers(r, old, input);
       if (mode === 'check-in' && !old.checkedIn) {
         if (seconds < (await this.limits(tx, id)).attendanceSeconds)
           throw new BizException('INVALID_STATE_TRANSITION', 409, {

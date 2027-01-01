@@ -9,6 +9,7 @@ import { Db } from '../src/infra/prisma';
 import { Sessions } from '../src/domain/auth/sessions';
 import { Admission, LiveBatches } from '../src/domain/ecosystem/live-admissions';
 import { LiveJoinDto } from '../src/domain/ecosystem/live.dto';
+import { beijingDay } from '../src/domain/courses/checkin-rules';
 import { Live } from '../src/domain/ecosystem/live';
 import { RateLimit } from '../src/common/redis-tools';
 import { LiveParticipants } from '../src/domain/ecosystem/live-participants';
@@ -569,7 +570,238 @@ describe('event peak API load', () => {
     }
   }, 120000);
 
+  test('200 school learners keep their own answers, stamps and daily credits across a sign-in burst', async () => {
+    const school = ulid(),
+      region = ulid(),
+      room = ulid(),
+      team = ulid();
+    const learners = ids.slice(0, 200);
+    const flags = await db.client.featureFlag.findMany({
+      where: { key: { in: ['analytics', 'learning'] } },
+    });
+    const fixture = await db.client.liveSession.findUniqueOrThrow({ where: { id: sessionId } });
+    const codes = ['DAY1_' + ulid(), 'DAY2_' + ulid()];
+    const requestFor = (i: number, answerIndex: number) =>
+      request(app.getHttpServer())
+        .post('/api/v1/live/' + room + '/check-in')
+        .set('X-Forwarded-For', '198.18.22.1')
+        .set('Cookie', cookies[i])
+        .set({
+          Origin: 'http://localhost:3001',
+          'X-Requested-With': 'xmarching-web',
+          'User-Agent': ua,
+          'Idempotency-Key': randomUUID(),
+        })
+        .send({ followAlongCompletion: i % 101, quizAnswers: [{ id: 'beat', answerIndex }] });
+    const scope = { sessionId: room };
+    const participant = { userId: { in: learners } };
+    try {
+      expect(flags).toHaveLength(2);
+      await db.client.featureFlag.updateMany({
+        where: { key: { in: flags.map((f) => f.key) } },
+        data: { enabled: true },
+      });
+      await db.client.region.create({
+        data: { code: region, name: 'Sign-in region', enabled: true },
+      });
+      await db.client.school.create({
+        data: {
+          id: school,
+          name: 'Sign-in school',
+          type: 'HIGH_SCHOOL',
+          aliases: [],
+          source: 'ADMIN',
+          regionCode: region,
+          status: 'ACTIVE',
+        },
+      });
+      await db.client.schoolAffiliation.createMany({
+        data: learners.map((userId) => ({
+          id: ulid(),
+          userId,
+          schoolId: school,
+          enrollYear: 2026,
+          status: 'APPROVED',
+          via: 'APPLICATION',
+        })),
+      });
+      await db.client.liveSession.create({
+        data: {
+          ...fixture,
+          id: room,
+          scopeType: 'SCHOOL',
+          scopeId: school,
+          presentation: {},
+          assistantIds: [],
+          quizzes: [{ id: 'beat', question: '4/4?', options: ['3', '4'], correctIndex: 1 }],
+        },
+      });
+      await db.client.policySetting.create({
+        data: {
+          id: ulid(),
+          scopeType: 'LIVE',
+          scopeId: room,
+          key: 'live.limits',
+          updatedBy: ids[200],
+          value: {
+            kind: 'OBJECT',
+            fields: [
+              { key: 'capacity', value: '200' },
+              { key: 'attendanceSeconds', value: '60' },
+            ],
+          },
+        },
+      });
+      await db.client.stampDef.createMany({
+        data: codes.map((code, i) => ({
+          id: ulid(),
+          name: code,
+          code,
+          enabled: true,
+          checkInDays: i + 1,
+        })),
+      });
+      await db.client.teamMember.createMany({
+        data: ['CONFIRMED', 'PENDING'].map((status, i) => ({
+          id: ulid(),
+          teamId: team,
+          userId: ids[i],
+          status,
+          role: 'MEMBER',
+          joinMethod: 'APPLICATION',
+        })),
+      });
+      const now = new Date();
+      const date = beijingDay(now);
+      await db.client.checkIn.createMany({
+        data: [0, 1, 2].map((i) => ({
+          id: ulid(),
+          userId: ids[i],
+          date: i === 0 ? beijingDay(new Date(+now - 86400000)) : date,
+          ...(i === 1
+            ? { teamId: team, scopeKey: 'TEAM:' + team }
+            : { scopeKey: 'SELF:' + ids[i], campId: 'SELF_STUDY' }),
+          method: 'MANUAL',
+          proof: 'SELF_REPORTED',
+          completion: 100,
+          stampCodes: [],
+        })),
+      });
+      await db.client.stampAward.create({ data: { userId: ids[0], stampCode: codes[0] } });
+      await db.client.liveAttendance.createMany({
+        data: learners.map((userId, i) => ({
+          id: ulid(),
+          ...scope,
+          userId,
+          joinedAt: new Date(+now - 180000),
+          presentSeconds: 65,
+          lastSeenAt: i === 3 ? new Date(+now - 120000) : now,
+          quizResults: [],
+        })),
+      });
+      const denied = await Promise.all([requestFor(0, 2), requestFor(1, 1)]);
+      expect(denied.map((r) => r.status)).toEqual([400, 200]);
+      expect(
+        await db.client.liveAttendance.findFirst({ where: { ...scope, userId: ids[0] } }),
+      ).toMatchObject({ checkedIn: false, quizResults: [] });
+      for (const attempt of [0, 1]) {
+        const times = await Promise.all(
+          learners.map(async (userId, i) => {
+            const start = performance.now();
+            const r = await requestFor(i, (i + attempt) % 2);
+            const ms = Math.round(performance.now() - start);
+            expect(r.status).toBe(200);
+            expect(r.body.data).toMatchObject({
+              userId,
+              sessionId: room,
+              checkedIn: true,
+              followAlongCompletion: i % 101,
+              quizResults: [{ id: 'beat', answerIndex: i % 2, correct: Boolean(i % 2) }],
+            });
+            return ms;
+          }),
+        );
+        times.sort((a, b) => a - b);
+        console.info(
+          JSON.stringify({
+            phase: attempt ? 'repeat' : 'initial',
+            requests: times.length,
+            p50Ms: times[99],
+            p95Ms: times[189],
+            maxMs: times[199],
+          }),
+        );
+      }
+      expect(await db.client.liveAttendance.count({ where: { ...scope, checkedIn: true } })).toBe(
+        200,
+      );
+      expect(await db.client.checkIn.count({ where: { ...participant, method: 'LIVE' } })).toBe(
+        199,
+      );
+      expect(await db.client.checkIn.count({ where: { ...participant, method: 'MANUAL' } })).toBe(
+        3,
+      );
+      const days = await db.client.checkIn.findMany({ where: { ...participant, method: 'LIVE' } });
+      expect(days.find((d) => d.userId === ids[0])?.stampCodes).toEqual(
+        expect.arrayContaining([codes[1]]),
+      );
+      expect(days.find((d) => d.userId === ids[0])?.stampCodes).not.toContain(codes[0]);
+      expect(days.find((d) => d.userId === ids[1])?.stampCodes).not.toContain(codes[1]);
+      expect(
+        await db.client.stampAward.count({ where: { ...participant, stampCode: codes[1] } }),
+      ).toBe(1);
+      expect(
+        await db.client.activityEvent.count({ where: { ...participant, type: 'checkin' } }),
+      ).toBe(199);
+      expect(
+        await db.client.activityEvent.count({
+          where: { ...participant, type: 'live_attended', targetId: room },
+        }),
+      ).toBe(200);
+      const links = await db.client.activityEventTeam.findMany({
+        where: { teamId: team },
+        select: { event: { select: { userId: true, type: true } } },
+      });
+      expect(links.map(({ event }) => event.userId)).toEqual([ids[0], ids[0]]);
+      expect(links.map(({ event }) => event.type).sort()).toEqual(['checkin', 'live_attended']);
+      await db.client.school.update({ where: { id: school }, data: { mergedIntoId: ulid() } });
+      await requestFor(2, 0).expect(403);
+    } finally {
+      await db.client.activityEvent.deleteMany({
+        where: { ...participant, type: { in: ['checkin', 'live_attended'] } },
+      });
+      await db.client.teamMember.deleteMany({ where: { teamId: team } });
+      await db.client.stampAward.deleteMany({ where: participant });
+      await db.client.stampDef.deleteMany({ where: { code: { in: codes } } });
+      await db.client.checkIn.deleteMany({ where: participant });
+      await db.client.policySetting.deleteMany({ where: { scopeType: 'LIVE', scopeId: room } });
+      await db.client.liveSession.deleteMany({ where: { id: room } });
+      await db.client.schoolAffiliation.deleteMany({ where: { schoolId: school } });
+      await db.client.school.deleteMany({ where: { id: school } });
+      await db.client.region.deleteMany({ where: { code: region } });
+      for (const f of flags)
+        await db.client.featureFlag.update({ where: { key: f.key }, data: { enabled: f.enabled } });
+    }
+  }, 120000);
+
   test('personal classroom rate limits do not deny another signed-in viewer at the same address', async () => {
+    // The other scenarios can outlast the 90-second presence window.
+    await Promise.all(
+      cookies.map((cookie) =>
+        request(app.getHttpServer())
+          .post('/api/v1/live/' + sessionId + '/join')
+          .set('X-Forwarded-For', '198.18.20.2')
+          .set('Cookie', cookie)
+          .set({
+            Origin: 'http://localhost:3001',
+            'X-Requested-With': 'xmarching-web',
+            'User-Agent': ua,
+            'Idempotency-Key': randomUUID(),
+          })
+          .send({})
+          .expect(200),
+      ),
+    );
     const index = 200;
     const values: string[] = [];
     await app.get(Sessions).issue(

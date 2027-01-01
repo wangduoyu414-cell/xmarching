@@ -71,44 +71,43 @@ export function currentMemberWhere(
   };
 }
 
-/** Call inside the successful business transaction, after its authorization and user locks. */
-export async function recordActivity(
-  tx: Prisma.TransactionClient,
-  input: {
-    type: ActivityType;
-    userId?: string;
-    targetType?: string;
-    targetId?: string;
-    teamId?: string;
-    context?: ActivityContext;
-    dedupeKey: string;
-    origin?: 'SERVER' | 'CLIENT';
-    at?: Date;
-  },
-) {
+type ActivityInput = {
+  type: ActivityType;
+  userId?: string;
+  targetType?: string;
+  targetId?: string;
+  teamId?: string;
+  context?: ActivityContext;
+  dedupeKey: string;
+  origin?: 'SERVER' | 'CLIENT';
+  at?: Date;
+};
+function activityData(input: ActivityInput) {
   if (!(Object.values(ACTIVITY_EVENTS).flat() as readonly string[]).includes(input.type))
     throw new BizException('VALIDATION_FAILED');
   const dedupeKey =
     input.type +
     ':' +
     sha256(JSON.stringify([input.userId, input.targetType, input.targetId, input.dedupeKey]));
-  const created = await tx.activityEvent.createMany({
-    skipDuplicates: true,
-    data: [
-      {
-        id: ulid(),
-        type: input.type,
-        userId: input.userId,
-        targetType: input.targetType,
-        targetId: input.targetId,
-        teamId: input.teamId,
-        context: activityContext(input.context),
-        dedupeKey,
-        origin: input.origin ?? 'SERVER',
-        at: input.at ?? new Date(),
-      },
-    ],
-  });
+  return {
+    id: ulid(),
+    type: input.type,
+    userId: input.userId,
+    targetType: input.targetType,
+    targetId: input.targetId,
+    teamId: input.teamId,
+    context: activityContext(input.context),
+    dedupeKey,
+    origin: input.origin ?? 'SERVER',
+    at: input.at ?? new Date(),
+  };
+}
+
+/** Call inside the successful business transaction, after its authorization and user locks. */
+export async function recordActivity(tx: Prisma.TransactionClient, input: ActivityInput) {
+  const data = activityData(input);
+  const dedupeKey = data.dedupeKey;
+  const created = await tx.activityEvent.createMany({ skipDuplicates: true, data: [data] });
   const row = await tx.activityEvent.findUniqueOrThrow({ where: { dedupeKey } });
   if (
     created.count &&
@@ -130,6 +129,36 @@ export async function recordActivity(
       });
   }
   return row;
+}
+
+export async function recordAttendanceEvents(
+  tx: Prisma.TransactionClient,
+  at: Date,
+  events: (ActivityInput & { type: 'live_attended' | 'checkin'; userId: string })[],
+) {
+  if (!events.length) return;
+  const data = events.map((event) => activityData({ ...event, at, origin: 'SERVER' }));
+  const created = await tx.activityEvent.createMany({ skipDuplicates: true, data });
+  if (!created.count) return;
+  // Attribute only newly inserted events, never a duplicate from a prior membership.
+  const inserted =
+    created.count === data.length
+      ? data
+      : await tx.activityEvent.findMany({
+          where: { id: { in: data.map((row) => row.id) } },
+          select: { id: true, userId: true, teamId: true },
+        });
+  const userIds = [...new Set(inserted.flatMap((row) => (row.userId ? [row.userId] : [])))];
+  const memberships = await tx.teamMember.findMany({
+    where: currentMemberWhere({ in: userIds }, at),
+    select: { teamId: true, userId: true },
+  });
+  const links = inserted.flatMap((row) =>
+    memberships
+      .filter((m) => m.userId === row.userId && (!row.teamId || row.teamId === m.teamId))
+      .map((m) => ({ eventId: row.id, teamId: m.teamId })),
+  );
+  if (links.length) await tx.activityEventTeam.createMany({ skipDuplicates: true, data: links });
 }
 
 /** Only a successful graph/team mutation may call this; generic updatedAt is not evidence. */
