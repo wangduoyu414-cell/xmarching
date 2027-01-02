@@ -3,6 +3,7 @@ import { PlatformFinance } from '../../infra/platform-finance';
 import { funding } from '../../infra/platform-finance-types';
 import { MarketOrders } from '../ecosystem/market-orders';
 import { Settlements } from '../ecosystem/settlements';
+import { DriveOrders } from '../drive/orders';
 import { LearningOrders } from '../courses/learning-orders';
 import { OrgBilling } from '../ecosystem/org-billing';
 import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
@@ -44,6 +45,7 @@ export class Payments implements OnApplicationBootstrap {
     private readonly settings: Settings,
     private readonly consents: Consents,
     private readonly orders: Orders,
+    private readonly drive: DriveOrders,
     private readonly learning: LearningOrders,
     private readonly orgBilling: OrgBilling,
     private readonly settlements: Settlements,
@@ -107,6 +109,15 @@ export class Payments implements OnApplicationBootstrap {
         amountBase: row.amountBase,
       } as const;
     }
+    if (type === 'DRIVE_ORDER') {
+      const row = await this.drive.locked(
+        tx,
+        id,
+        actor,
+        req?.get('user-agent') ?? (req ? '' : undefined),
+      );
+      return { type, row, amount: row.amount, currency: 'CNY', amountBase: row.amount } as const;
+    }
     if (type === 'LEARN_ORDER') {
       const row = await this.learning.locked(
         tx,
@@ -150,15 +161,17 @@ export class Payments implements OnApplicationBootstrap {
     const row =
       type === 'ORG_SUBSCRIPTION'
         ? await this.db.client.orgSubscription.findFirst({ where: { id: no, userId } })
-        : type === 'LEARN_ORDER'
-          ? await this.db.client.learnOrder.findFirst({ where: { id: no, userId } })
-          : type === 'ORDER'
-            ? await this.db.client.order.findFirst({
-                where: { ...(byId ? { id: no } : { orderNo: no }), userId },
-              })
-            : await this.db.client.registration.findFirst({
-                where: { ...(byId ? { id: no } : { no }), userId, targetType: 'EVENT' },
-              });
+        : type === 'DRIVE_ORDER'
+          ? await this.db.client.driveOrder.findFirst({ where: { id: no, userId } })
+          : type === 'LEARN_ORDER'
+            ? await this.db.client.learnOrder.findFirst({ where: { id: no, userId } })
+            : type === 'ORDER'
+              ? await this.db.client.order.findFirst({
+                  where: { ...(byId ? { id: no } : { orderNo: no }), userId },
+                })
+              : await this.db.client.registration.findFirst({
+                  where: { ...(byId ? { id: no } : { no }), userId, targetType: 'EVENT' },
+                });
     if (!row) throw new BizException('NOT_FOUND');
     return row.id;
   }
@@ -597,9 +610,11 @@ export class Payments implements OnApplicationBootstrap {
                 ? await this.settlements.authorizeReceipt(tx, b.row, p)
                 : b.type === 'ORG_SUBSCRIPTION'
                   ? await this.orgBilling.authorizeReceipt(tx, b.row)
-                  : b.type === 'LEARN_ORDER'
-                    ? await this.learning.authorizeReceipt(tx, b.row)
-                    : true);
+                  : b.type === 'DRIVE_ORDER'
+                    ? await this.drive.authorizeReceipt(tx, b.row)
+                    : b.type === 'LEARN_ORDER'
+                      ? await this.learning.authorizeReceipt(tx, b.row)
+                      : true);
           const late =
             !authorized ||
             p.status !== 'CREATED' ||
@@ -635,6 +650,8 @@ export class Payments implements OnApplicationBootstrap {
                 reference: payment.remark,
                 settlement: { amount: p.amount, currency: p.currency },
               });
+            } else if (b.type === 'DRIVE_ORDER') {
+              await this.drive.paid(tx, b.row, p, paidAt);
             } else if (b.type === 'LEARN_ORDER') {
               // Gateways settle in CNY; preserve both the purchase quote and verified receipt.
               if (
@@ -680,6 +697,8 @@ export class Payments implements OnApplicationBootstrap {
             } else if (b.type === 'ORG_SUBSCRIPTION') {
               if (p.refundAmount !== p.amount) throw new BizException('VALIDATION_FAILED');
               await this.orgBilling.refunded(tx, b.row.id, b.row.payAmount, input.occurredAt);
+            } else if (b.type === 'DRIVE_ORDER') {
+              await this.drive.refunded(tx, b.row, p, input.occurredAt);
             } else if (b.type === 'LEARN_ORDER') {
               if (p.refundAmount !== p.amount) throw new BizException('VALIDATION_FAILED');
               await this.learning.refunded(
@@ -784,7 +803,7 @@ export class Payments implements OnApplicationBootstrap {
                     ? ['ACTIVE', 'GRACE', 'EXPIRED']
                     : type === 'ORDER'
                       ? ['PAID', 'SHIPPED', 'COMPLETED']
-                      : type === 'LEARN_ORDER'
+                      : type === 'LEARN_ORDER' || type === 'DRIVE_ORDER'
                         ? ['PAID']
                         : ['CONFIRMED']
             ).includes(b.row.status))
@@ -798,7 +817,13 @@ export class Payments implements OnApplicationBootstrap {
         )
           throw new BizException('VALIDATION_FAILED');
         if (
-          (['MARKET_ORDER', 'LEARN_ORDER', 'ORG_SUBSCRIPTION', 'MATCHING_DEAL'].includes(type) &&
+          ([
+            'MARKET_ORDER',
+            'LEARN_ORDER',
+            'DRIVE_ORDER',
+            'ORG_SUBSCRIPTION',
+            'MATCHING_DEAL',
+          ].includes(type) &&
             (input.amount !== p.amount || input.restock)) ||
           input.amount > p.amount ||
           (type === 'REGISTRATION' && input.restock)

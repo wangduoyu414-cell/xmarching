@@ -10,6 +10,7 @@ import { MembershipPass } from '../membership/MembershipPass';
 import { maskEmail, maskPhone } from '@/lib/account-rules';
 import { useMeSections, MePanel, useCurrentUser } from './MeShell';
 import { Avatar } from './UserMenu';
+import { AccountLink } from './AccountLink';
 import { MemberTasks } from './MemberTasks';
 
 export function VerifiedBadge({ verified }: { verified: boolean }) {
@@ -45,9 +46,15 @@ export function MeOverview() {
   const membershipStatus = MEMBERSHIP_STATUS.find((status) => status === currentStatus);
   const active = me.membership && membershipStatus === 'APPROVED' && me.membership.memberNo;
   const sections = useMeSections().filter(({ key }) =>
-    ['registrations', 'orders', 'notifications', 'addresses', 'favorites', 'messages'].includes(
-      key,
-    ),
+    [
+      'registrations',
+      'orders',
+      'drive',
+      'notifications',
+      'addresses',
+      'favorites',
+      'messages',
+    ].includes(key),
   );
 
   return (
@@ -182,14 +189,14 @@ export function MeOverview() {
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {sections.map(({ href, key, icon: Icon }) => (
           <li key={key}>
-            <Link
+            <AccountLink
               href={href}
               className="flex h-full flex-col gap-3 rounded-lg border border-line bg-white p-5 hover:border-navy"
             >
               <Icon className="size-5 text-navy" aria-hidden="true" />
               <span className="font-semibold">{t(key)}</span>
               <ArrowRight className="size-4 text-brass-dark" aria-hidden="true" />
-            </Link>
+            </AccountLink>
           </li>
         ))}
       </ul>

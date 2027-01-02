@@ -14,6 +14,7 @@ export const ARCHIVE_HINTS = {
 } as const;
 
 export const ME_LINKS = {
+  drive: { label: '作品云盘', href: '/me/drive', hint: '备份行进与乐谱工程文件。' },
   resume: { label: '我的履历', href: '/me/resume', hint: ARCHIVE_HINTS.resume },
   participation: {
     label: '参演卡',
@@ -48,7 +49,7 @@ export type MeGroup = { title: string; keys: MeLinkKey[]; adultOnly?: boolean };
 export const ME_GROUPS: MeGroup[] = [
   {
     title: '履历与档案',
-    keys: ['resume', 'participation', 'credits', 'claim', 'certs', 'alumni', 'annual'],
+    keys: ['drive', 'resume', 'participation', 'credits', 'claim', 'certs', 'alumni', 'annual'],
   },
   { title: '伴学与共练', keys: ['companion', 'handoffs', 'camps', 'live'] },
   {

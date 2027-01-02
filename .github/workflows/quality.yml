@@ -51,9 +51,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
           node --test --test-concurrency=1 deploy/beijing-acceptance/*.test.mjs .agents/skills/xmarching-media/scripts/*.test.mjs
-      - name: 报名、结算、教学与内容回归
+      - name: 数据结构、报名、结算、教学、云盘与内容回归
         run: |
           docker compose --env-file server/.env -f deploy/docker-compose.yml up -d --wait --wait-timeout 150 mysql redis meilisearch minio mailpit
           cd server
           node --env-file=.env scripts/storage-init.cjs
-          node scripts/e2e.cjs --runTestsByPath test/{registrations,checklists,payments,orders,results,homework,live,camps,content,knowledge,search-graph}-e2e.spec.ts
+          node scripts/e2e.cjs --runTestsByPath test/{schema-compatibility,registrations,checklists,payments,orders,results,homework,live,camps,content,knowledge,search-graph,website-sections,drive}-e2e.spec.ts

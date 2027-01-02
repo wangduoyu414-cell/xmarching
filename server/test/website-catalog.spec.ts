@@ -379,3 +379,18 @@ describe('website commands recheck access under the configuration lock', () => {
     expect(jobs.revalidate).toHaveBeenCalledWith(['website:en'], { immediate: true });
   });
 });
+
+test('design positions stay opt-in with a separate locale cache', () => {
+  for (const locale of websiteLocales) {
+    const enabled = websiteCatalog(locale, true);
+    const ordinary = websiteCatalog(locale);
+    expect(ordinary.has('design.palette')).toBe(false);
+    expect(enabled.size).toBe(ordinary.size + 3);
+    for (const slot of ['design.palette', 'design.corners', 'design.homeOrder']) {
+      const field = enabled.get(slot)!;
+      expect(field.restricted).toBe(true);
+      validateWebsiteText(field, field.original);
+      expect(() => validateWebsiteText(field, 'other')).toThrow();
+    }
+  }
+});

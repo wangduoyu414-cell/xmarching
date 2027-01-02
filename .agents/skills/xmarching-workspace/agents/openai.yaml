@@ -1,0 +1,4 @@
+interface:
+  display_name: 'XMarching 站内协作'
+  short_description: '按站内选定的内容整理官网图文和备课稿，交回原页面核对后应用'
+  default_prompt: '使用 $xmarching-workspace 读取我指定的本批清单，按要求准备改动并交回原页面复核。'

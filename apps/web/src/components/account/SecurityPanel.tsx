@@ -8,7 +8,8 @@ import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Link, useRouter } from '@/i18n/navigation';
+import { AccountLink } from './AccountLink';
+import { useRouter } from '@/i18n/navigation';
 import {
   isValidEmail,
   isValidPhone,
@@ -533,18 +534,20 @@ function DeletionSection() {
           <ul className="mt-2 list-inside list-disc">
             {blockers.map((item) => (
               <li key={item.refNo}>
-                <Link
+                <AccountLink
                   className="underline"
                   href={
-                    item.type === 'ORDER'
-                      ? '/me/orders/' + encodeURIComponent(item.refNo)
-                      : '/me/registrations/' + encodeURIComponent(item.refNo)
+                    item.driveOrder
+                      ? '/learn/me/drive?tab=orders'
+                      : item.type === 'ORDER'
+                        ? '/me/orders/' + encodeURIComponent(item.refNo)
+                        : '/me/registrations/' + encodeURIComponent(item.refNo)
                   }
                 >
                   {t(item.type === 'ORDER' ? 'blockerOrder' : 'blockerRegistration', {
                     no: item.refNo,
                   })}
-                </Link>
+                </AccountLink>
               </li>
             ))}
           </ul>

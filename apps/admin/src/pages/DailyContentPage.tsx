@@ -16,7 +16,7 @@ import { SocialDesk } from '../management/SocialDesk';
 import { request } from '../management/model';
 import { webUrl } from '../config';
 import { HomeHeroPage } from './HomeHeroPage';
-import { dailyGroups, homepageSteps, selectDaily, type DeskItem } from './dailyWorkspace';
+import { dailyGroups, publishedSteps, selectDaily, type DeskItem } from './dailyWorkspace';
 import './daily-workspace.css';
 
 function AboutSummary() {
@@ -57,10 +57,12 @@ function AboutSummary() {
 }
 
 function DailyTool({ item }: { item: DeskItem }) {
+  const [params] = useSearchParams();
   if (item.catalog) return <DisplayCatalog resource={item.catalog} />;
   if (item.position)
     return (
       <WebsiteDesk
+        startAgent={item.key === 'all' && params.get('part') === 'agent'}
         initialGroup={item.position.group}
         initialQuery={item.position.query}
         focus={item.position.focus}
@@ -100,12 +102,22 @@ function ReviewCount({ item }: { item: DeskItem }) {
   });
   return count.data ? <span className="daily-count">{count.data.total}</span> : null;
 }
-function PageIndex({ entries }: { entries: DeskItem[] }) {
+function PageIndex({ entries, locale }: { entries: DeskItem[]; locale: string }) {
+  const published = useQuery({
+    queryKey: ['homepage-order', locale],
+    enabled: !!locale,
+    queryFn: async () => {
+      const content = await call(() =>
+        client.GET('/api/v1/website-content/{locale}', { params: { path: { locale } } }),
+      );
+      return content.find((entry) => entry.slot === 'design.homeOrder')?.value.text ?? 'season';
+    },
+  });
   const { pick } = useI18n(),
     { can } = useAuth();
   return (
     <ol className="daily-steps">
-      {homepageSteps.map((step, index) => {
+      {publishedSteps(published.data).map((step, index) => {
         const actions = step.keys
           .map((k) => entries.find((item) => item.key === k))
           .filter((x): x is DeskItem => !!x);
@@ -127,10 +139,10 @@ function PageIndex({ entries }: { entries: DeskItem[] }) {
                     : pick(entry.label)}
                 </Link>
               ))}
-              {index === 4 && can('work:read') && (
+              {step.keys[0] === 'review' && can('work:read') && (
                 <Link to="/review/works">{pick(['节目', 'Works'])}</Link>
               )}
-              {index === 4 && can('vote:read') && (
+              {step.keys[0] === 'review' && can('vote:read') && (
                 <Link to="/review/votes">{pick(['投票', 'Votes'])}</Link>
               )}
               {!actions.length && (
@@ -181,6 +193,8 @@ export function DailyContentPage() {
     );
   if (item.href && !params.has('tab')) return <Navigate to={item.href} replace />;
   const index = item.key === 'website' && !params.has('part');
+  const part = params.get('part');
+  const toolKey = item.key + ':' + (item.key === 'all' && part === 'agent' ? '' : (part ?? ''));
   const pageItems = group.items.filter(
     (x) => !['hero', 'doors', 'base-photos', 'story', 'partner-event'].includes(x.key),
   );
@@ -279,6 +293,12 @@ export function DailyContentPage() {
             ))}
             {index && (
               <>
+                {import.meta.env.VITE_AGENT_WORKSPACE === 'true' &&
+                  (can('setting:content') || can('setting:write')) && (
+                    <Link to="?tab=all&part=agent">
+                      {pick(['Agent 批量改稿', 'Agent draft review'])}
+                    </Link>
+                  )}
                 <Link to="?tab=website&part=all">
                   {pick(['全部首页图文', 'All homepage fields'])}
                 </Link>
@@ -290,9 +310,9 @@ export function DailyContentPage() {
           </Space>
         </div>
         {index ? (
-          <PageIndex entries={entries} />
+          <PageIndex entries={entries} locale={defaultLocale} />
         ) : (
-          <DailyTool key={item.key + ':' + (params.get('part') ?? '')} item={view} />
+          <DailyTool key={toolKey} item={view} />
         )}
       </section>
     </PageContainer>

@@ -14,7 +14,7 @@ export function PaymentRecords({
   order,
 }: {
   id: string;
-  type: 'orders' | 'registrations';
+  type: 'orders' | 'registrations' | 'drive/orders';
   status: string;
   order?: Row;
 }) {
@@ -29,7 +29,7 @@ export function PaymentRecords({
     refetchInterval: type === 'orders' && status === 'AWAITING_PAYMENT' ? 15000 : false,
     queryFn: () => request<Row[]>('get', type + '/{id}/payments', { keys: { id } }),
   });
-  const process = can(type === 'orders' ? 'order:process' : 'registration:process');
+  const process = can(type === 'registrations' ? 'registration:process' : 'order:process');
   const route = type + '/{id}/payment/refund',
     shape = fieldsFor(route, 'post');
   const manualRoute = type + '/{id}/transition',
@@ -62,6 +62,45 @@ export function PaymentRecords({
     );
   }
   const holds = history.data?.some((r) => r.blocksOffline);
+  const buttons = (r: Row) =>
+    process ? (
+      <Space wrap>
+        {r.channelMode !== 'MOCK' &&
+          ['CREATED', 'REFUNDING', 'CLOSED'].includes(String(r.status)) && (
+            <Button
+              size="small"
+              onClick={async () => {
+                try {
+                  await request('post', type + '/{id}/payments/{paymentId}/refresh', {
+                    keys: { id, paymentId: String(r.id) },
+                  });
+                  await refresh();
+                } catch (e) {
+                  setRefreshError((e as Error).message);
+                }
+              }}
+            >
+              {pick(['向渠道查单', 'Query provider'])}
+            </Button>
+          )}
+        {((r.status === 'PAID' && (!r.exception || r.exception === 'LATE_RECEIPT')) ||
+          ['REFUND_CLOSED', 'REFUND_LATE_CLOSED'].includes(String(r.exception))) && (
+          <Button size="small" onClick={() => choose(r)}>
+            {r.status === 'PAID'
+              ? pick(['原路退款', 'Refund original payment'])
+              : pick(['重试已关闭退款', 'Retry closed refund'])}
+          </Button>
+        )}
+      </Space>
+    ) : null;
+  const states: Record<string, string> = {
+    CREATED: pick(['待支付', 'Pending']),
+    PAID: pick(['已支付', 'Paid']),
+    REFUNDED: pick(['已退款', 'Refunded']),
+    REFUNDING: pick(['退款中', 'Refunding']),
+    CLOSED: pick(['已关闭', 'Closed']),
+    FAILED: pick(['支付失败', 'Failed']),
+  };
   return (
     <section className="event-desk">
       <h3>{pick(['支付流水', 'Payment transactions'])}</h3>
@@ -92,82 +131,89 @@ export function PaymentRecords({
           ])}
         />
       )}
-      <Table
-        size="small"
-        scroll={{ x: true }}
-        pagination={false}
-        loading={history.isFetching}
-        rowKey="id"
-        dataSource={history.data ?? []}
-        columns={[
-          {
-            title: pick(['渠道 / 流水号', 'Channel / payment ID']),
-            render: (_, r: Row) => (
-              <>
-                {String(r.provider)} · {String(r.channelMode)}
-                <br />
-                {String(r.id)}
-                <br />
-                {String(r.transactionId || '')}
-              </>
-            ),
-          },
-          {
-            title: pick(['金额', 'Amount']),
-            render: (_, r: Row) =>
-              money(
-                Number(r.amount),
-                String(r.currency),
-                locale,
-                r.currency === 'CNY' ? 2 : undefined,
+      {type === 'drive/orders' ? (
+        <div aria-busy={history.isFetching}>
+          {history.isSuccess && !history.data.length && (
+            <Typography.Text type="secondary">
+              {pick(['暂无支付流水', 'No payment attempts'])}
+            </Typography.Text>
+          )}
+          {history.data?.map((r) => (
+            <div
+              key={String(r.id)}
+              style={{ padding: '12px 0', borderTop: '1px solid #ddd', overflowWrap: 'anywhere' }}
+            >
+              <Space wrap>
+                <strong>{states[String(r.status)] ?? String(r.status)}</strong>{' '}
+                {money(Number(r.amount), String(r.currency), locale, 2)}
+                {r.provider === 'WECHAT_PAY'
+                  ? pick(['微信', 'WeChat Pay'])
+                  : r.provider === 'ALIPAY'
+                    ? pick(['支付宝', 'Alipay'])
+                    : String(r.provider)}
+                {r.channelMode === 'MOCK' && pick(['（本地模拟）', ' (Simulation)'])}
+              </Space>
+              <div>
+                {pick(['支付单号', 'Payment ID'])} · {String(r.id)}
+              </div>
+              {!!r.transactionId && (
+                <div>
+                  {pick(['渠道流水', 'Transaction'])} · {String(r.transactionId)}
+                </div>
+              )}
+              {!!r.exception && <Alert type="warning" message={String(r.exception)} />}
+              {buttons(r)}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Table
+          size="small"
+          scroll={{ x: true }}
+          pagination={false}
+          loading={history.isFetching}
+          rowKey="id"
+          dataSource={history.data ?? []}
+          columns={[
+            {
+              title: pick(['渠道 / 流水号', 'Channel / payment ID']),
+              render: (_, r: Row) => (
+                <>
+                  {String(r.provider)} · {String(r.channelMode)}
+                  <br />
+                  {String(r.id)}
+                  <br />
+                  {String(r.transactionId || '')}
+                </>
               ),
-          },
-          {
-            title: pick(['状态 / 差异', 'Status / exception']),
-            render: (_, r: Row) => (
-              <>
-                {String(r.status)}
-                <br />
-                {r.exception ? String(r.exception) : ''}
-              </>
-            ),
-          },
-          {
-            title: pick(['操作', 'Actions']),
-            render: (_, r: Row) =>
-              process ? (
-                <Space wrap>
-                  {r.channelMode !== 'MOCK' &&
-                    ['CREATED', 'REFUNDING', 'CLOSED'].includes(String(r.status)) && (
-                      <Button
-                        size="small"
-                        onClick={async () => {
-                          try {
-                            await request('post', type + '/{id}/payments/{paymentId}/refresh', {
-                              keys: { id, paymentId: String(r.id) },
-                            });
-                            await refresh();
-                          } catch (e) {
-                            setRefreshError((e as Error).message);
-                          }
-                        }}
-                      >
-                        {pick(['向渠道查单', 'Query provider'])}
-                      </Button>
-                    )}
-                  {((r.status === 'PAID' && (!r.exception || r.exception === 'LATE_RECEIPT')) ||
-                    ['REFUND_CLOSED', 'REFUND_LATE_CLOSED'].includes(String(r.exception))) && (
-                    <Button size="small" onClick={() => choose(r)}>
-                      {r.status === 'PAID'
-                        ? pick(['原路退款', 'Refund original payment'])
-                        : pick(['重试已关闭退款', 'Retry closed refund'])}
-                    </Button>
-                  )}
-                </Space>
-              ) : null,
-          },
-        ]}
-      />
+            },
+            {
+              title: pick(['金额', 'Amount']),
+              render: (_, r: Row) =>
+                money(
+                  Number(r.amount),
+                  String(r.currency),
+                  locale,
+                  r.currency === 'CNY' ? 2 : undefined,
+                ),
+            },
+            {
+              title: pick(['状态 / 差异', 'Status / exception']),
+              render: (_, r: Row) => (
+                <>
+                  {String(r.status)}
+                  <br />
+                  {r.exception ? String(r.exception) : ''}
+                </>
+              ),
+            },
+            {
+              title: pick(['操作', 'Actions']),
+              render: (_, r: Row) => buttons(r),
+            },
+          ]}
+        />
+      )}
       {type === 'orders' && process && history.isSuccess && !holds && (
         <Space>
           {status === 'AWAITING_PAYMENT' && !online && (
@@ -186,10 +232,13 @@ export function PaymentRecords({
         <FormSheet
           title={pick(['原路退款', 'Refund original payment'])}
           schema={shape}
+          hideLanguage={type === 'drive/orders'}
           omit={
-            type === 'registrations' || active.exception
-              ? ['paymentId', 'retryClosed', 'expectedRefundRequestNo', 'restock']
-              : ['paymentId', 'retryClosed', 'expectedRefundRequestNo']
+            type === 'drive/orders'
+              ? ['paymentId', 'retryClosed', 'expectedRefundRequestNo', 'restock', 'amount']
+              : type === 'registrations' || active.exception
+                ? ['paymentId', 'retryClosed', 'expectedRefundRequestNo', 'restock']
+                : ['paymentId', 'retryClosed', 'expectedRefundRequestNo']
           }
           initial={{
             amount: active.refundAmount ?? active.amount,
@@ -202,6 +251,7 @@ export function PaymentRecords({
               keys: { id },
               body: {
                 ...payload(shape, draft),
+                ...(type === 'drive/orders' ? { amount: active.amount, restock: false } : {}),
                 paymentId: active.id,
                 ...(active.status === 'REFUNDING'
                   ? { retryClosed: true, expectedRefundRequestNo: active.refundRequestNo }
@@ -211,6 +261,20 @@ export function PaymentRecords({
             await refresh();
           }}
         >
+          {type === 'drive/orders' && (
+            <Alert
+              type="warning"
+              message={
+                pick(['全额原路退款', 'Full refund']) +
+                ' · ' +
+                money(Number(active.amount), 'CNY', locale, 2)
+              }
+              description={pick([
+                '退款成功后收回本单空间，已有文件保留。',
+                'A completed refund revokes this capacity only. Files are retained.',
+              ])}
+            />
+          )}
           <p>
             {String(active.provider)} · {String(active.transactionId ?? active.id)} ·{' '}
             {String(active.currency)}

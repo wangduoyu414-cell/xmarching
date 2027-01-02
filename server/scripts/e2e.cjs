@@ -53,11 +53,20 @@ env.ALIPAY_PLATFORM_MODE = 'OFF';
 delete env.OPS_DIGEST_WECOM_WEBHOOK;
 env.ALIPAY_ENV = 'OFF';
 require('node:fs').mkdirSync('.local/full-plan', { recursive: true });
+const prisma = require('node:path').resolve(
+  'node_modules/prisma',
+  require('prisma/package.json').bin.prisma,
+);
 for (const args of [
+  [prisma, 'migrate', 'deploy'],
   [
-    require('node:path').resolve('node_modules/prisma', require('prisma/package.json').bin.prisma),
+    prisma,
     'migrate',
-    'deploy',
+    'diff',
+    '--from-config-datasource',
+    '--to-schema',
+    'prisma/schema.prisma',
+    '--exit-code',
   ],
   // These tables are read by the first HTTP request. Individual suites must not
   // depend on a previous suite having installed the foundation seed.

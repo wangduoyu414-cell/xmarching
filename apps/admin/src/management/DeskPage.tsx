@@ -1,5 +1,7 @@
 import { isVideoLesson } from '@xmarching/timeline';
 import { SocialDesk } from './SocialDesk';
+import { DriveOrders } from './DriveOrders';
+import { DriveSettings } from '../pages/DriveSettings';
 import { PaymentRecords, Reconciliation } from './PaymentRecords';
 import { AssetUploads } from './AssetUploads';
 import { useState } from 'react';
@@ -327,7 +329,13 @@ export function DeskPage({ node }: { node: MenuNode }) {
         ]}
       />
     );
-  else if (path === '/settings/site') panel = <SettingsDesk />;
+  else if (path === '/settings/site')
+    panel = (
+      <>
+        <DriveSettings />
+        <SettingsDesk />
+      </>
+    );
   else if (path === '/settings/currencies') panel = <FxDesk />;
   else if (path === '/revenue')
     panel = (
@@ -504,7 +512,16 @@ export function DeskPage({ node }: { node: MenuNode }) {
     );
   return (
     <PageContainer className="event-desk" title={pick(node.name)}>
-      {panel}
+      {path === '/orders' && can('order:read') ? (
+        <Tabs
+          items={[
+            { key: 'store', label: pick(['商城订单', 'Shop orders']), children: panel },
+            { key: 'drive', label: pick(['云盘扩容', 'Drive storage']), children: <DriveOrders /> },
+          ]}
+        />
+      ) : (
+        panel
+      )}
     </PageContainer>
   );
 }

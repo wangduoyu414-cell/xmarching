@@ -119,8 +119,13 @@ export class AliyunOss implements StorageProvider {
       }),
     );
   }
-  async signGetUrl(bucket: Bucket, key: string, ttl: number) {
-    return this.signing[bucket].signatureUrlV4('GET', ttl, undefined, key);
+  async signGetUrl(bucket: Bucket, key: string, ttl: number, disposition?: string) {
+    return this.signing[bucket].signatureUrlV4(
+      'GET',
+      ttl,
+      disposition ? { queries: { 'response-content-disposition': disposition } } : undefined,
+      key,
+    );
   }
   publicUrl(key: string) {
     return (

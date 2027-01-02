@@ -1,3 +1,4 @@
+import { homeOrder } from '@xmarching/community-ui/website-design';
 import type { Bilingual } from '../i18n';
 import { displayCatalog, type DisplayKey } from '../content/display-catalog';
 import { canOpenDailyAbout, dailyAboutEditor } from './dailyContent';
@@ -169,3 +170,11 @@ export const homepageSteps: { title: Bilingual; keys: string[]; note: Bilingual 
     note: ['推荐赛事与标志分别设置', 'Event and logos are independent'],
   },
 ];
+
+export function publishedSteps(value?: string) {
+  const keys = { review: 'review', news: 'article', education: 'base-photos' };
+  const slots = homeOrder(value).map((k) => keys[k]);
+  const moves = slots.map((key) => homepageSteps.find((step) => step.keys[0] === key)!);
+  let i = 0;
+  return homepageSteps.map((step) => (slots.includes(step.keys[0]) ? moves[i++] : step));
+}

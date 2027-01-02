@@ -15,6 +15,10 @@ const accountPurposes: FilePurpose[] = [
   'HOMEWORK_FEEDBACK',
 ];
 export async function retireAccountFiles(tx: Prisma.TransactionClient, userId: string) {
+  await tx.driveFile.updateMany({
+    where: { userId },
+    data: { status: 'REMOVED', version: { increment: 1 }, cleanupAt: new Date() },
+  });
   await tx.file.updateMany({
     where: {
       ownerType: 'USER',

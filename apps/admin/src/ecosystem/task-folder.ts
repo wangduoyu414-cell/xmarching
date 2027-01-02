@@ -1,7 +1,7 @@
-import { watchLocalBatch, writeLocalBatch } from '../components/local-batch';
+import { watchLocalBatch, writeLocalBatch } from '@xmarching/community-ui/local-batch';
 import { readSuggestion, type exportSelection } from './task-suggestions';
 
-export { chooseTaskFolder, supportsTaskFolder } from '../components/local-batch';
+export { chooseTaskFolder, supportsTaskFolder } from '@xmarching/community-ui/local-batch';
 type Batch = ReturnType<typeof exportSelection>;
 
 export function writeBatch(parent: FileSystemDirectoryHandle, job: Batch) {

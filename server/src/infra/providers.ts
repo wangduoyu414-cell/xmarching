@@ -71,7 +71,12 @@ export interface StorageProvider {
     ifMatch?: string,
   ): Promise<Buffer>;
   copyObject(bucket: Bucket, sourceKey: string, targetKey: string, ifMatch: string): Promise<void>;
-  signGetUrl(bucket: Bucket, objectKey: string, expiresInSec: number): Promise<string>;
+  signGetUrl(
+    bucket: Bucket,
+    objectKey: string,
+    expiresInSec: number,
+    disposition?: string,
+  ): Promise<string>;
   publicUrl(objectKey: string): string;
   deleteObject(bucket: Bucket, objectKey: string): Promise<void>;
 }
@@ -236,10 +241,18 @@ export class Providers {
           }),
         );
       },
-      signGetUrl: async (b, k, ttl) =>
-        getSignedUrl(signingClient, new GetObjectCommand({ Bucket: bucket(b), Key: k }), {
-          expiresIn: ttl,
-        }),
+      signGetUrl: async (b, k, ttl, disposition) =>
+        getSignedUrl(
+          signingClient,
+          new GetObjectCommand({
+            Bucket: bucket(b),
+            Key: k,
+            ResponseContentDisposition: disposition,
+          }),
+          {
+            expiresIn: ttl,
+          },
+        ),
       publicUrl: (k) =>
         env.get('CDN_BASE_URL').replace(/\/$/, '') +
         '/' +

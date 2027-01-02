@@ -16,7 +16,7 @@
 | 后台登录与编辑 | 后台域在管理 API 之外放行 `GET /api/v1/site` 和 `GET /api/v1/countries`。检查验证码、登录、语言和国家选项，同时检查其他用户接口及这两条路径的写请求被拒。官网域继续拒绝后台 API、Swagger 和模拟回调 |
 | 页面刷新和上传 | 官网与 API 运行时须配置同一 `REVALIDATE_SECRET`，后端 `REVALIDATE_URL` 直达内网官网 `/api/revalidate`，公网请求应被拒。核实 `API_ORIGIN`、`SITE_ORIGIN`、对象存储 CORS、上传方式和代理请求体上限，实测公私文件和大媒体 |
 | 试用范围 | [应用模板](../server/.env.production.example)采用 `USER_WRITE_MODE=READ_ONLY`、`COMMUNITY_READ_ONLY=true`。只对既有试用人写入时改为 `INVITED`，在 `USER_WRITE_IDS` 填逗号分隔的用户 ID。通过 `USER_WRITE_UNTIL` 选填 UTC 截止时间（如 `2027-01-10T12:00:00Z`），到期后持有旧会话也不能继续写入。开放注册需改为 `OPEN`，社区写入另行审批。变更后重建 API 容器，验证邀请内外两种身份和旧标签页。匿名注册、第三方登录在受限模式关闭，原账号密码登录、恢复及注销保留。后台权限与通道回调各自校验 |
-| 停止新增收费 | 在 `ORDER_INTAKE_CLOSED` 填业务代码，以逗号分隔。可单独停止 `ORDER`、`MARKET_ORDER`、`LEARN_ORDER`、`REGISTRATION`、`ORG_SUBSCRIPTION`、`MATCHING_DEAL`。保留原单查询、支付回调、退款、已获许可与免费活动。若同时限制所有用户写入，需由后台办理存量写操作 |
+| 停止新增收费 | 在 `ORDER_INTAKE_CLOSED` 填业务代码，以逗号分隔。可单独停止 `ORDER`、`MARKET_ORDER`、`LEARN_ORDER`、`REGISTRATION`、`ORG_SUBSCRIPTION`、`MATCHING_DEAL`、`DRIVE_ORDER`。保留原单查询、支付回调、退款、已获许可与免费活动。若同时限制所有用户写入，需由后台办理存量写操作 |
 
 1. 使用批准的源码构建 [API](../server/Dockerfile) 和 `web`、`learn`、`admin` 目标。构建时提供实际公开地址、可达的 API 和公开验证配置。记录提交号、平台、镜像摘要、配置版本、迁移清单和兼容回退版本。本机 `local-` 镜像不用于发布。
 2. 按[应用模板](../server/.env.production.example)准备 `server/.env.production`，按[部署模板](.env.production.example)准备仓库外的受限配置。示例路径为 `/secure/xmarching-compose.env`。两份配置中的业务库密码和搜索密钥须一致，数据库管理密码只交给基础设施。文件权限限定运维账号。严禁将密钥写进镜像、源码或验收记录。
@@ -94,6 +94,8 @@ bash deploy/restore-mysql-isolated.sh "$ENV_FILE" "$COMPOSE_FILE" "$ARCHIVE" "$R
 
 ## 日常巡检
 
+- 本机工作区按需启用。后台和学堂镜像分别使用构建参数 `VITE_AGENT_WORKSPACE=true`、`NEXT_PUBLIC_AGENT_WORKSPACE=true`。网站设计另由后端进程的 `WEBSITE_DESIGN_ENABLED=true` 控制。三个开关默认关闭，可独立启用。变更构建参数需重建对应镜像。停用网站设计后确认各语言官网缓存已更新，已存版本与草稿保留。清单交换只使用操作人员指定的本机文件，部署端无需新端口。参见[站内操作说明](../docs/current.md#本机-agent-与工作人员分工)。
+- [作品云盘](../docs/project-drive.md)的上传和销售初始关闭。先确认私有存储、容量和回退条件，再由有权人员单独配置。停收扩容订单时核对本人云盘的销售状态。回退前检查 `drive.cleanup`、`drive.expire` 调度、在途上传和支付回调，有存量时保留兼容的任务与支付服务。
 - 新闻助手默认停用。启用时按后台同源转发 `/.well-known/oauth-authorization-server`、`/.well-known/oauth-protected-resource/api/admin/v1/news-agent/mcp` 和后台 API。配置 `ADMIN_ORIGIN` 与 HTTPS 后台一致。设 `NEWS_AGENT_ENABLED=false` 并重建 API 可关闭接入。关闭前核对未完成授权，重新开放前撤销存量或等待原 30 分钟有效期结束。
 - 核对 `article_dispatch` 按 `available_at` 排序的积压，`attempts >= 5` 时由发布岗进入日常内容编辑重新同步。入队后检查网页刷新与检索状态。核对 `registration_checklist_tasks` 中的 `PENDING` 和 `FAILED`，处理模板和原报名后从详情补办。回退旧版应用时暂停相关审批写入，旧程序不识别逐场清单选择和新展示配置。保留新增表、原媒体和历史版本。
 

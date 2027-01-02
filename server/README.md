@@ -43,6 +43,7 @@ pnpm --dir server dev
 
 ## 代码与数据
 
+- `WEBSITE_DESIGN_ENABLED` 默认关闭。开启后将三个受限位置 `design.palette`、`design.corners`、`design.homeOrder` 加入官网图文目录。沿用现有 `setting:write`、语言、版本、历史、审计及发布流程，文本值只接受[对应位置的选项](src/domain/site/website-catalog.ts)。关闭时保留库中记录。桌面协作清单不增加服务器接口、令牌或角色。
 - 新闻正文、批量改稿与助手统一调用[改稿服务](src/domain/content/news-revisions.ts)。服务端 `NEWS_AGENT_ENABLED` 默认 `false`。获准站点开启后只接受预登记的 `xmarching-news-desktop` 公开客户端。网站登录用于本人确认，桌面端通过回环地址、一次性授权码与 PKCE S256 换取限时访问。客户端标识用于限制协议和回调范围，识别码须由本人核对。操作流程和命令见[新闻助手](../.agents/skills/xmarching-news/SKILL.md)。授权码 90 秒有效，授权与预览各 30 分钟，无刷新令牌。标准协议入口独立于网站 OpenAPI，参考[实现](src/api/news-mcp.ts)。
 - [文章同步](src/domain/content/article-dispatch.ts)按文章和版本登记，领取保留两分钟，每分钟最多补交 12 条。连续五次未入队进入运营待办。按原版本补交时从数据库重查可见状态，已入队的工作按现有队列策略重试。[赛期清单](src/domain/registrations/checklist-tasks.ts)与审批分开提交，既有超时任务每十分钟检查最多十条中断记录。失败或版本变化由原报名详情确认补办。
 - 账号注销由原事务依次调用教学、成绩问询、身份、文件模块。保留原先清理范围和存储失败重试。教师列表批量读取任职团队、学校和学习营，单条读写仍复核当时的资格。知识卡和引用入口复用[公开条件](src/domain/ecosystem/knowledge-eligibility.ts)。
@@ -54,6 +55,8 @@ pnpm --dir server dev
 | [基础设施](src/infra) 与 [配置检查](src/config/env.ts) | 数据库、缓存、文件、媒体、邮件和外部通道 |
 | [后台任务](src/jobs) | 通知、定时发布、索引、媒体处理、清理、对账与告警。与 API 同进程运行 |
 | [模型](prisma/schema.prisma)、[迁移](prisma/migrations)和[种子](prisma/seed) | MySQL 保存业务与审计记录。Redis 保存任务、短期票据及缓存。Meilisearch 索引可重建 |
+
+集成测试在迁移后、初始化测试数据前运行 `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code`。模型与已部署结构不一致时先核查历史 SQL、实际列和读写方。[兼容性测试](test/schema-compatibility-e2e.spec.ts)覆盖 `marketing_visits` 和 `marketing_signals` 的来源外键、`notification_templates` 的通知渠道顺序以及 `status_logs.entity_id` 的 26 位编号。这四张表沿用原结构。迁移 `20270102031000_work_drive` 只新增三张云盘表并在支付业务枚举末尾增加 `DRIVE_ORDER`。
 
 `db:migrate` 执行已保存的迁移。结构变更新增迁移，并验证空库安装、已有数据升级和兼容回退。基础种子只用于本机或新环境初始化。开发样本另设 `SEED_DEMO=true`，资料预览使用 `SEED_PUBLIC_CONTENT=true`，两者互斥。[本机展示库](../deploy/beijing-acceptance/README.md#本机展示库)另行隔离。
 

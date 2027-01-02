@@ -5,6 +5,11 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./local-batch": "./src/local-batch.ts",
+    "./website-design": "./src/website-design.ts",
+    "./website-design.css": "./src/website-design.css",
+    "./workspace": "./src/workspace.ts",
+    "./work-exchange": "./src/WorkExchange.tsx",
     "./media": "./src/media-budget.ts",
     "./disclosure.css": "./src/disclosure.css"
   },

@@ -5,7 +5,7 @@ import {
   supportsTaskFolder,
   watchLocalBatch,
   writeLocalBatch,
-} from '../components/local-batch';
+} from '@xmarching/community-ui/local-batch';
 import { useI18n } from '../i18n';
 import { applyNames, nameJob, readNames } from './asset-names';
 import type { AssetPurpose } from './asset-queue';

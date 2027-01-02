@@ -80,6 +80,7 @@ export class VerifyOldResultDto {
   @ApiProperty({ type: 'integer' }) expiresIn!: number;
 }
 export class DeletionBlockerDto {
+  @ApiPropertyOptional() driveOrder?: boolean;
   @ApiProperty({
     enum: ['ORDER', 'REGISTRATION', 'LEARN_ORDER', 'MARKET_ORDER', 'CREATOR_SETTLEMENT'],
   })

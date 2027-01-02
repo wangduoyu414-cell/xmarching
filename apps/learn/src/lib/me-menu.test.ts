@@ -57,6 +57,7 @@ describe('“我的”页入口', () => {
 
   it('链接地址不变', () => {
     expect(Object.fromEntries(ALL.map((k) => [k, ME_LINKS[k].href]))).toEqual({
+      drive: '/me/drive',
       resume: '/me/resume',
       participation: '/me/participation-cards',
       credits: '/me/credits',

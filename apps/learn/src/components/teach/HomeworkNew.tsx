@@ -644,6 +644,7 @@ function HomeworkForm({
         </fieldset>
 
         <LessonPreparation
+          contextKey={JSON.stringify([audience, lessonId])}
           subject={lesson ? lesson.title : ''}
           target={target ? targetText(target) : ''}
           kind={kind}

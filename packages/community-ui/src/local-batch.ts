@@ -12,15 +12,17 @@ export function chooseTaskFolder() {
   return (window as DirectoryWindow).showDirectoryPicker!({ mode: 'readwrite' });
 }
 
+export class BatchExistsError extends Error {}
+
 export async function writeLocalBatch(
   parent: FileSystemDirectoryHandle,
   job: { batch: string },
-  inputName: 'inbox.json' | 'assets.json',
+  inputName: 'inbox.json' | 'assets.json' | 'workspace.json',
 ) {
   const name = 'xmarching-' + job.batch;
   try {
     await parent.getDirectoryHandle(name);
-    throw new Error('同名批次已存在，请重新创建。');
+    throw new BatchExistsError('同名批次已存在，请重新创建。');
   } catch (error) {
     if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
   }
@@ -40,7 +42,7 @@ export async function writeLocalBatch(
 export function watchLocalBatch<T extends { expiresAt: string }, R>(
   folder: FileSystemDirectoryHandle,
   job: T,
-  outputName: 'selection.json' | 'names.json',
+  outputName: 'selection.json' | 'names.json' | 'proposal.json',
   read: (text: string, job: T, now: number) => R,
   receive: (rows: R) => void,
   fail: (message: string) => void,
@@ -60,7 +62,8 @@ export function watchLocalBatch<T extends { expiresAt: string }, R>(
       const output = await folder.getFileHandle(outputName);
       const file = await output.getFile();
       if (!file.size || disposed) return;
-      if (file.size > 65536) throw new Error('建议文件过大。');
+      if (file.size > (outputName === 'proposal.json' ? 512 * 1024 : 65536))
+        throw new Error('建议文件过大。');
       const text = await file.text();
       if (disposed || document.hidden) return;
       const rows = read(text, job, Date.now());

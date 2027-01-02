@@ -60,11 +60,12 @@ export class AccountDeletion implements OnApplicationBootstrap {
         select: { id: true, status: true },
       }),
     ]);
-    const result = orders.map((o) => ({
-      type: 'ORDER',
-      refNo: o.orderNo,
-      status: String(o.status),
-    }));
+    const result: { type: string; refNo: string; status: string; driveOrder?: boolean }[] =
+      orders.map((o) => ({
+        type: 'ORDER',
+        refNo: o.orderNo,
+        status: String(o.status),
+      }));
     for (const r of registrations) {
       const end =
         r.status === 'CONFIRMED'
@@ -77,6 +78,11 @@ export class AccountDeletion implements OnApplicationBootstrap {
     }
     for (const order of learning)
       result.push({ type: 'LEARN_ORDER', refNo: order.id, status: order.status });
+    for (const order of await tx.driveOrder.findMany({
+      where: { userId: id, status: 'AWAITING_PAYMENT', paymentDeadlineAt: { gt: new Date() } },
+      select: { id: true, status: true },
+    }))
+      result.push({ type: 'ORDER', driveOrder: true, refNo: order.id, status: order.status });
     result.push(...(await marketDeletionBlockers(tx, id)));
     return result;
   }

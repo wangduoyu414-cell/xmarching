@@ -50,8 +50,10 @@ export function validateIntake(env: Record<string, string>, errors: string[]) {
     errors.push('Invalid USER_WRITE_IDS');
   if (
     env.ORDER_INTAKE_CLOSED?.trim() &&
-    !env.ORDER_INTAKE_CLOSED.split(',').every((key) =>
-      INTAKE_BUSINESSES.some((business) => business === key.trim()),
+    !env.ORDER_INTAKE_CLOSED.split(',').every(
+      (key) =>
+        key.trim() === 'DRIVE_ORDER' ||
+        INTAKE_BUSINESSES.some((business) => business === key.trim()),
     )
   )
     errors.push('Invalid ORDER_INTAKE_CLOSED');

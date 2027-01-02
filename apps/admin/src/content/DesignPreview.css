@@ -1,0 +1,49 @@
+.wc-design {
+  width: 100%;
+  color: #20364c;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.wc-design-sample {
+  padding: 14px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34%;
+  gap: 8px;
+  background: var(--stand-ink, #0d2946);
+  border-radius: var(--radius-card, 4px);
+  margin: 6px 0;
+}
+.wc-design-sample span {
+  background: #fffaf0;
+  height: 6px;
+  width: 74%;
+  align-self: center;
+  border-radius: 1px;
+}
+.wc-design-sample span + span {
+  width: 44%;
+  opacity: 0.68;
+}
+.wc-design-sample i {
+  grid-area: 1 / 2 / 3;
+  background: #f5b731;
+  border-radius: var(--radius-btn, 3px);
+}
+.wc-design-order {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wc-design-order span {
+  padding: 6px 10px;
+  background: #f2f5f8;
+  border-radius: 4px;
+}
+.wc-design-order b {
+  margin-right: 10px;
+  color: #516981;
+  font-variant-numeric: tabular-nums;
+}
+.wc-input .wc-design-select {
+  width: 100%;
+}

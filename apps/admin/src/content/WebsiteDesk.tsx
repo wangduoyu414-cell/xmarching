@@ -1,5 +1,6 @@
 import { useExchangeRates, visibleCurrencyCopy } from '../exchange-rates';
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -22,6 +23,8 @@ import { useI18n } from '../i18n';
 import { webUrl, WEB_ORIGIN } from '../config';
 import { useListReturn, useReturnRow } from '../useListReturn';
 import { ImageUpload } from './ImageUpload';
+import { designOptions } from '@xmarching/community-ui/website-design';
+import { DesignPreview } from './DesignPreview';
 import { useContentLocales } from './content';
 import { useDailyLeave } from './useDailyLeave';
 import { StoryEditor, EventEditor, SectionPreview } from './WebsiteSections';
@@ -44,6 +47,11 @@ import {
   type Value,
 } from './website-fields';
 import './WebsiteDesk.css';
+
+const WebsiteAgent =
+  import.meta.env.VITE_AGENT_WORKSPACE === 'true'
+    ? lazy(() => import('./WebsiteAgent').then(({ WebsiteAgent }) => ({ default: WebsiteAgent })))
+    : null;
 
 type Payload = Schemas['WebsiteWriteDto'];
 type Selection = { field: Field; locale: string };
@@ -123,6 +131,8 @@ function Preview({
   const { pick } = useI18n();
   const [failed, setFailed] = useState<string>();
   if (!value || value.reset) value = field.fallback;
+  if (field.group === 'design')
+    return <DesignPreview slot={field.slot} value={value?.text ?? field.original} />;
   if (value && (value.nodes || field.slot === 'home.partnerEvent'))
     return <SectionPreview field={field} compact={compact} value={value} />;
   if (compact && !field.aspect && !value && fieldLabel(field).endsWith(field.original)) return null;
@@ -160,7 +170,7 @@ function Preview({
   );
 }
 
-export function WebsiteDesk({ focus, initialGroup, initialQuery }: WebsiteDeskProps) {
+export function WebsiteDesk({ startAgent, focus, initialGroup, initialQuery }: WebsiteDeskProps) {
   const { pick, locale: ui } = useI18n();
   const { message } = App.useApp();
   const cache = useQueryClient();
@@ -177,20 +187,38 @@ export function WebsiteDesk({ focus, initialGroup, initialQuery }: WebsiteDeskPr
     !preset,
   );
   const [selected, select] = useState<Selection>();
+  const [agent, showAgent] = useState<string | undefined>(startAgent ? 'initial' : undefined);
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (agent || !startAgent || params.get('part') !== 'agent') return;
+    const next = new URLSearchParams(params);
+    next.delete('part');
+    setParams(next, { replace: true });
+  }, [agent, startAgent, params, setParams]);
+  const { can } = useAuth();
   // Keep both reads and writes on the language the editor actually opened.
   const locale =
     selected?.locale ?? (locales.some((l) => l.code === filter.lang) ? filter.lang : defaultLocale);
   const ready = locales.some((l) => l.isDefault) && locales.some((l) => l.code === locale);
   const queryKey = ['website-content', owner, locale];
+  const readRows = () =>
+    call(() =>
+      client.GET('/api/admin/v1/website-content/{locale}', { params: { path: { locale } } }),
+    );
+  const readDefaults = () =>
+    call(() => client.GET('/api/v1/site', { params: { query: { lang: locale } } }));
+  const readChoices = () =>
+    call(() =>
+      client.GET('/api/admin/v1/website-content/{locale}/partner-events', {
+        params: { path: { locale } },
+      }),
+    );
   const list = useQuery({
     queryKey,
     enabled: ready,
     gcTime: 0,
     refetchOnWindowFocus: false,
-    queryFn: () =>
-      call(() =>
-        client.GET('/api/admin/v1/website-content/{locale}', { params: { path: { locale } } }),
-      ),
+    queryFn: readRows,
   });
   const site = useQuery({
     queryKey: ['website-site', owner, locale],
@@ -200,18 +228,13 @@ export function WebsiteDesk({ focus, initialGroup, initialQuery }: WebsiteDeskPr
       focus !== 'partners' &&
       !!list.data?.some((f) => f.slot === 'meta.title'),
     gcTime: 0,
-    queryFn: () => call(() => client.GET('/api/v1/site', { params: { query: { lang: locale } } })),
+    queryFn: readDefaults,
   });
   const events = useQuery({
     queryKey: ['website-partner-events', owner, locale],
     enabled: ready && focus !== 'story',
     gcTime: 0,
-    queryFn: () =>
-      call(() =>
-        client.GET('/api/admin/v1/website-content/{locale}/partner-events', {
-          params: { path: { locale } },
-        }),
-      ),
+    queryFn: readChoices,
   });
   const decorate = (rows: Field[]) => websiteDefaults(rows, site.data, events.data);
   const exchangeRates = useExchangeRates();
@@ -219,7 +242,8 @@ export function WebsiteDesk({ focus, initialGroup, initialQuery }: WebsiteDeskPr
     visibleCurrencyCopy(field.slot, exchangeRates),
   );
   const groups = groupCounts(fields);
-  const section = (key: string) => (ui === 'zh-CN' ? (sections[key] ?? key) : key);
+  const section = (key: string) =>
+    ui === 'zh-CN' ? (sections[key] ?? key) : key === 'design' ? 'Website design' : key;
   const matches = fields.filter((f) => matchesContent(f, filter.q, filter.kind));
   const shown = filter.group ? matches.filter((f) => f.group === filter.group) : matches;
   const page = Math.min(Math.max(1, Math.ceil(shown.length / pageSize)), filter.page);
@@ -231,6 +255,20 @@ export function WebsiteDesk({ focus, initialGroup, initialQuery }: WebsiteDeskPr
   const set = (part: Partial<typeof filter>) =>
     update((current) => ({ ...current, page: 1, anchor: undefined, ...part }));
   const drafts = fields.filter((f) => f.draft).length;
+  const batchKey = JSON.stringify([owner, locale, focus]);
+  const canAgent = ready && (can('setting:content') || can('setting:write'));
+  const offerAgent = canAgent && !list.isError;
+  const freshFields = async () => {
+    const rows = await readRows();
+    const defaults = site.isEnabled ? await readDefaults() : undefined;
+    const choices = events.isEnabled ? await readChoices() : undefined;
+    if (cache.getQueryState(queryKey)) {
+      cache.setQueryData(queryKey, rows);
+      if (defaults) cache.setQueryData(['website-site', owner, locale], defaults);
+      if (choices) cache.setQueryData(['website-partner-events', owner, locale], choices);
+    }
+    return websiteDefaults(rows, defaults, choices);
+  };
   const reload = async () => {
     const { data } = await list.refetch({ throwOnError: true });
     const next = decorate(data ?? []).find((f) => f.slot === selected?.field.slot);
@@ -369,6 +407,21 @@ export function WebsiteDesk({ focus, initialGroup, initialQuery }: WebsiteDeskPr
         <span role="status">
           {shown.length} {pick(['个位置', 'positions'])}
         </span>
+        {fields.some((f) => f.group === 'design') && filter.group !== 'design' && (
+          <Button type="link" onClick={() => set({ group: 'design', q: '', kind: 'all' })}>
+            {pick(['网站设计', 'Website design'])}
+          </Button>
+        )}
+        {WebsiteAgent && offerAgent && (
+          <Button
+            disabled={
+              !!selected || list.isFetching || site.isFetching || events.isFetching || !shown.length
+            }
+            onClick={() => showAgent(batchKey)}
+          >
+            {pick(['Agent 批量改稿', 'Agent draft review'])}
+          </Button>
+        )}
         {filter.group && filter.q.trim() && matches.length > shown.length && (
           <Button type="link" onClick={() => set({ group: '' })}>
             {pick(['查看所有页面', 'Search all areas'])} · {matches.length}
@@ -439,6 +492,25 @@ export function WebsiteDesk({ focus, initialGroup, initialQuery }: WebsiteDeskPr
         showSizeChanger={false}
         onChange={(page) => set({ page })}
       />
+      {WebsiteAgent &&
+        (agent === batchKey || agent === 'initial') &&
+        canAgent &&
+        !!list.data &&
+        !(site.isPending && site.isFetching) &&
+        !(events.isPending && events.isFetching) && (
+          <Suspense fallback={<p role="status">{pick(['正在打开…', 'Opening…'])}</p>}>
+            <WebsiteAgent
+              key={batchKey}
+              fields={shown}
+              full={can('setting:write')}
+              owner={owner}
+              locale={locale}
+              refresh={freshFields}
+              close={() => showAgent(undefined)}
+              Preview={Preview}
+            />
+          </Suspense>
+        )}
       {selected && (
         <WebsiteEditor
           key={JSON.stringify([
@@ -529,6 +601,7 @@ function WebsiteEditor({
   const [draft, change] = useState(() => websiteDraft(field));
   const { text, image, alt, nodes, eventId } = draft;
   const partner = field.slot === 'home.partnerEvent';
+  const options = designOptions(field.slot);
   const oversized = !!nodes && storyBytes(nodes) > storyLimitBytes;
   const fallbackLabel = field.fallback ? pick(['默认内容', 'Default']) : pick(['原稿', 'Original']);
   const [uploading, setUploading] = useState(false),
@@ -905,7 +978,19 @@ function WebsiteEditor({
       {editable && (
         <fieldset className="wc-input" disabled={locked}>
           <legend>{pick(['编辑内容', 'Edit content'])}</legend>
-          {nodes ? (
+          {options ? (
+            <label>
+              {field.label}
+              <Select
+                className="wc-design-select"
+                disabled={locked}
+                aria-label={field.label}
+                value={text}
+                options={options.map((o) => ({ value: o.value, label: pick(o.label) }))}
+                onChange={(text) => change({ ...draft, text })}
+              />
+            </label>
+          ) : nodes ? (
             <StoryEditor
               nodes={nodes}
               disabled={locked}

@@ -328,10 +328,20 @@ export type WebsiteField = Readonly<{
   aspect?: string;
   restricted: boolean;
 }>;
+const designPresets: Record<string, [string, ...string[]]> = {
+  'design.palette': ['官网主色', 'stadium', 'pine', 'indigo'],
+  'design.corners': ['卡片与按钮圆角', 'standard', 'square', 'soft'],
+  'design.homeOrder': ['首页栏目顺序', 'season', 'news', 'education'],
+};
+
 const catalogCache = new Map<string, ReadonlyMap<string, WebsiteField>>();
-export function websiteCatalog(locale: string): ReadonlyMap<string, WebsiteField> {
+export function websiteCatalog(
+  locale: string,
+  includeDesign = false,
+): ReadonlyMap<string, WebsiteField> {
   if (!websiteLocales.includes(locale)) throw new BizException('LOCALE_NOT_SUPPORTED');
-  const cached = catalogCache.get(locale);
+  const cacheKey = includeDesign ? locale + ':design' : locale;
+  const cached = catalogCache.get(cacheKey);
   if (cached) return cached;
   const fields = new Map<string, WebsiteField>();
   function field(slot: string, label: string, original: string, aspect?: string) {
@@ -339,7 +349,7 @@ export function websiteCatalog(locale: string): ReadonlyMap<string, WebsiteField
     const caption = first === 'captions';
     const group = first === 'image' ? second : first;
     const position = caption ? second : group;
-    const section = sectionNames[position] ?? position;
+    const section = group === 'design' ? '网站设计' : (sectionNames[position] ?? position);
     const description = caption
       ? [section, '英文副标', label]
       : aspect
@@ -380,7 +390,10 @@ export function websiteCatalog(locale: string): ReadonlyMap<string, WebsiteField
     if (slot.startsWith('home.story.') || slot === 'home.storyTitle')
       field(slot.replace('home.', 'about.'), label, translations[locale]);
   }
-  catalogCache.set(locale, fields);
+  if (includeDesign)
+    for (const [slot, [label, original]] of Object.entries(designPresets))
+      field(slot, label, original);
+  catalogCache.set(cacheKey, fields);
   return fields;
 }
 
@@ -444,6 +457,10 @@ export function validateWebsiteText(field: WebsiteField, text: string) {
   const fail = (message: string): never => {
     throw new BizException('VALIDATION_FAILED', 400, [{ field: 'text', message }]);
   };
+  if (field.group === 'design') {
+    if (!designPresets[field.slot]?.slice(1).includes(text)) fail('请选择可用的网站设计方案');
+    return;
+  }
   if (
     typeof text !== 'string' ||
     !text.length ||

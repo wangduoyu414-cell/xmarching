@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyGroups, homepageSteps, selectDaily } from './dailyWorkspace';
+import { dailyGroups, homepageSteps, selectDaily, publishedSteps } from './dailyWorkspace';
 import { dailyAboutEditor } from './dailyContent';
 import { displayFields } from '../content/display-catalog';
 
@@ -69,4 +69,26 @@ describe('daily desk entry points', () => {
     expect(displayFields('experts', {}, true)).toEqual(['title', 'photoFileId', 'bio']);
     expect(displayFields('bases', {}, false)).toEqual(['name', 'summary', 'content', 'address']);
   });
+});
+
+it('moves the admin page links with their published homepage sections', () => {
+  expect(publishedSteps()).toEqual(homepageSteps);
+  expect(
+    publishedSteps('education')
+      .slice(4, 7)
+      .map((s) => s.keys[0]),
+  ).toEqual(['base-photos', 'article', 'review']);
+  expect(publishedSteps('news').map((s) => s.keys[0])).toEqual([
+    'hero',
+    'banners',
+    'doors',
+    'event',
+    'article',
+    'review',
+    'base-photos',
+    'story',
+    'experts',
+    'partner-event',
+  ]);
+  expect(publishedSteps('other')).toEqual(homepageSteps);
 });

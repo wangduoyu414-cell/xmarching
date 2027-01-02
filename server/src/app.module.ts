@@ -79,6 +79,11 @@ import { Matching } from './domain/ecosystem/matching';
 import { MatchingDeals } from './domain/ecosystem/matching-deals';
 import { CommunityContentFeed } from './domain/ecosystem/community-feed';
 import { CommunityOverview } from './domain/ecosystem/community-overview';
+import { DriveSettings } from './domain/drive/settings';
+import { DriveOrders } from './domain/drive/orders';
+import { DriveFiles } from './domain/drive/files';
+import { DriveController } from './api/public/drive.controller';
+import { AdminDriveController } from './api/admin/drive.controller';
 import { LearningOrders } from './domain/courses/learning-orders';
 import { LearningCommerce } from './domain/courses/learning-commerce';
 import { OrgBilling } from './domain/ecosystem/org-billing';
@@ -498,6 +503,8 @@ import { CommunityProviders } from './infra/community-providers';
     MessagesController,
     AdminMessagesController,
     AdminNewsletterController,
+    DriveController,
+    AdminDriveController,
   ],
   providers: [
     Sponsors,
@@ -590,6 +597,9 @@ import { CommunityProviders } from './infra/community-providers';
     HomeworkRecordingAccess,
     HomeworkService,
     Camps,
+    DriveFiles,
+    DriveOrders,
+    DriveSettings,
     LearningOrders,
     LearningCommerce,
     OrgBilling,

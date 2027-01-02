@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ulid } from 'ulid';
 import { Prisma } from '../../generated/prisma/client';
+import { Env } from '../../config/env';
 import { Db } from '../../infra/prisma';
 import { Audit, type AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
@@ -68,9 +69,13 @@ export class WebsiteContent {
     private readonly audit: Audit,
     private readonly jobs: Jobs,
     private readonly files: Files,
-  ) {}
+    env: Env,
+  ) {
+    this.includeDesign = env.get('WEBSITE_DESIGN_ENABLED') === 'true';
+  }
+  private readonly includeDesign: boolean;
   private field(locale: string, slot: string, p: Principal) {
-    const field = websiteCatalog(locale).get(slot);
+    const field = websiteCatalog(locale, this.includeDesign).get(slot);
     if (!field) throw new BizException('NOT_FOUND');
     if (!allow(p, field)) throw new BizException('FORBIDDEN');
     return field;
@@ -104,7 +109,7 @@ export class WebsiteContent {
     };
   }
   async partnerEvents(locale: string) {
-    websiteCatalog(locale);
+    websiteCatalog(locale, this.includeDesign);
     const [events, locales] = await Promise.all([
       this.db.client.event.findMany({
         where: publicEvent,
@@ -120,7 +125,7 @@ export class WebsiteContent {
     }));
   }
   async live(locale: string) {
-    const catalog = websiteCatalog(locale);
+    const catalog = websiteCatalog(locale, this.includeDesign);
     const rows = await this.db.client.websiteEntry.findMany({
       where: { locale, live: { not: Prisma.DbNull } },
       select: { slot: true, live: true },
@@ -144,7 +149,7 @@ export class WebsiteContent {
   async list(locale: string, p: Principal, only?: string) {
     const fields = only
       ? [this.field(locale, only, p)]
-      : [...websiteCatalog(locale).values()].filter((field) => allow(p, field));
+      : [...websiteCatalog(locale, this.includeDesign).values()].filter((field) => allow(p, field));
     const rows = await this.db.client.websiteEntry.findMany({ where: { locale, slot: only } });
     const bySlot = new Map<string, Row>(rows.map((r) => [r.slot, r]));
     const render = await this.render(rows.flatMap((r) => [r.live, r.draft]));
@@ -190,7 +195,7 @@ export class WebsiteContent {
     const positions = new Map<string, WebsiteFileReferenceDto>();
     const position = (locale: string, slot: string) => {
       if (!websiteLocales.includes(locale)) return;
-      const field = websiteCatalog(locale).get(slot);
+      const field = websiteCatalog(locale, this.includeDesign).get(slot);
       if (!field?.aspect || !allow(p, field)) return;
       const key = locale + '/' + slot;
       if (!positions.has(key))

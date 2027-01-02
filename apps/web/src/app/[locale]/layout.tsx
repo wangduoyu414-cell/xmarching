@@ -26,6 +26,8 @@ import '@fontsource/barlow/600.css';
 import '@fontsource/barlow/700.css';
 import '../globals.css';
 import '../edition.css';
+import '@xmarching/community-ui/website-design.css';
+import { designChoice } from '@xmarching/community-ui/website-design';
 
 type Props = { children: ReactNode; params: Promise<{ locale: string }> };
 
@@ -56,15 +58,19 @@ export default async function LocaleLayout({ children, params }: Props) {
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
-  const [site, t] = await Promise.all([
+  const [site, t, all] = await Promise.all([
     getSite(locale),
     getTranslations({ locale, namespace: 'nav' }),
+    getTranslations({ locale }),
   ]);
+  const { raw } = websiteReader(all);
 
   const services = getCustomerServices(locale);
   return (
     <html
       lang={locale}
+      data-site-palette={designChoice('design.palette', raw('design.palette'))?.value}
+      data-site-corners={designChoice('design.corners', raw('design.corners'))?.value}
       dir={site.locales.find((item) => item.code === locale)?.direction === 'RTL' ? 'rtl' : 'ltr'}
     >
       <body className="flex min-h-screen flex-col">

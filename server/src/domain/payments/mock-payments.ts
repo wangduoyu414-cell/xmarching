@@ -51,7 +51,10 @@ export class MockPayments {
       ),
       claim = `${action}:${expires}`,
       ticket = claim + ':' + this.signature(`checkout:${row.id}:${claim}`),
-      url = new URL('/api/internal/mock-payments/' + row.id, this.env.get('APP_BASE_URL'));
+      url = new URL(
+        '/api/internal/mock-payments/' + row.id,
+        this.env.get(row.businessType === 'DRIVE_ORDER' ? 'WEB_ORIGIN' : 'APP_BASE_URL'),
+      );
     url.searchParams.set('ticket', ticket);
     return url.href;
   }

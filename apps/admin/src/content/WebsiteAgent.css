@@ -1,0 +1,127 @@
+.wc-agent .ant-drawer-body {
+  overflow-wrap: anywhere;
+}
+.wc-agent .ant-drawer-body > p:first-child {
+  margin-top: 0;
+}
+.wc-agent .wc-overview {
+  margin: 0;
+}
+.wca-row.ant-checkbox-wrapper {
+  display: flex;
+  align-items: flex-start;
+  padding: 13px 0;
+  border-bottom: 1px solid #d9e1e8;
+  width: 100%;
+  margin: 0;
+}
+.wca-row .ant-checkbox {
+  margin-top: 4px;
+}
+.wca-row .ant-checkbox + span {
+  min-width: 0;
+  flex: 1;
+}
+.wca-row .wc-copy {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 0;
+  background: none;
+  color: #475d73;
+}
+.wca-row .wc-photo {
+  margin: 4px 0;
+}
+.wc-agent small {
+  display: block;
+  color: #52657a;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.wca-diff {
+  margin-top: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #d9e1e8;
+}
+.wca-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  gap: 14px;
+}
+.wca-pair > div {
+  min-width: 0;
+}
+.wca-pair h4 {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 10px 0 6px;
+}
+.wca-pair > div:last-child .wc-copy {
+  background: #edf8f4;
+  color: #16463d;
+}
+.wca-picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 0;
+}
+.wca-picked .ant-tag {
+  white-space: normal;
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.wca-list {
+  padding-inline-start: 24px;
+  line-height: 1.9;
+  color: #46596c;
+}
+.wc-agent .ant-pagination {
+  margin-top: 12px;
+}
+@media (max-height: 440px) {
+  .wc-agent .ant-drawer-header,
+  .wc-agent .ant-drawer-footer {
+    padding-block: 6px;
+  }
+  .wc-agent .ant-drawer-body {
+    padding-block: 12px;
+  }
+}
+
+.wca-receipt {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px;
+  border-radius: 8px;
+  background: #eef4fa;
+  color: #163e61;
+}
+.wca-receipt:focus {
+  outline-offset: 2px;
+}
+.wca-diff p[role='status'] {
+  font-weight: 500;
+  line-height: 1.5;
+  margin: 8px 0;
+  padding: 7px 10px;
+  border-radius: 6px;
+}
+.wca-saved {
+  color: #165440;
+  background: #edf8f4;
+}
+.wca-warn {
+  color: #834500;
+  background: #fff4d9;
+}
+.wca-held {
+  color: #40556a;
+  background: #f4f6f8;
+}

@@ -1,0 +1,24 @@
+[data-site-palette='pine'] {
+  --color-navy: #14524a;
+  --color-navy-dark: #0c3934;
+  --color-navy-deep: #0a332e;
+  --stand-ink: #103c38;
+  --field-ink: #154563;
+  --color-footer: #092c2b;
+}
+[data-site-palette='indigo'] {
+  --color-navy: #3e3978;
+  --color-navy-dark: #2d285d;
+  --color-navy-deep: #251f50;
+  --stand-ink: #292451;
+  --field-ink: #164959;
+  --color-footer: #1e193d;
+}
+[data-site-corners='square'] {
+  --radius-card: 0px;
+  --radius-btn: 0px;
+}
+[data-site-corners='soft'] {
+  --radius-card: 0.875rem;
+  --radius-btn: 0.625rem;
+}

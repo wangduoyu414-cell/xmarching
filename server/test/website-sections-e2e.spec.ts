@@ -69,7 +69,9 @@ describe('website section publication through the editor, reviewer and public AP
       .expect(201);
     return login(username);
   };
+  const previousDesign = process.env.WEBSITE_DESIGN_ENABLED;
   beforeAll(async () => {
+    process.env.WEBSITE_DESIGN_ENABLED = 'true';
     const username = 'sections_' + run;
     process.env.ADMIN_BOOTSTRAP_USERNAME = username;
     process.env.ADMIN_BOOTSTRAP_PASSWORD = password;
@@ -108,7 +110,36 @@ describe('website section publication through the editor, reviewer and public AP
       await db.client.adminRole.deleteMany({ where: { adminId: { in: adminIds } } });
       await db.client.admin.deleteMany({ where: { id: { in: adminIds } } });
     } finally {
+      if (previousDesign === undefined) delete process.env.WEBSITE_DESIGN_ENABLED;
+      else process.env.WEBSITE_DESIGN_ENABLED = previousDesign;
       await app?.close();
+    }
+  });
+
+  it('applies allowlisted designs per locale only after an authorized publication', async () => {
+    const positions = await list(root);
+    const ordinary = await list(editor);
+    for (const [slot, text] of [
+      ['design.palette', 'pine'],
+      ['design.corners', 'soft'],
+      ['design.homeOrder', 'education'],
+    ]) {
+      expect(positions.get(slot)).toMatchObject({ restricted: true, version: 0 });
+      expect(ordinary.has(slot)).toBe(false);
+      const save = { action: 'save', text, version: 0 };
+      await write(slot, editor, save).expect(403);
+      await write(slot, root, { ...save, text: 'unlisted' }).expect(400);
+      await write(slot, root, save).expect(200);
+      expect((await read()).has(slot)).toBe(false);
+      await write(slot, root, save).expect(409);
+      await write(slot, publisher, { action: 'publish', version: 1 }).expect(403);
+      await publish(slot, 1, 'zh-CN', root);
+      expect((await read()).get(slot)).toEqual({ text });
+      expect((await read('en')).has(slot)).toBe(false);
+      await write(slot, root, { action: 'reset', version: 2 }).expect(200);
+      expect((await read()).get(slot)).toEqual({ text });
+      await publish(slot, 3, 'zh-CN', root);
+      expect((await read()).has(slot)).toBe(false);
     }
   });
 

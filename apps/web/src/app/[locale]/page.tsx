@@ -1,3 +1,4 @@
+import { homeOrder } from '@xmarching/community-ui/website-design';
 import { PageSkeleton } from '@/components/brand/PageSkeleton';
 import { Suspense } from 'react';
 import { ArrowRight, CirclePlay } from 'lucide-react';
@@ -43,7 +44,12 @@ async function PageContent({ params }: { params: Promise<{ locale: AppLocale }> 
     (data) => data?.quarters.flatMap((q) => q.events) ?? [],
     () => null,
   );
-  const [site, home] = await Promise.all([getSite(locale), getHome(locale)]);
+  const [site, home, all] = await Promise.all([
+    getSite(locale),
+    getHome(locale),
+    getTranslations({ locale }),
+  ]);
+  const order = homeOrder(websiteReader(all).raw('design.homeOrder'));
   const year = site.currentSeason?.year ?? 2026;
   const registrationEnabled = site.features.eventOnlineRegistration;
   const partnerEvent = home.upcomingEvents.find((event) => event.id === JINBAO_2026_ID);
@@ -69,9 +75,11 @@ async function PageContent({ params }: { params: Promise<{ locale: AppLocale }> 
           <RecentEvents season={season} registrationEnabled={registrationEnabled} />
         </Suspense>
       )}
-      <SeasonReview home={home} />
-      <LatestNews articles={home.latestNews} />
-      <EducationGlimpse />
+      {order.map((section) => {
+        if (section === 'news') return <LatestNews key={section} articles={home.latestNews} />;
+        if (section === 'education') return <EducationGlimpse key={section} />;
+        return <SeasonReview key={section} home={home} />;
+      })}
       <StoryTimeline />
       <HallGlimpse experts={home.featuredExperts} />
       <Suspense fallback={null}>

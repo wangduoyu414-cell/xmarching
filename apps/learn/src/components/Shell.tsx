@@ -36,6 +36,7 @@ export function isWorkbench(pathname: string): boolean {
 
 /** 电脑端需要宽版（双栏 / 表格 / 分栏）的页面 */
 const WIDE_DESKTOP = [
+  '/me/drive',
   '/teach',
   '/manage',
   '/org',
@@ -100,7 +101,7 @@ export function Shell({ children }: { children: ReactNode }) {
         className={clsx(
           'mx-auto min-h-dvh w-full min-w-0 lg:min-h-[calc(100dvh-4rem)]',
           pathname.startsWith('/lessons/') && 'lesson-frame',
-          isWorkbench(pathname) ? 'max-w-6xl' : 'max-w-[36rem]',
+          isWorkbench(pathname) || pathname === '/me/drive' ? 'max-w-6xl' : 'max-w-[36rem]',
           wide ? 'lg:max-w-6xl' : 'lg:max-w-3xl',
           !hidesSidebar(pathname) && 'lg:px-4 xl:px-6',
         )}

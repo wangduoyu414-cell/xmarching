@@ -7,6 +7,7 @@ import {
   BellRing,
   ChevronDown,
   ClipboardList,
+  Cloud,
   Heart,
   LayoutDashboard,
   LoaderCircle,
@@ -40,6 +41,7 @@ export const ME_SECTIONS = [
   { href: '/me', key: 'overview', icon: LayoutDashboard },
   { href: '/me/profile', key: 'profile', icon: UserRound },
   { href: '/me/security', key: 'security', icon: ShieldCheck },
+  { href: '/learn/me/drive', key: 'drive', icon: Cloud },
   { href: '/me/membership', key: 'membership', icon: BadgeCheck },
   { href: '/me/registrations', key: 'registrations', icon: ClipboardList },
   { href: '/me/notifications', key: 'notifications', icon: Bell },
@@ -115,20 +117,30 @@ export function MeShell({ children }: { children: ReactNode }) {
     <ul className="grid grid-cols-2 gap-1 max-[22rem]:grid-cols-1 sm:grid-cols-3 lg:grid-cols-1">
       {sections.map(({ href, key, icon: Icon }) => (
         <li key={href} className="min-w-0">
-          <Link
-            href={href}
-            aria-current={current?.href === href ? 'page' : undefined}
-            onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
-            className={clsx(
-              'flex h-full min-h-11 items-center gap-2 rounded px-2 py-2 text-sm [overflow-wrap:anywhere] transition-colors lg:gap-2.5 lg:px-3',
-              current?.href === href
-                ? 'bg-navy font-semibold text-white'
-                : 'text-ink hover:bg-surface',
-            )}
-          >
-            <Icon className="size-4 shrink-0" aria-hidden="true" />
-            {t(key)}
-          </Link>
+          {key === 'drive' ? (
+            <a
+              href={href}
+              className="flex h-full min-h-11 items-center gap-2 rounded px-2 py-2 text-sm text-ink hover:bg-surface lg:gap-2.5 lg:px-3"
+            >
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              {t(key)}
+            </a>
+          ) : (
+            <Link
+              href={href}
+              aria-current={current?.href === href ? 'page' : undefined}
+              onClick={(e) => e.currentTarget.closest('details')?.removeAttribute('open')}
+              className={clsx(
+                'flex h-full min-h-11 items-center gap-2 rounded px-2 py-2 text-sm [overflow-wrap:anywhere] transition-colors lg:gap-2.5 lg:px-3',
+                current?.href === href
+                  ? 'bg-navy font-semibold text-white'
+                  : 'text-ink hover:bg-surface',
+              )}
+            >
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              {t(key)}
+            </Link>
+          )}
         </li>
       ))}
     </ul>

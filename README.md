@@ -6,9 +6,13 @@ XMarching 把行进艺术赛季、乐团档案和日常训练连在一起。访�
 
 **当前为本地验收版。** [前后台按钮对照](docs/button-map.md) · [现有功能与权限](docs/current.md) · [功能清单](docs/catalog.md) · [本轮实现与复验](docs/tasks.md) · [分批联测](docs/plan.md) · [对外验收](docs/release.md)
 
+**[作品云盘](docs/project-drive.md)。** 官网和学堂的「我的」共用个人工程文件。后台「会员等级」配置容量和扩容包，「订单管理」查扩容流水。首次部署默认关闭上传与销售。
+
 **从任务找入口。** 后台手机点「找功能」，电脑按 Ctrl 或 ⌘ 加 K。搜索「改稿回执」「补办清单」或「对账」，按权限进入对应栏目。原栏目和新名称见[按钮对照](docs/button-map.md)。
 
 **新闻与备课。** 在「日常内容编辑 → 文章」预览批量替换、保存改稿并查询回执。指定工作电脑可用 [xmarching-news](.agents/skills/xmarching-news/SKILL.md) 发起授权。网站保留正式发布操作。老师在学堂新作业页整理备课稿、预览、回填及撤销。具体使用见[操作说明](docs/current.md#本机-agent-与工作人员分工)。
+
+**可选的站内协作。** 开启[本机工作区](.agents/skills/xmarching-workspace/SKILL.md)后，管理员可在「官网图文」选择多个位置，老师可在「布置作业」选择当前练习。Agent 通过本机 MCP 或清单文件交回建议，按项复核后保存草稿或回填。另可为有站点设置权限的管理员启用「网站设计」，独立调整当前语言的主色、圆角和首页栏目顺序。三个开关默认关闭。见[使用与授权范围](docs/current.md#本机-agent-与工作人员分工)。
 
 **本机批量处理。** 工作人员从运营台把选中的待办写入本机专用文件夹或手动导出，用 [xmarching-inbox](.agents/skills/xmarching-inbox/SKILL.md) 生成勾选建议，回到原页查看自动读取的结果或手动载入，复核后应用。老师和素材人员用 [xmarching-media](.agents/skills/xmarching-media/SKILL.md) 检查并另存适合上传的演出、课件和作业视频。网站保留登录、授权、提交与回执。[隔离演练数据和复验](deploy/beijing-acceptance/README.md#local-scenarios)。
 

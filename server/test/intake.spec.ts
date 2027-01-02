@@ -129,6 +129,7 @@ describe('release scope', () => {
     const keys = [
       'ORDER',
       'MARKET_ORDER',
+      'DRIVE_ORDER',
       'LEARN_ORDER',
       'MATCHING_DEAL',
       'REGISTRATION',

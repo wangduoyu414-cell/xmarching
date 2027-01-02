@@ -14,6 +14,12 @@
 
 公开成绩的 `divisions` 只含当前有可见成绩的组别。所有队伍均撤回公开许可时返回空数组，赛季获奖名单同时排除该项赛事。客户端按空数组显示暂无公开成绩。
 
+## 作品云盘与本机工作区
+
+- `/api/v1/me/drive` 提供本人的文件、用量、容量包和订单。云盘文件独立于公共素材，取回原件需重新检查归属。后台 `/api/admin/v1/drive` 只提供配置、汇总用量、订单与售后操作，沿用设置与订单权限。参见[作品云盘](../docs/project-drive.md)。
+- 支付业务新增 `DRIVE_ORDER`，在专用接口处理。原有 `closedOrderTypes` 枚举保持原六项。`ORDER_INTAKE_CLOSED` 可单独停收 `DRIVE_ORDER`，页面从本人云盘的 `saleState` 读取可售状态。`GET /api/v1/me/deletion` 返回的阻塞订单沿用 `type: ORDER`，可选的 `driveOrder: true` 标识扩容订单。
+- [本机 Agent 工作区](../docs/current.md#本机-agent-与工作人员分工)使用 `xmarching.workspace.v1` 在本机传递所选内容。浏览器复核本批范围与修改，提交沿用网站权限和版本检查。工作区不接收网站登录凭据，与新闻助手的独立授权互不替代。网站设计另需服务端开关。
+
 ## 运营协作与展示
 
 - 管理端 `GET articles/sync-issues` 返回最多 30 条暂停的同步记录，`POST articles/{id}/sync-issues/{version}` 补交后返回 204。两项均需文章读取和发布权限。补交不创建新版本。

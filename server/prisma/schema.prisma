@@ -820,10 +820,10 @@ enum NewsletterSubscriberStatus {
 }
 
 enum NotificationTemplateChannel {
-  WECHAT_SUBSCRIBE
   SMS
   EMAIL
   INBOX
+  WECHAT_SUBSCRIBE
 }
 
 enum NotificationDeliveryChannel {
@@ -1076,7 +1076,7 @@ model StatusLog {
   createdAt  DateTime            @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt  DateTime            @updatedAt @map("updated_at") @db.DateTime(3)
   entityType StatusLogEntityType @map("entity_type")
-  entityId   String              @map("entity_id") @db.VarChar(64)
+  entityId   String              @map("entity_id") @db.Char(26)
   fromStatus String?             @map("from_status") @db.VarChar(30)
   toStatus   String              @map("to_status") @db.VarChar(30)
   action     String              @db.VarChar(40)
@@ -2487,6 +2487,7 @@ enum PaymentBusinessType {
   LEARN_ORDER
   ORG_SUBSCRIPTION
   MATCHING_DEAL
+  DRIVE_ORDER
 }
 
 enum PaymentStatus {
@@ -2598,7 +2599,7 @@ model MarketingSource {
 model MarketingVisit {
   tokenHash String          @id @map("token_hash") @db.Char(64)
   code      String          @db.VarChar(48)
-  source    MarketingSource @relation(fields: [code], references: [code], onDelete: Restrict, onUpdate: Restrict, map: "marketing_visits_source_fk")
+  source    MarketingSource @relation(fields: [code], references: [code], onDelete: NoAction, onUpdate: NoAction, map: "marketing_visits_source_fk")
   createdAt DateTime        @default(now()) @map("created_at") @db.DateTime(3)
 
   @@index([code, createdAt])
@@ -2610,7 +2611,7 @@ model MarketingSignal {
   instanceId String          @map("instance_id") @db.Char(36)
   kind       String          @db.VarChar(16)
   createdAt  DateTime        @default(now()) @map("created_at") @db.DateTime(3)
-  source     MarketingSource @relation(fields: [code], references: [code], onDelete: Restrict, onUpdate: Restrict, map: "marketing_signals_source_fk")
+  source     MarketingSource @relation(fields: [code], references: [code], onDelete: NoAction, onUpdate: NoAction, map: "marketing_signals_source_fk")
 
   @@id([code, instanceId, kind])
   @@index([code, createdAt])
@@ -5262,4 +5263,67 @@ model EventChecklistPolicy {
   enabled Boolean
   version Int
   @@map("event_checklist_policies")
+}
+
+enum DriveFileStatus {
+  PENDING
+  READY
+  REMOVED
+}
+
+model DriveFile {
+  id          String          @id @db.Char(26)
+  userId      String          @map("user_id") @db.Char(26)
+  name        String          @db.VarChar(160)
+  size        Int
+  version     Int             @default(0)
+  status      DriveFileStatus @default(PENDING)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+  uploadUntil DateTime        @map("upload_until") @db.DateTime(3)
+  cleanupAt   DateTime?       @map("cleanup_at") @db.DateTime(3)
+
+  @@index([userId, status, uploadUntil])
+  @@index([userId, name])
+  @@index([cleanupAt])
+  @@map("drive_files")
+}
+
+enum DriveOrderStatus {
+  AWAITING_PAYMENT
+  CANCELLED
+  PAID
+  REFUNDED
+}
+
+model DriveOrder {
+  id                String           @id @db.Char(26)
+  userId            String           @map("user_id") @db.Char(26)
+  packName          String           @map("pack_name") @db.VarChar(60)
+  sizeMiB           Int              @map("size_mib")
+  days              Int
+  amount            Int
+  status            DriveOrderStatus @default(AWAITING_PAYMENT)
+  paymentId         String?          @unique @map("payment_id") @db.Char(26)
+  paymentDeadlineAt DateTime         @map("payment_deadline_at") @db.DateTime(3)
+  paidAt            DateTime?        @map("paid_at") @db.DateTime(3)
+  expiresAt         DateTime?        @map("expires_at") @db.DateTime(3)
+  refundedAt        DateTime?        @map("refunded_at") @db.DateTime(3)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([userId, status, expiresAt])
+  @@index([status, paymentDeadlineAt])
+  @@index([createdAt])
+  @@map("drive_orders")
+}
+
+model DriveConfig {
+  id        Int      @id
+  value     Json
+  version   Int      @default(1)
+  updatedBy String   @map("updated_by") @db.Char(26)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("drive_config")
 }

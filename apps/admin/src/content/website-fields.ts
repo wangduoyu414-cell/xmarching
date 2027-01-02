@@ -19,6 +19,17 @@ export const storyLimitBytes = 96 * 1024;
 export function storyBytes(nodes: NonNullable<Value['nodes']>) {
   return new TextEncoder().encode(JSON.stringify(nodes)).byteLength;
 }
+export function sameStory(left: Value['nodes'], right: Value['nodes']) {
+  if (!left || !right) return left === right;
+  return (
+    left.length === right.length &&
+    left.every(({ year, title, text }, index) => {
+      const node = right[index];
+      return node.year === year && node.title === title && node.text === text;
+    })
+  );
+}
+
 export function publicationMatches(previous: Field, saved: Field) {
   const { draft } = previous;
   if (
@@ -32,11 +43,12 @@ export function publicationMatches(previous: Field, saved: Field) {
   const live = saved.live;
   if (!live) return false;
   if (draft.fileId) return live.fileId === draft.fileId && live.alt === draft.alt && !!live.url;
-  if (draft.nodes) return JSON.stringify(live.nodes) === JSON.stringify(draft.nodes);
+  if (draft.nodes) return sameStory(live.nodes, draft.nodes);
   if (draft.eventId) return live.eventId === draft.eventId;
   return !!draft.text && live.text === draft.text;
 }
 export type WebsiteDeskProps = {
+  startAgent?: boolean;
   focus?: 'story' | 'partners' | 'drafts';
   initialGroup?: string;
   initialQuery?: string;
@@ -95,6 +107,7 @@ export function websiteDefaults(
 
 export const sections: Record<string, string> = {
   home: '首页',
+  design: '网站设计',
   about: '关于我们',
   captions: '英文副标',
   learning: '了解学堂',
@@ -245,7 +258,7 @@ export function websiteDraft(field: Field): Draft {
 
 export function changedField(field: Field, draft: Draft) {
   const baseline = websiteDraft(field);
-  if (draft.nodes) return JSON.stringify(draft.nodes) !== JSON.stringify(baseline.nodes);
+  if (draft.nodes) return !sameStory(draft.nodes, baseline.nodes);
   if (draft.eventId) return draft.eventId !== baseline.eventId;
   return field.aspect
     ? draft.image?.id !== baseline.image?.id || draft.alt !== baseline.alt

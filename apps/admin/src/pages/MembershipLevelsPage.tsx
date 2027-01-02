@@ -19,6 +19,7 @@ import { useAuth } from '../auth';
 import { cleanText, pickText, useContentLocales, type LText } from '../content/content';
 import { useApiErrorHandler } from '../errors';
 import { useI18n } from '../i18n';
+import { DriveSettings } from './DriveSettings';
 import { MembershipSettingsCard } from './MembershipSettingsCard';
 import { useMembershipLevels } from './MembershipsPage';
 
@@ -178,6 +179,7 @@ export function MembershipLevelsPage() {
       tabActiveKey={tab}
       onTabChange={(key) => setTab(key as typeof tab)}
     >
+      {tab === 'active' && <DriveSettings />}
       {tab === 'active' && <MembershipSettingsCard levels={levels.data ?? []} />}
       <ProTable<MembershipLevel, { tab: typeof tab }>
         rowKey="id"

@@ -1,0 +1,55 @@
+.xm-work-exchange {
+  color: #425972;
+  line-height: 1.6;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.xm-work-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0 6px;
+}
+.xm-work-exchange button {
+  color: #153858;
+  font: inherit;
+  font-weight: 600;
+  min-height: 42px;
+  padding: 6px 12px;
+  cursor: pointer;
+  border: 1px solid #bdcad6;
+  border-radius: 6px;
+  background: #fff;
+}
+.xm-work-exchange button:hover {
+  border-color: #235178;
+  background: #f5f9fc;
+}
+.xm-work-exchange button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.xm-work-exchange summary {
+  cursor: pointer;
+  padding: 8px 0;
+  color: #1f4b74;
+  font-weight: 500;
+}
+.xm-work-exchange textarea {
+  display: block;
+  box-sizing: border-box;
+  font-size: 16px;
+  resize: vertical;
+  width: 100%;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #bdcad6;
+  margin: 4px 0 12px;
+  background: #fff;
+}
+.xm-work-exchange [role='alert'] {
+  color: #a12628;
+}
+.xm-work-exchange [hidden] {
+  display: none;
+}

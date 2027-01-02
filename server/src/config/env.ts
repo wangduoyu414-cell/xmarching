@@ -136,6 +136,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     ALIPAY_BUSINESSES: [
       'ORDER',
       'REGISTRATION',
+      'DRIVE_ORDER',
       'LEARN_ORDER',
       'ORG_SUBSCRIPTION',
       'MATCHING_DEAL',
@@ -144,6 +145,7 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
     WX_PAY_BUSINESSES: [
       'ORDER',
       'REGISTRATION',
+      'DRIVE_ORDER',
       'LEARN_ORDER',
       'ORG_SUBSCRIPTION',
       'MATCHING_DEAL',
@@ -332,6 +334,9 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
       if (!env[key]?.trim()) errors.push(`${key}: required for SMTP`);
   }
   validateOpsDigest(env, errors);
+  env.WEBSITE_DESIGN_ENABLED ??= 'false';
+  if (!['true', 'false'].includes(env.WEBSITE_DESIGN_ENABLED))
+    errors.push('WEBSITE_DESIGN_ENABLED must be true or false');
   env.NEWS_AGENT_ENABLED ??= 'false';
   if (!['true', 'false'].includes(env.NEWS_AGENT_ENABLED))
     errors.push('NEWS_AGENT_ENABLED must be true or false');
