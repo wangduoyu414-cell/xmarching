@@ -15,7 +15,7 @@
 | 组织场景联测 | [首版](plan.md#first)、[按需](plan.md#optional)、[补强](plan.md#improve)、[专项](plan.md#special) | 按前置关系选工作包，逐项核代码、测试和停用办法 |
 | 维护独立功能 | [模块边界](current.md#boundaries)与[接口兼容](../contracts/CHANGELOG.md) | 保持单一业务写入口，更新契约与调用端 |
 | 准备运行环境 | [服务端](../server/README.md)、[本地联调](../deploy/LOCAL-FULLSTACK.md)与[独立展示库](../deploy/beijing-acceptance/README.md#本机展示库) | 开发、展示、测试、生产数据分离 |
-| 接收和审核素材 | [授权清单](release.md#assets)、[演示文件](showcase-videos/README.md)、[种子来源](../server/prisma/seed/assets/README.md) | 逐份确认用途、期限、可见范围与撤回人 |
+| 接收和审核素材 | [授权清单](release.md#assets)、[演示文件现状](../deploy/beijing-acceptance/README.md#本机展示库)、[原拍摄清单](showcase-videos/README.md)、[种子来源](../server/prisma/seed/assets/README.md) | 逐份确认用途、期限、可见范围与撤回人 |
 | 发布与值守 | [北京站](../deploy/beijing-acceptance/README.md)、[运维](../deploy/OPERATIONS.md)、[发布清单](release.md) | 逐入口签收，记录故障恢复与复开条件 |
 | 客户运维交接 | [项目技能](../.agents/skills/xmarching-ops/SKILL.md)、[服务器访问与发布](../.agents/skills/xmarching-ops/references/access-release.md)、[域名切换](../.agents/skills/xmarching-ops/references/aliyun.md)、[维护开发与文档同步](../.agents/skills/xmarching-ops/references/change-control.md) | 保留源码中的技能目录，交接账号权限、配置版本与回退方法，凭据由客户受控保管 |
 

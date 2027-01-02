@@ -88,11 +88,17 @@ export class SecurityGuard implements CanActivate {
     const bearer = req.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
     const cookie = req.cookies?.[admin ? 'xm_admin_at' : 'xm_at'] as string | undefined;
     const access = bearer ?? cookie;
+    const action = this.reflector.get<ClassroomAction>('classroomTraffic', context.getHandler());
+    let classroomAccount: { status: string } | undefined;
     if (access) {
       try {
-        req.principal = await this.sessions.verify(typ, access);
+        if (!admin && action) {
+          const verified = await this.sessions.verifyClassroom(access);
+          classroomAccount = verified;
+          req.principal = verified.principal;
+        } else req.principal = await this.sessions.verify(typ, access);
       } catch (e) {
-        if (!isPublic || bearer) throw e;
+        if (!isPublic || bearer || action) throw e;
       }
     }
     if (!isPublic && !req.principal) throw new BizException('UNAUTHENTICATED');
@@ -169,10 +175,12 @@ export class SecurityGuard implements CanActivate {
       }
     }
     if (p?.typ === 'user') {
-      const user = await this.db.client.user.findUnique({
-        where: { id: p.id },
-        select: { status: true },
-      });
+      const user =
+        classroomAccount ??
+        (await this.db.client.user.findUnique({
+          where: { id: p.id },
+          select: { status: true },
+        }));
       const allowed = [
         'GET /api/v1/me',
         'GET /api/v1/me/deletion',
@@ -200,7 +208,6 @@ export class SecurityGuard implements CanActivate {
         { field: 'Idempotency-Key', message: 'UUID v4 required' },
       ]);
     if (!admin && req.path !== '/api/v1/health') {
-      const action = this.reflector.get<ClassroomAction>('classroomTraffic', context.getHandler());
       if (p?.typ === 'user' && action === 'message') {
         await this.rate.check(`live-message:user:${p.id}`, 12, 60000);
         await this.rate.check(`live-message:network:${req.ip}`, 1200, 60000);

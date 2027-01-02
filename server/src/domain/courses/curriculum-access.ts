@@ -93,6 +93,26 @@ export async function stageAllowed(tx: CurriculumTx, stageId: string, userId?: s
     })) === lessons.length
   );
 }
+async function activeMembers(tx: CurriculumTx, ids: string[]) {
+  const now = new Date();
+  const memberships = await tx.membership.findMany({
+    where: {
+      userId: { in: ids },
+      status: 'APPROVED',
+      validFrom: { lte: now },
+      OR: [{ validTo: null }, { validTo: { gt: now } }],
+    },
+    select: { userId: true },
+  });
+  return new Set(memberships.map((m) => m.userId));
+}
+
+export async function courseMembers(tx: CurriculumTx, c: Course, ids: string[]) {
+  if ((c.learnAccess ?? c.access) !== 'MEMBER') return undefined;
+  if (c.learnAccess && !(await learningEnabled(tx))) return new Set<string>();
+  return activeMembers(tx, ids);
+}
+
 export async function curriculumAccess(tx: CurriculumTx, c: Course, userId?: string, l?: Lesson) {
   if (l?.liveSessionId) {
     if (!userId) return 'LOGIN_REQUIRED';
@@ -109,21 +129,8 @@ export async function curriculumAccess(tx: CurriculumTx, c: Course, userId?: str
   const mode = c.learnAccess ?? c.access;
   if (!userId && mode !== 'FREE') return 'LOGIN_REQUIRED';
   if (l?.freePreview) return 'OK';
-  if (mode === 'MEMBER') {
-    const now = new Date();
-    if (
-      !userId ||
-      !(await tx.membership.count({
-        where: {
-          userId,
-          status: 'APPROVED',
-          validFrom: { lte: now },
-          OR: [{ validTo: null }, { validTo: { gt: now } }],
-        },
-      }))
-    )
-      return 'MEMBERSHIP_REQUIRED';
-  }
+  if (mode === 'MEMBER' && (!userId || !(await activeMembers(tx, [userId])).has(userId)))
+    return 'MEMBERSHIP_REQUIRED';
   if (mode === 'PAID' || mode === 'GROUP') {
     const grants = userId ? await effectiveLearning(tx, userId) : [];
     if (

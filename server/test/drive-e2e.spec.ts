@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { ulid } from 'ulid';
 import { INestApplication } from '@nestjs/common';
 import { randomInt, randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -527,6 +528,106 @@ describe('Personal project drive with MinIO, membership review and payment recei
     await app.get(DriveFiles).cleanup();
     expect(await app.get(Providers).storage.headObject('PRIVATE', second.fields.key)).toBeNull();
   });
+  test('expiry isolates a failed page, retries with backoff and shares capacity fairly', async () => {
+    const orders = db.client.driveOrder;
+    const job = app.get(DriveOrders);
+    const failed = Array.from({ length: 100 }, () => ulid());
+    const fresh = Array.from({ length: 101 }, () => ulid());
+    const recovered = ulid(),
+      pending = ulid(),
+      paid = ulid(),
+      refunded = ulid();
+    const ids = [...failed, ...fresh, recovered, pending, paid, refunded];
+    const sentinel = 'DriveExpiryTrial_' + run;
+    const row = (id: string, time: number) => ({
+      id,
+      userId: ownerId,
+      packName: sentinel,
+      days: 30,
+      sizeMiB: 3,
+      amount: 600,
+      paymentDeadlineAt: new Date(time),
+    });
+    const retryState = (id: string) => orders.findUniqueOrThrow({ where: { id } });
+    const count = (group: string[], status: 'CANCELLED' | 'AWAITING_PAYMENT') =>
+      orders.count({ where: { id: { in: group }, status } });
+    try {
+      await orders.createMany({
+        data: [
+          ...failed.map((id, i) => row(id, i)),
+          { ...row(recovered, 200), packName: '排练季' },
+          row(pending, Date.now() + 3600000),
+          {
+            ...row(paid, 0),
+            status: 'PAID',
+            paidAt: new Date(),
+            expiresAt: new Date(Date.now() + 3600000),
+          },
+          { ...row(refunded, 0), status: 'REFUNDED', refundedAt: new Date() },
+        ],
+      });
+      await db.client
+        .$executeRaw`ALTER TABLE drive_orders ADD CONSTRAINT drive_expiry_trial CHECK (pack_name NOT LIKE 'DriveExpiryTrial_%' OR status <> 'CANCELLED')`;
+      try {
+        const start = Date.now();
+        await job.expire();
+        const first = await retryState(failed[0]);
+        expect(first.expiryFailures).toBe(1);
+        expect(first.expiryRetryAt!.getTime()).toBeGreaterThanOrEqual(start + 600000);
+        expect(
+          await orders.count({
+            where: { id: { in: failed }, expiryFailures: 1, status: 'AWAITING_PAYMENT' },
+          }),
+        ).toBe(100);
+        expect((await retryState(recovered)).status).toBe('AWAITING_PAYMENT');
+        await job.expire();
+        expect((await retryState(recovered)).status).toBe('CANCELLED');
+        expect((await retryState(failed[0])).expiryRetryAt).toEqual(first.expiryRetryAt);
+        await orders.updateMany({
+          where: { id: { in: failed } },
+          data: { expiryRetryAt: new Date(0) },
+        });
+        await orders.update({ where: { id: failed[1] }, data: { expiryFailures: 9 } });
+        await orders.createMany({
+          data: fresh.map((id, i) => ({ ...row(id, i + 300), packName: '常规容量包' })),
+        });
+        const secondStart = Date.now();
+        await job.expire();
+        expect(await count(fresh, 'CANCELLED')).toBe(80);
+        expect(
+          await orders.count({ where: { id: { in: failed }, expiryRetryAt: { gt: new Date() } } }),
+        ).toBe(20);
+        const second = await retryState(failed[0]);
+        expect(second.expiryFailures).toBe(2);
+        expect(second.expiryRetryAt!.getTime()).toBeGreaterThanOrEqual(secondStart + 1200000);
+        const capped = (await retryState(failed[1])).expiryRetryAt!.getTime();
+        expect(capped).toBeGreaterThanOrEqual(secondStart + 21600000);
+        expect(capped).toBeLessThanOrEqual(Date.now() + 21600000);
+      } finally {
+        await db.client.$executeRaw`ALTER TABLE drive_orders DROP CHECK drive_expiry_trial`;
+      }
+      await post('/orders/' + failed[0] + '/cancel').expect(200);
+      expect(await retryState(failed[0])).toMatchObject({
+        status: 'CANCELLED',
+        expiryRetryAt: null,
+      });
+      await orders.updateMany({
+        where: { id: { in: failed }, status: 'AWAITING_PAYMENT' },
+        data: { expiryRetryAt: new Date(0) },
+      });
+      await Promise.all([job.expire(), job.expire()]);
+      await job.expire();
+      expect(await count([...failed, ...fresh], 'CANCELLED')).toBe(201);
+      expect(await orders.count({ where: { id: { in: ids }, expiryRetryAt: { not: null } } })).toBe(
+        0,
+      );
+      expect((await retryState(pending)).status).toBe('AWAITING_PAYMENT');
+      expect((await retryState(paid)).status).toBe('PAID');
+      expect((await retryState(refunded)).status).toBe('REFUNDED');
+    } finally {
+      await orders.deleteMany({ where: { id: { in: ids } } });
+    }
+  }, 120000);
   test('unpaid, cancelled and timed out purchases never grant space', async () => {
     const config = await configure();
     const order = { version: config.version, packIndex: 0, expectedAmount: 600 };

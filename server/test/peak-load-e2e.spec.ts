@@ -347,7 +347,13 @@ describe('event peak API load', () => {
       room = ulid(),
       other = ulid();
     const fixture = await db.client.liveSession.findUniqueOrThrow({ where: { id: sessionId } });
-    const campus = (i: number, id: string, phase: string) => {
+    const campus = (
+      i: number,
+      id: string,
+      phase: string,
+      key: string = randomUUID(),
+      text = phase + ' ' + i,
+    ) => {
       const nav = phase === 'me' || phase === 'me/notifications/unread-count';
       const posting = phase === 'question' || phase === 'follow-up';
       const read = nav || phase === 'detail' || phase === 'messages';
@@ -365,9 +371,9 @@ describe('event peak API load', () => {
           Origin: 'http://localhost:3001',
           'X-Requested-With': 'xmarching-web',
           'User-Agent': ua,
-          'Idempotency-Key': randomUUID(),
+          'Idempotency-Key': key,
         });
-      return read ? r : r.send(posting ? { text: phase + ' ' + i } : {});
+      return read ? r : r.send(posting ? { text } : {});
     };
     try {
       await db.client.region.create({ data: { code: region, name: 'Peak region', enabled: true } });
@@ -470,13 +476,23 @@ describe('event peak API load', () => {
         'two-rooms',
         'question',
         'follow-up',
+        'authors',
       ]) {
         const results = await Promise.all(
           cookies.map(async (_, i) => {
             const id = phase === 'two-rooms' && i % 2 === 1 ? other : room;
             const started = performance.now();
-            const res = await campus(i, id, phase === 'two-rooms' ? 'join' : phase);
+            const res = await (phase === 'authors'
+              ? campus(i, id, 'messages').query({ pageSize: 100 })
+              : campus(i, id, phase === 'two-rooms' ? 'join' : phase));
             const ms = Math.round(performance.now() - started);
+            if (res.status === 200 && phase === 'authors') {
+              expect(res.body.data.total).toBe(2);
+              expect(res.body.data.items).toMatchObject([
+                { userId: ids[i], text: 'follow-up ' + i },
+                { userId: ids[i], text: 'question ' + i },
+              ]);
+            }
             if (res.status === 200 && phase === 'me') expect(res.body.data.id).toBe(ids[i]);
             if (res.status === 200 && (phase === 'question' || phase === 'follow-up'))
               expect(res.body.data).toMatchObject({
@@ -549,8 +565,142 @@ describe('event peak API load', () => {
       ).toBe(1);
       await campus(0, room, 'heartbeat').expect(403);
       await campus(0, room, 'messages').expect(403);
+      await db.client.liveAttendance.updateMany({
+        where: { sessionId: room, userId: ids[8] },
+        data: { lastSeenAt: new Date(Date.now() - 91000) },
+      });
+      const key = randomUUID();
+      const mixed = await Promise.all([
+        campus(0, room, 'question'),
+        campus(1, room, 'question'),
+        campus(2, room, 'question', key, '  同一人的第一条  '),
+        campus(2, room, 'follow-up', randomUUID(), '同一人的第二条 [mock:block]'),
+        campus(4, room, 'question'),
+        campus(5, room, 'question'),
+        campus(8, room, 'question'),
+        campus(2, other, 'question'),
+        campus(3, other, 'question'),
+      ]);
+      expect(mixed.map((r) => r.status)).toEqual([403, 403, 200, 200, 403, 200, 403, 403, 200]);
+      expect(mixed[2].body.data).toMatchObject({
+        userId: ids[2],
+        text: '同一人的第一条',
+        status: 'PENDING_REVIEW',
+        version: 1,
+      });
+      expect(mixed[3].body.data).toMatchObject({
+        userId: ids[2],
+        text: '同一人的第二条 [mock:block]',
+        status: 'BLOCKED',
+      });
+      expect(mixed[5].body.data).toMatchObject({
+        userId: ids[5],
+        sessionId: room,
+        status: 'PENDING_REVIEW',
+      });
+      expect(mixed[8].body.data).toMatchObject({ userId: ids[3], sessionId: other });
+      const replay = await campus(2, room, 'question', key, '  同一人的第一条  ').expect(200);
+      expect(replay.body.data).toEqual(mixed[2].body.data);
+      expect(await db.client.liveMessage.count({ where: { sessionId: room } })).toBe(403);
+      expect(await db.client.liveMessage.count({ where: { sessionId: other } })).toBe(1);
+      const published = mixed[2].body.data.id;
+      const blocked = mixed[3].body.data.id;
+      const timestamp = new Date();
+      await db.client.liveMessage.update({
+        where: { id: published },
+        data: { status: 'APPROVED', reviewedBy: ids[3], createdAt: timestamp },
+      });
+      await db.client.liveMessage.update({
+        where: { id: blocked },
+        data: { createdAt: timestamp },
+      });
+      const [small, next, own, peer] = await Promise.all([
+        campus(2, room, 'messages').query({ pageSize: 1 }),
+        campus(2, room, 'messages').query({ pageSize: 1, page: 2 }),
+        campus(2, room, 'messages').query({ pageSize: 4 }),
+        campus(7, room, 'messages').query({ pageSize: 100 }),
+      ]);
+      const firstPair = [published, blocked].sort().reverse();
+      for (const response of [small, next, own, peer]) {
+        expect(response.status).toBe(200);
+        for (const item of response.body.data.items) {
+          expect(item).not.toHaveProperty('safety');
+          expect(item).not.toHaveProperty('reviewedBy');
+        }
+      }
+      expect(small.body.data).toMatchObject({ total: 4, items: [{ id: firstPair[0] }] });
+      expect(next.body.data).toMatchObject({ total: 4, items: [{ id: firstPair[1] }] });
+      expect(own.body.data.items.slice(0, 2)).toEqual([
+        ...small.body.data.items,
+        ...next.body.data.items,
+      ]);
+      expect(own.body.data.items).toMatchObject(
+        Array.from({ length: 4 }, () => ({ userId: ids[2] })),
+      );
+      expect(own.body.data.items).toHaveLength(4);
+      expect(peer.body.data).toMatchObject({
+        total: 3,
+        items: [{ id: published, status: 'APPROVED' }, { userId: ids[7] }, { userId: ids[7] }],
+      });
+      expect(peer.body.data.items[0]).not.toHaveProperty('userId');
+      const session = await db.client.userSession.findFirstOrThrow({
+        where: { userId: ids[10], revokedAt: null },
+      });
+      await campus(10, room, 'messages').expect(200);
+      try {
+        await db.client.userSession.update({
+          where: { id: session.id },
+          data: { revokedAt: new Date() },
+        });
+        await db.client.user.update({ where: { id: ids[11] }, data: { status: 'DISABLED' } });
+        await db.client.user.update({
+          where: { id: ids[12] },
+          data: { status: 'DELETION_PENDING' },
+        });
+        await db.client.user.update({ where: { id: ids[13] }, data: { status: 'DELETED' } });
+        const statuses = await Promise.all(
+          [10, 11, 12, 13, 14].map((i) => campus(i, room, 'question')),
+        );
+        expect(statuses.map((r) => r.status)).toEqual([401, 403, 403, 401, 200]);
+        expect(statuses[4].body.data.userId).toBe(ids[14]);
+        expect(await db.client.liveMessage.count({ where: { sessionId: room } })).toBe(404);
+      } finally {
+        await db.client.userSession.update({
+          where: { id: session.id },
+          data: { revokedAt: null },
+        });
+        await db.client.user.updateMany({
+          where: { id: { in: ids.slice(11, 14) } },
+          data: { status: 'ACTIVE' },
+        });
+      }
+      await campus(11, room, 'messages').expect(200);
+      const setting = await db.client.policySetting.create({
+        data: {
+          id: ulid(),
+          scopeType: 'LIVE',
+          scopeId: room,
+          key: 'live.interaction',
+          updatedBy: ids[200],
+          value: {
+            kind: 'OBJECT',
+            fields: [
+              { key: 'bulletComments', value: 'false' },
+              { key: 'preReview', value: 'true' },
+              { key: 'micInviteOnly', value: 'true' },
+            ],
+          },
+        },
+      });
+      try {
+        await campus(14, room, 'question').expect(403);
+        expect(await db.client.liveMessage.count({ where: { sessionId: room } })).toBe(404);
+      } finally {
+        await db.client.policySetting.delete({ where: { id: setting.id } });
+      }
+      await campus(14, room, 'question').expect(200);
       await db.client.liveSession.update({ where: { id: other }, data: { status: 'ENDED' } });
-      for (const action of ['join', 'heartbeat']) {
+      for (const action of ['join', 'heartbeat', 'question']) {
         const ended = await Promise.all([0, 2, 4].map((i) => campus(i, other, action)));
         expect(ended.map((r) => r.status)).toEqual([403, 409, 403]);
       }

@@ -4390,6 +4390,7 @@ model LiveMessage {
   createdAt  DateTime    @default(now()) @map("created_at") @db.DateTime(3)
 
   @@index([sessionId, status, createdAt])
+  @@index([sessionId, userId, status, createdAt])
   @@map("live_messages")
 }
 
@@ -5306,6 +5307,8 @@ model DriveOrder {
   status            DriveOrderStatus @default(AWAITING_PAYMENT)
   paymentId         String?          @unique @map("payment_id") @db.Char(26)
   paymentDeadlineAt DateTime         @map("payment_deadline_at") @db.DateTime(3)
+  expiryRetryAt     DateTime?        @map("expiry_retry_at") @db.DateTime(3)
+  expiryFailures    Int              @default(0) @map("expiry_failures")
   paidAt            DateTime?        @map("paid_at") @db.DateTime(3)
   expiresAt         DateTime?        @map("expires_at") @db.DateTime(3)
   refundedAt        DateTime?        @map("refunded_at") @db.DateTime(3)
@@ -5314,6 +5317,7 @@ model DriveOrder {
 
   @@index([userId, status, expiresAt])
   @@index([status, paymentDeadlineAt])
+  @@index([status, expiryRetryAt, paymentDeadlineAt])
   @@index([createdAt])
   @@map("drive_orders")
 }

@@ -540,6 +540,7 @@ export class EcosystemPolicies {
     isMinor: boolean,
     tx: Client = this.db.client,
     useCache = true,
+    verifiedParents?: Map<string, PolicyScopeRef[]>,
   ): Promise<ResolvedPolicyDto[]> {
     const definitions = keys.map(policy);
     const [rows, flags] = await Promise.all([
@@ -551,8 +552,9 @@ export class EcosystemPolicies {
       }),
       tx.featureFlag.findMany(),
     ]);
-    const ancestors = new Map<string, PolicyScopeRef[]>();
+    const ancestors = verifiedParents ?? new Map<string, PolicyScopeRef[]>();
     for (const scope of scopes) {
+      if (ancestors.has(scope.scopeType + ':' + scope.scopeId)) continue;
       const chain = await this.scopeChain(tx, scope);
       ancestors.set(
         `${scope.scopeType}:${scope.scopeId}`,
@@ -708,7 +710,16 @@ export class EcosystemPolicies {
 
   /** Domain-owned business rules for one authorized scope, without unrelated affiliations. */
   async forScope(tx: Prisma.TransactionClient, key: string, scope: PolicyScopeRef) {
-    return (await this.resolveAt([key], await this.scopeChain(tx, scope), false, tx, false))[0];
+    const scopes = await this.scopeChain(tx, scope);
+    const parents = new Map<string, PolicyScopeRef[]>();
+    if (
+      scope.scopeType === 'LIVE' &&
+      scopes.every((s) => ['PLATFORM', 'REGION', 'SCHOOL', 'TEAM', 'LIVE'].includes(s.scopeType))
+    ) {
+      // One verified classroom chain is linear. Personal and merged scopes may have several parents.
+      scopes.forEach((s, i) => parents.set(s.scopeType + ':' + s.scopeId, scopes.slice(0, i)));
+    }
+    return (await this.resolveAt([key], scopes, false, tx, false, parents))[0];
   }
   async forScopes(tx: Prisma.TransactionClient, key: string, scopes: PolicyScopeRef[]) {
     return (

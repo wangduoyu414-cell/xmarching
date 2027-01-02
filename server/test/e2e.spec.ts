@@ -25,7 +25,7 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
   let redis: RedisStore;
   let cookies: string[];
   let callback: Server;
-  const callbacks: { secret?: string; body: string }[] = [];
+  const callbacks: { authenticated: boolean; body: string }[] = [];
   const until = async (check: () => Promise<boolean>) => {
     const deadline = Date.now() + 10000;
     while (!(await check())) {
@@ -48,7 +48,11 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     callback = createServer(async (req, res) => {
       let body = '';
       for await (const chunk of req) body += chunk;
-      callbacks.push({ secret: req.headers['x-revalidate-secret'] as string, body });
+      const secret = process.env.REVALIDATE_SECRET;
+      callbacks.push({
+        authenticated: !!secret && req.headers['x-revalidate-secret'] === secret,
+        body,
+      });
       res.end('ok');
     }).listen(0, '127.0.0.1');
     await once(callback, 'listening');
@@ -421,11 +425,13 @@ describe('P0 with real MySQL, Redis, Meilisearch and MinIO', () => {
     expect(delivery.attempts).toBe(1);
     expect(delivery.providerMessageId).toBeTruthy();
     expect(delivery.toMasked).not.toBe('p0@example.test');
-    await jobs.revalidate(['p0-integration', 'p0-integration']);
-    await until(async () => callbacks.length > 0);
-    expect(callbacks[0]).toEqual({
-      secret: process.env.REVALIDATE_SECRET,
-      body: JSON.stringify({ tags: ['p0-integration'] }),
-    });
+    for (const tag of [`p0-background-${runId}`, `p0-integration-${runId}`]) {
+      const body = JSON.stringify({ tags: [tag] });
+      await jobs.revalidate([tag, tag]);
+      await until(async () => callbacks.some((entry) => entry.body === body));
+      expect(callbacks.filter((entry) => entry.body === body)).toEqual([
+        { authenticated: true, body },
+      ]);
+    }
   });
 });

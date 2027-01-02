@@ -193,6 +193,7 @@ export class DriveOrders {
       where: { id: row.id },
       data: {
         status: 'PAID',
+        expiryRetryAt: null,
         paidAt,
         paymentId: p.id,
         expiresAt: new Date(+paidAt + row.days * 86400000),
@@ -202,7 +203,10 @@ export class DriveOrders {
   async refunded(tx: DriveTx, row: DriveOrder, p: Payment, refundedAt = new Date()) {
     if (row.status !== 'PAID' || row.paymentId !== p.id || p.refundAmount !== row.amount)
       throw new BizException('INVALID_STATE_TRANSITION');
-    await tx.driveOrder.update({ where: { id: row.id }, data: { status: 'REFUNDED', refundedAt } });
+    await tx.driveOrder.update({
+      where: { id: row.id },
+      data: { status: 'REFUNDED', refundedAt, expiryRetryAt: null },
+    });
   }
   async cancel(id: string, p?: Principal, ua = '') {
     return this.db.client.$transaction(
@@ -212,13 +216,20 @@ export class DriveOrders {
           id,
           p ? { type: 'USER', id: p.id, sessionId: p.sessionId } : { type: 'SYSTEM', id: null },
         );
-        if (row.status !== 'AWAITING_PAYMENT') {
+        const now = new Date();
+        if (
+          row.status !== 'AWAITING_PAYMENT' ||
+          (!p && (row.paymentDeadlineAt > now || (row.expiryRetryAt && row.expiryRetryAt > now)))
+        ) {
           if (p && row.status !== 'CANCELLED') throw new BizException('INVALID_STATE_TRANSITION');
           return view(row, await this.hidden(tx, ua));
         }
         await closePendingPayments(tx, 'DRIVE_ORDER', id);
         return view(
-          await tx.driveOrder.update({ where: { id }, data: { status: 'CANCELLED' } }),
+          await tx.driveOrder.update({
+            where: { id },
+            data: { status: 'CANCELLED', expiryRetryAt: null },
+          }),
           await this.hidden(tx, ua),
         );
       },
@@ -226,16 +237,43 @@ export class DriveOrders {
     );
   }
   async expire() {
-    const rows = await this.db.client.driveOrder.findMany({
-      where: { status: 'AWAITING_PAYMENT', paymentDeadlineAt: { lte: new Date() } },
-      take: 100,
-      select: { id: true },
+    const now = new Date();
+    const table = this.db.client.driveOrder;
+    const where = { status: 'AWAITING_PAYMENT', paymentDeadlineAt: { lte: now } } as const;
+    const select = { id: true, expiryFailures: true, expiryRetryAt: true } as const;
+    const limit = 100;
+    const retries = await table.findMany({
+      where: { ...where, expiryRetryAt: { lte: now } },
+      orderBy: [{ expiryRetryAt: 'asc' }, { paymentDeadlineAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+      select,
     });
-    for (const row of rows) {
+    // Reserve retry capacity even when fresh expirations always fill the queue.
+    const fresh = await table.findMany({
+      where: { ...where, expiryRetryAt: null },
+      orderBy: [{ paymentDeadlineAt: 'asc' }, { id: 'asc' }],
+      take: limit - Math.min(retries.length, 20),
+      select,
+    });
+    for (const row of [...fresh, ...retries.slice(0, limit - fresh.length)]) {
       try {
         await this.cancel(row.id);
       } catch {
-        logger.warn({ orderId: row.id }, 'Drive order expiry deferred');
+        const minutes = Math.min(360, 10 * 2 ** Math.min(6, row.expiryFailures));
+        const expiryRetryAt = new Date(Date.now() + minutes * 60000);
+        try {
+          const saved = await table.updateMany({
+            where: { ...where, ...row },
+            data: { expiryRetryAt, expiryFailures: { increment: 1 } },
+          });
+          if (saved.count)
+            logger.warn(
+              { orderId: row.id, failures: row.expiryFailures + 1, expiryRetryAt },
+              'Drive order expiry deferred',
+            );
+        } catch {
+          logger.error({ orderId: row.id }, 'Drive order expiry retry could not be scheduled');
+        }
       }
     }
   }

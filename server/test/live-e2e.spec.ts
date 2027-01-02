@@ -890,6 +890,10 @@ describe('live session attendance, moderation and private replay', () => {
     expect(allAttendance.find((r: { userId: string }) => r.userId === teacher)?.userName).toBe(
       'Live teacher',
     );
+    await db.client.liveSession.update({ where: { id }, data: { allowBulletComments: false } });
+    await http(member, 'post', `live/${id}/messages`, { text: '本场已经关闭提问' }).expect(403);
+    expect(await db.client.liveMessage.count({ where: { sessionId: id } })).toBe(0);
+    await db.client.liveSession.update({ where: { id }, data: { allowBulletComments: true } });
     const message = (
       await http(member, 'post', `live/${id}/messages`, { text: '老师好' }).expect(200)
     ).body.data;

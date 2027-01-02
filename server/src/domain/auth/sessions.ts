@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ClassroomSessions } from './classroom-sessions';
 import { JwtService } from '@nestjs/jwt';
 import { Response } from 'express';
 import { ulid } from 'ulid';
@@ -38,10 +39,13 @@ const settings = (typ: Audience) =>
 @Injectable()
 export class Sessions {
   private readonly jwt = new JwtService();
+  private readonly classrooms: ClassroomSessions;
   constructor(
     private readonly db: Db,
     private readonly env: Env,
-  ) {}
+  ) {
+    this.classrooms = new ClassroomSessions(db);
+  }
   private values(typ: Audience, owner: string, ip: string, ua: string, familyId = ulid()) {
     const refresh = token(),
       id = ulid();
@@ -191,7 +195,7 @@ export class Sessions {
     this.cookies(typ, result.owner, result.row.id, result.refresh, res);
     return { ok: true };
   }
-  async verify(typ: Audience, access: string): Promise<Principal> {
+  private claims(typ: Audience, access: string) {
     let claims: { sub: string; sid: string; typ: Audience };
     try {
       claims = this.jwt.verify(access, {
@@ -199,9 +203,32 @@ export class Sessions {
         algorithms: ['HS256'],
       });
       if (claims.typ !== typ || !claims.sub || !claims.sid) throw new Error();
+      return claims;
     } catch {
       throw new BizException('UNAUTHENTICATED');
     }
+  }
+  async verifyClassroom(access: string) {
+    const claims = this.claims('user', access);
+    const row = await this.classrooms.find(claims.sid);
+    if (
+      !row ||
+      row.userId !== claims.sub ||
+      row.expiresAt <= new Date() ||
+      row.status === 'DELETED'
+    )
+      throw new BizException('UNAUTHENTICATED');
+    if (row.status === 'DISABLED') throw new BizException('ACCOUNT_DISABLED');
+    const principal: Principal = {
+      id: row.userId,
+      sessionId: row.id,
+      typ: 'user',
+      permissions: [],
+    };
+    return { principal, status: row.status };
+  }
+  async verify(typ: Audience, access: string): Promise<Principal> {
+    const claims = this.claims(typ, access);
     const session =
       typ === 'admin'
         ? await this.db.client.adminSession.findUnique({ where: { id: claims.sid } })
