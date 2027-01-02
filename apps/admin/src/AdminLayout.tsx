@@ -20,6 +20,7 @@ import type { MenuNode } from './menu';
 import { ExitGuard, useExitRegistry } from './content/useExitGuard';
 import { ResourceLeave } from './management/ResourceLeave';
 import { workspaceNavigation } from './workspaces/navigation';
+import { Launcher } from './assistance/Launcher';
 import { WorkspaceSearch } from './workspaces/WorkspaceSearch';
 import { WorkspaceNav } from './workspaces/WorkspaceNav';
 import './admin-header.css';
@@ -86,6 +87,9 @@ export function AdminLayout() {
             }
             compact={compact}
           />
+          {import.meta.env.VITE_AGENT_WORKSPACE === 'true' && me && !me.mustChangePassword && (
+            <Launcher key={me.id} compact={compact} />
+          )}
           {!compact && (
             <>
               <a

@@ -1,5 +1,7 @@
 # 本轮实现与复验
 
+跨业务协作复验见[工作助手](staff-assistance.md)与[云盘试用](project-drive.md#验收站试用)。核对当前岗位、选中对象、已保存结果和原业务状态。
+
 以下七项已在本地实现。保留卡号供复验和回退追踪。外验链接按实际开放范围使用，不代表已签收。
 
 ## P0　先防止越权、误受理和信息外泄
@@ -10,7 +12,7 @@
 
 [验收站初始化](../deploy/beijing-acceptance/init-credentials.py)显式设置只读并停社区写入。升级时预检[有效写入范围](../server/src/config/intake.ts)，缺值或非法值阻止切版，避免回落 OPEN。保留开发默认值和显式配置。
 
-**验收**　[接口复验](../server/test/intake-http.spec.ts)覆盖匿名、有效邀请和过期会话。未获准者从页面或直连接口均不能写。
+**验收**　[接口复验](../server/test/intake-http.spec.ts)覆盖匿名、有效邀请和过期会话。按[试用范围](project-drive.md#验收站试用)复核仅限个人文件的例外，未获准者从页面或直连接口均不能写。
 
 [B07](catalog.md#b07) · [外验 X01](release.md#x01)
 

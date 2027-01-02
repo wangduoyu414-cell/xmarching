@@ -78,6 +78,7 @@ describe('P1 content publication, localization, previews and response contracts'
       res.end('ok');
     }).listen(0, '127.0.0.1');
     await once(callback, 'listening');
+    process.env.ASSISTANCE_ENABLED = 'true';
     process.env.NEWS_AGENT_ENABLED = 'true';
     process.env.REVALIDATE_URL = `http://127.0.0.1:${(callback.address() as AddressInfo).port}/api/revalidate`;
     process.env.ADMIN_BOOTSTRAP_USERNAME = username;
@@ -117,6 +118,9 @@ describe('P1 content publication, localization, previews and response contracts'
   });
   afterAll(async () => {
     if (db) {
+      await db.client.assistanceNote.deleteMany({
+        where: { adminId: (await db.client.admin.findUniqueOrThrow({ where: { username } })).id },
+      });
       await db.client.newsRevisionReceipt.deleteMany({ where: { articleId: { in: ids } } });
       await db.client.newsGrant.deleteMany({
         where: { adminId: (await db.client.admin.findUniqueOrThrow({ where: { username } })).id },
@@ -1287,5 +1291,156 @@ describe('P1 content publication, localization, previews and response contracts'
     expect((await load()).hasDraft).toBe(false);
     expect(await publicTitle()).toBe('改稿二');
     expect(await db.client.article.count({ where: { slug: row.slug } })).toBe(1);
+  });
+  test('staff assistance applies only approved rows, skips stale originals and never publishes', async () => {
+    const base = '/api/admin/v1/assistance';
+    const read = (path = '') =>
+      api
+        .get(base + path)
+        .set(back)
+        .set('Cookie', admin);
+    const send = (path: string, v: object) =>
+      api
+        .post(base + path)
+        .set(back)
+        .set('Cookie', admin)
+        .send(v);
+    const names = (await read().expect(200)).body.data.scenes as string[];
+    expect(names).toHaveLength(19);
+    for (const name of names) await read('/' + name).expect(200);
+    await read('/unknown').expect(403);
+    const a = await create(body('-assistant-a')),
+      b = await create(body('-assistant-b'));
+    for (const id of [a.id, b.id]) await action(id, 'publish').expect(200);
+    const rows = (await read('/article').expect(200)).body.data.items as {
+      id: string;
+      revision: string;
+    }[];
+    const items = [a.id, b.id].map((id) => ({
+      id,
+      revision: rows.find((r) => r.id === id)!.revision,
+    }));
+    await send('/article/prepare', { items: [items[0], items[0]] }).expect(400);
+    const { batch } = (await send('/article/prepare', { items }).expect(200)).body.data;
+    const changes = [
+      { row: 1, value: '摘要甲' },
+      { row: 2, value: '摘要乙' },
+    ];
+    await send('/order/save', { batch, changes }).expect(403);
+    await send('/article/save', { batch, changes: [{ row: 3, value: '无效' }] }).expect(400);
+    await send('/article/save', { batch, changes: [{ row: 1, value: '<p>正文</p>' }] }).expect(400);
+    await db.client.article.update({ where: { id: b.id }, data: { version: { increment: 1 } } });
+    for (let i = 0; i < 2; i++)
+      expect((await send('/article/save', { batch, changes }).expect(200)).body.data).toEqual({
+        saved: [1],
+        skipped: [2],
+      });
+    const saved = await db.client.article.findUniqueOrThrow({ where: { id: a.id } });
+    expect(saved.summary).toEqual({ 'zh-CN': '摘要' });
+    expect(readArticleDraft(saved)).toMatchObject({
+      draftVersion: 1,
+      fields: { summary: { 'zh-CN': '摘要甲' } },
+    });
+    expect(
+      await db.client.auditLog.count({ where: { action: 'assistance.draft', resourceId: a.id } }),
+    ).toBe(1);
+    await send('/article/save', { batch, changes: [{ row: 1, value: '其他内容' }] }).expect(409);
+    await send('/article/save', { batch, changes: [changes[0]] }).expect(409);
+    await send('/article/create', { batch, changes }).expect(403);
+    await send('/article/prepare', { items }).expect(409);
+    await db.client.article.update({ where: { id: a.id }, data: { version: { increment: 1 } } });
+    const refreshed = (await read('/article').expect(200)).body.data.items as {
+      id: string;
+      revision: string;
+    }[];
+    const updated = [a.id, b.id].map((id) => ({
+      id,
+      revision: refreshed.find((r) => r.id === id)!.revision,
+    }));
+    const another = (await send('/article/prepare', { items: updated }).expect(200)).body.data;
+    expect(
+      (
+        await send('/article/save', {
+          batch: another.batch,
+          changes: [{ row: 1, value: '不得覆盖新增内容' }, changes[1]],
+        }).expect(200)
+      ).body.data,
+    ).toEqual({ saved: [2], skipped: [1] });
+    expect(
+      readArticleDraft(await db.client.article.findUniqueOrThrow({ where: { id: a.id } }))
+        .draftVersion,
+    ).toBe(1);
+    const drafts = [
+      { slug: body('-new-a').slug, title: '新建稿件' },
+      { slug: body('-assistant-b').slug, title: '重复网址' },
+      { slug: body('-new-c').slug, title: '未勾选' },
+    ];
+    const selected = { items: [updated[0]], drafts };
+    await send('/article/prepare', { ...selected, drafts: [drafts[0], drafts[0]] }).expect(400);
+    await send('/article/prepare', {
+      ...selected,
+      drafts: [{ ...drafts[0], startAt: '2027-03-01T10:00+08:00' }],
+    }).expect(400);
+    const ticket = (await send('/article/prepare', selected).expect(200)).body.data.batch;
+    const signed = { batch: ticket, changes };
+    await send('/article/save', signed).expect(403);
+    await send('/course/create', signed).expect(403);
+    const login = await api
+      .post('/api/admin/v1/auth/login')
+      .set(back)
+      .send({ username, password: 'ChangedContentPassword456', captchaTicket: 'dev-pass' })
+      .expect(200);
+    await api
+      .post(base + '/article/create')
+      .set(back)
+      .set('Cookie', login.headers['set-cookie'] as unknown as string[])
+      .send(signed)
+      .expect(403);
+    const repeated = await Promise.all([
+      send('/article/create', signed).expect(200),
+      send('/article/create', signed).expect(200),
+    ]);
+    for (const response of repeated)
+      expect(response.body.data).toEqual({ saved: [1], skipped: [2] });
+    await send('/article/create', {
+      batch: ticket,
+      changes: [{ row: 3, value: '补交未授权' }],
+    }).expect(409);
+    const created = await db.client.article.findMany({
+      where: { slug: { in: [drafts[0].slug, drafts[2].slug] } },
+    });
+    ids.push(...created.map((r) => r.id));
+    expect(created).toMatchObject([
+      { status: 'DRAFT', categoryCode: category, summary: { 'zh-CN': changes[0].value } },
+    ]);
+    const wrong = (await send('/article/prepare', selected).expect(200)).body.data;
+    await db.client.article.update({ where: { id: a.id }, data: { version: { increment: 1 } } });
+    await send('/article/create', {
+      batch: wrong.batch,
+      changes: [{ row: 3, value: '参照已变化' }],
+    }).expect(409);
+    const first = (await read('/report').expect(200)).body.data.items[0];
+    const task = (
+      await send('/report/prepare', { items: [{ id: first.id, revision: first.revision }] }).expect(
+        200,
+      )
+    ).body.data;
+    const report = { batch: task.batch, changes: [{ row: 1, value: '核对当日新增' }] };
+    await send('/report/save', report).expect(200);
+    expect((await read('/report').expect(200)).body.data.items[0].note).toBe('核对当日新增');
+    const account = await db.client.admin.findUniqueOrThrow({ where: { username } });
+    const editor = await db.client.role.findUniqueOrThrow({ where: { code: 'DAILY_EDITOR' } });
+    const original = await db.client.adminRole.findFirstOrThrow({ where: { adminId: account.id } });
+    const where = { adminId: account.id };
+    try {
+      await db.client.adminRole.updateMany({ where, data: { roleId: editor.id } });
+      expect((await read().expect(200)).body.data.scenes).toEqual(['article', 'event', 'product']);
+      await read('/finance').expect(403);
+      await send('/report/save', report).expect(403);
+    } finally {
+      await db.client.adminRole.updateMany({ where, data: { roleId: original.roleId } });
+    }
+    await app.get(RedisStore).client.del('assistance:' + task.batch);
+    await send('/report/save', report).expect(409);
   });
 });

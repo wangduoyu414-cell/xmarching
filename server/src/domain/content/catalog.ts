@@ -651,6 +651,7 @@ export class ContentCatalog {
     actor: AuditActor,
     id?: string,
     teaching?: TeachingInput,
+    beforeCreate?: (tx: Prisma.TransactionClient) => Promise<void>,
   ) {
     if (
       teaching &&
@@ -678,6 +679,7 @@ export class ContentCatalog {
     try {
       saved = await this.db.client.$transaction(
         async (tx) => {
+          if (!id) await beforeCreate?.(tx);
           const old = id ? await this.row(type, id, tx, true) : null;
           previous.row = old;
           const restricted = assertDisplayPatch(type, input, p, old);

@@ -3,6 +3,7 @@ import { RecordingPreview } from '@/components/homework/RecordingPreview';
 import { useHomeworkAction, useHomeworkConnection } from '@/components/homework/HomeworkConnection';
 import { submissionReviews, submissionsFor } from '@/lib/homework-pages';
 import { homeworkAction, temporaryHomeworkError } from '@/lib/homework-recovery';
+import { FeedbackAgent } from './FeedbackAgent';
 import type { PositionDraft, RecheckDraft } from '@/lib/review-recheck';
 
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
@@ -1592,6 +1593,17 @@ function Verdict({
               className="mt-1 block w-full resize-y rounded-[3px] bg-surface px-3 py-2 text-base font-normal"
             />
           </label>
+          {process.env.NEXT_PUBLIC_AGENT_WORKSPACE === 'true' && !busy && !comparing && (
+            <FeedbackAgent
+              key={actorId + ':' + submissionId}
+              version={submission.version}
+              current={feedback}
+              apply={(v) => {
+                grade.reset();
+                setDraft(editGrade(submission, draft, { feedback: v }));
+              }}
+            />
+          )}
           {saved && grade.isSuccess && grade.data.version === submission.version && (
             <p role="status" className="mt-2 text-sm text-field">
               评分已保存

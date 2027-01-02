@@ -24,6 +24,19 @@ export function validateIntake(env: Record<string, string>, errors: string[]) {
     if (env.COMMUNITY_READ_ONLY === undefined)
       errors.push('COMMUNITY_READ_ONLY must be set explicitly on the acceptance site');
   }
+  if (env.DRIVE_TRIAL_IDS?.trim()) {
+    const ids = env.DRIVE_TRIAL_IDS.split(',').map((id) => id.trim());
+    if (
+      env.ACCEPTANCE_SITE !== 'true' ||
+      env.USER_WRITE_MODE !== 'READ_ONLY' ||
+      ids.length > 3 ||
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => !/^[0-9A-HJKMNP-TV-Z]{26}$/.test(id))
+    )
+      errors.push(
+        'DRIVE_TRIAL_IDS requires a read-only acceptance site and up to three distinct user IDs',
+      );
+  }
   const mode = env.USER_WRITE_MODE ?? 'OPEN';
   if (!['OPEN', 'INVITED', 'READ_ONLY'].includes(mode))
     errors.push('USER_WRITE_MODE must be OPEN, INVITED or READ_ONLY');
@@ -74,6 +87,13 @@ export function canWrite(env: Settings, id?: string) {
   );
 }
 
+export function driveTrial(env: Settings, id?: string) {
+  if (env.get('ACCEPTANCE_SITE') !== 'true' || env.get('USER_WRITE_MODE') !== 'READ_ONLY')
+    return false;
+  const ids = env.get('DRIVE_TRIAL_IDS').trim();
+  return !!ids && (id === undefined || ids.split(',').some((key) => key.trim() === id));
+}
+
 export function communityWrites(env: Settings, id?: string) {
   return env.get('COMMUNITY_READ_ONLY') !== 'true' && canWrite(env, id);
 }
@@ -108,6 +128,15 @@ export function writeRestriction(env: Settings, action: Action) {
       return;
     if (/^\/api\/v1\/auth\/(?:register(?:-student)?|codes)$/.test(path))
       return 'TRIAL_REGISTRATION_CLOSED';
+    if (
+      action.method === 'POST' &&
+      action.id &&
+      driveTrial(env, action.id) &&
+      /^\/api\/v1\/me\/drive\/(?:uploads|files\/[0-9a-hjkmnp-tv-z]{26}\/(?:complete|rename|remove))$/.test(
+        path,
+      )
+    )
+      return;
     if (!canWrite(env, action.id)) return 'TRIAL_WRITE_RESTRICTED';
   }
   if (

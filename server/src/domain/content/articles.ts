@@ -195,21 +195,28 @@ export class Articles implements OnApplicationBootstrap {
     );
     return saved;
   }
-  async saveDraft(id: string, input: ArticleDraftSaveDto, p: Principal, actor: AuditActor) {
+  async saveDraftIn(
+    tx: Prisma.TransactionClient,
+    id: string,
+    input: ArticleDraftSaveDto,
+    p: Principal,
+    actor: AuditActor,
+  ) {
     if (!p.permissions.some((grant) => ['article:content', 'article:write'].includes(grant)))
       throw new BizException('FORBIDDEN');
+    await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
+    const old = await assertDraftArticle(
+      tx,
+      await tx.article.findUnique({ where: { id } }),
+      p.permissions.includes('article:write'),
+    );
+    const prepared = await this.prepareDraft(tx, old, input, p);
+    const saved = await this.persistDraft(tx, old, prepared, actor);
+    return saved;
+  }
+  async saveDraft(id: string, input: ArticleDraftSaveDto, p: Principal, actor: AuditActor) {
     const row = await this.db.client.$transaction(
-      async (tx) => {
-        await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;
-        const old = await assertDraftArticle(
-          tx,
-          await tx.article.findUnique({ where: { id } }),
-          p.permissions.includes('article:write'),
-        );
-        const prepared = await this.prepareDraft(tx, old, input, p);
-        const saved = await this.persistDraft(tx, old, prepared, actor);
-        return saved;
-      },
+      (tx) => this.saveDraftIn(tx, id, input, p, actor),
       { isolationLevel: 'ReadCommitted' },
     );
     return this.draftView(row);
@@ -593,6 +600,7 @@ export class Articles implements OnApplicationBootstrap {
     p: Principal,
     actor: AuditActor,
     id?: string,
+    beforeCreate?: (tx: Prisma.TransactionClient) => Promise<void>,
   ) {
     assertEditorFields(p, 'article', input, !id);
     const locales = await this.db.client.locale.findMany(),
@@ -624,6 +632,7 @@ export class Articles implements OnApplicationBootstrap {
     try {
       row = await this.db.client.$transaction(
         async (tx) => {
+          if (!id) await beforeCreate?.(tx);
           let old: Article | null = null;
           if (id) {
             await tx.$queryRaw`SELECT id FROM articles WHERE id=${id} FOR UPDATE`;

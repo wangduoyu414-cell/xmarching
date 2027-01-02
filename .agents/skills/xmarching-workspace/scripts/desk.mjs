@@ -6,6 +6,31 @@ import { createInterface } from 'node:readline';
 
 const [, , mode, path, destination] = process.argv;
 const limit = 512 * 1024;
+const staff = [
+  'article',
+  'event',
+  'schedule',
+  'registration',
+  'result',
+  'course',
+  'camp',
+  'enrollment',
+  'homework',
+  'review',
+  'live',
+  'attendance',
+  'membership',
+  'product',
+  'message',
+  'order',
+  'drive',
+  'finance',
+  'report',
+  'feedback',
+  'new_article',
+  'new_course',
+  'new_event',
+];
 const kinds = ['preset', 'text', 'image', 'story', 'event', 'lesson'];
 const write = (result) => process.stdout.write(JSON.stringify(result) + '\n');
 function check(ok, message = '清单或建议格式不正确。') {
@@ -44,7 +69,7 @@ async function read() {
     const task = parse(data.subarray(0, used).toString('utf8'));
     check(
       task?.schema === 'xmarching.workspace.v1' &&
-        ['website', 'lesson'].includes(task.work) &&
+        ['website', 'lesson', ...staff].includes(task.work) &&
         typeof task.locale === 'string' &&
         typeof task.batch === 'string' &&
         /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(task.batch) &&
@@ -58,6 +83,12 @@ async function read() {
             Number.isSafeInteger(item.version) &&
             item.version >= 0 &&
             kinds.includes(item.kind) &&
+            (!staff.includes(task.work) ||
+              (item.kind === 'text' &&
+                keys(item, ['row', 'label', 'position', 'version', 'kind', 'text', 'max']) &&
+                typeof item.label === 'string' &&
+                typeof item.text === 'string' &&
+                item.max === 600)) &&
             (item.kind === 'lesson') === (task.work === 'lesson'),
         ),
     );
@@ -94,9 +125,10 @@ function allowed(job, item, v) {
     case 'text':
       return (
         valid(v, item.max) &&
+        (!staff.includes(job.work) || !/[<>\p{Cc}\p{Cf}]/u.test(v)) &&
         v !== item.text &&
         !/<\s*[/!?a-zA-Z]/.test(v) &&
-        v.replace(/[^<>]/g, '') === item.text.replace(/[^<>]/g, '')
+        (job.work !== 'website' || v.replace(/[^<>]/g, '') === item.text.replace(/[^<>]/g, ''))
       );
     case 'image': {
       if (!keys(v, ['from', 'alt'])) return false;
@@ -239,6 +271,20 @@ function message(err) {
   return err.code ? '文件不可用，请检查路径和目录权限。' : err.message;
 }
 async function serve(job, version) {
+  const prefix = staff.includes(job.work) ? job.work : 'workspace';
+  const available = tools.map((tool, i) => ({
+    ...tool,
+    name: prefix + (i ? '_propose' : '_read'),
+    ...(i && prefix !== 'workspace'
+      ? { description: '仅为本批行号和版本写入单行纯文本建议，每项不超过 600 字。需回网站确认。' }
+      : {}),
+  }));
+  if (prefix !== 'workspace')
+    available.push({
+      ...tools[0],
+      name: prefix + '_summary',
+      description: '按行号汇总本批事项，不含原稿或文件。',
+    });
   const protocols = ['2025-11-25', '2025-06-18'];
   const output = join(
     dirname(path),
@@ -261,17 +307,27 @@ async function serve(job, version) {
           capabilities: { tools: {} },
         };
       else if (req.method === 'ping') result = {};
-      else if (req.method === 'tools/list') result = { tools };
+      else if (req.method === 'tools/list') result = { tools: available };
       else if (req.method === 'tools/call') {
         try {
           await checkSource(version);
           active(job);
           const args = req.params?.arguments ?? {};
           let data;
-          if (req.params?.name === 'workspace_read' && keys(args, [])) data = job;
+          if (req.params?.name === prefix + '_read' && keys(args, [])) data = job;
+          else if (
+            prefix !== 'workspace' &&
+            req.params?.name === prefix + '_summary' &&
+            keys(args, [])
+          )
+            data = {
+              work: job.work,
+              total: job.items.length,
+              items: job.items.map(({ row, label }) => ({ row, label })),
+            };
           else {
             check(
-              req.params?.name === 'workspace_propose' &&
+              req.params?.name === prefix + '_propose' &&
                 keys(args, ['batch', 'changes']) &&
                 args.batch === job.batch,
               '工具或批次不匹配。',

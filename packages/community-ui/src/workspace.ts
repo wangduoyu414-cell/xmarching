@@ -16,12 +16,37 @@ type Format =
   | { kind: 'event'; choices: string[]; choice: number }
   | ({ kind: 'lesson'; subject: string; target: string; mode: string; notes: string } & Lesson);
 export type WorkItem = { position: string; label: string; version: number } & Format;
+export const staffWork = [
+  'article',
+  'event',
+  'schedule',
+  'registration',
+  'result',
+  'course',
+  'camp',
+  'enrollment',
+  'homework',
+  'review',
+  'live',
+  'attendance',
+  'membership',
+  'product',
+  'message',
+  'order',
+  'drive',
+  'finance',
+  'report',
+  'feedback',
+  'new_article',
+  'new_course',
+  'new_event',
+] as const;
 export type Workspace = {
   schema: 'xmarching.workspace.v1';
   batch: string;
   expiresAt: string;
   locale: string;
-  work: 'website' | 'lesson';
+  work: 'website' | 'lesson' | (typeof staffWork)[number];
   items: (WorkItem & { row: number })[];
 };
 type Candidate = {
@@ -39,6 +64,7 @@ export function makeWorkspace(
   if (
     !items.length ||
     items.length > workLimit ||
+    (work !== 'website' && work !== 'lesson' && items.some((item) => item.kind !== 'text')) ||
     items.some((item) => (item.kind === 'lesson') !== (work === 'lesson')) ||
     (work === 'lesson' && items.length !== 1)
   )
@@ -91,8 +117,10 @@ function edit(item: WorkItem, value: unknown, job: Workspace): Candidate | undef
     case 'text':
       if (
         copy(value, item.max) &&
+        (job.work === 'website' || !/[<>\p{Cc}\p{Cf}]/u.test(value)) &&
         !/<\s*[/!?a-zA-Z]/.test(value) &&
-        value.replace(/[^<>]/g, '') === item.text.replace(/[^<>]/g, '') &&
+        (job.work !== 'website' ||
+          value.replace(/[^<>]/g, '') === item.text.replace(/[^<>]/g, '')) &&
         item.text !== value
       )
         return { kind, value };

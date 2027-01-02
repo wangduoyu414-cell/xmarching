@@ -3,6 +3,7 @@ import { ulid } from 'ulid';
 import { INestApplication } from '@nestjs/common';
 import { randomInt, randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { Env } from '../src/config/env';
 import { createApp } from '../src/bootstrap';
 import { Db } from '../src/infra/prisma';
 import { RedisStore } from '../src/infra/redis';
@@ -207,6 +208,55 @@ describe('Personal project drive with MinIO, membership review and payment recei
       await db.client.membership.deleteMany({ where: { userId: { in: users } } });
     }
     await app?.close();
+  });
+  test('read-only acceptance site isolates file actions, storage and accounting', async () => {
+    const env = app.get(Env).values;
+    const previous = {
+      ACCEPTANCE_SITE: env.ACCEPTANCE_SITE,
+      USER_WRITE_MODE: env.USER_WRITE_MODE,
+      DRIVE_TRIAL_IDS: env.DRIVE_TRIAL_IDS,
+    };
+    try {
+      await db.client.driveConfig.create({
+        data: { id: 1, updatedBy: ownerId, value: { enabled: false, salesEnabled: false } },
+      });
+      Object.assign(env, {
+        ACCEPTANCE_SITE: 'true',
+        USER_WRITE_MODE: 'READ_ONLY',
+        DRIVE_TRIAL_IDS: ownerId,
+      });
+      expect((await get().expect(200)).body.data).toMatchObject({
+        trialFileAccess: true,
+        enabled: true,
+        baseMiB: 16,
+        extraMiB: 0,
+        packs: [],
+      });
+      expect((await get('', other).expect(200)).body.data).toMatchObject({
+        trialFileAccess: false,
+        enabled: false,
+        baseMiB: 0,
+      });
+      await post('/uploads', { name: 'other.drill', size: 2 }, other).expect(403);
+      await post('/orders').expect(403);
+      await submit(input()).expect(403);
+      const policy = (await reserve('试用.drill', 2).expect(200)).body.data;
+      const path = '/files/' + policy.fileId;
+      await upload(policy, Buffer.from('{}'));
+      await post(path + '/complete').expect(200);
+      await get(path + '/download', other).expect(404);
+      await post(path + '/rename', { version: 1, name: '已核对.drill' }).expect(200);
+      await post(path + '/remove', { version: 2 }).expect(200);
+      await reserve('full.zip', 16 * MiB).expect(409);
+      await reserve('remaining.zip', 16 * MiB - 2).expect(200);
+      await reserve('excess.zip', 1).expect(409);
+      env.DRIVE_TRIAL_IDS = '';
+      await reserve('closed.zip', 1).expect(403);
+    } finally {
+      Object.assign(env, previous);
+      const prior = await db.client.driveConfig.delete({ where: { id: 1 } });
+      expect(prior.value).toEqual({ enabled: false, salesEnabled: false });
+    }
   });
   test('closed by default, versioned rules, no invalid member demotion', async () => {
     expect((await get().expect(200)).body.data).toMatchObject({

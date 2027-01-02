@@ -89,7 +89,8 @@ export class DriveFiles {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
       return {
-        enabled: config.enabled,
+        enabled: config.enabled && this.settings.trialAccess(p.id) !== false,
+        trialFileAccess: this.settings.trialAccess(p.id),
         formats: config.formats,
         maxFileMiB: config.maxFileMiB,
         version: config.version,
@@ -101,6 +102,8 @@ export class DriveFiles {
     });
   }
   private write<T>(p: Principal, fn: (tx: DriveTx) => Promise<T>) {
+    if (this.settings.trialAccess(p.id) === false)
+      throw new BizException('FEATURE_DISABLED', 403, { reason: 'TRIAL_WRITE_RESTRICTED' });
     return this.db.client.$transaction(
       async (tx) => {
         await lockConfigurationForRead(tx);

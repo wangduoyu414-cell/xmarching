@@ -1,5 +1,7 @@
 # XMarching 服务端
 
+[工作助手](../docs/staff-assistance.md)及[云盘试用](../docs/project-drive.md#验收站试用)分别通过 `ASSISTANCE_ENABLED`、`DRIVE_TRIAL_IDS` 配置，默认关闭。两项均复用现有身份检查。
+
 交付方维护 NestJS API、Prisma 数据模型、异步任务和第三方服务。官网与学堂共用用户身份，管理后台使用独立身份和权限。甲方内容人员通过后台编写、预览和发布日常内容，日常操作无需接触服务器、数据库或密钥。
 
 [项目说明](../docs/README.md) · [本机联调](../deploy/LOCAL-FULLSTACK.md) · [接口契约](../contracts/CHANGELOG.md) · [部署维护](../deploy/OPERATIONS.md) · [发布检查](../docs/release.md)

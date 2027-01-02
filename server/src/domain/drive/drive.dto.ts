@@ -76,6 +76,7 @@ export class DriveLevelNameDto {
   @ApiProperty() name!: string;
 }
 export class DriveAdminDto {
+  @ApiPropertyOptional() trial?: boolean;
   @ApiProperty() settings!: DriveSettingsDto;
   @ApiProperty({ type: [DriveLevelNameDto] }) levels!: DriveLevelNameDto[];
   @ApiProperty({ type: [String] }) supportedFormats!: string[];
@@ -105,6 +106,7 @@ export class DriveFileDto extends DriveVersionDto {
   @ApiProperty({ enum: ['READY', 'PENDING', 'REMOVED'] }) status!: string;
 }
 export class DriveViewDto extends DriveVersionDto {
+  @ApiPropertyOptional() trialFileAccess?: boolean;
   @ApiProperty() enabled!: boolean;
   @ApiProperty({ type: [String] }) formats!: string[];
   @ApiProperty({ type: 'integer' }) maxFileMiB!: number;

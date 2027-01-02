@@ -55,7 +55,9 @@ sudo -n env RELEASE_ID="$RELEASE_ID" bash "$BASE/source/deploy/backup-mysql.sh" 
 
 本验收站按已获授权的范围开放[新闻助手](../../.agents/skills/xmarching-news/SKILL.md)。只允许已有新闻编辑权限的人员主动授权指定桌面客户端。只处理选中的已发布新闻及其改稿，发布在网站完成。核对[后台网关](nginx.conf)两条 OAuth 发现路径与 API 代理、本人撤销及不带授权时的拒绝结果。关闭时以 `NEWS_AGENT_ENABLED=false` 覆盖验收站 Compose 参数并重建 API，持续在同一部署配置中保留覆盖值。核对其他站点的配置保持原状。
 
-本机工作区和网站设计分别核对后台构建参数 `VITE_AGENT_WORKSPACE`、学堂构建参数 `NEXT_PUBLIC_AGENT_WORKSPACE` 和 API 的 `WEBSITE_DESIGN_ENABLED`。三个开关默认关闭，按批准范围逐项核验。保留新闻助手授权时也要分别检查这三项。
+本机工作区和网站设计分别核对后台构建参数 `VITE_AGENT_WORKSPACE`、学堂构建参数 `NEXT_PUBLIC_AGENT_WORKSPACE` 和 API 的 `WEBSITE_DESIGN_ENABLED`。[工作助手](../../docs/staff-assistance.md)还需 API 开关 `ASSISTANCE_ENABLED`。以上四项默认关闭，按批准范围逐项核验。保留新闻授权时也需分别检查。
+
+本次授权范围包括上述工作区和设计开关。[云盘试用](../../docs/project-drive.md#验收站试用)仅限本次批准的三个既有账号，每人 16 MiB。在受控环境中写入固定的 `DRIVE_TRIAL_IDS`，不随新增用户自动变化。核对普通用户仍只读、社区只读、支付关闭、销售关闭。保留原账号、权限、会员和历史业务记录。后续发布先核对授权范围。
 
 首次应用[作品云盘迁移](../../server/prisma/migrations/20270102031000_work_drive/migration.sql)时，在恢复副本上核对旧表、支付业务枚举和迁移记录。未批准启用时，不写入容量配置，核对三个新表均为空、上传和销售关闭、队列无新增云盘调度。后续升级保留已有配置和文件，按[云盘回退条件](../../docs/project-drive.md#部署与验收)复核。
 

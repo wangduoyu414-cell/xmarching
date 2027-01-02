@@ -265,31 +265,38 @@ export class Events implements OnApplicationBootstrap {
       update: data,
     });
   }
-  async saveDraft(id: string, input: EventDraftSaveDto, p: Principal, actor: AuditActor) {
+  async saveDraftIn(
+    tx: Prisma.TransactionClient,
+    id: string,
+    input: EventDraftSaveDto,
+    p: Principal,
+    actor: AuditActor,
+  ) {
     assertEditorFields(p, 'event', input.fields);
-    const result = await this.db.client.$transaction(
-      async (tx) => {
-        const { row, state } = await this.lockedDraft(tx, id, input, 'save');
-        const fields = normalizeEventCopy(
-          input.fields,
-          await tx.locale.findMany(),
-          this.rich,
-          state.fields,
-        );
-        await this.validateCopyFiles(tx, p, fields, [eventCopy(row), state.fields]);
-        const draft = await this.writeDraft(tx, row, actor, state.draftVersion, fields);
-        await this.audit.write(
-          {
-            ...actor,
-            action: 'event.draft.save',
-            resourceType: 'events',
-            resourceId: id,
-            after: { baseVersion: row.version, draftVersion: draft.draftVersion },
-          },
-          tx,
-        );
-        return eventDraftState(row, draft);
+    const { row, state } = await this.lockedDraft(tx, id, input, 'save');
+    const fields = normalizeEventCopy(
+      input.fields,
+      await tx.locale.findMany(),
+      this.rich,
+      state.fields,
+    );
+    await this.validateCopyFiles(tx, p, fields, [eventCopy(row), state.fields]);
+    const draft = await this.writeDraft(tx, row, actor, state.draftVersion, fields);
+    await this.audit.write(
+      {
+        ...actor,
+        action: 'event.draft.save',
+        resourceType: 'events',
+        resourceId: id,
+        after: { baseVersion: row.version, draftVersion: draft.draftVersion },
       },
+      tx,
+    );
+    return eventDraftState(row, draft);
+  }
+  async saveDraft(id: string, input: EventDraftSaveDto, p: Principal, actor: AuditActor) {
+    const result = await this.db.client.$transaction(
+      (tx) => this.saveDraftIn(tx, id, input, p, actor),
       { isolationLevel: 'ReadCommitted' },
     );
     return this.draftView(result);
@@ -449,7 +456,13 @@ export class Events implements OnApplicationBootstrap {
       await this.prices.validate(d.priceBase, d.priceOverrides);
     }
   }
-  async save(input: EventInputDto | EventPatchDto, p: Principal, actor: AuditActor, id?: string) {
+  async save(
+    input: EventInputDto | EventPatchDto,
+    p: Principal,
+    actor: AuditActor,
+    id?: string,
+    beforeCreate?: (tx: Prisma.TransactionClient) => Promise<void>,
+  ) {
     assertEditorFields(p, 'event', input, !id);
     const locales = await this.db.client.locale.findMany();
     const raw = Object.fromEntries(
@@ -464,6 +477,7 @@ export class Events implements OnApplicationBootstrap {
     try {
       result = await this.db.client.$transaction(
         async (tx) => {
+          if (!id) await beforeCreate?.(tx);
           const old = id ? await this.row(id, tx, true) : null;
           if (old?.deletedAt) throw new BizException('INVALID_STATE_TRANSITION');
           if (old && old.version !== (input as EventPatchDto).version)

@@ -92,6 +92,7 @@ describe('P1 seasons, events, schedule and public documents', () => {
   beforeAll(async () => {
     process.env.ADMIN_BOOTSTRAP_USERNAME = username;
     process.env.ADMIN_BOOTSTRAP_PASSWORD = password;
+    process.env.ASSISTANCE_ENABLED = 'true';
     app = await createApp();
     db = app.get(Db);
     await app.get(RedisStore).client.flushdb();
@@ -667,5 +668,29 @@ describe('P1 seasons, events, schedule and public documents', () => {
     const removed = await update(row.id, { divisions: [{ code: 'B', name: { 'zh-CN': '乙' } }] });
     expect(removed.body.data.translationStatus.en).toBe('REVIEWED');
     expect(removed.body.data.translationMeta.en.fields).not.toHaveProperty('divisions.1.name');
+  });
+  test('assistant skips deleted events before paging schedule items', async () => {
+    const kept = await create('events', body('kept-schedule'));
+    const removed = await create('events', body('removed-schedule'));
+    const entries = Array.from({ length: 25 }, (_, i) => ({
+      id: ulid(Date.now() + 10000 + i),
+      eventId: i === 20 ? removed.id : kept.id,
+      startAt: new Date(),
+      title: { 'zh-CN': '测试时段 ' + i },
+    }));
+    await db.client.eventScheduleItem.createMany({ data: entries });
+    await db.client.event.update({ where: { id: removed.id }, data: { deletedAt: new Date() } });
+    const first = (await get('assistance/schedule').expect(200)).body.data;
+    const second = (await get('assistance/schedule?page=2').expect(200)).body.data;
+    expect(first.more).toBe(true);
+    expect(first.items.length).toBe(20);
+    const found = [...first.items, ...second.items].map((r) => r.id);
+    expect(found.slice(0, 24)).toEqual(
+      entries
+        .filter((e) => e.eventId === kept.id)
+        .map((e) => e.id)
+        .reverse(),
+    );
+    expect(found).not.toContain(entries[20].id);
   });
 });

@@ -1,6 +1,6 @@
 # 功能清单
 
-[现有能力](current.md) · [本轮实现与复验](tasks.md) · [按场景联测](plan.md) · [发布条件](release.md) · [需求索引](#requirements)
+[现有能力](current.md) · [跨业务工作助手](staff-assistance.md) · [本轮实现与复验](tasks.md) · [按场景联测](plan.md) · [发布条件](release.md) · [需求索引](#requirements)
 
 每行对应一项功能，本轮已处理的功能标注 T 编号。其余行用于查询现状、页面和开放条件。已有实现仍需按实际开放范围验收。
 

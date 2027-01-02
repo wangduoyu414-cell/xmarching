@@ -334,6 +334,9 @@ export function validateEnv(input: NodeJS.ProcessEnv): Record<string, string> {
       if (!env[key]?.trim()) errors.push(`${key}: required for SMTP`);
   }
   validateOpsDigest(env, errors);
+  env.ASSISTANCE_ENABLED ??= 'false';
+  if (!['true', 'false'].includes(env.ASSISTANCE_ENABLED))
+    errors.push('ASSISTANCE_ENABLED must be true or false');
   env.WEBSITE_DESIGN_ENABLED ??= 'false';
   if (!['true', 'false'].includes(env.WEBSITE_DESIGN_ENABLED))
     errors.push('WEBSITE_DESIGN_ENABLED must be true or false');

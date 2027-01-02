@@ -14,6 +14,12 @@
 
 公开成绩的 `divisions` 只含当前有可见成绩的组别。所有队伍均撤回公开许可时返回空数组，赛季获奖名单同时排除该项赛事。客户端按空数组显示暂无公开成绩。
 
+## 后台工作助手与个人云盘试用
+
+新增后台 `GET /api/admin/v1/assistance` 返回当前岗位场景，`GET /api/admin/v1/assistance/{scene}` 分页返回记录。`POST /api/admin/v1/assistance/{scene}/prepare` 接收编号和版本摘要，`POST /api/admin/v1/assistance/{scene}/save` 只接受本批行号和内容，返回已保存及跳过的行号。批量建稿时，`prepare` 传一条参照记录和 `drafts`（标题、网址标识，赛事另附带时区的起止时间）。`POST /api/admin/v1/assistance/{scene}/create` 按批次、选中行号和确认的简述创建草稿，与 `save` 的批次分开。每批 1 至 20 行，30 分钟有效，同批改动已提交的请求返回 409。写入规则见[工作助手](../docs/staff-assistance.md)。
+
+`DriveViewDto.trialFileAccess` 和 `DriveAdminDto.trial` 为可选字段。试用权限只影响个人工程文件，通用写入范围、容量包接口和新闻授权不变。旧客户端可忽略新增字段。
+
 ## 作品云盘与本机工作区
 
 - `/api/v1/me/drive` 提供本人的文件、用量、容量包和订单。云盘文件独立于公共素材，取回原件需重新检查归属。后台 `/api/admin/v1/drive` 只提供配置、汇总用量、订单与售后操作，沿用设置与订单权限。参见[作品云盘](../docs/project-drive.md)。

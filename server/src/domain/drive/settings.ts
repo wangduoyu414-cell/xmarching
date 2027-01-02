@@ -1,5 +1,7 @@
 import { Injectable, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
 import { setTimeout as delay } from 'node:timers/promises';
+import { Env } from '../../config/env';
+import { driveTrial } from '../../config/intake';
 import { Audit, AuditActor } from '../../common/audit';
 import { BizException } from '../../common/errors/biz.exception';
 import { resolveText } from '../../common/i18n';
@@ -31,12 +33,16 @@ export class DriveSettings implements OnApplicationBootstrap, OnModuleDestroy {
   private stopped = false;
   constructor(
     private readonly db: Db,
+    private readonly env: Env,
     private readonly audit: Audit,
     private readonly jobs: Jobs,
   ) {}
   async onApplicationBootstrap() {
     if (process.env.OPENAPI_EXPORT === 'true') return;
-    if (await this.db.client.driveConfig.findUnique({ where: { id: 1 }, select: { id: true } }))
+    if (
+      driveTrial(this.env) ||
+      (await this.db.client.driveConfig.findUnique({ where: { id: 1 }, select: { id: true } }))
+    )
       await this.scheduleMaintenance();
   }
   onModuleDestroy() {
@@ -63,9 +69,24 @@ export class DriveSettings implements OnApplicationBootstrap, OnModuleDestroy {
   }
   async get(tx: DriveTx): Promise<DriveSettingsDto> {
     const row = await tx.driveConfig.findUnique({ where: { id: 1 } });
+    if (driveTrial(this.env)) {
+      const saved = row?.value as unknown as DriveSettingsDto | undefined;
+      return {
+        ...defaults,
+        enabled: true,
+        version: row?.version ?? 0,
+        formats: saved?.formats ?? defaults.formats,
+        baseMiB: 16,
+        memberMiB: 16,
+        maxFileMiB: Math.min(saved?.maxFileMiB ?? 16, 16),
+      };
+    }
     return row
       ? { ...(row.value as unknown as Omit<DriveSettingsDto, 'version'>), version: row.version }
       : defaults;
+  }
+  trialAccess(userId: string) {
+    return driveTrial(this.env) ? driveTrial(this.env, userId) : undefined;
   }
   async admin(tx: DriveTx = this.db.client) {
     const settings = await this.get(tx);
@@ -80,6 +101,7 @@ export class DriveSettings implements OnApplicationBootstrap, OnModuleDestroy {
       _count: true,
     });
     return {
+      trial: driveTrial(this.env) || undefined,
       settings: {
         ...settings,
         levels: settings.levels.filter((l) => levels.some((r) => r.id === l.levelId)),
@@ -94,6 +116,8 @@ export class DriveSettings implements OnApplicationBootstrap, OnModuleDestroy {
     };
   }
   async save(input: DriveSettingsDto, actor: AuditActor) {
+    if (driveTrial(this.env))
+      throw new BizException('FEATURE_DISABLED', 403, { reason: 'TRIAL_WRITE_RESTRICTED' });
     const saved = await this.db.client.$transaction(async (tx) => {
       await lockConfiguration(tx);
       const before = await this.get(tx);
@@ -141,6 +165,25 @@ export class DriveSettings implements OnApplicationBootstrap, OnModuleDestroy {
     return saved;
   }
   async capacity(tx: DriveTx, userId: string, config: DriveSettingsDto, now: Date) {
+    if (driveTrial(this.env)) {
+      // Signed uploads can remain valid until cleanup, even after removal.
+      const groups = await tx.driveFile.groupBy({
+        by: ['status'],
+        where: { userId },
+        _sum: { size: true },
+      });
+      const usedBytes = groups.find((row) => row.status === 'READY')?._sum.size ?? 0;
+      const reservedBytes = groups.reduce((n, row) => n + (row._sum.size ?? 0), 0) - usedBytes;
+      return {
+        baseMiB: driveTrial(this.env, userId) ? 16 : 0,
+        memberLevel: null,
+        memberUntil: null,
+        extraMiB: 0,
+        nextExpiry: null,
+        usedBytes,
+        reservedBytes,
+      };
+    }
     const membership = await tx.membership.findFirst({
       where: {
         userId,

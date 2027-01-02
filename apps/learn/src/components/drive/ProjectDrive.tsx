@@ -66,7 +66,7 @@ export function ProjectDrive() {
 }
 const pageSize = 12;
 function Workspace({ userId }: { userId: string }) {
-  const intake = useIntake({ kind: 'write' });
+  const general = useIntake({ kind: 'write' });
   const cache = useQueryClient();
   const [page, setPage] = useState(1);
   const [q, search] = useState('');
@@ -106,6 +106,7 @@ function Workspace({ userId }: { userId: string }) {
   if (query.isPending) return <Skeleton />;
   if (!query.data) return <ErrorState error={query.error} retry={() => void query.refetch()} />;
   const drive = query.data;
+  const intake = drive.trialFileAccess ? { ...general, block: null } : general;
   const total = (drive.baseMiB + drive.extraMiB) * MiB;
   const available = total - drive.usedBytes - drive.reservedBytes;
   const disabled = !!intake.block || busy;
@@ -182,7 +183,13 @@ function Workspace({ userId }: { userId: string }) {
       } else {
         await remove(file.id, file.version);
         if (page > 1 && drive.items.length === 1) setPage(page - 1);
-        notify(file.status === 'READY' ? '文件已删除，空间已释放' : '已取消上传');
+        notify(
+          drive.trialFileAccess
+            ? '文件已移除，清理完成后释放额度。'
+            : file.status === 'READY'
+              ? '文件已删除，空间已释放'
+              : '已取消上传',
+        );
       }
       edit(null);
     } catch (e) {
@@ -206,7 +213,13 @@ function Workspace({ userId }: { userId: string }) {
         if (canUpload && !editing && !expand) void uploadFiles([...e.dataTransfer.files]);
       }}
     >
-      <IntakeNotice state={intake} />
+      {drive.trialFileAccess ? (
+        <p role="status" className="text-sm leading-6 text-muted">
+          个人试用空间 · 仅本人可访问。清理完成后释放额度，通常约 16 分钟内。扩容购买已关闭。
+        </p>
+      ) : (
+        <IntakeNotice state={intake} />
+      )}
       <input
         type="file"
         hidden

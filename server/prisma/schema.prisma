@@ -5331,3 +5331,26 @@ model DriveConfig {
 
   @@map("drive_config")
 }
+
+model AssistanceNote {
+  adminId   String   @map("admin_id") @db.Char(26)
+  scene     String   @db.VarChar(24)
+  subjectId String   @map("subject_id") @db.Char(26)
+  batchId   String   @map("batch_id") @db.Char(36)
+  source    String   @db.Char(64)
+  body      String   @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@id([adminId, scene, subjectId])
+  @@map("assistance_notes")
+}
+
+model AssistanceReceipt {
+  batchId   String   @id @map("batch_id") @db.Char(36)
+  digest    String   @db.Char(64)
+  saved     Json
+  skipped   Json
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  @@map("assistance_receipts")
+}

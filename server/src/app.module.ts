@@ -286,6 +286,10 @@ import { ContentPresentation } from './domain/content/presentation';
 import { Prices } from './domain/site/prices';
 import { CustomerServices } from './domain/content/customer-services';
 import { CampExamples } from './domain/content/camp-examples';
+import { AssistanceController } from './api/admin/assistance.controller';
+import { Assistance } from './domain/assistance/service';
+import { DraftCreation } from './domain/assistance/creation';
+import { SummaryDrafts } from './domain/assistance/copy';
 import { NewsGrants } from './domain/content/news-grants';
 import { NewsGrantsController } from './api/admin/news-grants.controller';
 import { NewsRevisions } from './domain/content/news-revisions';
@@ -505,6 +509,7 @@ import { CommunityProviders } from './infra/community-providers';
     AdminNewsletterController,
     DriveController,
     AdminDriveController,
+    AssistanceController,
   ],
   providers: [
     Sponsors,
@@ -653,6 +658,9 @@ import { CommunityProviders } from './infra/community-providers';
     CustomerServices,
     Articles,
     NewsRevisions,
+    Assistance,
+    SummaryDrafts,
+    DraftCreation,
     NewsGrants,
     CampExamples,
     ArticleCategories,

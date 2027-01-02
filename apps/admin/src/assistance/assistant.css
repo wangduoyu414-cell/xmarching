@@ -1,0 +1,242 @@
+.staff-assistant .ant-drawer-body {
+  padding: 0 24px 24px;
+  overscroll-behavior: contain;
+}
+.staff-assistant .ant-drawer-footer {
+  padding: 12px 24px calc(12px + env(safe-area-inset-bottom));
+}
+.staff-main,
+.staff-footer {
+  color: #233e59;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.staff-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 16px;
+}
+.staff-main h2,
+.staff-main p,
+.staff-footer p {
+  margin: 0;
+}
+.staff-main h2 {
+  font-size: 18px;
+  color: #183956;
+}
+.staff-main summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 10px;
+}
+.staff-review details > summary {
+  padding-block: 6px;
+  color: #355e81;
+}
+.staff-main details > p {
+  padding: 8px 0;
+}
+.staff-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid #dfe6eb;
+}
+.staff-steps li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #576d81;
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 6px 0 14px;
+  border-bottom: 3px solid transparent;
+}
+.staff-steps b {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+  background: #edf1f5;
+  color: #4f6272;
+  font-variant-numeric: tabular-nums;
+}
+.staff-steps li[aria-current] {
+  border-bottom-color: #af7b28;
+  font-weight: 700;
+  color: #183956;
+}
+.staff-steps li[aria-current] b {
+  background: #183956;
+  color: white;
+}
+.staff-steps li[data-past='true'] b {
+  color: #126457;
+  background: #e4f3ed;
+}
+.staff-intent {
+  color: #4d6276;
+}
+.staff-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.staff-actions > .ant-select {
+  width: min(72%, 260px);
+}
+.staff-list {
+  border-top: 1px solid #dfe6eb;
+}
+.staff-row {
+  border-bottom: 1px solid #dfe6eb;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.staff-list .staff-row > .ant-checkbox-wrapper {
+  display: flex;
+  padding: 14px 12px;
+}
+.staff-row .ant-checkbox-wrapper > span:last-child {
+  min-width: 0;
+}
+.staff-row strong,
+.staff-row span.staff-original,
+.staff-row span.staff-meta,
+.staff-row span.staff-note {
+  display: block;
+  white-space: pre-wrap;
+}
+.staff-row strong {
+  color: #183956;
+  font-size: 15px;
+}
+.staff-meta {
+  margin-top: 3px;
+  color: #50647a;
+}
+.staff-note,
+.staff-original {
+  color: #364b60;
+  margin-top: 8px;
+}
+.staff-note {
+  padding-left: 9px;
+  border-left: 3px solid #b88d42;
+}
+.staff-row[data-selected='true'] {
+  background: #eff6fb;
+}
+.staff-review,
+.staff-receipt {
+  padding: 14px;
+  background: #f6f8fa;
+  border-radius: 8px;
+  border: 1px solid #dfe6eb;
+}
+.staff-review textarea {
+  margin-top: 10px;
+}
+.staff-receipt {
+  background: #e7f5ef;
+  border-color: #cae7d9;
+  color: #0d6457;
+  font-weight: 600;
+}
+.staff-empty {
+  text-align: center;
+  padding: 40px 12px;
+  background: #f6f8fa;
+  border-radius: 8px;
+}
+.staff-link {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+  justify-self: start;
+  font-weight: 600;
+}
+.staff-menu .ant-select-item-option {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.staff-menu .ant-select-item-group {
+  font-weight: 600;
+  color: #4d6276;
+  background: #f4f7fa;
+}
+.staff-assistant p[role='alert'],
+.staff-assistant span[role='alert'] {
+  color: #9c351a;
+  margin-bottom: 8px;
+}
+.staff-assistant .ant-btn,
+.staff-assistant .ant-select {
+  min-height: 40px;
+}
+@media (max-width: 600px), (max-height: 550px) {
+  .staff-assistant .ant-drawer-body {
+    padding-inline: 14px;
+    padding-bottom: 14px;
+  }
+  .staff-assistant .ant-drawer-header {
+    padding: 10px 14px;
+  }
+  .staff-assistant .ant-drawer-footer {
+    padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
+  }
+  .staff-assistant .ant-btn,
+  .staff-assistant .ant-select {
+    min-height: 44px;
+  }
+  .staff-actions > .ant-select {
+    flex: 1;
+    min-width: 100px;
+    width: auto;
+  }
+  .staff-main {
+    gap: 12px;
+    padding-top: 10px;
+  }
+  .staff-review textarea {
+    font-size: 16px;
+  }
+  .staff-list .staff-row > .ant-checkbox-wrapper {
+    padding: 12px 8px;
+  }
+}
+@media (max-width: 420px) {
+  .staff-steps li {
+    flex-direction: column;
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+  .staff-assistant .ant-btn {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 460px) {
+  .staff-steps li {
+    flex-direction: row;
+    gap: 4px;
+    padding-block: 0 6px;
+  }
+  .staff-steps b {
+    display: none;
+  }
+  .staff-main {
+    gap: 9px;
+  }
+}

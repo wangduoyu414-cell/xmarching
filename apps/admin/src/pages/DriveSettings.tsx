@@ -68,6 +68,18 @@ function DriveEditor() {
     ) : (
       <Card loading />
     );
+  if (query.data.trial)
+    return (
+      <Alert
+        type="info"
+        showIcon
+        message={pick(['验收站个人试用 · 每人 16 MiB', 'Private trial · 16 MiB per invited user'])}
+        description={pick([
+          '仅指定账号可以管理自己的工程文件。试用期间锁定容量和销售设置。',
+          'Only invited accounts may manage their own files. Capacity and sales settings are locked during this trial.',
+        ])}
+      />
+    );
   return <DriveForm key={query.data.settings.version} value={query.data} />;
 }
 function DriveForm({ value }: { value: Config }) {
